@@ -1,0 +1,47 @@
+# DSCPLN MCP server (Claude Connector)
+
+Lets users connect their own Claude account (claude.ai, Desktop, mobile apps)
+to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
+
+- Read-only. Tools: `get_overview`, `get_workouts`, `get_exercise_history`,
+  `list_exercises`, `get_templates_and_programs`, `get_body_measurements`,
+  `get_supplements`, `get_nutrition`.
+- Every request uses the user's own OAuth access token, so Row Level Security
+  limits all queries to that user's rows. No service role key is used.
+- Claude's usage runs on the user's own Claude plan. There are no AI costs on
+  our side.
+
+Connector URL: `https://<project-ref>.supabase.co/functions/v1/mcp`
+
+## One-time setup (Supabase dashboard)
+
+1. **Authentication → OAuth Server**: enable the OAuth 2.1 server, set
+   **Authorization Path** to `/oauth/consent`, and enable **Dynamic Client
+   Registration** (Claude registers itself that way).
+2. **Authentication → URL Configuration**: the **Site URL** must be the URL
+   where the app's `index.html` is served. The consent page lives at
+   `<Site URL>/oauth/consent/` (file `oauth/consent/index.html`).
+3. Recommended: **Project Settings → JWT Keys**: switch to asymmetric signing
+   keys (RS256/ES256), as Supabase recommends for the OAuth server.
+4. Deploy the function **without** gateway JWT verification (the function
+   checks the token itself and must answer `401` with a `WWW-Authenticate`
+   header so Claude can find the login):
+
+   ```sh
+   supabase functions deploy mcp --no-verify-jwt
+   ```
+
+5. The old Gemini function is no longer used by the app. Delete the deployed
+   `ai-proxy` function and the `GEMINI_API_KEY` secret when you are ready.
+
+## Connecting in Claude
+
+Settings → Connectors → Add custom connector → name `DSCPLN`, URL as above →
+Connect → sign in with the DSCPLN account → Allow. The app shows the same
+steps under the ✨ button in the header ("Mit Claude verbinden").
+
+## Endpoints
+
+- `POST /functions/v1/mcp`: MCP Streamable HTTP (stateless, JSON responses).
+- `GET /functions/v1/mcp/.well-known/oauth-protected-resource`: protected
+  resource metadata pointing to `https://<project-ref>.supabase.co/auth/v1`.

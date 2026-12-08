@@ -1097,13 +1097,13 @@ function renderMealPlans() {
       <div style="display:flex; gap:12px; align-items:flex-start;">
         <div style="font-size:24px; line-height:1; flex-shrink:0; filter:drop-shadow(0 2px 8px rgba(155,92,246,0.4));">🤖</div>
         <div>
-          <div style="font-size:10px; text-transform:uppercase; font-weight:700; letter-spacing:0.8px; color:var(--accent2);">AI Coach · Ernährung</div>
+          <div style="font-size:10px; text-transform:uppercase; font-weight:700; letter-spacing:0.8px; color:var(--accent2);">Claude · Ernährung</div>
           <p style="font-size:13px; line-height:1.45; color:var(--text); margin:6px 0 0 0; font-family:'DM Sans', sans-serif;">
             ${lang === 'de' 
-              ? 'Lass deinen Coach deinen Ernährungsplan analysieren und optimieren oder erstelle einen neuen Plan basierend auf deiner Gewichtsentwicklung!'
-              : 'Let your Coach analyze and optimize your nutrition plan or create a new plan based on your weight progress!'}
+              ? 'Lass Claude deinen Ernährungsplan analysieren und verbessern, passend zu deiner Gewichtsentwicklung.'
+              : 'Let Claude analyze and improve your meal plan based on your weight progress.'}
           </p>
-          <div style="font-size:11.5px; font-weight:600; color:var(--accent); margin-top:8px;">${lang === 'de' ? 'Plan optimieren ➔' : 'Optimize Plan ➔'}</div>
+          <div style="font-size:11.5px; font-weight:600; color:var(--accent); margin-top:8px;">${lang === 'de' ? 'In Claude fragen ↗' : 'Ask Claude ↗'}</div>
         </div>
       </div>
     </div>
