@@ -4139,8 +4139,6 @@ body.light-mode .modal-sticky-footer { box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.0
   justify-content: center;
 }
 .workout-icon-btn:active { transform: scale(0.93); }
-.workout-secondary-row { display: flex; gap: 8px; }
-.workout-secondary-row .btn { margin-top: 8px; font-size: 13px; padding: 12px 8px; }
 #activeWorkout { padding-bottom: 72px; }
 
 /* Floating "+ Übung" button above the bottom nav */
