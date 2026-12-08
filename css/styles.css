@@ -4178,3 +4178,30 @@ body.modal-open .fab-add { display: none; }
 }
 /* "Training starten" title is redundant while a workout is running */
 #gym-subpage-today:has(#activeWorkout[style*="block"]) #ttlStartTraining { display: none; }
+
+/* Pausierte Supplements: gedimmt, kompakt, unter den aktiven */
+.supp-paused-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  margin: 20px 0 8px;
+}
+.supp-paused-card {
+  opacity: 0.6;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.supp-resume-btn {
+  background: rgba(200, 241, 53, 0.10);
+  border: 1px solid rgba(200, 241, 53, 0.35);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: 'DM Sans', sans-serif;
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
