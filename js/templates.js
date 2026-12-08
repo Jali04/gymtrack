@@ -100,8 +100,12 @@ function openCreateTemplate() {
   if(selType) selType.value = 'training';
   document.getElementById('templateModalTitle').textContent = t('tmplNewTitle');
   document.getElementById('deleteTmplBtn').style.display = 'none';
+  const saveBtn = document.getElementById('btnSaveTemplate');
+  if (saveBtn) saveBtn.classList.remove('has-changes');
   renderTmplExerciseList();
   openModal('templateModal');
+  const m = document.querySelector('#templateModal .modal');
+  if (m) m.scrollTop = 0;
 }
 
 function openEditTemplate(id) {
@@ -112,12 +116,23 @@ function openEditTemplate(id) {
   if(selType) selType.value = tmpl.type || 'training';
   document.getElementById('templateModalTitle').textContent = t('tmplEditTitle');
   document.getElementById('deleteTmplBtn').style.display = 'block';
+  const saveBtn = document.getElementById('btnSaveTemplate');
+  if (saveBtn) saveBtn.classList.remove('has-changes');
   renderTmplExerciseList();
   openModal('templateModal');
+  const m = document.querySelector('#templateModal .modal');
+  if (m) m.scrollTop = 0;
+}
+
+function _markTmplDirty() {
+  const btn = document.getElementById('btnSaveTemplate');
+  if (btn) btn.classList.add('has-changes');
 }
 
 function renderTmplExerciseList() {
   const container = document.getElementById('tmplExerciseList');
+  const hint = document.getElementById('tmplReorderHint');
+  if (hint) hint.style.display = tmplExercises.length > 1 ? 'block' : 'none';
   if (tmplExercises.length === 0) {
     container.innerHTML = `<div style="color:var(--muted);font-size:13px;padding:8px 0;">${t('noExercisesYet')}</div>`;
     return;
@@ -148,12 +163,14 @@ function moveTmplEx(idx, dir) {
   if (newIdx < 0 || newIdx >= tmplExercises.length) return;
   [tmplExercises[idx], tmplExercises[newIdx]] = [tmplExercises[newIdx], tmplExercises[idx]];
   renderTmplExerciseList();
+  _markTmplDirty();
   haptic('light');
 }
 
 function removeTmplExercise(idx) {
   tmplExercises.splice(idx, 1);
   renderTmplExerciseList();
+  _markTmplDirty();
   haptic('light');
 }
 
@@ -264,11 +281,21 @@ function updateTmplPickerCount() {
 }
 
 function confirmTmplExSelection() {
+  const added = tmplPickerPending.length;
   tmplPickerPending.forEach(exId => { if (!tmplExercises.includes(exId)) tmplExercises.push(exId); });
   tmplPickerPending = [];
   closeModal('tmplExPickerModal');
   openModal('templateModal');
   renderTmplExerciseList();
+  if (added) {
+    _markTmplDirty();
+    // Show the freshly added exercises instead of leaving the user at the top
+    setTimeout(() => {
+      const rows = document.querySelectorAll('#tmplExerciseList .tmpl-ex-row');
+      const last = rows[rows.length - 1];
+      if (last) last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  }
 }
 
 function closeTmplExPicker() {
