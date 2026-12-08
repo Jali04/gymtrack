@@ -145,17 +145,23 @@ function summarizeWorkout(w: Row, exMap: ExMap) {
 // Tools (all read-only)
 // ---------------------------------------------------------------------------
 
+type Ctx = { userId: string }
 type Tool = {
   name: string
   title: string
   description: string
   inputSchema: Row
-  run: (sb: SupabaseClient, args: Row) => Promise<Row>
+  annotations?: Row
+  run: (sb: SupabaseClient, args: Row, ctx: Ctx) => Promise<Row>
 }
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+// Creates something new, never touches existing rows.
+const WRITE_CREATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+// Changes one existing row the user named. Nothing is ever deleted.
+const WRITE_UPDATE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
 
-export const tools: Tool[] = [
+const readTools: Tool[] = [
   {
     name: 'get_overview',
     title: 'Überblick',
@@ -300,6 +306,7 @@ export const tools: Tool[] = [
       const templates = (tpl.data ?? []).map((t: Row) => {
         tplNames[t.id] = t.name
         return {
+          id: t.id,
           name: t.name,
           type: t.type,
           domain: t.domain,
@@ -307,6 +314,7 @@ export const tools: Tool[] = [
         }
       })
       const programs = (prog.data ?? []).map((p: Row) => ({
+        id: p.id,
         name: p.name,
         active: p.id === profile.data?.active_program_id,
         schedule: Object.fromEntries(
@@ -365,6 +373,7 @@ export const tools: Tool[] = [
       const list = (supps.data ?? [])
         .filter((s: Row) => args.include_inactive === true || s.active !== false)
         .map((s: Row) => ({
+          id: s.id,
           name: s.name,
           active: s.active !== false,
           dosage: [s.dosage, s.unit].filter(Boolean).join(' ') || undefined,
@@ -416,6 +425,483 @@ export const tools: Tool[] = [
 ]
 
 // ---------------------------------------------------------------------------
+// Write tools: create and change, never delete.
+//
+// Rows are written in exactly the shape the app's sync expects (see
+// js/sync.js SYNC_MAPPINGS) with updated_at = now, so the app adopts them on
+// its next sync: new rows are pulled in, newer rows win over older local ones.
+// ---------------------------------------------------------------------------
+
+const MOBILITY_CATEGORIES = ['Dehnen', 'Mobility', 'Stretching']
+const STD_CATEGORIES = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen']
+const DAY_INDEX: Record<string, number> = {
+  sunday: 0, sun: 0, sonntag: 0, so: 0,
+  monday: 1, mon: 1, montag: 1, mo: 1,
+  tuesday: 2, tue: 2, dienstag: 2, di: 2,
+  wednesday: 3, wed: 3, mittwoch: 3, mi: 3,
+  thursday: 4, thu: 4, donnerstag: 4, do: 4,
+  friday: 5, fri: 5, freitag: 5, fr: 5,
+  saturday: 6, sat: 6, samstag: 6, sa: 6,
+}
+const SUPP_TIMES = ['morgens', 'mittags', 'abends', 'vor_training', 'nach_training', 'egal']
+const SUPP_FORMS = ['capsule', 'powder', 'liquid', 'tablet']
+const MAX_NAME = 100
+
+// Same id style as the app's uid(): base36 time + random.
+function newId(prefix = '') {
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+}
+
+function cleanName(v: unknown, what: string) {
+  const s = String(v ?? '').trim()
+  if (!s) throw new Error(`${what} is required`)
+  if (s.length > MAX_NAME) throw new Error(`${what} is too long (max ${MAX_NAME} characters)`)
+  return s
+}
+
+function exDomain(category: string) {
+  return MOBILITY_CATEGORIES.includes(category) ? 'mobility' : 'gym'
+}
+
+async function loadRows(sb: SupabaseClient, table: string, cols: string) {
+  const { data, error } = await sb.from(table).select(cols)
+  if (error) throw new Error(error.message)
+  return (data ?? []) as Row[]
+}
+
+// Finds exactly one row by id or by name (case-insensitive). Ambiguity is an error.
+function findOne(rows: Row[], ref: unknown, what: string): Row {
+  const q = String(ref ?? '').trim().toLowerCase()
+  if (!q) throw new Error(`${what} is required`)
+  const byId = rows.find((r) => String(r.id).toLowerCase() === q)
+  if (byId) return byId
+  const byName = rows.filter((r) => String(r.name ?? '').trim().toLowerCase() === q)
+  if (byName.length === 1) return byName[0]
+  if (byName.length > 1) throw new Error(`Several ${what}s are called "${ref}". Use the id instead.`)
+  const names = rows.map((r) => r.name).filter(Boolean).slice(0, 40).join(', ')
+  throw new Error(`No ${what} "${ref}" found. Existing: ${names || 'none'}`)
+}
+
+async function insertRow(sb: SupabaseClient, table: string, row: Row, ctx: Ctx) {
+  const { error } = await sb.from(table).insert({ ...row, user_id: ctx.userId })
+  if (error) throw new Error(error.message)
+}
+
+async function updateRow(sb: SupabaseClient, table: string, id: string, patch: Row) {
+  const { data, error } = await sb.from(table).update(patch).eq('id', id).select('id')
+  if (error) throw new Error(error.message)
+  if (!data?.length) throw new Error('Nothing was updated (row not found).')
+}
+
+// Resolves exercise references for a template. Unknown names are created only
+// when a category is given, so typos do not silently create new exercises.
+async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
+  if (!Array.isArray(list) || !list.length) throw new Error('exercises must be a non-empty list')
+  if (list.length > 30) throw new Error('A template can have at most 30 exercises')
+  const rows = await loadRows(sb, 'exercises', 'id,name,category,domain')
+  const known: Row[] = [
+    ...Object.entries(DEFAULT_EXERCISES)
+      .filter(([id]) => !rows.some((r) => r.id === id))
+      .map(([id, e]) => ({ id, name: e.name, category: e.category, domain: exDomain(e.category) })),
+    ...rows,
+  ]
+  const ids: string[] = []
+  const created: string[] = []
+  const unknown: string[] = []
+  for (const item of list as unknown[]) {
+    const ref = typeof item === 'string' ? item : (item as Row)?.name ?? (item as Row)?.id
+    const category = typeof item === 'object' && item ? (item as Row).category : undefined
+    const q = String(ref ?? '').trim().toLowerCase()
+    if (!q) continue
+    const hit = known.find((r) => String(r.id).toLowerCase() === q) ??
+      known.find((r) => String(r.name).trim().toLowerCase() === q)
+    if (hit) { ids.push(hit.id); continue }
+    if (!category) { unknown.push(String(ref)); continue }
+    const name = cleanName(ref, 'exercise name')
+    const cat = cleanName(category, 'category')
+    const row = { id: newId(), name, category: cat, notes: null, domain: exDomain(cat), updated_at: Date.now() }
+    await insertRow(sb, 'exercises', row, ctx)
+    known.push(row)
+    ids.push(row.id)
+    created.push(name)
+  }
+  if (unknown.length) {
+    throw new Error(
+      `Unknown exercises: ${unknown.join(', ')}. Use exact names from list_exercises, or pass ` +
+        `{ "name": ..., "category": ... } to create a new one (categories: ${STD_CATEGORIES.join(', ')}).`,
+    )
+  }
+  const domains = new Set(ids.map((id) => known.find((r) => r.id === id)?.domain ?? 'gym'))
+  const domain = domains.size > 1 ? 'mixed' : ([...domains][0] ?? 'gym')
+  return { ids, created, domain }
+}
+
+async function resolveSchedule(sb: SupabaseClient, schedule: unknown, base: Row = {}) {
+  if (!schedule || typeof schedule !== 'object' || Array.isArray(schedule)) {
+    throw new Error('schedule must be an object like { "monday": "Push", "wednesday": "Pull" }')
+  }
+  const templates = await loadRows(sb, 'templates', 'id,name')
+  const out: Row = { ...base }
+  for (const [dayRaw, tplRef] of Object.entries(schedule as Row)) {
+    const key = String(dayRaw).trim().toLowerCase()
+    const idx = /^[0-6]$/.test(key) ? Number(key) : DAY_INDEX[key]
+    if (idx === undefined) throw new Error(`Unknown day "${dayRaw}". Use monday … sunday.`)
+    if (tplRef === null || tplRef === '' || String(tplRef).toLowerCase() === 'rest') {
+      delete out[String(idx)]
+      continue
+    }
+    out[String(idx)] = findOne(templates, tplRef, 'template').id
+  }
+  return out
+}
+
+function suppFields(args: Row, current: Row = {}) {
+  const patch: Row = {}
+  const meta: Row = Array.isArray(current.weekdays)
+    ? { days: current.weekdays } // legacy rows stored the weekday list directly
+    : { ...(current.weekdays && typeof current.weekdays === 'object' ? current.weekdays : {}) }
+  if (args.name !== undefined) patch.name = cleanName(args.name, 'name')
+  if (args.dosage !== undefined) patch.dosage = args.dosage === null ? null : String(args.dosage).slice(0, 30)
+  if (args.unit !== undefined) patch.unit = args.unit === null ? null : String(args.unit).slice(0, 30)
+  if (args.form !== undefined) {
+    if (args.form !== null && !SUPP_FORMS.includes(args.form)) throw new Error(`form must be one of ${SUPP_FORMS.join(', ')}`)
+    patch.form = args.form
+  }
+  if (args.time_of_day !== undefined) {
+    if (args.time_of_day !== null && !SUPP_TIMES.includes(args.time_of_day)) throw new Error(`time_of_day must be one of ${SUPP_TIMES.join(', ')}`)
+    patch.time = args.time_of_day
+  }
+  if (args.supply !== undefined) {
+    const n = num(args.supply)
+    patch.supply = n && n > 0 ? n : null
+  }
+  if (args.notes !== undefined) meta.notes = args.notes === null ? null : String(args.notes).slice(0, 500)
+  if (args.frequency !== undefined) {
+    const f = args.frequency
+    if (!['daily', 'weekdays', 'every_x_days'].includes(f)) throw new Error('frequency must be daily, weekdays or every_x_days')
+    patch.frequency = f
+    if (f === 'weekdays') {
+      const days = Array.isArray(args.weekdays) ? args.weekdays : []
+      const idx = days.map((d: unknown) => {
+        const k = String(d).trim().toLowerCase()
+        return /^[0-6]$/.test(k) ? Number(k) : DAY_INDEX[k]
+      })
+      if (!idx.length || idx.some((i: unknown) => i === undefined)) throw new Error('weekdays needs a list like ["monday", "thursday"]')
+      meta.days = [...new Set(idx)].sort()
+    }
+    if (f === 'every_x_days') {
+      const n = clampInt(args.every_x_days, 2, 2, 30)
+      meta.frequencyValue = n
+    }
+  }
+  return { patch, meta }
+}
+
+const writeTools: Tool[] = [
+  {
+    name: 'create_exercise',
+    title: 'Übung anlegen',
+    description:
+      "Adds a new exercise to the user's library. If an exercise with the same name already exists, it is returned instead of creating a duplicate.",
+    annotations: WRITE_CREATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: MAX_NAME },
+        category: { type: 'string', description: `One of ${STD_CATEGORIES.join(', ')} or a custom category.` },
+        notes: { type: 'string', maxLength: 500 },
+      },
+      required: ['name', 'category'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const name = cleanName(args.name, 'name')
+      const category = cleanName(args.category, 'category')
+      const rows = await loadRows(sb, 'exercises', 'id,name,category')
+      const all = [...rows, ...Object.entries(DEFAULT_EXERCISES).map(([id, e]) => ({ id, ...e }))]
+      const existing = all.find((r) => String(r.name).trim().toLowerCase() === name.toLowerCase())
+      if (existing) return { created: false, message: 'Exercise already exists', exercise: { id: existing.id, name: existing.name, category: existing.category } }
+      const row = { id: newId(), name, category, notes: args.notes ? String(args.notes).slice(0, 500) : null, domain: exDomain(category), updated_at: Date.now() }
+      await insertRow(sb, 'exercises', row, ctx)
+      return { created: true, exercise: { id: row.id, name, category, domain: row.domain } }
+    },
+  },
+  {
+    name: 'create_template',
+    title: 'Vorlage anlegen',
+    description:
+      'Creates a new workout template (a single training day). exercises is a list of exercise names from list_exercises; ' +
+      'to create a missing exercise on the fly pass { "name": ..., "category": ... }. Fails if a template with that name exists (use update_template).',
+    annotations: WRITE_CREATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: MAX_NAME },
+        exercises: {
+          type: 'array',
+          maxItems: 30,
+          items: {
+            anyOf: [
+              { type: 'string' },
+              { type: 'object', properties: { name: { type: 'string' }, category: { type: 'string' } }, required: ['name'] },
+            ],
+          },
+        },
+        type: { type: 'string', enum: ['training', 'rest'], default: 'training', description: 'rest = active rest day' },
+      },
+      required: ['name', 'exercises'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const name = cleanName(args.name, 'name')
+      const existing = await loadRows(sb, 'templates', 'id,name')
+      if (existing.some((t) => String(t.name).trim().toLowerCase() === name.toLowerCase())) {
+        throw new Error(`A template "${name}" already exists. Use update_template to change it.`)
+      }
+      const { ids, created, domain } = await resolveExercises(sb, args.exercises, ctx)
+      const row = { id: newId(), name, type: args.type === 'rest' ? 'rest' : 'training', exercise_ids: ids, domain, updated_at: Date.now() }
+      await insertRow(sb, 'templates', row, ctx)
+      return { created: true, template: { id: row.id, name, exercises: ids.length }, new_exercises: created }
+    },
+  },
+  {
+    name: 'update_template',
+    title: 'Vorlage ändern',
+    description:
+      'Changes an existing workout template, found by name or id. Only the fields you pass change. ' +
+      'exercises replaces the whole exercise list of this template; past workouts are not affected.',
+    annotations: WRITE_UPDATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        template: { type: 'string', description: 'Current name or id' },
+        new_name: { type: 'string', maxLength: MAX_NAME },
+        exercises: {
+          type: 'array',
+          maxItems: 30,
+          items: {
+            anyOf: [
+              { type: 'string' },
+              { type: 'object', properties: { name: { type: 'string' }, category: { type: 'string' } }, required: ['name'] },
+            ],
+          },
+        },
+        type: { type: 'string', enum: ['training', 'rest'] },
+      },
+      required: ['template'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const rows = await loadRows(sb, 'templates', 'id,name,type,exercise_ids,domain')
+      const tpl = findOne(rows, args.template, 'template')
+      const patch: Row = { updated_at: Date.now() }
+      let created: string[] = []
+      if (args.new_name !== undefined) {
+        const n = cleanName(args.new_name, 'new_name')
+        if (rows.some((t) => t.id !== tpl.id && String(t.name).trim().toLowerCase() === n.toLowerCase())) {
+          throw new Error(`Another template is already called "${n}".`)
+        }
+        patch.name = n
+      }
+      if (args.type !== undefined) patch.type = args.type === 'rest' ? 'rest' : 'training'
+      if (args.exercises !== undefined) {
+        const r = await resolveExercises(sb, args.exercises, ctx)
+        patch.exercise_ids = r.ids
+        patch.domain = r.domain
+        created = r.created
+      }
+      if (Object.keys(patch).length === 1) throw new Error('Nothing to change')
+      await updateRow(sb, 'templates', tpl.id, patch)
+      return { updated: true, template: { id: tpl.id, name: patch.name ?? tpl.name }, changed: Object.keys(patch).filter((k) => k !== 'updated_at'), new_exercises: created }
+    },
+  },
+  {
+    name: 'create_program',
+    title: 'Trainingsplan anlegen',
+    description:
+      'Creates a weekly training program: which template is trained on which weekday. Days not listed are rest days. ' +
+      'Templates must exist (create them first with create_template). The user activates the program in the app.',
+    annotations: WRITE_CREATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: MAX_NAME },
+        schedule: {
+          type: 'object',
+          description: 'Weekday → template name, e.g. { "monday": "Push", "wednesday": "Pull", "friday": "Legs" }',
+          additionalProperties: { type: 'string' },
+        },
+      },
+      required: ['name', 'schedule'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const name = cleanName(args.name, 'name')
+      const existing = await loadRows(sb, 'programs', 'id,name')
+      if (existing.some((p) => String(p.name).trim().toLowerCase() === name.toLowerCase())) {
+        throw new Error(`A program "${name}" already exists. Use update_program to change it.`)
+      }
+      const schedule = await resolveSchedule(sb, args.schedule)
+      if (!Object.keys(schedule).length) throw new Error('schedule needs at least one training day')
+      const row = { id: newId(), name, schedule, updated_at: Date.now() }
+      await insertRow(sb, 'programs', row, ctx)
+      return { created: true, program: { id: row.id, name, training_days: Object.keys(schedule).length }, note: 'The user can activate it in the app under Programs.' }
+    },
+  },
+  {
+    name: 'update_program',
+    title: 'Trainingsplan ändern',
+    description:
+      'Changes an existing training program, found by name or id. schedule only changes the days you list; ' +
+      'set a day to "rest" to make it a rest day.',
+    annotations: WRITE_UPDATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        program: { type: 'string', description: 'Current name or id' },
+        new_name: { type: 'string', maxLength: MAX_NAME },
+        schedule: { type: 'object', additionalProperties: { type: ['string', 'null'] } },
+      },
+      required: ['program'],
+      additionalProperties: false,
+    },
+    async run(sb, args) {
+      const rows = await loadRows(sb, 'programs', 'id,name,schedule')
+      const prog = findOne(rows, args.program, 'program')
+      const patch: Row = { updated_at: Date.now() }
+      if (args.new_name !== undefined) {
+        const n = cleanName(args.new_name, 'new_name')
+        if (rows.some((p) => p.id !== prog.id && String(p.name).trim().toLowerCase() === n.toLowerCase())) {
+          throw new Error(`Another program is already called "${n}".`)
+        }
+        patch.name = n
+      }
+      if (args.schedule !== undefined) patch.schedule = await resolveSchedule(sb, args.schedule, prog.schedule ?? {})
+      if (Object.keys(patch).length === 1) throw new Error('Nothing to change')
+      await updateRow(sb, 'programs', prog.id, patch)
+      return { updated: true, program: { id: prog.id, name: patch.name ?? prog.name }, changed: Object.keys(patch).filter((k) => k !== 'updated_at') }
+    },
+  },
+  {
+    name: 'create_supplement',
+    title: 'Supplement anlegen',
+    description: "Adds a supplement to the user's stack. Fails if one with the same name exists (use update_supplement).",
+    annotations: WRITE_CREATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: MAX_NAME },
+        dosage: { type: 'string', description: 'e.g. "5"' },
+        unit: { type: 'string', description: 'e.g. "g", "mg", "Kapseln"' },
+        form: { type: 'string', enum: SUPP_FORMS },
+        time_of_day: { type: 'string', enum: SUPP_TIMES },
+        frequency: { type: 'string', enum: ['daily', 'weekdays', 'every_x_days'], default: 'daily' },
+        weekdays: { type: 'array', items: { type: 'string' }, description: 'For frequency weekdays, e.g. ["monday","thursday"]' },
+        every_x_days: { type: 'integer', minimum: 2, maximum: 30 },
+        supply: { type: 'number', description: 'Pack size in the dosage unit' },
+        notes: { type: 'string', maxLength: 500 },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const name = cleanName(args.name, 'name')
+      const existing = await loadRows(sb, 'supplements', 'id,name')
+      if (existing.some((s) => String(s.name).trim().toLowerCase() === name.toLowerCase())) {
+        throw new Error(`A supplement "${name}" already exists. Use update_supplement to change it.`)
+      }
+      const now = Date.now()
+      const { patch, meta } = suppFields({ frequency: 'daily', time_of_day: 'egal', ...args })
+      const row = {
+        id: newId('sup_'),
+        name,
+        form: patch.form ?? null,
+        time: patch.time ?? 'egal',
+        dosage: patch.dosage ?? null,
+        unit: patch.unit ?? null,
+        frequency: patch.frequency ?? 'daily',
+        weekdays: {
+          days: meta.days ?? null,
+          lastRefillTakenCount: 0,
+          createdAt: now,
+          frequencyValue: meta.frequencyValue ?? null,
+          color: null,
+          notes: meta.notes ?? null,
+          scoopSize: null,
+          pausePeriods: [],
+        },
+        supply: patch.supply ?? null,
+        active: true,
+        updated_at: now,
+      }
+      await insertRow(sb, 'supplements', row, ctx)
+      return { created: true, supplement: { id: row.id, name, frequency: row.frequency, time_of_day: row.time } }
+    },
+  },
+  {
+    name: 'update_supplement',
+    title: 'Supplement ändern',
+    description:
+      'Changes an existing supplement, found by name or id. Only the fields you pass change. ' +
+      'active=false pauses it (history and streak are kept), active=true resumes it.',
+    annotations: WRITE_UPDATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        supplement: { type: 'string', description: 'Current name or id' },
+        name: { type: 'string', maxLength: MAX_NAME, description: 'New name' },
+        dosage: { type: ['string', 'null'] },
+        unit: { type: ['string', 'null'] },
+        form: { type: ['string', 'null'], enum: [...SUPP_FORMS, null] },
+        time_of_day: { type: ['string', 'null'], enum: [...SUPP_TIMES, null] },
+        frequency: { type: 'string', enum: ['daily', 'weekdays', 'every_x_days'] },
+        weekdays: { type: 'array', items: { type: 'string' } },
+        every_x_days: { type: 'integer', minimum: 2, maximum: 30 },
+        supply: { type: ['number', 'null'] },
+        notes: { type: ['string', 'null'], maxLength: 500 },
+        active: { type: 'boolean' },
+      },
+      required: ['supplement'],
+      additionalProperties: false,
+    },
+    async run(sb, args) {
+      const rows = await loadRows(sb, 'supplements', '*')
+      const sup = findOne(rows, args.supplement, 'supplement')
+      if (args.name !== undefined) {
+        const n = cleanName(args.name, 'name')
+        if (rows.some((s) => s.id !== sup.id && String(s.name).trim().toLowerCase() === n.toLowerCase())) {
+          throw new Error(`Another supplement is already called "${n}".`)
+        }
+      }
+      const now = Date.now()
+      const { patch, meta } = suppFields(args, sup)
+      // Pause / resume exactly like the app does (js/supplements.js _setSuppActive).
+      if (typeof args.active === 'boolean' && (sup.active !== false) !== args.active) {
+        const periods: Row[] = Array.isArray(meta.pausePeriods) ? meta.pausePeriods.map((p: Row) => ({ ...p })) : []
+        if (!args.active) periods.push({ from: now, to: null })
+        else {
+          const open = periods.find((p) => p && !p.to)
+          if (open) {
+            open.to = now
+            // Paused and resumed on the same day: not a real pause (same as the app).
+            if (new Date(open.from).toDateString() === new Date(now).toDateString()) periods.splice(periods.indexOf(open), 1)
+          }
+        }
+        meta.pausePeriods = periods
+        patch.active = args.active
+      }
+      if (!Object.keys(patch).length && JSON.stringify(meta) === JSON.stringify(sup.weekdays ?? {})) throw new Error('Nothing to change')
+      patch.weekdays = { pausePeriods: [], lastRefillTakenCount: 0, createdAt: Number(sup.updated_at) || now, ...meta }
+      patch.updated_at = now
+      await updateRow(sb, 'supplements', sup.id, patch)
+      return { updated: true, supplement: { id: sup.id, name: patch.name ?? sup.name }, changed: Object.keys(patch).filter((k) => !['updated_at', 'weekdays'].includes(k)) }
+    },
+  },
+]
+
+export const tools: Tool[] = [...readTools, ...writeTools]
+
+// ---------------------------------------------------------------------------
 // JSON-RPC handling
 // ---------------------------------------------------------------------------
 
@@ -423,10 +909,14 @@ const INSTRUCTIONS =
   "DSCPLN is a gym and mobility tracking app. These tools read the signed-in user's own training log, " +
   'body weight, supplements and nutrition. Call get_overview first. The user usually writes German; ' +
   "answer in the user's language. Weights are in the unit from get_overview. If week_mode is sick or " +
-  'vacation, or the last workout was long ago, recommend easing back in with lighter sessions.'
+  'vacation, or the last workout was long ago, recommend easing back in with lighter sessions. ' +
+  'You can also create and change exercises, workout templates, training programs and supplements. ' +
+  'Nothing can be deleted. Before writing, tell the user exactly what you will create or change and ' +
+  'get their OK. Reuse existing exercises and templates by name instead of creating duplicates. ' +
+  'Changes appear in the app after its next sync (reopen the app or pull to refresh).'
 
 // deno-lint-ignore no-explicit-any
-export async function handleRpc(msg: any, sb: SupabaseClient) {
+export async function handleRpc(msg: any, sb: SupabaseClient, ctx: Ctx = { userId: '' }) {
   const { id, method, params } = msg ?? {}
   const ok = (result: unknown) => ({ jsonrpc: '2.0', id, result })
   const fail = (code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })
@@ -449,14 +939,14 @@ export async function handleRpc(msg: any, sb: SupabaseClient) {
           title: t.title,
           description: t.description,
           inputSchema: t.inputSchema,
-          annotations: { title: t.title, ...READ_ONLY },
+          annotations: { title: t.title, ...(t.annotations ?? READ_ONLY) },
         })),
       })
     case 'tools/call': {
       const tool = tools.find((t) => t.name === params?.name)
       if (!tool) return fail(-32602, `Unknown tool: ${params?.name}`)
       try {
-        const result = await tool.run(sb, params?.arguments ?? {})
+        const result = await tool.run(sb, params?.arguments ?? {}, ctx)
         return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result, isError: false })
       } catch (e) {
         return ok({ content: [{ type: 'text', text: `Error: ${(e as Error).message}` }], isError: true })
@@ -503,6 +993,7 @@ export async function handler(req: Request): Promise<Response> {
   })
   const { data: userData, error: userError } = await sb.auth.getUser(token)
   if (userError || !userData?.user) return unauthorized('Invalid or expired access token')
+  const ctx: Ctx = { userId: userData.user.id }
 
   let body: unknown
   try {
@@ -512,10 +1003,10 @@ export async function handler(req: Request): Promise<Response> {
   }
 
   if (Array.isArray(body)) {
-    const results = (await Promise.all(body.map((m) => handleRpc(m, sb)))).filter(Boolean)
+    const results = (await Promise.all(body.map((m) => handleRpc(m, sb, ctx)))).filter(Boolean)
     return results.length ? json(results) : new Response(null, { status: 202, headers: corsHeaders })
   }
-  const result = await handleRpc(body, sb)
+  const result = await handleRpc(body, sb, ctx)
   if (!result) return new Response(null, { status: 202, headers: corsHeaders })
   return json(result)
 }

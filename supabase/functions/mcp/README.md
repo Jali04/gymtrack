@@ -3,9 +3,16 @@
 Lets users connect their own Claude account (claude.ai, Desktop, mobile apps)
 to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
 
-- Read-only. Tools: `get_overview`, `get_workouts`, `get_exercise_history`,
+- Read tools: `get_overview`, `get_workouts`, `get_exercise_history`,
   `list_exercises`, `get_templates_and_programs`, `get_body_measurements`,
   `get_supplements`, `get_nutrition`.
+- Write tools (create and change, **never delete**): `create_exercise`,
+  `create_template`, `update_template`, `create_program`, `update_program`,
+  `create_supplement`, `update_supplement`. They are annotated as not
+  read-only, so Claude asks before using them. Rows are written in the shape
+  of `js/sync.js` with `updated_at = now`; the app adopts them on its next sync.
+  Unknown exercise names are only created when a category is given, and
+  duplicate names are refused.
 - Every request uses the user's own OAuth access token, so Row Level Security
   limits all queries to that user's rows. No service role key is used.
 - Claude's usage runs on the user's own Claude plan. There are no AI costs on
