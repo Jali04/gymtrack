@@ -61,19 +61,10 @@ const TOUR_STEPS = {
     ],
     aicoach: [
       {
-        page: 'log',
-        target: '.ai-chat-input-row',
-        title: 'Schritt 1 von 2: AI Coach Chat',
-        text: 'Stelle deinem AI Coach Fragen wie "Was kann ich gegen Plateaus beim Bankdrücken tun?". Er kennt deine echte Trainingshistorie!',
-        onEnter: () => { if (typeof openAiCoach === 'function') openAiCoach(); },
-        onLeave: () => { if (typeof closeModal === 'function') closeModal('aiCoachModal'); }
-      },
-      {
-        page: 'log',
-        target: '.ai-suggestions-row',
-        title: 'Schritt 2 von 2: Schnell-Vorlagen',
-        text: 'Nutze die Buttons wie "Plan erstellen" oder "Wochenrückblick", um mit einem Klick strukturierte Antworten zu generieren.',
-        onEnter: () => { if (typeof openAiCoach === 'function') openAiCoach(); },
+        page: 'aicoach',
+        target: '#claudeConnectorUrl',
+        title: 'Mit Claude verbinden',
+        text: 'Kopier diese URL und füg sie in Claude unter Einstellungen → Connectors als eigenen Connector hinzu. Danach kann Claude dein Training, deine Supps und deine Ernährung lesen und dir Tipps geben.',
         onLeave: () => { if (typeof closeModal === 'function') closeModal('aiCoachModal'); }
       }
     ],
@@ -155,7 +146,7 @@ const TOUR_STEPS = {
         page: 'supps',
         target: '#tabNutriMealPlans',
         title: 'Schritt 5 von 5: Ernährungspläne',
-        text: 'Unter "Pläne" kannst du deinen Ernährungsplan eintragen oder deinen AI Coach bitten, dir einen Plan zu generieren und direkt hierher zu importieren.',
+        text: 'Unter "Pläne" kannst du deinen Ernährungsplan eintragen oder dir von Claude einen Plan vorschlagen lassen.',
         onEnter: () => { if (typeof switchNutritionSubTab === 'function') switchNutritionSubTab('meal-plans'); }
       }
     ],
@@ -240,19 +231,10 @@ const TOUR_STEPS = {
     ],
     aicoach: [
       {
-        page: 'log',
-        target: '.ai-chat-input-row',
-        title: 'Step 1 of 2: Chat with Coach',
-        text: 'Ask your AI Coach any fitness questions. He understands your complete workout history and weight progress!',
-        onEnter: () => { if (typeof openAiCoach === 'function') openAiCoach(); },
-        onLeave: () => { if (typeof closeModal === 'function') closeModal('aiCoachModal'); }
-      },
-      {
-        page: 'log',
-        target: '.ai-suggestions-row',
-        title: 'Step 2 of 2: Quick Suggestions',
-        text: 'Tap suggestion buttons like "Create Plan" or "Weekly Summary" to quickly generate tailored programs.',
-        onEnter: () => { if (typeof openAiCoach === 'function') openAiCoach(); },
+        page: 'aicoach',
+        target: '#claudeConnectorUrl',
+        title: 'Connect with Claude',
+        text: 'Copy this URL and add it in Claude under Settings → Connectors as a custom connector. Claude can then read your training, supplements and nutrition and give you advice.',
         onLeave: () => { if (typeof closeModal === 'function') closeModal('aiCoachModal'); }
       }
     ],
@@ -334,7 +316,7 @@ const TOUR_STEPS = {
         page: 'supps',
         target: '#tabNutriMealPlans',
         title: 'Step 5 of 5: Meal Plans',
-        text: 'Under "Plans", you can write your own meal plan or request a custom plan from your AI Coach to import here.',
+        text: 'Under "Plans", you can write your own meal plan or ask Claude to suggest one.',
         onEnter: () => { if (typeof switchNutritionSubTab === 'function') switchNutritionSubTab('meal-plans'); }
       }
     ],
@@ -370,7 +352,7 @@ const GUIDE_CONTENT = {
     faq: [
       {
         q: 'Wie erstelle ich einen Trainingsplan?',
-        a: 'Gehe in das <strong>GymLab</strong> und klicke auf das "+" bei "Vorlagen" für einzelne Workouts, oder bei "Programme" für einen wöchentlich rollierenden Plan. Du kannst auch den <strong>AI Coach</strong> fragen: "Erstelle mir einen Push/Pull Plan" – er generiert dir einen importierbaren Entwurf!'
+        a: 'Gehe in das <strong>GymLab</strong> und klicke auf das "+" bei "Vorlagen" für einzelne Workouts, oder bei "Programme" für einen wöchentlich rollierenden Plan. Wenn du Claude verbunden hast, kannst du dir dort auch einen Plan vorschlagen lassen, z.B. „Erstell mir einen Push/Pull-Plan“.'
       },
       {
         q: 'Was bedeuten die Satz-Typen (N, W, D)?',
@@ -402,7 +384,7 @@ const GUIDE_CONTENT = {
     faq: [
       {
         q: 'How do I create a workout plan?',
-        a: 'Go to <strong>GymLab</strong> and tap the "+" on "Templates" for single workouts, or "Programs" for a weekly routine calendar. You can also ask the <strong>AI Coach</strong>: "Create a Push/Pull plan" – he will generate an importable layout for you!'
+        a: 'Go to <strong>GymLab</strong> and tap the "+" on "Templates" for single workouts, or "Programs" for a weekly routine calendar. Once Claude is connected you can also ask it for a plan, e.g. "Create a Push/Pull plan".'
       },
       {
         q: 'What do the set types (N, W, D) stand for?',
@@ -438,7 +420,7 @@ const GUIDE_TOUR_ITEMS = {
     { id: 'log', icon: '🏋️', title: 'Gym — Training & Timer', text: 'Workouts starten, Sätze loggen und Pausentimer einstellen.' },
     { id: 'gymlab', icon: '📋', title: 'Gym — Pläne & Übungen', text: 'Vorlagen, Programme und deine Übungsbibliothek an einem Ort.' },
     { id: 'mobility', icon: '🧘', title: 'Mobility', text: 'Dehn- und Mobility-Routinen — auch mitten in einer Gym-Einheit.' },
-    { id: 'aicoach', icon: '🤖', title: 'AI Coach', text: 'Chatte mit dem Coach, um Pläne per Klick zu importieren.' },
+    { id: 'aicoach', icon: '🤖', title: 'Claude verbinden', text: 'Verbinde Claude mit deinen Daten und frag nach Tipps und Plänen.' },
     { id: 'calendar', icon: '📅', title: 'Kalender & Verlauf', text: 'Trainingskalender, Streaks, Verlauf bearbeiten und löschen.' },
     { id: 'supps', icon: '💊', title: 'Supplements', text: 'Tägliche Einnahmen planen, loggen und Vorrat verwalten.' },
     { id: 'nutrition', icon: '🥗', title: 'Kalorien & Ernährung', text: 'Kalorien tracken, Barcode scannen, Makros berechnen, Ernährungspläne.' },
@@ -448,7 +430,7 @@ const GUIDE_TOUR_ITEMS = {
     { id: 'log', icon: '🏋️', title: 'Gym — Workout & Timer', text: 'Start workouts, log sets, and set the rest timer.' },
     { id: 'gymlab', icon: '📋', title: 'Gym — Plans & Exercises', text: 'Templates, programs and your exercise library in one place.' },
     { id: 'mobility', icon: '🧘', title: 'Mobility', text: 'Stretching and mobility routines — even inside a gym session.' },
-    { id: 'aicoach', icon: '🤖', title: 'AI Coach', text: 'Chat with the coach to generate importable plans.' },
+    { id: 'aicoach', icon: '🤖', title: 'Connect Claude', text: 'Connect Claude to your data and ask for tips and plans.' },
     { id: 'calendar', icon: '📅', title: 'Calendar & History', text: 'Streak calendars, workout history editing, and statistics.' },
     { id: 'supps', icon: '💊', title: 'Supplements', text: 'Schedule supplements intake and track stock.' },
     { id: 'nutrition', icon: '🥗', title: 'Calories & Nutrition', text: 'Track calories, scan barcodes, calculate macros, manage meal plans.' },

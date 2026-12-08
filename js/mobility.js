@@ -194,14 +194,7 @@ function askCoachAboutMobility() {
     ? `Build me a mobility routine that fits my current gym training. In the last 7 days I did ${stats.last7} mobility sessions (${Math.round(stats.heldSeconds / 60)} minutes of holds). Focus on the areas my strength training loads most, and tell me which parts to do as a warm-up before a session and which as a cool-down.`
     : `Bau mir eine Mobility-Routine, die zu meinem aktuellen Gym-Training passt. In den letzten 7 Tagen hatte ich ${stats.last7} Mobility-Einheiten (${Math.round(stats.heldSeconds / 60)} Minuten Haltezeit). Konzentrier dich auf die Bereiche, die mein Krafttraining am stärksten belastet, und sag mir, was ich als Warmup vor einer Einheit und was ich als Cooldown machen soll.`;
 
-  if (typeof openAiCoach === 'function') {
-    openAiCoach();
-    if (typeof sendAiMessage === 'function') {
-      const input = document.getElementById('aiChatInput');
-      if (input) input.value = prompt;
-      sendAiMessage();
-    }
-  }
+  if (typeof askClaude === 'function') askClaude(prompt);
 }
 
 window.getMobilityStats            = getMobilityStats;

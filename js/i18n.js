@@ -152,7 +152,7 @@ const TR = {
     // User Guide / Onboarding
     guideHeaderTitle: 'Anleitung & Hilfe',
     guideBannerTitle: 'Neu bei DSCPLN? 🚀',
-    guideBannerText: 'Lerne in 2 Minuten, wie du deine Workouts loggst, Pläne erstellst und den AI Coach nutzt!',
+    guideBannerText: 'Lerne in 2 Minuten, wie du deine Workouts loggst, Pläne erstellst und Claude mit deinen Daten verbindest!',
     guideBannerStart: 'Schnelle Tour',
     guideBannerDismiss: 'Schließen',
     guideTabTour: 'Interaktive Tour',
@@ -339,7 +339,7 @@ const TR = {
     // User Guide / Onboarding
     guideHeaderTitle: 'Guide & Help',
     guideBannerTitle: 'New to DSCPLN? 🚀',
-    guideBannerText: 'Learn in 2 minutes how to log your workouts, create templates, and use the AI Coach!',
+    guideBannerText: 'Learn in 2 minutes how to log your workouts, create templates, and connect Claude to your data!',
     guideBannerStart: 'Quick Tour',
     guideBannerDismiss: 'Dismiss',
     guideTabTour: 'Interactive Tour',
@@ -561,7 +561,7 @@ function applyTranslations() {
   const calPage = document.getElementById('page-calendar');
   if (calPage && calPage.classList.contains('active')) renderCalendar();
   
-  if (typeof applyAiTranslations === 'function') applyAiTranslations();
+  if (typeof renderClaudeConnect === 'function' && document.getElementById('aiCoachModal')?.classList.contains('open')) renderClaudeConnect();
   if (typeof renderGuide === 'function') renderGuide();
 }
 

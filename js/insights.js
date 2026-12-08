@@ -297,12 +297,7 @@ function askCoachAboutStagnation(exId) {
     ? `My "${ex.name}" has stalled: no new best in ${stag.sessions} sessions over ${stag.days} days, stuck around an estimated 1RM of ${fmt(stag.peak)}. Give me three concrete options to get moving again, and say which one you would pick for me based on my training history.`
     : `Meine Übung „${ex.name}" stagniert: seit ${stag.sessions} Einheiten und ${stag.days} Tagen kein neuer Bestwert, ich hänge bei einem geschätzten 1RM von ${fmt(stag.peak)} fest. Gib mir drei konkrete Möglichkeiten, wieder in Bewegung zu kommen, und sag mir, welche du für mich wählen würdest — auf Basis meiner Trainingshistorie.`;
 
-  if (typeof openAiCoach === 'function') {
-    openAiCoach();
-    const input = document.getElementById('aiChatInput');
-    if (input) input.value = prompt;
-    if (typeof sendAiMessage === 'function') sendAiMessage();
-  }
+  if (typeof askClaude === 'function') askClaude(prompt);
 }
 
 window.renderDeloadBanner       = renderDeloadBanner;
