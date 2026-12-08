@@ -1,0 +1,49 @@
+/* =============================================
+   GYMTRACK — UX helpers
+   Less scrolling: sticky headers/footers, floating
+   "add exercise" button, auto-scroll to new items.
+   ============================================= */
+
+(function () {
+  // Expose the sticky app header height as a CSS variable so other
+  // sticky elements (e.g. the active-workout bar) can sit right below it.
+  function setHeaderVar() {
+    const h = document.querySelector('.header');
+    if (!h) return;
+    document.documentElement.style.setProperty('--app-header-h', h.offsetHeight + 'px');
+  }
+
+  // Hide the floating "+ Übung" button while the regular in-list
+  // button is already visible, so the two never compete.
+  function initFabVisibility() {
+    const fab = document.getElementById('fabAddExercise');
+    const inlineBtn = document.getElementById('btnAddExercise');
+    if (!fab || !inlineBtn || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        fab.classList.toggle('fab-hidden', entry.isIntersecting);
+      });
+    }, { threshold: 0.6, rootMargin: '0px 0px -130px 0px' });
+    io.observe(inlineBtn);
+  }
+
+  window.addEventListener('resize', setHeaderVar);
+  document.addEventListener('DOMContentLoaded', () => {
+    setHeaderVar();
+    const h = document.querySelector('.header');
+    if (h && 'ResizeObserver' in window) new ResizeObserver(setHeaderVar).observe(h);
+    initFabVisibility();
+  });
+})();
+
+/* After "+ Satz": bring the new row into view and focus its first input. */
+function scrollLastSetIntoView() {
+  setTimeout(() => {
+    const c = document.getElementById('setsContainer');
+    const last = c && c.lastElementChild;
+    if (!last) return;
+    last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const inp = last.querySelector('input:not(.set-rpe)');
+    if (inp) inp.focus({ preventScroll: true });
+  }, 30);
+}
