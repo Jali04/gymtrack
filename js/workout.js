@@ -80,6 +80,7 @@ function renderLog() {
   _renderRecentWorkouts();
   _renderStreakBanner();
   if (typeof renderWeekStatusBanner === 'function') renderWeekStatusBanner();
+  if (typeof renderComebackBanner === 'function') renderComebackBanner();
 
   _updateQuickMetrics();
   _renderCoachTip();
@@ -419,6 +420,7 @@ function renderActiveWorkout() {
   if (btnAdd)      btnAdd.textContent      = t('addExercise');
   if (btnCancel)   btnCancel.textContent   = t('cancelWorkout');
   if (activeLabel) activeLabel.textContent = t('activeWorkout');
+  if (typeof renderComebackWorkoutSlot === 'function') renderComebackWorkoutSlot();
 
   if (!cw || !cw.exercises || cw.exercises.length === 0) {
     _openCardNotes.clear();
@@ -586,7 +588,9 @@ function _rpeGhost(rpe) { if (rpe == null) return '–'; return String(_rirMode(
 function _renderInlineSetEditor(e, i, type) {
   if (!Array.isArray(e.sets)) e.sets = [];
   const lp    = _lastPerf(e);
-  const lpSet = k => (lp && lp.sets && lp.sets[k]) ? lp.sets[k] : null;
+  // Comeback nach Pause: Ghost-Werte und "Übernehmen" nutzen die reduzierten Ziele.
+  const cbt   = (typeof comebackTarget === 'function') ? comebackTarget(e) : null;
+  const lpSet = k => cbt ? (cbt.sets[k] || null) : ((lp && lp.sets && lp.sets[k]) ? lp.sets[k] : null);
   const restSec = e.restSec || _getRestCfg().sec;
   const restM = Math.floor(restSec / 60), restS = (restSec % 60).toString().padStart(2, '0');
   const restCustom = !!e.restSec;
@@ -657,7 +661,11 @@ function _renderInlineSetEditor(e, i, type) {
 
   // "Last time" summary line with a one-tap apply
   let lastLine = '';
-  if (lp && lp.sets && lp.sets.length) {
+  if (cbt) {
+    const en = lang === 'en';
+    lastLine = `<div class="il-last il-comeback"><span class="il-last-txt">${en ? 'Before break' : 'Vor der Pause'}: ${_lastPerfShort(cbt.base.sets.filter(s => s.type !== 'W'), type)}<br><b>🌱 ${en ? 'Comeback target' : 'Comeback-Ziel'}: ${_lastPerfShort(cbt.sets.filter(s => s.type !== 'W'), type)}</b></span>
+      <button class="il-apply" onclick="applyLastPerformance(${i})">${t('applyLast')}</button></div>`;
+  } else if (lp && lp.sets && lp.sets.length) {
     lastLine = `<div class="il-last"><span class="il-last-txt">${_lastPerfLabel(lp)}: ${_lastPerfShort(lp.sets, type)}</span>
       <button class="il-apply" onclick="applyLastPerformance(${i})">${t('applyLast')}</button></div>`;
   }
@@ -721,7 +729,8 @@ function _warmupTargetWeight(we) {
   });
   let src = 'current';
   if (top <= 0) {
-    const lp = (typeof _lastPerf === 'function') ? _lastPerf(we) : null;
+    const cbt = (typeof comebackTarget === 'function') ? comebackTarget(we) : null;
+    const lp = cbt ? { sets: cbt.sets } : ((typeof _lastPerf === 'function') ? _lastPerf(we) : null);
     if (lp && Array.isArray(lp.sets)) {
       lp.sets.forEach(s => {
         if (s.type !== 'W') { const w = Number(s.weight) || 0; if (w > top) { top = w; reps = Number(s.reps) || reps; } }
@@ -1091,7 +1100,8 @@ function adjustExerciseRest(i, delta) {
 
 function applyLastPerformance(i) {
   const we = _we(i); if (!we) return;
-  const lp = _lastPerf(we);
+  const cbt = (typeof comebackTarget === 'function') ? comebackTarget(we) : null;
+  const lp = cbt ? { sets: cbt.sets } : _lastPerf(we);
   if (!lp || !lp.sets || !lp.sets.length) return;
   we.sets = lp.sets.map(s => {
     const c = Object.assign({}, s);
