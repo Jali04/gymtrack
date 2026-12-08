@@ -276,7 +276,7 @@ body.light-mode .nav-btn.active {
 .page { display: none; padding: 20px; }
 .page.active {
   display: block;
-  animation: pageIn 0.22s ease forwards;
+  animation: pageIn 0.22s ease backwards; /* no lingering transform, so position:fixed children (FAB) stay viewport-fixed */
 }
 
 /* ---- TYPOGRAPHY ---- */
@@ -4050,3 +4050,131 @@ body.light-mode .muscle-pick.mp-primary { color: #fff; }
   border-radius: 12px; padding: 11px 13px; margin-bottom: 12px;
 }
 .muscle-unmapped-text { font-size: 12.5px; line-height: 1.45; color: var(--text); }
+
+
+/* =============================================
+   UX: less scrolling (v5.31)
+   ============================================= */
+
+/* Sticky action bar at the bottom of modals: the main action
+   (Speichern / Hinzufügen) is always visible, no scrolling needed. */
+.modal:has(> .modal-sticky-footer) { padding-bottom: 0; }
+.modal-sticky-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 16px -20px 0;
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.25);
+}
+body.light-mode .modal-sticky-footer { box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.06); }
+.modal-sticky-footer .btn { margin: 0; flex: 1; }
+@media (min-width: 600px) {
+  .modal:has(> .modal-sticky-footer) { padding-bottom: 0; }
+  .modal-sticky-footer { padding-bottom: 16px; border-radius: 0 0 20px 20px; }
+}
+
+/* Save button pulses gently when there are unsaved changes (e.g. new order) */
+.btn-primary.has-changes { animation: savePulse 1.6s ease-in-out infinite; }
+.btn-primary.has-changes::after { content: " •"; }
+@keyframes savePulse {
+  0%, 100% { box-shadow: 0 4px 14px rgba(200, 241, 53, 0.2); }
+  50% { box-shadow: 0 0 0 4px rgba(200, 241, 53, 0.35); }
+}
+
+/* Label + action on one row (e.g. "Übungen" + "+ Übung hinzufügen") */
+.form-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.reorder-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+/* Sticky search bars inside exercise pickers */
+#exPickerSearchBar,
+#tmplExPickerSearchBar {
+  position: sticky;
+  top: -20px;
+  z-index: 5;
+  background: var(--surface);
+  margin: 0 -20px;
+  padding: 4px 20px 8px;
+}
+
+/* Active workout: timer + Fertig stay visible while scrolling */
+.workout-header-sticky {
+  position: sticky;
+  top: var(--app-header-h, 0px);
+  z-index: 40;
+  background: var(--bg);
+  margin: 0 -20px 16px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.workout-header-sticky .workout-header { margin-bottom: 0; }
+.workout-header-sticky .tmpl-order-btn { margin-top: 8px; padding: 8px; }
+.workout-header-actions { display: flex; gap: 8px; align-items: center; }
+.workout-icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.workout-icon-btn:active { transform: scale(0.93); }
+.workout-secondary-row { display: flex; gap: 8px; }
+.workout-secondary-row .btn { margin-top: 8px; font-size: 13px; padding: 12px 8px; }
+#activeWorkout { padding-bottom: 72px; }
+
+/* Floating "+ Übung" button above the bottom nav */
+.fab-add {
+  position: fixed;
+  right: max(20px, calc(50% - 240px));
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 20px 0 16px;
+  border: none;
+  border-radius: 26px;
+  background: var(--accent);
+  color: #09090b;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.fab-add-icon { font-size: 24px; line-height: 1; margin-top: -2px; }
+.fab-add:active { transform: scale(0.94); }
+.fab-add.fab-hidden { opacity: 0; transform: translateY(12px) scale(0.9); pointer-events: none; }
+body.modal-open .fab-add { display: none; }
+
+/* Highlight a freshly added exercise */
+.exercise-card.just-added {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(200, 241, 53, 0.25);
+  transition: box-shadow 0.4s ease, border-color 0.4s ease;
+}
+/* "Training starten" title is redundant while a workout is running */
+#gym-subpage-today:has(#activeWorkout[style*="block"]) #ttlStartTraining { display: none; }
