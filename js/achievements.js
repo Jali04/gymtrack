@@ -586,10 +586,21 @@ function _currentWeekKey() {
   return d.getTime();
 }
 
+// Keeps extra fields (lastPause, comeback) when the mode or the week changes.
+function _weekStatusExtras() {
+  const ws = db.weekStatus || {};
+  const extra = {};
+  if (ws.lastPause) extra.lastPause = ws.lastPause;
+  if (ws.comeback)  extra.comeback  = ws.comeback;
+  return extra;
+}
+
 function setWeekMode(mode) {
-  db.weekStatus = { weekKey: _currentWeekKey(), mode };
+  db.weekStatus = Object.assign(_weekStatusExtras(), { weekKey: _currentWeekKey(), mode });
+  if (typeof comebackNotePause === 'function') comebackNotePause(mode);
   save();
   renderWeekStatusBanner();
+  if (typeof renderComebackBanner === 'function') renderComebackBanner();
 }
 
 function renderWeekStatusBanner() {
@@ -598,7 +609,7 @@ function renderWeekStatusBanner() {
 
   const wk = _currentWeekKey();
   if (!db.weekStatus || db.weekStatus.weekKey !== wk) {
-    db.weekStatus = { weekKey: wk, mode: 'normal' };
+    db.weekStatus = Object.assign(_weekStatusExtras(), { weekKey: wk, mode: 'normal' });
     save();
   }
   const mode = db.weekStatus.mode || 'normal';
