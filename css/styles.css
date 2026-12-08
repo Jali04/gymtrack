@@ -4139,8 +4139,6 @@ body.light-mode .modal-sticky-footer { box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.0
   justify-content: center;
 }
 .workout-icon-btn:active { transform: scale(0.93); }
-.workout-secondary-row { display: flex; gap: 8px; }
-.workout-secondary-row .btn { margin-top: 8px; font-size: 13px; padding: 12px 8px; }
 #activeWorkout { padding-bottom: 72px; }
 
 /* Floating "+ Übung" button above the bottom nav */
@@ -4193,3 +4191,49 @@ body.modal-open .fab-add { display: none; }
 .claude-prompt-chip:active { transform: scale(0.97); }
 .claude-grant-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .claude-inline-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* ---- Comeback nach Pause ---- */
+.comeback-card {
+  background: rgba(74,222,128,0.07);
+  border: 1px solid rgba(74,222,128,0.3);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+.comeback-title { font-weight: 700; color: #4ade80; font-size: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.comeback-reason { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 2px 8px; }
+.comeback-text { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-top: 6px; }
+.comeback-text b { color: var(--text); }
+.comeback-actions { display: flex; gap: 8px; margin-top: 10px; }
+.comeback-actions .btn { margin: 0; flex: 1; }
+.comeback-end { background: none; border: none; color: var(--muted); font-size: 12px; text-decoration: underline; padding: 6px 0 0; cursor: pointer; font-family: inherit; }
+.comeback-pill { font-size: 12px; font-weight: 600; color: #4ade80; padding: 4px 0 2px; }
+.il-last.il-comeback { background: rgba(74,222,128,0.06); border-color: rgba(74,222,128,0.3); }
+.il-last.il-comeback b { color: #4ade80; font-weight: 600; }
+
+/* Pausierte Supplements: gedimmt, kompakt, unter den aktiven */
+.supp-paused-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  margin: 20px 0 8px;
+}
+.supp-paused-card {
+  opacity: 0.6;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.supp-resume-btn {
+  background: rgba(200, 241, 53, 0.10);
+  border: 1px solid rgba(200, 241, 53, 0.35);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: 'DM Sans', sans-serif;
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
