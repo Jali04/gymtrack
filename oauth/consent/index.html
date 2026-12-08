@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="robots" content="noindex">
+  <title>DSCPLN · Zugriff erlauben</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="../../icons/icon-32.png">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/styles.css?v=5.35">
+  <style>
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .consent-wrap { width: 100%; max-width: 420px; }
+    .consent-logo { font-family: 'Bebas Neue', sans-serif; font-size: 40px; letter-spacing: 2px; text-align: center; color: var(--accent); margin-bottom: 14px; }
+    .consent-card { padding: 20px; }
+    .consent-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+    .consent-text { font-size: 14px; line-height: 1.5; color: var(--muted); margin-bottom: 14px; }
+    .consent-list { font-size: 14px; line-height: 1.6; margin: 0 0 16px 18px; padding: 0; }
+    .consent-err { color: var(--accent2); font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .consent-user { font-size: 12.5px; color: var(--muted); margin-top: 12px; text-align: center; }
+    .consent-user button { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+    .form-group { margin-bottom: 12px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="consent-wrap">
+    <div class="consent-logo">DSCPLN</div>
+    <div class="card consent-card">
+      <div id="stateLoading" class="consent-text">Einen Moment …</div>
+
+      <form id="stateLogin" hidden>
+        <div class="consent-title">Anmelden</div>
+        <div class="consent-text">Melde dich mit deinem DSCPLN-Konto an, um Claude den Zugriff auf deine Daten zu erlauben.</div>
+        <div class="form-group"><input class="form-input" type="email" id="email" placeholder="E-Mail" autocomplete="email" required></div>
+        <div class="form-group"><input class="form-input" type="password" id="password" placeholder="Passwort" autocomplete="current-password" required></div>
+        <button class="btn btn-primary" type="submit" id="loginBtn">Anmelden</button>
+      </form>
+
+      <div id="stateConsent" hidden>
+        <div class="consent-title"><span id="clientName">Claude</span> möchte auf dein DSCPLN-Konto zugreifen</div>
+        <div class="consent-text">Damit kann <span class="js-client">Claude</span> folgende Daten <strong>lesen</strong>:</div>
+        <ul class="consent-list">
+          <li>Trainings, Übungen, Vorlagen und Pläne</li>
+          <li>Körpergewicht</li>
+          <li>Supplements und Einnahmen</li>
+          <li>Ernährung und Ernährungsplan</li>
+        </ul>
+        <div class="consent-text">Ändern oder löschen kann <span class="js-client">Claude</span> nichts. Du kannst den Zugriff jederzeit in der App unter „Mit Claude verbinden“ wieder entfernen.</div>
+        <button class="btn btn-primary" id="approveBtn">Erlauben</button>
+        <button class="btn btn-secondary" id="denyBtn">Ablehnen</button>
+        <div class="consent-user">Angemeldet als <span id="userEmail"></span> · <button id="switchBtn" type="button">anderes Konto</button></div>
+      </div>
+
+      <div id="stateDone" hidden>
+        <div class="consent-title" id="doneTitle">Erledigt</div>
+        <div class="consent-text" id="doneText">Du wirst zurück zu Claude geleitet …</div>
+      </div>
+
+      <div class="consent-err" id="err"></div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+  <script src="../../js/config.js?v=5.35"></script>
+  <script>
+  (function () {
+    const $ = (id) => document.getElementById(id);
+    const states = ['stateLoading', 'stateLogin', 'stateConsent', 'stateDone'];
+    const show = (id) => states.forEach((s) => { $(s).hidden = s !== id; });
+    const err = (msg) => { $('err').textContent = msg || ''; };
+
+    const authorizationId = new URLSearchParams(location.search).get('authorization_id');
+    const sb = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+
+    function done(title, text) {
+      $('doneTitle').textContent = title;
+      $('doneText').textContent = text;
+      show('stateDone');
+    }
+
+    async function loadDetails() {
+      show('stateLoading');
+      err('');
+      const { data, error } = await sb.auth.oauth.getAuthorizationDetails(authorizationId);
+      if (error) {
+        show('stateLoading');
+        $('stateLoading').textContent = 'Diese Anfrage ist ungültig oder abgelaufen. Starte die Verbindung in Claude bitte neu.';
+        return;
+      }
+      // Already approved earlier: Supabase answers with the redirect directly.
+      if (data && data.redirect_url && !data.authorization_id) {
+        done('Schon verbunden', 'Du wirst zurück zu Claude geleitet …');
+        location.assign(data.redirect_url);
+        return;
+      }
+      const name = (data.client && data.client.name) || 'Claude';
+      $('clientName').textContent = name;
+      document.querySelectorAll('.js-client').forEach((el) => { el.textContent = name; });
+      $('userEmail').textContent = (data.user && data.user.email) || '';
+      show('stateConsent');
+    }
+
+    async function start() {
+      if (!authorizationId) {
+        $('stateLoading').textContent = 'Diese Seite öffnet sich automatisch, wenn du DSCPLN in Claude verbindest.';
+        return;
+      }
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) loadDetails(); else show('stateLogin');
+    }
+
+    $('stateLogin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err('');
+      $('loginBtn').disabled = true;
+      const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      $('loginBtn').disabled = false;
+      if (error) { err('Anmeldung fehlgeschlagen: ' + error.message); return; }
+      loadDetails();
+    });
+
+    async function decide(approve) {
+      err('');
+      $('approveBtn').disabled = $('denyBtn').disabled = true;
+      const fn = approve ? sb.auth.oauth.approveAuthorization : sb.auth.oauth.denyAuthorization;
+      const { data, error } = await fn.call(sb.auth.oauth, authorizationId, { skipBrowserRedirect: true });
+      if (error || !data || !data.redirect_url) {
+        $('approveBtn').disabled = $('denyBtn').disabled = false;
+        err('Das hat nicht geklappt: ' + (error ? error.message : 'keine Weiterleitung erhalten'));
+        return;
+      }
+      done(approve ? 'Verbunden' : 'Abgelehnt', approve ? 'Du wirst zurück zu Claude geleitet …' : 'Claude bekommt keinen Zugriff.');
+      location.assign(data.redirect_url);
+    }
+    $('approveBtn').addEventListener('click', () => decide(true));
+    $('denyBtn').addEventListener('click', () => decide(false));
+    $('switchBtn').addEventListener('click', async () => { await sb.auth.signOut({ scope: 'local' }); show('stateLogin'); });
+
+    start();
+  })();
+  </script>
+</body>
+</html>

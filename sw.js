@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.34';
+const CACHE_VERSION = 'v5.35';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -51,7 +51,7 @@ const ASSETS_TO_CACHE = [
   './js/tools.js',
   './js/ux.js',
   './js/app.js',
-  './js/aiCoach.js',
+  './js/claudeConnect.js',
   'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Orbitron:wght@300;400;500&display=swap',
   'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6',
@@ -107,11 +107,13 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(event.request.url);
   
-  // Do not intercept or cache service worker file itself, browser extensions, non-http URLs, or external APIs (Supabase, Gemini)
+  // Do not intercept or cache the service worker file itself, browser extensions, non-http URLs,
+  // external APIs (Supabase) or the OAuth consent page (must always be fresh for Claude sign-in)
   if (
     url.pathname.endsWith('sw.js') || 
     !event.request.url.startsWith('http') ||
     url.hostname.includes('supabase.co') ||
+    url.pathname.includes('/oauth/') ||
     url.hostname.includes('googleapis.com')
   ) {
     return;

@@ -4177,6 +4177,21 @@ body.modal-open .fab-add { display: none; }
 /* "Training starten" title is redundant while a workout is running */
 #gym-subpage-today:has(#activeWorkout[style*="block"]) #ttlStartTraining { display: none; }
 
+/* ---- Claude Connector modal ---- */
+.claude-intro { font-size: 13.5px; line-height: 1.5; color: var(--muted); margin: 0 0 14px; }
+.claude-warning { font-size: 12.5px; line-height: 1.45; color: var(--accent2); background: rgba(255, 77, 77, 0.08); border: 1px solid rgba(255, 77, 77, 0.2); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+.claude-section-label { font-size: 10.5px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.8px; color: var(--muted); margin: 16px 0 8px; }
+.claude-url-row { display: flex; gap: 8px; align-items: center; }
+.claude-url-row .form-input { flex: 1; min-width: 0; font-size: 12px !important; font-family: monospace; }
+.claude-copy-btn { margin-top: 0 !important; flex-shrink: 0; }
+.claude-steps { margin: 0 0 4px 18px; padding: 0; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+.claude-steps li { margin-bottom: 4px; }
+.claude-prompts { display: flex; flex-wrap: wrap; gap: 8px; }
+.claude-prompt-chip { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 8px 12px; font-size: 12.5px; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+.claude-prompt-chip:active { transform: scale(0.97); }
+.claude-grant-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.claude-inline-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
 /* ---- Comeback nach Pause ---- */
 .comeback-card {
   background: rgba(74,222,128,0.07);

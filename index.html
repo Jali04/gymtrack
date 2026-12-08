@@ -52,7 +52,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Orbitron:wght@300;400;500&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=5.34">
+  <link rel="stylesheet" href="css/styles.css?v=5.35">
 </head>
 
 <body>
@@ -71,7 +71,7 @@
     <h1>DSCPLN</h1>
     <div style="display:flex;align-items:center;gap:8px;">
       <span class="header-date" id="headerDate"></span>
-      <button onclick="openAiCoach()" title="AI Coach" aria-label="AI Coach öffnen" id="aiCoachBtn" class="header-btn">
+      <button onclick="openAiCoach()" title="Mit Claude verbinden" aria-label="Mit Claude verbinden" id="aiCoachBtn" class="header-btn">
         <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round">
           <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
@@ -128,7 +128,7 @@
         <div id="guideWelcomeBanner" class="guide-welcome-card" style="display:none;">
           <div class="guide-welcome-close" onclick="dismissGuideBanner(event)">✕</div>
           <div class="guide-welcome-title" id="lblGuideBannerTitle">Neu bei DSCPLN? 🚀</div>
-          <p class="guide-welcome-text" id="lblGuideBannerText">Lerne in 2 Minuten, wie du dein Training loggst, Vorlagen erstellst und den AI Coach nutzt!</p>
+          <p class="guide-welcome-text" id="lblGuideBannerText">Lerne in 2 Minuten, wie du dein Training loggst, Vorlagen erstellst und Claude mit deinen Daten verbindest!</p>
           <div style="display:flex;gap:10px;margin-top:12px;">
             <button class="btn btn-primary btn-sm" onclick="openGuideModal('tour')" id="btnGuideBannerStart" style="margin:0;flex:1;">Tour starten</button>
             <button class="btn btn-secondary btn-sm" onclick="dismissGuideBanner(event)" id="btnGuideBannerDismiss" style="margin:0;width:auto;border-color:transparent;background:rgba(255,255,255,0.05);">Schließen</button>
@@ -197,7 +197,7 @@
           <div style="display: flex; gap: 12px; align-items: flex-start;">
             <div style="font-size: 24px; line-height: 1; flex-shrink: 0; filter: drop-shadow(0 2px 8px rgba(155,92,246,0.4));">🤖</div>
             <div>
-              <div style="font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.8px; color: var(--accent2);">AI Coach · Tipp des Tages</div>
+              <div style="font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.8px; color: var(--accent2);">Coach · Tipp des Tages</div>
               <p id="coachTipText" style="font-size: 13px; line-height: 1.45; color: var(--text); margin: 6px 0 0 0; font-family: 'DM Sans', sans-serif; font-weight: 400;"></p>
             </div>
           </div>
@@ -323,11 +323,11 @@
           <div style="display:flex;gap:12px;align-items:flex-start;">
             <div style="font-size:24px;line-height:1;flex-shrink:0;filter:drop-shadow(0 2px 8px rgba(155,92,246,0.4));">🤖</div>
             <div>
-              <div style="font-size:10px;text-transform:uppercase;font-weight:700;letter-spacing:0.8px;color:var(--accent2);">AI Coach · Mobility</div>
+              <div style="font-size:10px;text-transform:uppercase;font-weight:700;letter-spacing:0.8px;color:var(--accent2);">Claude · Mobility</div>
               <p style="font-size:13px;line-height:1.45;color:var(--text);margin:6px 0 0 0;font-family:'DM Sans', sans-serif;" id="mobilityCoachText">
                 Lass dir eine Mobility-Routine für deine Schwachstellen bauen — passend zu dem, was du im Gym trainierst.
               </p>
-              <div style="font-size:11.5px;font-weight:600;color:var(--accent);margin-top:8px;">Routine vorschlagen ➔</div>
+              <div style="font-size:11.5px;font-weight:600;color:var(--accent);margin-top:8px;">In Claude fragen ↗</div>
             </div>
           </div>
         </div>
@@ -913,7 +913,7 @@
         <div style="background: linear-gradient(135deg, rgba(155,92,246,0.12), rgba(232,255,71,0.04)); border: 1px solid rgba(155,92,246,0.25); border-radius: 12px; padding: 12px; display: flex; gap: 10px; align-items: flex-start;">
           <div style="font-size: 20px; line-height: 1; flex-shrink: 0; filter: drop-shadow(0 2px 6px rgba(155,92,246,0.3));">🤖</div>
           <div style="flex: 1; min-width: 0;">
-            <div style="font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.6px; color: var(--accent2);">AI Coach · Analyse</div>
+            <div style="font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.6px; color: var(--accent2);">Coach · Analyse</div>
             <div id="exerciseAiAnalysisText" style="font-size: 12px; line-height: 1.45; color: var(--text); margin-top: 4px; font-family: 'DM Sans', sans-serif; font-weight: 400;"></div>
           </div>
         </div>
@@ -1968,167 +1968,35 @@
     </div>
   </div>
 
-  <!-- AI Coach Modal -->
+  <!-- Claude Connector Modal (replaces the old in-app AI coach) -->
   <div class="modal-overlay" id="aiCoachModal">
-    <div class="modal ai-modal">
+    <div class="modal">
       <div class="modal-handle"></div>
-      <div class="ai-chat-container">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div class="modal-title" id="lblClaudeTitle">Mit Claude verbinden</div>
+        <div class="close-btn" onclick="closeModal('aiCoachModal')">✕</div>
+      </div>
 
-        <!-- AI Header -->
-        <div class="ai-chat-header">
-          <!-- Left: History Toggle -->
-          <button class="ai-icon-btn" onclick="toggleAiHistory()" title="Chatverlauf">
-            💬
-          </button>
+      <p class="claude-intro" id="lblClaudeIntro">Frag Claude nach deinem Training, deinen Supps oder deiner Ernährung. Claude liest dafür deine DSCPLN-Daten über einen Connector. Du brauchst nur ein Claude-Konto, das kostenlose reicht.</p>
 
-          <!-- Center: Title & Model Pill -->
-          <div class="ai-header-center" onclick="toggleAiSettings()" title="API Einstellungen öffnen">
-            <span class="ai-header-title-text" id="lblAiCoachTitle">AI Coach</span>
-            <span class="ai-active-model-badge" id="lblAiActiveModelBadge">Gemini 3.5 Flash</span>
-          </div>
+      <div class="claude-warning" id="claudeLoginHint" style="display:none;"></div>
 
-          <!-- Right: New Chat & Close -->
-          <div style="display:flex; gap:8px; align-items:center;">
-            <button class="ai-icon-btn" onclick="startNewChat()" title="Neuer Chat">
-              ➕
-            </button>
-            <div class="close-btn" onclick="closeModal('aiCoachModal')" style="margin-left:4px;">✕</div>
-          </div>
-        </div>
+      <div class="claude-section-label" id="lblClaudeUrl">Connector-URL</div>
+      <div class="claude-url-row">
+        <input class="form-input" id="claudeConnectorUrl" readonly onclick="this.select()">
+        <button class="btn btn-primary btn-sm claude-copy-btn" id="btnClaudeCopy" onclick="copyClaudeConnectorUrl()">Kopieren</button>
+      </div>
 
-        <!-- Settings Panel -->
-        <div class="ai-settings-panel" id="aiSettingsPanel">
-          <div class="ai-settings-title" id="lblAiSettingsTitle">API EINSTELLUNGEN <span style="font-size:10px;color:var(--muted);float:right;letter-spacing:normal;">v4.12</span></div>
+      <div class="claude-section-label" id="lblClaudeStepsTitle">So geht's</div>
+      <ol class="claude-steps" id="claudeSteps"></ol>
+      <button class="btn btn-secondary" id="btnClaudeOpenSettings" onclick="openClaudeConnectorSettings()">Claude-Connectors öffnen ↗</button>
 
-          <div class="form-group">
-            <label class="form-label" id="lblAiProvider">Provider / Quelle</label>
-            <select class="form-input" id="aiProviderSelect" onchange="onAiProviderChange()">
-              <option value="gemini">Google Gemini API (100% Gratis)</option>
-              <option value="chrome">Chrome Local AI (On-Device, Gratis)</option>
-            </select>
-          </div>
+      <div class="claude-section-label" id="lblClaudeIdeas">Ideen zum Fragen</div>
+      <div class="claude-prompts" id="claudePrompts"></div>
 
-          <div class="form-group">
-            <label class="form-label" id="lblAiPersona">Coach-Charakter (Persona)</label>
-            <select class="form-input" id="aiPersonaSelect">
-              <option value="standard">Standard (Motivierend & Professionell)</option>
-              <option value="drill">Drill Sergeant (Hart & Direkt)</option>
-              <option value="zen">Zen Coach (Achtsam & Ganzheitlich)</option>
-              <option value="nerd">Science Nerd (Wissenschaftlich & Analytisch)</option>
-            </select>
-          </div>
-
-          <div id="aiGeminiConfig">
-            <div class="form-group">
-              <label class="form-label" id="lblAiModel">Modell</label>
-              <select class="form-input" id="aiModelSelect" onchange="onAiModelChange()">
-                <option value="gemini-3.5-flash">Gemini 3.5 Flash (Standard, Schnell)</option>
-                <option value="gemini-3-pro">Gemini 3 Pro (Intelligent, Gründlich)</option>
-                <option value="custom">Custom Modellname (selbst eingeben)</option>
-              </select>
-            </div>
-
-            <div class="form-group" id="aiCustomModelRow" style="display:none;">
-              <label class="form-label" id="lblAiCustomModel">Custom Modellname</label>
-              <input type="text" class="form-input" id="aiCustomModelInput" placeholder="z.B. gemini-3.5-pro">
-            </div>
-
-            <div class="form-group" id="aiProxyStatusRow">
-              <label class="form-label" id="lblAiConnectionStatus">Verbindungsstatus</label>
-              <div id="aiProxyStatusMsg" style="font-size:12px;color:var(--muted);line-height:1.45;background:rgba(255,255,255,0.02);padding:12px;border-radius:10px;border:1px solid var(--border);">
-                <!-- Dynamically updated -->
-              </div>
-            </div>
-          </div>
-
-          <div id="aiChromeConfig" style="display:none;">
-            <div
-              style="font-size:12.5px;color:var(--muted);line-height:1.4;background:var(--surface);padding:10px;border-radius:8px;border:1px solid var(--border);"
-              id="txtAiChromeHint">
-              Nutzt die lokale Gemini Nano KI deines Webbrowsers. Komplett offline, kostenlos und ohne Key.
-              <br><br>
-              <strong>Status:</strong> <span id="aiChromeStatus" style="color:var(--accent2);font-weight:700;">Überprüfe
-                Kompatibilität...</span>
-            </div>
-          </div>
-
-          <button class="btn btn-primary" onclick="saveAiSettings()" style="margin-top:10px;"
-            id="btnSaveAiSettings">Speichern & Schließen</button>
-          <button class="btn btn-secondary" onclick="testHaptic()" style="margin-top:10px;"
-            id="btnTestHaptic">📳 Haptik testen</button>
-        </div>
-
-        <!-- History Panel -->
-        <div class="ai-history-panel" id="aiHistoryPanel">
-          <div class="ai-history-header">
-            <div class="ai-settings-title" id="lblAiHistoryTitle">CHATVERLAUF</div>
-            <button class="btn btn-primary btn-sm" onclick="startNewChat()" id="btnNewChat"
-              style="padding:4px 8px;font-size:12px;">+ Neuer Chat</button>
-          </div>
-          <div class="ai-history-list" id="aiHistoryList">
-            <!-- Chat list items injected dynamically -->
-          </div>
-        </div>
-
-        <!-- Onboarding Screen -->
-        <div class="ai-onboarding-screen" id="aiOnboardingScreen" style="display:none;">
-          <div class="ai-onboarding-card">
-            <div class="ai-onboarding-title" id="lblAiOnboardTitle">🤖 Willkommen beim AI Coach!</div>
-            <div class="ai-onboarding-text" id="lblAiOnboardIntro">Wähle eine der folgenden zwei kostenlosen Optionen,
-              um deinen persönlichen Coach zu starten:</div>
-
-            <!-- Option A: Chrome Local AI -->
-            <div class="ai-onboard-option-card" id="aiOnboardOptChrome">
-              <div class="ai-onboard-option-header">
-                <span class="ai-onboard-option-badge">Option A</span>
-                <span class="ai-onboard-option-name">Chrome Lokale KI</span>
-              </div>
-              <div class="ai-onboard-option-desc" id="lblAiOnboardChromeDesc">Nutzt die in deinem Browser integrierte
-                Gemini Nano KI. 100% offline, gratis und datenschutzfreundlich.</div>
-              <div id="aiOnboardChromeStatusBox" style="margin-top:10px;">
-                <!-- Status and action button injected here -->
-              </div>
-            </div>
-
-            <!-- Option B: Mit Konto verbinden (Cloud-Sync & AI) -->
-            <div class="ai-onboard-option-card">
-              <div class="ai-onboard-option-header">
-                <span class="ai-onboard-option-badge">Option B</span>
-                <span class="ai-onboard-option-name" id="lblAiOnboardOptionBName">Konto verbinden</span>
-              </div>
-              <div class="ai-onboard-option-desc" id="lblAiOnboardOptionBDesc">Erstelle ein kostenloses Konto oder melde dich an, um den intelligenten AI Coach über unser sicheres Cloud-Backend zu nutzen.</div>
-              <button class="btn btn-primary" onclick="closeModal('aiCoachModal'); openAuthModal();" id="btnAiOnboardConnect" style="margin-top:12px; width: 100%;">Konto verbinden / Anmelden</button>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- Chat Feed -->
-        <div class="ai-chat-feed" id="aiChatFeed">
-          <!-- Messages loaded dynamically -->
-        </div>
-
-        <!-- Suggestion prompts -->
-        <div class="ai-suggestions-row" id="aiSuggestionsRow">
-          <button class="ai-suggestion-chip" onclick="triggerAiPreset('analyse')">📊 <span id="chipAnalyse">Analyse mein
-              Training</span></button>
-          <button class="ai-suggestion-chip" onclick="triggerAiPreset('nutrition')">🍎 <span
-              id="chipNutrition">Ernährungsplan</span></button>
-          <button class="ai-suggestion-chip" onclick="triggerAiPreset('supps')">💊 <span
-              id="chipSupps">Supplement-Check</span></button>
-          <button class="ai-suggestion-chip" onclick="triggerAiPreset('plan')">💪 <span id="chipPlan">Plan
-              erstellen</span></button>
-          <button class="ai-suggestion-chip" onclick="triggerAiPreset('summary')">📅 <span id="chipSummary">Wochenrückblick</span></button>
-        </div>
-
-        <!-- Chat Input Area -->
-        <div class="ai-chat-input-row">
-          <textarea class="ai-chat-input" id="aiChatInput" placeholder="Frag deinen Coach..."
-            onkeydown="if((event.ctrlKey || event.metaKey) && event.key==='Enter') { event.preventDefault(); sendAiMessage(); }"
-            oninput="autoResizeChatInput()" autocomplete="off" rows="1"></textarea>
-          <button class="ai-send-btn" id="aiSendBtn" onclick="sendAiMessage()">▶</button>
-        </div>
-
+      <div id="claudeGrantsBox" style="display:none;">
+        <div class="claude-section-label" id="lblClaudeGrants">Verbundene Apps</div>
+        <div id="claudeGrantsList"></div>
       </div>
     </div>
   </div>
@@ -2207,42 +2075,42 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
-  <script src="js/db.js?v=5.34"></script>
-  <script src="js/i18n.js?v=5.34"></script>
-  <script src="js/modals.js?v=5.34"></script>
-  <script src="js/nav.js?v=5.34"></script>
-  <script src="js/workout.js?v=5.34"></script>
-  <script src="js/exercises.js?v=5.34"></script>
-  <script src="js/categories.js?v=5.34"></script>
-  <script src="js/history.js?v=5.34"></script>
-  <script src="js/stats.js?v=5.34"></script>
-  <script src="js/templates.js?v=5.34"></script>
-  <script src="js/calendar.js?v=5.34"></script>
-  <script src="js/editWorkout.js?v=5.34"></script>
-  <script src="js/timer.js?v=5.34"></script>
-  <script src="js/ui.js?v=5.34"></script>
-  <script src="js/wakelock.js?v=5.34"></script>
-  <script src="js/splash.js?v=5.34"></script>
-  <script src="js/progress.js?v=5.34"></script>
-  <script src="js/programs.js?v=5.34"></script>
-  <script src="js/mobility.js?v=5.34"></script>
-  <script src="js/bodyPaths.js?v=5.34"></script>
-  <script src="js/muscles.js?v=5.34"></script>
-  <script src="js/insights.js?v=5.34"></script>
-  <script src="js/supplements.js?v=5.34"></script>
+  <script src="js/db.js?v=5.35"></script>
+  <script src="js/i18n.js?v=5.35"></script>
+  <script src="js/modals.js?v=5.35"></script>
+  <script src="js/nav.js?v=5.35"></script>
+  <script src="js/workout.js?v=5.35"></script>
+  <script src="js/exercises.js?v=5.35"></script>
+  <script src="js/categories.js?v=5.35"></script>
+  <script src="js/history.js?v=5.35"></script>
+  <script src="js/stats.js?v=5.35"></script>
+  <script src="js/templates.js?v=5.35"></script>
+  <script src="js/calendar.js?v=5.35"></script>
+  <script src="js/editWorkout.js?v=5.35"></script>
+  <script src="js/timer.js?v=5.35"></script>
+  <script src="js/ui.js?v=5.35"></script>
+  <script src="js/wakelock.js?v=5.35"></script>
+  <script src="js/splash.js?v=5.35"></script>
+  <script src="js/progress.js?v=5.35"></script>
+  <script src="js/programs.js?v=5.35"></script>
+  <script src="js/mobility.js?v=5.35"></script>
+  <script src="js/bodyPaths.js?v=5.35"></script>
+  <script src="js/muscles.js?v=5.35"></script>
+  <script src="js/insights.js?v=5.35"></script>
+  <script src="js/supplements.js?v=5.35"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="js/nutrition.js?v=5.34"></script>
-  <script src="js/tools.js?v=5.34"></script>
-  <script src="js/guide.js?v=5.34"></script>
-  <script src="js/achievements.js?v=5.34"></script>
-  <script src="js/comeback.js?v=5.34"></script>
-  <script src="js/ux.js?v=5.34"></script>
-  <script src="js/app.js?v=5.34"></script>
-  <script src="js/aiCoach.js?v=5.34"></script>
+  <script src="js/nutrition.js?v=5.35"></script>
+  <script src="js/tools.js?v=5.35"></script>
+  <script src="js/guide.js?v=5.35"></script>
+  <script src="js/achievements.js?v=5.35"></script>
+  <script src="js/comeback.js?v=5.35"></script>
+  <script src="js/ux.js?v=5.35"></script>
+  <script src="js/app.js?v=5.35"></script>
+  <script src="js/claudeConnect.js?v=5.35"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6"></script>
-  <script src="js/config.js?v=5.34"></script>
-  <script src="js/auth.js?v=5.34"></script>
-  <script src="js/sync.js?v=5.34"></script>
+  <script src="js/config.js?v=5.35"></script>
+  <script src="js/auth.js?v=5.35"></script>
+  <script src="js/sync.js?v=5.35"></script>
 
 </body>
 
