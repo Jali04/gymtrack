@@ -191,8 +191,10 @@ function openCategoryEditor(encodedCat) {
   const lblMus = document.getElementById('lblCatEditMuscles');
   if (lblMus) lblMus.textContent = _L('Muskelgruppen (für die Muskelkarte)', 'Muscle groups (for the muscle map)');
   if (typeof initMusclePicker === 'function') {
-    initMusclePicker('catEditMusclePicker', (!isNew && typeof getCategoryMuscles === 'function')
-      ? (getCategoryMuscles(cat) || {}) : {});
+    // Roh übergeben: getCategoryMuscles() fasst schon zu Gruppen zusammen und
+    // würde gewählte Einzelmuskeln verschlucken.
+    const stored = (!isNew && db.settings && db.settings.categoryMuscles) ? db.settings.categoryMuscles[cat] : null;
+    initMusclePicker('catEditMusclePicker', stored || {});
   }
 
   _renderCategoryDeleteGroup(false);
