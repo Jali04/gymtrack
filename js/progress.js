@@ -594,55 +594,46 @@ function _persistProgDayFilter() {
   save();
 }
 
-// C5: this-week training volume grouped by muscle group (exercise category).
+// C5: this-week training volume per muscle group. Same counting rule as the
+// muscle map (js/muscles.js): primary = 1 set, secondary = 0.5, warm-ups never.
 function renderWeeklyVolume() {
   const host = document.getElementById('weeklyVolumeSection');
   if (!host) return;
   const de = lang !== 'en';
+  const title = de ? 'Wochenvolumen pro Muskelgruppe' : 'Weekly volume per muscle group';
+  const head = `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;">${title}</div>`;
   // Monday-based current week start
   const wkStart = (typeof _currentWeekKey === 'function')
     ? _currentWeekKey()
     : (() => { const d = new Date(); d.setHours(0,0,0,0); const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d.getTime(); })();
 
-  const vol = {}; // category -> volume
-  (db.workouts || []).forEach(w => {
-    const ts = w.startTime || w.date;
-    if (!ts || ts < wkStart) return;
-    (w.exercises || []).forEach(e => {
-      const ex = e.isCustom ? null : getEx(e.exId);
-      const cat = e.isCustom ? (e.customCategory || 'Sonstige') : (ex ? ex.category : 'Sonstige');
-      if (getEntryType(e) !== 'strength') return;
-      let v = 0;
-      (e.sets || []).forEach(s => { v += (Number(s.weight) || 0) * (Number(s.reps) || 0); });
-      if (v > 0) vol[cat] = (vol[cat] || 0) + v;
-    });
-  });
-
-  const entries = Object.entries(vol).sort((a, b) => b[1] - a[1]);
+  const sets = (typeof getMuscleSets === 'function') ? getMuscleSets(wkStart) : {};
+  const entries = Object.entries(sets).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   if (entries.length === 0) {
-    host.innerHTML = `<div class="prog-cat-group" style="padding:12px;">
-      <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;">${de ? 'Wochenvolumen pro Muskelgruppe' : 'Weekly volume per muscle group'}</div>
-      <div style="font-size:13px;color:var(--muted);">${de ? 'Diese Woche noch kein Kraft-Volumen.' : 'No strength volume this week yet.'}</div>
+    host.innerHTML = `<div class="prog-cat-group" style="padding:12px;">${head}
+      <div style="font-size:13px;color:var(--muted);">${de ? 'Diese Woche noch keine Kraft-Sätze.' : 'No strength sets this week yet.'}</div>
     </div>`;
     return;
   }
+  const fmt = v => String(Math.round(v * 2) / 2).replace('.', de ? ',' : '.');
   const max = entries[0][1];
-  const rows = entries.map(([cat, v]) => {
-    const label = (t('cats') && t('cats')[cat]) ? t('cats')[cat] : cat;
+  const rows = entries.map(([mid, v]) => {
     const pct = Math.max(4, Math.round((v / max) * 100));
     return `<div style="margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-        <span style="font-weight:600;">${label}</span>
-        <span style="color:var(--muted);">${fmtWeightBig(v)}</span>
+        <span style="font-weight:600;">${muscleLabel(mid)}</span>
+        <span style="color:var(--muted);">${fmt(v)} ${v === 1 ? (de ? 'Satz' : 'set') : (de ? 'Sätze' : 'sets')}</span>
       </div>
       <div style="height:8px;background:var(--surface2);border-radius:6px;overflow:hidden;">
         <div style="height:100%;width:${pct}%;background:var(--accent);border-radius:6px;"></div>
       </div>
     </div>`;
   }).join('');
-  host.innerHTML = `<div class="prog-cat-group" style="padding:14px;">
-    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px;">${de ? 'Wochenvolumen pro Muskelgruppe' : 'Weekly volume per muscle group'}</div>
+  host.innerHTML = `<div class="prog-cat-group" style="padding:14px;">${head}
     ${rows}
+    <div style="font-size:11px;color:var(--muted);margin-top:4px;">${de
+      ? 'Primär = 1 Satz, sekundär = ½ Satz, Aufwärmsätze zählen nicht.'
+      : 'Primary = 1 set, secondary = ½ set, warm-ups don\'t count.'}</div>
   </div>`;
 }
 
