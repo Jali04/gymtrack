@@ -62,9 +62,9 @@ const TOUR_STEPS = {
     aicoach: [
       {
         page: 'aicoach',
-        target: '#claudeConnectorUrl',
-        title: 'Mit Claude verbinden',
-        text: 'Kopier diese URL und füg sie in Claude unter Einstellungen → Connectors als eigenen Connector hinzu. Danach kann Claude dein Training, deine Supps und deine Ernährung lesen und dir Tipps geben.',
+        target: '#claudePromptInput',
+        title: 'Claude fragen',
+        text: 'Tipp hier deine Frage ein, egal ob Training, Supps oder Ernährung. Claude öffnet sich mit deiner Frage und liest dafür deine Daten. Einmalig musst du DSCPLN dafür in Claude verbinden, die Anleitung steht weiter unten.',
         onLeave: () => { if (typeof closeModal === 'function') closeModal('aiCoachModal'); }
       }
     ],
@@ -232,9 +232,9 @@ const TOUR_STEPS = {
     aicoach: [
       {
         page: 'aicoach',
-        target: '#claudeConnectorUrl',
-        title: 'Connect with Claude',
-        text: 'Copy this URL and add it in Claude under Settings → Connectors as a custom connector. Claude can then read your training, supplements and nutrition and give you advice.',
+        target: '#claudePromptInput',
+        title: 'Ask Claude',
+        text: 'Type any question here, about training, supplements or nutrition. Claude opens with your question and reads your data for it. You only need to connect DSCPLN in Claude once, the steps are further down.',
         onLeave: () => { if (typeof closeModal === 'function') closeModal('aiCoachModal'); }
       }
     ],
