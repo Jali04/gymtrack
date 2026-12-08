@@ -208,7 +208,9 @@ const SYNC_MAPPINGS = {
         frequencyValue: item.frequencyValue || null,
         color: item.color || null,
         notes: item.notes || null,
-        scoopSize: item.scoopSize || null
+        scoopSize: item.scoopSize || null,
+        // Pausen-Zeiträume liegen im JSON-Feld: keine DB-Migration nötig.
+        pausePeriods: Array.isArray(item.pausePeriods) ? item.pausePeriods : []
       },
       supply: item.supplySize ? Number(item.supplySize) : null,
       active: item.active !== false,
@@ -233,6 +235,7 @@ const SYNC_MAPPINGS = {
         color: weekdaysObj ? (weekdaysObj.color || null) : null,
         notes: weekdaysObj ? (weekdaysObj.notes || null) : null,
         scoopSize: weekdaysObj ? (weekdaysObj.scoopSize || null) : null,
+        pausePeriods: weekdaysObj && Array.isArray(weekdaysObj.pausePeriods) ? weekdaysObj.pausePeriods : [],
         updated_at: Number(dbItem.updated_at)
       };
     },

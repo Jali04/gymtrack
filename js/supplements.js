@@ -29,6 +29,88 @@ function _dateKey(date) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
+/* =============================================
+   PAUSIEREN statt löschen
+
+   Wer ein Supplement eine Zeit lang nicht nimmt (leer, Marke gewechselt,
+   Kur vorbei), soll es nicht löschen müssen — sonst sind Verlauf, Streak und
+   Vorratsdaten weg. Ein pausiertes Supplement verschwindet aus "Heute fällig",
+   aus Badge und Vorratswarnungen und lässt sich jederzeit fortsetzen.
+
+   `active` gibt es schon lange; neu ist `pausePeriods` ([{from, to}] in ms,
+   `to` = null solange pausiert). Damit zählen die Pausentage weder als
+   verpasst noch als fällig: die Adhärenz bleibt ehrlich, die Tage davor
+   bleiben im Verlauf. Alte Daten ohne das Feld funktionieren unverändert:
+   fehlt `active`, gilt das Supplement als aktiv.
+   ============================================= */
+function _isSuppActive(sup) {
+  return !!sup && sup.active !== false;
+}
+
+function _dayStart(ts) {
+  const d = new Date(ts); d.setHours(0,0,0,0);
+  return d.getTime();
+}
+
+function _isPausedOn(sup, date) {
+  const day = _dayStart(date);
+  const periods = Array.isArray(sup.pausePeriods) ? sup.pausePeriods : [];
+  for (const p of periods) {
+    if (!p || p.from == null) continue;
+    const from = _dayStart(p.from);
+    const to = p.to ? _dayStart(p.to) : null;   // Tag der Fortsetzung zählt wieder
+    if (day >= from && (to === null || day < to)) return true;
+  }
+  // Pausiert, aber ohne erfasste Pause (Daten von vor diesem Feature):
+  // wie bisher komplett ausblenden.
+  if (!_isSuppActive(sup) && !periods.some(p => p && !p.to)) return true;
+  return false;
+}
+
+function _pausedSince(sup) {
+  const periods = Array.isArray(sup.pausePeriods) ? sup.pausePeriods : [];
+  const open = periods.find(p => p && !p.to);
+  return open ? open.from : null;
+}
+
+function _setSuppActive(sup, active) {
+  if (!sup) return;
+  const now = Date.now();
+  const periods = Array.isArray(sup.pausePeriods) ? sup.pausePeriods.map(p => ({ ...p })) : [];
+  if (_isSuppActive(sup) !== active) {
+    if (!active) {
+      periods.push({ from: now, to: null });
+    } else {
+      const open = periods.find(p => p && !p.to);
+      if (open) {
+        open.to = now;
+        // Am selben Tag pausiert und fortgesetzt: keine echte Pause.
+        if (_dayStart(open.from) === _dayStart(now)) periods.splice(periods.indexOf(open), 1);
+      } else if (sup.updated_at && _dayStart(sup.updated_at) < _dayStart(now)) {
+        // Alt-Daten: Pausenbeginn unbekannt, letzte Änderung ist die beste Schätzung.
+        periods.push({ from: Number(sup.updated_at), to: now });
+      }
+    }
+  }
+  sup.pausePeriods = periods;
+  sup.active = active;
+  sup.updated_at = now;
+}
+
+function toggleSuppPaused(id) {
+  const sup = db.supplements.find(x => x.id === id);
+  if (!sup) return;
+  const pause = _isSuppActive(sup);
+  _setSuppActive(sup, !pause);
+  save();
+  renderSupplements();
+  haptic(pause ? 'light' : 'success');
+  showToast(pause
+    ? (lang === 'en' ? `⏸ ${sup.name} paused — history is kept` : `⏸ ${sup.name} pausiert — Verlauf bleibt erhalten`)
+    : (lang === 'en' ? `▶ ${sup.name} resumed` : `▶ ${sup.name} wieder aktiv`));
+}
+window.toggleSuppPaused = toggleSuppPaused;
+
 function _getLastTakenDateBefore(supId, date) {
   const targetKey = _dateKey(date);
   let lastKey = null;
@@ -79,8 +161,8 @@ function _getAdherence(supId, days) {
 }
 
 function _wasDueOn(sup, date) {
-  if (!sup.active) return false;
   const d = new Date(date); d.setHours(0,0,0,0);
+  if (_isPausedOn(sup, d)) return false;
   const createdVal = sup.createdAt || sup.createdAt === 0 ? sup.createdAt : (sup.updated_at || Date.now());
   const created = new Date(createdVal); created.setHours(0,0,0,0);
   if (d < created) return false;
@@ -175,7 +257,7 @@ function getSupplyStatus(sup) {
 // Alle aktiven Supplements, die zur Neige gehen — dringendste zuerst.
 function getLowSupplies() {
   return (db.supplements || [])
-    .filter(s => s.active !== false)
+    .filter(_isSuppActive)
     .map(s => ({ sup: s, status: getSupplyStatus(s) }))
     .filter(x => x.status.level === 'low' || x.status.level === 'empty')
     .sort((a, b) => {
@@ -304,7 +386,7 @@ function renderSupplements() {
   const strictlyDueSupps = db.supplements.filter(s => _wasDueOn(s, currentSuppsDate));
   const dueSupps = db.supplements.filter(s => {
     if (_isTakenOn(s.id, targetDateKey)) return true;
-    if (showAllActiveSupps) return s.active;
+    if (showAllActiveSupps) return _isSuppActive(s);
     return _wasDueOn(s, currentSuppsDate);
   });
 
@@ -379,8 +461,10 @@ function renderSupplements() {
 
   // Supplement list
   let listHtml = '';
-  if (db.supplements.length > 0) {
-    listHtml = db.supplements.map(s => {
+  const activeSupps = db.supplements.filter(_isSuppActive);
+  const pausedSupps = db.supplements.filter(s => !_isSuppActive(s));
+  if (activeSupps.length > 0) {
+    listHtml = activeSupps.map(s => {
       const adherence = _getAdherence(s.id, 30);
       const listStatus = getSupplyStatus(s);
       const supply = listStatus.remaining;
@@ -408,7 +492,6 @@ function renderSupplements() {
             <div style="flex:1;min-width:0;">
               <div style="font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;">
                 ${s.name}
-                ${!s.active ? `<span style="font-size:10px;color:var(--muted);background:var(--surface2);padding:2px 6px;border-radius:4px;">PAUSIERT</span>` : ''}
               </div>
               <div style="font-size:13px;color:var(--muted);margin-top:4px;">
                 ${s.dosage} ${s.dosageUnit} · ${_formLabel(s.form)} · ${_freqLabel(s)}
@@ -416,6 +499,7 @@ function renderSupplements() {
               ${s.notes ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">💬 ${s.notes}</div>` : ''}
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="close-btn" title="${lang === 'en' ? 'Pause' : 'Pausieren'}" aria-label="${lang === 'en' ? 'Pause' : 'Pausieren'}" onclick="event.stopPropagation();toggleSuppPaused('${s.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;display:inline-flex;align-items:center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
               <button class="close-btn" onclick="event.stopPropagation();openEditSupplement('${s.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">✏️</button>
             </div>
           </div>
@@ -429,6 +513,32 @@ function renderSupplements() {
           ${supplyHtml}
         </div>`;
     }).join('');
+  }
+
+  // Pausierte Supplements: kompakt und gedimmt unten, ein Tipp setzt sie fort.
+  if (pausedSupps.length > 0) {
+    const en = lang === 'en';
+    listHtml += `
+      <div class="supp-paused-label">${en ? 'Paused' : 'Pausiert'} (${pausedSupps.length})</div>
+      ${pausedSupps.map(s => {
+        const since = _pausedSince(s);
+        const sinceTxt = since
+          ? (en ? 'since ' : 'seit ') + new Date(since).toLocaleDateString(en ? 'en-US' : 'de-DE', { day: 'numeric', month: 'short' })
+          : '';
+        return `
+        <div class="card supp-list-card supp-paused-card" style="border-left:3px solid ${s.color};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="flex:1;min-width:0;">
+              <div style="font-weight:600;font-size:15px;">${s.name}</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">⏸ ${en ? 'Paused' : 'Pausiert'}${sinceTxt ? ' ' + sinceTxt : ''} · ${s.dosage} ${s.dosageUnit}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="supp-resume-btn" onclick="event.stopPropagation();toggleSuppPaused('${s.id}')">▶ ${en ? 'Resume' : 'Fortsetzen'}</button>
+              <button class="close-btn" onclick="event.stopPropagation();openEditSupplement('${s.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">✏️</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}`;
   }
 
   const todayLabel = isTargetToday ? t('suppToday') : (lang === 'en' ? 'Supplements Due' : 'Supplements fällig');
@@ -609,7 +719,7 @@ function updateSuppNavBadge() {
   const btn = document.querySelector('.nav-btn[data-page="supps"]');
   if (!btn) return;
   let badge = btn.querySelector('.supp-nav-badge');
-  const due = db.supplements.filter(s => s.active && _isDueToday(s) && !_isTakenToday(s.id)).length;
+  const due = db.supplements.filter(s => _isSuppActive(s) && _isDueToday(s) && !_isTakenToday(s.id)).length;
   if (due > 0) {
     if (!badge) {
       badge = document.createElement('span');
@@ -752,9 +862,10 @@ function saveSupplement() {
     timeOfDay: document.getElementById('suppTimeOfDay').value,
     notes: document.getElementById('suppNotes').value.trim(),
     supplySize: newSupplySize,
-    active: document.getElementById('suppActive').checked,
-    color: _selectedSuppColor
+    color: _selectedSuppColor,
+    updated_at: Date.now()
   };
+  const wantActive = document.getElementById('suppActive').checked;
 
   if (editingSuppId) {
     const s = db.supplements.find(x => x.id === editingSuppId);
@@ -766,11 +877,15 @@ function saveSupplement() {
         data.lastRefillTakenCount = s.lastRefillTakenCount || 0;
       }
       Object.assign(s, data);
+      _setSuppActive(s, wantActive);
     }
   } else {
     data.id = 'sup_' + uid();
     data.createdAt = Date.now();
     data.lastRefillTakenCount = 0;
+    data.active = true;
+    data.pausePeriods = [];
+    if (!wantActive) _setSuppActive(data, false);
     db.supplements.push(data);
   }
   save();
@@ -782,6 +897,26 @@ function saveSupplement() {
 
 async function deleteSupplement() {
   if (!editingSuppId) return;
+  const sup = db.supplements.find(x => x.id === editingSuppId);
+  // Löschen vernichtet Verlauf und Streak. Wer es nur gerade nicht nimmt,
+  // ist mit Pausieren besser bedient — darum zuerst das anbieten.
+  if (sup && _isSuppActive(sup)) {
+    const pauseInstead = await showConfirm(
+      lang === 'en'
+        ? 'Not taking it for now? Pause it instead: it disappears from your daily list, but history and streak are kept and you can resume any time.'
+        : 'Nimmst du es gerade nur nicht? Dann pausiere es lieber: Es verschwindet aus der Tagesliste, Verlauf und Streak bleiben erhalten und du kannst es jederzeit fortsetzen.',
+      { danger: false, title: lang === 'en' ? 'Pause instead?' : 'Lieber pausieren?',
+        confirmText: lang === 'en' ? '⏸ Pause' : '⏸ Pausieren',
+        cancelText: lang === 'en' ? 'Delete anyway' : 'Trotzdem löschen' });
+    if (pauseInstead) {
+      _setSuppActive(sup, false);
+      save();
+      closeModal('supplementModal');
+      renderSupplements();
+      showToast(lang === 'en' ? `⏸ ${sup.name} paused` : `⏸ ${sup.name} pausiert`);
+      return;
+    }
+  }
   if (!await showConfirm(t('suppConfirmDelete'))) return;
   db.supplements = db.supplements.filter(x => x.id !== editingSuppId);
   db.supplementLog = db.supplementLog.filter(l => l.supId !== editingSuppId);
