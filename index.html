@@ -222,10 +222,6 @@
         </div>
         <div id="workoutExercises"></div>
         <button id="btnAddExercise" class="btn btn-secondary" onclick="openExercisePicker()">+ Übung hinzufügen</button>
-        <div class="workout-secondary-row">
-          <button id="btnWorkoutHiit" class="btn btn-secondary" onclick="openHiitTimer()">⚡ HIIT / Cardio Timer</button>
-          <button id="btnWorkoutTools" class="btn btn-secondary" onclick="openToolsModal()">🛠 Rechner & Tools</button>
-        </div>
         <button id="btnCancelWorkout" class="btn btn-danger" onclick="cancelWorkout()" style="margin-top:16px;">Training
           abbrechen</button>
         <button id="fabAddExercise" class="fab-add" onclick="openExercisePicker()" aria-label="Übung hinzufügen" title="Übung hinzufügen">
@@ -534,9 +530,6 @@
         <div class="close-btn" onclick="closeSubModal('exercisePickerModal')">✕</div>
       </div>
       <div id="exercisePickerList"></div>
-      <button class="btn btn-secondary" style="margin-top:12px;"
-        onclick="closeSubModal('exercisePickerModal'); openAddExerciseFromPicker();" id="btnNestedAddEx">+ Neue Übung
-        erstellen</button>
     </div>
   </div>
 
@@ -1628,21 +1621,6 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- Weight Progress Modal -->
-  <div class="modal-overlay" id="weightProgressModal">
-    <div class="modal">
-      <div class="modal-handle"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="modal-title">Gewicht & KFA Verlauf</div>
-        <div class="close-btn" onclick="closeModal('weightProgressModal')">✕</div>
-      </div>
-      <button class="btn btn-primary" style="margin-bottom:16px;" onclick="openAddMeasurementModal()">+ Neuer
-        Eintrag</button>
-      <div style="margin-bottom:12px;" id="progressChart"></div>
-      <div id="progressList" style="max-height:200px;overflow-y:auto;"></div>
     </div>
   </div>
 
