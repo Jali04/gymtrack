@@ -52,7 +52,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Orbitron:wght@300;400;500&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=5.35">
+  <link rel="stylesheet" href="css/styles.css?v=5.36">
 </head>
 
 <body>
@@ -1968,31 +1968,42 @@
     </div>
   </div>
 
-  <!-- Claude Connector Modal (replaces the old in-app AI coach) -->
+  <!-- Claude Modal: prompt window + connector setup (replaces the old in-app AI coach) -->
   <div class="modal-overlay" id="aiCoachModal">
     <div class="modal">
       <div class="modal-handle"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="modal-title" id="lblClaudeTitle">Mit Claude verbinden</div>
+        <div class="modal-title" id="lblClaudeTitle">Claude fragen</div>
         <div class="close-btn" onclick="closeModal('aiCoachModal')">✕</div>
       </div>
 
-      <p class="claude-intro" id="lblClaudeIntro">Frag Claude nach deinem Training, deinen Supps oder deiner Ernährung. Claude liest dafür deine DSCPLN-Daten über einen Connector. Du brauchst nur ein Claude-Konto, das kostenlose reicht.</p>
+      <textarea class="form-input claude-prompt-input" id="claudePromptInput" rows="4"
+        placeholder="Was willst du wissen? Zum Beispiel: Wie war meine Trainingswoche?"
+        oninput="updateClaudeSendState()"
+        onkeydown="if((event.ctrlKey || event.metaKey) && event.key==='Enter') { event.preventDefault(); sendClaudePrompt(); }"></textarea>
+      <button class="btn btn-primary claude-send-btn" id="btnClaudeSend" onclick="sendClaudePrompt()" disabled>An Claude senden ↗</button>
+      <p class="claude-note" id="lblClaudeNote">Claude öffnet sich mit deiner Frage und liest dafür deine DSCPLN-Daten. Die Frage wird auch kopiert, falls sie dort nicht schon drinsteht.</p>
 
-      <div class="claude-warning" id="claudeLoginHint" style="display:none;"></div>
-
-      <div class="claude-section-label" id="lblClaudeUrl">Connector-URL</div>
-      <div class="claude-url-row">
-        <input class="form-input" id="claudeConnectorUrl" readonly onclick="this.select()">
-        <button class="btn btn-primary btn-sm claude-copy-btn" id="btnClaudeCopy" onclick="copyClaudeConnectorUrl()">Kopieren</button>
-      </div>
-
-      <div class="claude-section-label" id="lblClaudeStepsTitle">So geht's</div>
-      <ol class="claude-steps" id="claudeSteps"></ol>
-      <button class="btn btn-secondary" id="btnClaudeOpenSettings" onclick="openClaudeConnectorSettings()">Claude-Connectors öffnen ↗</button>
-
-      <div class="claude-section-label" id="lblClaudeIdeas">Ideen zum Fragen</div>
+      <div class="claude-section-label" id="lblClaudeIdeas">Schnellfragen</div>
       <div class="claude-prompts" id="claudePrompts"></div>
+
+      <details class="claude-setup" id="claudeSetup">
+        <summary id="lblClaudeSetupSummary">Noch nicht verbunden? Einmal einrichten (2 Minuten)</summary>
+        <p class="claude-intro" id="lblClaudeIntro">Damit Claude deine Daten sieht, verbindest du DSCPLN einmal als Connector in Claude. Du brauchst nur ein Claude-Konto, das kostenlose reicht. Es kostet weder dich noch die App etwas.</p>
+
+        <div class="claude-warning" id="claudeLoginHint" style="display:none;"></div>
+
+        <div class="claude-section-label" id="lblClaudeUrl">Connector-URL</div>
+        <div class="claude-url-row">
+          <input class="form-input" id="claudeConnectorUrl" readonly onclick="this.select()">
+          <button class="btn btn-primary btn-sm claude-copy-btn" id="btnClaudeCopy" onclick="copyClaudeConnectorUrl()">Kopieren</button>
+        </div>
+
+        <div class="claude-section-label" id="lblClaudeStepsTitle">So geht's</div>
+        <ol class="claude-steps" id="claudeSteps"></ol>
+        <button class="btn btn-secondary" id="btnClaudeOpenSettings" onclick="openClaudeConnectorSettings()">Claude-Connectors öffnen ↗</button>
+        <button class="btn btn-secondary" id="btnClaudeMarkConnected" onclick="markClaudeConnected()">✓ Ich habe Claude verbunden</button>
+      </details>
 
       <div id="claudeGrantsBox" style="display:none;">
         <div class="claude-section-label" id="lblClaudeGrants">Verbundene Apps</div>
@@ -2075,42 +2086,42 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
-  <script src="js/db.js?v=5.35"></script>
-  <script src="js/i18n.js?v=5.35"></script>
-  <script src="js/modals.js?v=5.35"></script>
-  <script src="js/nav.js?v=5.35"></script>
-  <script src="js/workout.js?v=5.35"></script>
-  <script src="js/exercises.js?v=5.35"></script>
-  <script src="js/categories.js?v=5.35"></script>
-  <script src="js/history.js?v=5.35"></script>
-  <script src="js/stats.js?v=5.35"></script>
-  <script src="js/templates.js?v=5.35"></script>
-  <script src="js/calendar.js?v=5.35"></script>
-  <script src="js/editWorkout.js?v=5.35"></script>
-  <script src="js/timer.js?v=5.35"></script>
-  <script src="js/ui.js?v=5.35"></script>
-  <script src="js/wakelock.js?v=5.35"></script>
-  <script src="js/splash.js?v=5.35"></script>
-  <script src="js/progress.js?v=5.35"></script>
-  <script src="js/programs.js?v=5.35"></script>
-  <script src="js/mobility.js?v=5.35"></script>
-  <script src="js/bodyPaths.js?v=5.35"></script>
-  <script src="js/muscles.js?v=5.35"></script>
-  <script src="js/insights.js?v=5.35"></script>
-  <script src="js/supplements.js?v=5.35"></script>
+  <script src="js/db.js?v=5.36"></script>
+  <script src="js/i18n.js?v=5.36"></script>
+  <script src="js/modals.js?v=5.36"></script>
+  <script src="js/nav.js?v=5.36"></script>
+  <script src="js/workout.js?v=5.36"></script>
+  <script src="js/exercises.js?v=5.36"></script>
+  <script src="js/categories.js?v=5.36"></script>
+  <script src="js/history.js?v=5.36"></script>
+  <script src="js/stats.js?v=5.36"></script>
+  <script src="js/templates.js?v=5.36"></script>
+  <script src="js/calendar.js?v=5.36"></script>
+  <script src="js/editWorkout.js?v=5.36"></script>
+  <script src="js/timer.js?v=5.36"></script>
+  <script src="js/ui.js?v=5.36"></script>
+  <script src="js/wakelock.js?v=5.36"></script>
+  <script src="js/splash.js?v=5.36"></script>
+  <script src="js/progress.js?v=5.36"></script>
+  <script src="js/programs.js?v=5.36"></script>
+  <script src="js/mobility.js?v=5.36"></script>
+  <script src="js/bodyPaths.js?v=5.36"></script>
+  <script src="js/muscles.js?v=5.36"></script>
+  <script src="js/insights.js?v=5.36"></script>
+  <script src="js/supplements.js?v=5.36"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="js/nutrition.js?v=5.35"></script>
-  <script src="js/tools.js?v=5.35"></script>
-  <script src="js/guide.js?v=5.35"></script>
-  <script src="js/achievements.js?v=5.35"></script>
-  <script src="js/comeback.js?v=5.35"></script>
-  <script src="js/ux.js?v=5.35"></script>
-  <script src="js/app.js?v=5.35"></script>
-  <script src="js/claudeConnect.js?v=5.35"></script>
+  <script src="js/nutrition.js?v=5.36"></script>
+  <script src="js/tools.js?v=5.36"></script>
+  <script src="js/guide.js?v=5.36"></script>
+  <script src="js/achievements.js?v=5.36"></script>
+  <script src="js/comeback.js?v=5.36"></script>
+  <script src="js/ux.js?v=5.36"></script>
+  <script src="js/app.js?v=5.36"></script>
+  <script src="js/claudeConnect.js?v=5.36"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6"></script>
-  <script src="js/config.js?v=5.35"></script>
-  <script src="js/auth.js?v=5.35"></script>
-  <script src="js/sync.js?v=5.35"></script>
+  <script src="js/config.js?v=5.36"></script>
+  <script src="js/auth.js?v=5.36"></script>
+  <script src="js/sync.js?v=5.36"></script>
 
 </body>
 
