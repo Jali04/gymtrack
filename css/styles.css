@@ -4249,3 +4249,12 @@ body.modal-open .fab-add { display: none; }
 .claude-setup > summary::before { content: '▸ '; color: var(--accent); }
 .claude-setup[open] > summary::before { content: '▾ '; }
 .claude-setup[open] > summary { margin-bottom: 10px; }
+
+/* ---- Coach bubble (js/coach.js) ---- */
+.coach-items { margin-top: 6px; display: flex; flex-direction: column; gap: 8px; }
+.coach-item { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.45; color: var(--text); font-family: 'DM Sans', sans-serif; }
+.coach-item-icon { flex-shrink: 0; width: 18px; text-align: center; }
+.coach-item strong { font-weight: 600; }
+.coach-praise strong { color: #4ade80; }
+.coach-warn strong { color: var(--accent2); }
+.coach-claude-link { background: none; border: none; padding: 0; margin-top: 10px; color: var(--accent); font-size: 12px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; }
