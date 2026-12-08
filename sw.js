@@ -42,6 +42,7 @@ const ASSETS_TO_CACHE = [
   './js/programs.js',
   './js/mobility.js',
   './js/bodyPaths.js',
+  './js/muscleData.js',
   './js/muscles.js',
   './js/muscleCatalog.js',
   './js/insights.js',

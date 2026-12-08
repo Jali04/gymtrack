@@ -14,24 +14,7 @@
 /* Die 16 Muskelgruppen. Feste Liste: Karte, Wochenvolumen und Kraftentwicklung
    rechnen alle damit. Kategorien (Brust, Beine, eigene …) sind davon getrennt:
    sie sortieren Übungen und bestimmen den Typ, sind aber keine Muskelgruppen. */
-const MUSCLES = [
-  { id: 'chest',       de: 'Brust',             en: 'Chest' },
-  { id: 'delts_front', de: 'Schulter vorne',    en: 'Front delts' },
-  { id: 'delts_side',  de: 'Schulter seitlich', en: 'Side delts' },
-  { id: 'delts_rear',  de: 'Schulter hinten',   en: 'Rear delts' },
-  { id: 'biceps',      de: 'Bizeps',            en: 'Biceps' },
-  { id: 'triceps',     de: 'Trizeps',           en: 'Triceps' },
-  { id: 'forearms',    de: 'Unterarme',         en: 'Forearms' },
-  { id: 'lats',        de: 'Lat',               en: 'Lats' },
-  { id: 'upper_back',  de: 'Oberer Rücken',     en: 'Upper back' },
-  { id: 'lower_back',  de: 'Unterer Rücken',    en: 'Lower back' },
-  { id: 'abs',         de: 'Bauch',             en: 'Abs' },
-  { id: 'quads',       de: 'Quadrizeps',        en: 'Quads' },
-  { id: 'hamstrings',  de: 'Beinbeuger',        en: 'Hamstrings' },
-  { id: 'glutes',      de: 'Gesäß',             en: 'Glutes' },
-  { id: 'adductors',   de: 'Adduktoren',        en: 'Adductors' },
-  { id: 'calves',      de: 'Waden',             en: 'Calves' }
-];
+const MUSCLES = DSCPLN_MUSCLE_DATA.groups;   // Daten: js/muscleData.js
 const MUSCLE_IDS = MUSCLES.map(m => m.id);
 
 /* Zählregel — überall dieselbe:
@@ -58,11 +41,7 @@ function muscleLabel(id) {
    übersetzt. Erst wenn der Nutzer eine Übung oder Kategorie selbst wieder
    speichert, landen die neuen Ids im Speicher.
    --------------------------------------------- */
-const LEGACY_MUSCLE_MAP = {
-  shoulders: ['delts_front', 'delts_side'],
-  back:      ['lats', 'upper_back'],
-  traps:     ['upper_back']
-};
+const LEGACY_MUSCLE_MAP = DSCPLN_MUSCLE_DATA.legacy;
 
 /* Eine gespeicherte Auswahl lesbar machen: alte Gruppen-Ids übersetzen,
    Einzelmuskeln (Katalog "m_…", eigene "c_…") behalten, Unbekanntes verwerfen.
@@ -129,53 +108,7 @@ function _normName(s) {
     .trim() + ' ';
 }
 
-const MUSCLE_KEYWORDS = [
-  // Beinbeuger vor allem mit "curl"
-  [['beinbeuger', 'leg curl', 'beincurl', 'hamstring', 'beinbizeps', 'nordic'], { hamstrings: 1 }],
-  // Unterarm-spezifisch vor Bizeps-Curls; Planks/Unterarmstütz sind Bauch
-  [['plank', 'planke', 'unterarmstütz', 'crunch', 'sit up', 'situp', 'beinheben', 'leg raise', 'knee raise',
-    'russian twist', 'ab wheel', 'ab roller', 'hollow', 'pallof', 'dead bug', 'bauch'], { abs: 1 }],
-  [['wrist curl', 'handgelenk', 'unterarmcurl', 'unterarm curl', 'forearm', 'reverse curl', 'griffkraft',
-    'farmer', 'dead hang', 'hang ', 'suitcase', 'carry'], { forearms: 1 }],
-  [['bizeps', 'biceps', 'curl', 'hammer curl', 'preacher', 'scott'], { biceps: 1, forearms: 0.5 }],
-  [['trizeps', 'triceps', 'pushdown', 'push down', 'skull', 'french', 'kickback', 'overhead extension'], { triceps: 1 }],
-  [[' dip'], { triceps: 1, chest: 0.5, delts_front: 0.5 }],
-
-  // Hintere Schulter vor Brust-Butterfly und vor Rudern
-  [['reverse butterfly', 'reverse fly', 'reverse pec', 'rear delt', 'face pull', 'vorgebeugtes seitheben',
-    'archer pull', 'hintere schulter'], { delts_rear: 1, upper_back: 0.5 }],
-  [['aufrechtes rudern', 'upright row'], { delts_side: 1, upper_back: 0.5 }],
-  [['seitheben', 'lateral raise', 'side raise', 'seitliche schulter'], { delts_side: 1 }],
-  [['frontheben', 'front raise'], { delts_front: 1 }],
-  [['schulterdrücken', 'shoulder press', 'overhead press', 'military', 'arnold', 'nackendrücken', 'ohp'],
-   { delts_front: 1, delts_side: 0.5, triceps: 0.5 }],
-
-  // Beine
-  [['wade', 'calf', 'calves', 'tibialis'], { calves: 1 }],
-  [['adduktor', 'adductor', 'copenhagen'], { adductors: 1 }],
-  [['abduktor', 'abductor', 'abduction'], { glutes: 1 }],
-  [['hip thrust', 'glute', 'gesäß', 'bridge', 'brücke'], { glutes: 1, hamstrings: 0.5 }],
-  [['rumänisch', 'romanian', 'rdl', 'good morning', 'gestreckte', 'stiff leg'], { hamstrings: 1, glutes: 1, lower_back: 0.5 }],
-  [['back extension', 'hyperextension', 'rückenstrecker', 'rückenstrecken'], { lower_back: 1, glutes: 0.5, hamstrings: 0.5 }],
-  [['trap bar', 'trapbar', 'kreuzheben', 'deadlift'],
-   { hamstrings: 1, glutes: 1, lower_back: 1, quads: 0.5, upper_back: 0.5, forearms: 0.5 }],
-  [['beinstrecker', 'leg extension'], { quads: 1 }],
-  [['beinpresse', 'leg press', 'hackenschmidt', 'hack squat'], { quads: 1, glutes: 0.5, adductors: 0.5 }],
-  [['kniebeuge', 'squat', 'ausfallschritt', 'lunge', 'step up', 'bulgar', 'split squat'], { quads: 1, glutes: 1, adductors: 0.5 }],
-  [['jump', 'sprung', 'sprünge'], { quads: 1, glutes: 0.5, calves: 0.5 }],
-
-  // Rücken
-  [['klimmz', 'pull up', 'pullup', 'chin up', 'chinup', 'latzug', 'lat pull', 'pulldown', 'pull down'],
-   { lats: 1, upper_back: 0.5, biceps: 0.5 }],
-  [['pullover'], { lats: 1, chest: 0.5 }],
-  [['shrug', 'nackenheben', 'trapez'], { upper_back: 1 }],
-  [['rudern', ' row'], { upper_back: 1, lats: 1, biceps: 0.5, delts_rear: 0.5 }],
-
-  // Brust
-  [['butterfly', 'fliegende', ' fly', 'flys', 'flyes', 'cable cross', 'crossover', 'pec deck'], { chest: 1, delts_front: 0.5 }],
-  [['bankdrücken', 'bench', 'brustpresse', 'chest press', 'incline press', 'decline press', 'schrägbank',
-    'liegestütz', 'push up', 'pushup'], { chest: 1, triceps: 0.5, delts_front: 0.5 }]
-];
+const MUSCLE_KEYWORDS = DSCPLN_MUSCLE_DATA.keywords;   // Daten: js/muscleData.js
 
 function _matchMuscleKeywords(text) {
   const n = _normName(text);
@@ -187,14 +120,7 @@ function _matchMuscleKeywords(text) {
 
 // Wenn weder Name noch Kategoriename etwas hergeben: grobe Zuordnung der
 // Standard-Kategorie. Cardio und Dehnen zahlen bewusst nicht ein.
-const CATEGORY_MUSCLES = {
-  'Brust':     { chest: 1, triceps: 0.5, delts_front: 0.5 },
-  'Rücken':    { lats: 1, upper_back: 1, biceps: 0.5 },
-  'Schultern': { delts_front: 1, delts_side: 1 },
-  'Arme':      { biceps: 1, triceps: 1 },
-  'Beine':     { quads: 1, glutes: 0.5, hamstrings: 0.5 },
-  'Core':      { abs: 1 }
-};
+const CATEGORY_MUSCLES = DSCPLN_MUSCLE_DATA.categoryDefaults;
 
 /* Vom Nutzer gesetzte Zuordnung einer (eigenen) Kategorie.
    Liegt in db.settings und wandert damit über profiles.settings in die Cloud. */

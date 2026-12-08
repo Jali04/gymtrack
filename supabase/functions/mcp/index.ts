@@ -12,6 +12,9 @@
 // WWW-Authenticate header that MCP clients need for OAuth discovery).
 
 import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2'
+import {
+  CATALOG, GROUPS, customMuscles, describeMuscles, exerciseMuscles, parseMuscleInput,
+} from './muscles.ts'
 
 const SUPABASE_URL = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '')
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -98,6 +101,14 @@ async function loadExerciseMap(sb: SupabaseClient): Promise<ExMap> {
   const map: ExMap = { ...DEFAULT_EXERCISES }
   for (const r of data ?? []) map[r.id] = { name: r.name, category: r.category, domain: r.domain }
   return map
+}
+
+// Per-exercise muscle overrides and the settings (category assignments, own
+// muscles) live on the profile row, synced by the app as exercise_flags/settings.
+async function loadProfileMaps(sb: SupabaseClient) {
+  const { data, error } = await sb.from('profiles').select('exercise_flags,settings').maybeSingle()
+  if (error) throw new Error(error.message)
+  return { flags: (data?.exercise_flags ?? {}) as Row, settings: (data?.settings ?? {}) as Row }
 }
 
 function exerciseName(e: Row, exMap: ExMap) {
@@ -282,11 +293,49 @@ const readTools: Tool[] = [
       additionalProperties: false,
     },
     async run(sb, args) {
-      const exMap = await loadExerciseMap(sb)
+      const [exMap, maps] = await Promise.all([loadExerciseMap(sb), loadProfileMaps(sb)])
       const list = Object.entries(exMap)
-        .map(([id, e]) => ({ id, name: e.name, category: e.category, domain: e.domain ?? 'gym' }))
+        .map(([id, e]) => {
+          const out: Row = { id, name: e.name, category: e.category, domain: e.domain ?? 'gym' }
+          if (out.domain === 'gym') {
+            const m = exerciseMuscles({ id, name: e.name, category: e.category }, maps.flags, maps.settings)
+            const d = describeMuscles(m.selection, m.custom)
+            if (d.groups.length) {
+              out.muscles = d.groups.map((g) => `${g.name} (${g.role})`).join(', ')
+              if (d.specific.length) out.specific_muscles = d.specific.map((x) => `${x.name} (${x.role})`).join(', ')
+              out.muscle_source = m.source
+            }
+          }
+          return out
+        })
         .filter((e) => !args.domain || e.domain === args.domain)
       return { count: list.length, exercises: list }
+    },
+  },
+  {
+    name: 'list_muscles',
+    title: 'Muskeln',
+    description:
+      'The muscle groups the app tracks (16) and the catalog of specific muscles below them, each assigned to one group, ' +
+      "plus the user's own muscles. Use these ids or names with set_exercise_muscles. Optional query filters by name.",
+    inputSchema: {
+      type: 'object',
+      properties: { query: { type: 'string', description: 'Part of a name in German, English or Latin.' } },
+      additionalProperties: false,
+    },
+    async run(sb, args) {
+      const { settings } = await loadProfileMaps(sb)
+      const custom = customMuscles(settings)
+      const q = String(args.query ?? '').trim().toLowerCase()
+      const hit = (...names: string[]) => !q || names.some((n) => String(n).toLowerCase().includes(q))
+      const groupName = (id: string) => GROUPS.find((g) => g.id === id)?.de ?? id
+      return {
+        counting: 'primary = 1 set, secondary = 0.5 set, warm-up sets never count. Specific muscles count toward their group.',
+        groups: GROUPS.filter((g) => hit(g.id, g.de, g.en)).map((g) => ({ id: g.id, name: g.de, name_en: g.en })),
+        specific: CATALOG.filter((m) => hit(m.id, m.name, m.name_en, m.latin, ...m.also))
+          .map((m) => ({ id: m.id, name: m.name, latin: m.latin, group: groupName(m.group) })),
+        own: custom.filter((m) => hit(m.id, m.name)).map((m) => ({ id: m.id, name: m.name, group: groupName(m.group) })),
+      }
     },
   },
   {
@@ -597,6 +646,27 @@ function suppFields(args: Row, current: Row = {}) {
   return { patch, meta }
 }
 
+// Writes one exercise's muscle assignment into profiles.exercise_flags. Other
+// exercises' flags and every other flag of this exercise stay as they are.
+// updated_at is bumped so the app pulls the change on its next sync.
+async function writeExerciseMuscles(sb: SupabaseClient, ctx: Ctx, exId: string, muscles: Row) {
+  const { data, error } = await sb.from('profiles').select('exercise_flags').eq('id', ctx.userId).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error('No profile yet. Open the app once while signed in, then try again.')
+  const flags: Row = { ...(data.exercise_flags ?? {}) }
+  flags[exId] = { ...(flags[exId] ?? {}), muscles }
+  const { error: upErr } = await sb.from('profiles').update({ exercise_flags: flags, updated_at: Date.now() }).eq('id', ctx.userId)
+  if (upErr) throw new Error(upErr.message)
+}
+
+const MUSCLES_PARAM = {
+  type: 'object',
+  description:
+    'Muscle assignment, e.g. { "chest": "primary", "triceps": "secondary", "m_pec_upper": "primary" }. ' +
+    'Keys are ids or names from list_muscles, values "primary" (counts 1 set) or "secondary" (counts 0.5).',
+  additionalProperties: { type: 'string', enum: ['primary', 'secondary'] },
+}
+
 const writeTools: Tool[] = [
   {
     name: 'create_exercise',
@@ -610,6 +680,7 @@ const writeTools: Tool[] = [
         name: { type: 'string', maxLength: MAX_NAME },
         category: { type: 'string', description: `One of ${STD_CATEGORIES.join(', ')} or a custom category.` },
         notes: { type: 'string', maxLength: 500 },
+        muscles: { ...MUSCLES_PARAM, description: MUSCLES_PARAM.description + ' Optional: without it the app recognises the muscles from the name.' },
       },
       required: ['name', 'category'],
       additionalProperties: false,
@@ -621,9 +692,47 @@ const writeTools: Tool[] = [
       const all = [...rows, ...Object.entries(DEFAULT_EXERCISES).map(([id, e]) => ({ id, ...e }))]
       const existing = all.find((r) => String(r.name).trim().toLowerCase() === name.toLowerCase())
       if (existing) return { created: false, message: 'Exercise already exists', exercise: { id: existing.id, name: existing.name, category: existing.category } }
+      // Check the muscles before anything is written, so a typo creates nothing.
+      const settings = args.muscles !== undefined ? (await loadProfileMaps(sb)).settings : null
+      const muscles = args.muscles !== undefined ? parseMuscleInput(args.muscles, customMuscles(settings)) : null
       const row = { id: newId(), name, category, notes: args.notes ? String(args.notes).slice(0, 500) : null, domain: exDomain(category), updated_at: Date.now() }
       await insertRow(sb, 'exercises', row, ctx)
-      return { created: true, exercise: { id: row.id, name, category, domain: row.domain } }
+      if (muscles) await writeExerciseMuscles(sb, ctx, row.id, muscles)
+      return { created: true, exercise: { id: row.id, name, category, domain: row.domain, ...(muscles ? { muscles: describeMuscles(muscles, customMuscles(settings)) } : {}) } }
+    },
+  },
+  {
+    name: 'set_exercise_muscles',
+    title: 'Muskeln einer Übung setzen',
+    description:
+      "Sets which muscles an exercise trains, replacing that exercise's previous assignment (the logged sets are not touched). " +
+      'Use list_exercises to see the current assignment and list_muscles for valid muscles.',
+    annotations: WRITE_UPDATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        exercise: { type: 'string', description: 'Exercise id or exact name from list_exercises.' },
+        muscles: MUSCLES_PARAM,
+      },
+      required: ['exercise', 'muscles'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const rows = await loadRows(sb, 'exercises', 'id,name,category')
+      const all = [...rows, ...Object.entries(DEFAULT_EXERCISES).filter(([id]) => !rows.some((r) => r.id === id)).map(([id, e]) => ({ id, ...e }))]
+      const ex = findOne(all, args.exercise, 'exercise')
+      const { flags, settings } = await loadProfileMaps(sb)
+      const custom = customMuscles(settings)
+      const muscles = parseMuscleInput(args.muscles, custom)
+      const before = exerciseMuscles({ id: ex.id, name: ex.name, category: ex.category }, flags, settings)
+      await writeExerciseMuscles(sb, ctx, ex.id, muscles)
+      return {
+        updated: true,
+        exercise: { id: ex.id, name: ex.name },
+        before: { source: before.source, ...describeMuscles(before.selection, custom) },
+        after: describeMuscles(muscles, custom),
+        note: 'The app shows the change after its next sync.',
+      }
     },
   },
   {
@@ -910,7 +1019,8 @@ const INSTRUCTIONS =
   'body weight, supplements and nutrition. Call get_overview first. The user usually writes German; ' +
   "answer in the user's language. Weights are in the unit from get_overview. If week_mode is sick or " +
   'vacation, or the last workout was long ago, recommend easing back in with lighter sessions. ' +
-  'You can also create and change exercises, workout templates, training programs and supplements. ' +
+  'You can also create and change exercises, workout templates, training programs and supplements, ' +
+  'and set which muscles an exercise trains (list_muscles, set_exercise_muscles). ' +
   'Nothing can be deleted. Before writing, tell the user exactly what you will create or change and ' +
   'get their OK. Reuse existing exercises and templates by name instead of creating duplicates. ' +
   'Changes appear in the app after its next sync (reopen the app or pull to refresh).'
