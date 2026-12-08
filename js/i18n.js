@@ -132,7 +132,7 @@ const TR = {
     suppFreqEveryLabel: 'Alle wie viele Tage?', suppTimesLabel: 'Einnahmen pro Tag',
     suppTimeLabel: 'Tageszeit', suppSupplyLabel: 'Packungsgröße (Gesamt)',
     suppSupplyHint: 'z.B. 90 für 90 Kapseln', suppColorLabel: 'Farbe',
-    suppActiveLabel: 'Aktiv', suppScoopPlaceholder: 'z.B. 1 Messlöffel = 5g',
+    suppActiveLabel: 'Aktiv (aus = pausiert, Verlauf bleibt)', suppScoopPlaceholder: 'z.B. 1 Messlöffel = 5g',
     suppNotesLabel: 'Notizen', suppNotesPlaceholder: 'z.B. Mit Mahlzeit einnehmen...',
     // Active workout actions
     moveUp: 'Nach oben', moveDown: 'Nach unten',
@@ -319,7 +319,7 @@ const TR = {
     suppFreqEveryLabel: 'Every how many days?', suppTimesLabel: 'Doses per Day',
     suppTimeLabel: 'Time of Day', suppSupplyLabel: 'Package Size (Total)',
     suppSupplyHint: 'e.g. 90 for 90 capsules', suppColorLabel: 'Color',
-    suppActiveLabel: 'Active', suppScoopPlaceholder: 'e.g. 1 scoop = 5g',
+    suppActiveLabel: 'Active (off = paused, history kept)', suppScoopPlaceholder: 'e.g. 1 scoop = 5g',
     suppNotesLabel: 'Notes', suppNotesPlaceholder: 'e.g. Take with meal...',
     // Active workout actions
     moveUp: 'Move up', moveDown: 'Move down',
