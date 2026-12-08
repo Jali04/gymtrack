@@ -52,7 +52,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Orbitron:wght@300;400;500&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=5.36">
+  <link rel="stylesheet" href="css/styles.css?v=5.37">
 </head>
 
 <body>
@@ -192,13 +192,14 @@
             <button class="rest-adj-btn" onclick="restTimerAdj(+15)">+</button>
           </div>
         </div>
-        <!-- AI Coach Tip of the Day -->
+        <!-- Coach: on-device feedback (js/coach.js) -->
         <div class="card coach-tip-card" style="margin-top: 16px; margin-bottom: 12px; background: linear-gradient(135deg, rgba(155,92,246,0.12), rgba(232,255,71,0.04)); border: 1px solid rgba(155,92,246,0.25); border-radius: 14px; padding: 12px;">
           <div style="display: flex; gap: 12px; align-items: flex-start;">
             <div style="font-size: 24px; line-height: 1; flex-shrink: 0; filter: drop-shadow(0 2px 8px rgba(155,92,246,0.4));">🤖</div>
-            <div>
-              <div style="font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.8px; color: var(--accent2);">Coach · Tipp des Tages</div>
-              <p id="coachTipText" style="font-size: 13px; line-height: 1.45; color: var(--text); margin: 6px 0 0 0; font-family: 'DM Sans', sans-serif; font-weight: 400;"></p>
+            <div style="flex:1; min-width:0;">
+              <div id="lblCoachKicker" style="font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.8px; color: var(--accent2);">Coach · Heute</div>
+              <div id="coachTipText" class="coach-items"></div>
+              <button type="button" class="coach-claude-link" id="btnCoachAskClaude" onclick="coachAskClaude()">Mit Claude vertiefen ↗</button>
             </div>
           </div>
         </div>
@@ -2086,42 +2087,43 @@
     }
   </script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
-  <script src="js/db.js?v=5.36"></script>
-  <script src="js/i18n.js?v=5.36"></script>
-  <script src="js/modals.js?v=5.36"></script>
-  <script src="js/nav.js?v=5.36"></script>
-  <script src="js/workout.js?v=5.36"></script>
-  <script src="js/exercises.js?v=5.36"></script>
-  <script src="js/categories.js?v=5.36"></script>
-  <script src="js/history.js?v=5.36"></script>
-  <script src="js/stats.js?v=5.36"></script>
-  <script src="js/templates.js?v=5.36"></script>
-  <script src="js/calendar.js?v=5.36"></script>
-  <script src="js/editWorkout.js?v=5.36"></script>
-  <script src="js/timer.js?v=5.36"></script>
-  <script src="js/ui.js?v=5.36"></script>
-  <script src="js/wakelock.js?v=5.36"></script>
-  <script src="js/splash.js?v=5.36"></script>
-  <script src="js/progress.js?v=5.36"></script>
-  <script src="js/programs.js?v=5.36"></script>
-  <script src="js/mobility.js?v=5.36"></script>
-  <script src="js/bodyPaths.js?v=5.36"></script>
-  <script src="js/muscles.js?v=5.36"></script>
-  <script src="js/insights.js?v=5.36"></script>
-  <script src="js/supplements.js?v=5.36"></script>
+  <script src="js/db.js?v=5.37"></script>
+  <script src="js/i18n.js?v=5.37"></script>
+  <script src="js/modals.js?v=5.37"></script>
+  <script src="js/nav.js?v=5.37"></script>
+  <script src="js/workout.js?v=5.37"></script>
+  <script src="js/exercises.js?v=5.37"></script>
+  <script src="js/categories.js?v=5.37"></script>
+  <script src="js/history.js?v=5.37"></script>
+  <script src="js/stats.js?v=5.37"></script>
+  <script src="js/templates.js?v=5.37"></script>
+  <script src="js/calendar.js?v=5.37"></script>
+  <script src="js/editWorkout.js?v=5.37"></script>
+  <script src="js/timer.js?v=5.37"></script>
+  <script src="js/ui.js?v=5.37"></script>
+  <script src="js/wakelock.js?v=5.37"></script>
+  <script src="js/splash.js?v=5.37"></script>
+  <script src="js/progress.js?v=5.37"></script>
+  <script src="js/programs.js?v=5.37"></script>
+  <script src="js/mobility.js?v=5.37"></script>
+  <script src="js/bodyPaths.js?v=5.37"></script>
+  <script src="js/muscles.js?v=5.37"></script>
+  <script src="js/insights.js?v=5.37"></script>
+  <script src="js/supplements.js?v=5.37"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="js/nutrition.js?v=5.36"></script>
-  <script src="js/tools.js?v=5.36"></script>
-  <script src="js/guide.js?v=5.36"></script>
-  <script src="js/achievements.js?v=5.36"></script>
-  <script src="js/comeback.js?v=5.36"></script>
-  <script src="js/ux.js?v=5.36"></script>
-  <script src="js/app.js?v=5.36"></script>
-  <script src="js/claudeConnect.js?v=5.36"></script>
+  <script src="js/nutrition.js?v=5.37"></script>
+  <script src="js/tools.js?v=5.37"></script>
+  <script src="js/guide.js?v=5.37"></script>
+  <script src="js/achievements.js?v=5.37"></script>
+  <script src="js/comeback.js?v=5.37"></script>
+  <script src="js/ux.js?v=5.37"></script>
+  <script src="js/app.js?v=5.37"></script>
+  <script src="js/claudeConnect.js?v=5.37"></script>
+  <script src="js/coach.js?v=5.37"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6"></script>
-  <script src="js/config.js?v=5.36"></script>
-  <script src="js/auth.js?v=5.36"></script>
-  <script src="js/sync.js?v=5.36"></script>
+  <script src="js/config.js?v=5.37"></script>
+  <script src="js/auth.js?v=5.37"></script>
+  <script src="js/sync.js?v=5.37"></script>
 
 </body>
 
