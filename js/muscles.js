@@ -11,21 +11,39 @@
    auch den Trizeps) — sonst wäre die Karte unehrlich.
    ============================================= */
 
+/* Die 16 Muskelgruppen. Feste Liste: Karte, Wochenvolumen und Kraftentwicklung
+   rechnen alle damit. Kategorien (Brust, Beine, eigene …) sind davon getrennt:
+   sie sortieren Übungen und bestimmen den Typ, sind aber keine Muskelgruppen. */
 const MUSCLES = [
-  { id: 'chest',      de: 'Brust',        en: 'Chest',       view: 'front' },
-  { id: 'shoulders',  de: 'Schultern',    en: 'Shoulders',   view: 'both'  },
-  { id: 'biceps',     de: 'Bizeps',       en: 'Biceps',      view: 'front' },
-  { id: 'forearms',   de: 'Unterarme',    en: 'Forearms',    view: 'both'  },
-  { id: 'abs',        de: 'Bauch',        en: 'Abs',         view: 'front' },
-  { id: 'quads',      de: 'Quadrizeps',   en: 'Quads',       view: 'front' },
-  { id: 'traps',      de: 'Trapez',       en: 'Traps',       view: 'back'  },
-  { id: 'back',       de: 'Rücken',       en: 'Back',        view: 'back'  },
-  { id: 'triceps',    de: 'Trizeps',      en: 'Triceps',     view: 'back'  },
-  { id: 'glutes',     de: 'Gesäß',        en: 'Glutes',      view: 'back'  },
-  { id: 'hamstrings', de: 'Beinbeuger',   en: 'Hamstrings',  view: 'back'  },
-  { id: 'calves',     de: 'Waden',        en: 'Calves',      view: 'back'  }
+  { id: 'chest',       de: 'Brust',             en: 'Chest' },
+  { id: 'delts_front', de: 'Schulter vorne',    en: 'Front delts' },
+  { id: 'delts_side',  de: 'Schulter seitlich', en: 'Side delts' },
+  { id: 'delts_rear',  de: 'Schulter hinten',   en: 'Rear delts' },
+  { id: 'biceps',      de: 'Bizeps',            en: 'Biceps' },
+  { id: 'triceps',     de: 'Trizeps',           en: 'Triceps' },
+  { id: 'forearms',    de: 'Unterarme',         en: 'Forearms' },
+  { id: 'lats',        de: 'Lat',               en: 'Lats' },
+  { id: 'upper_back',  de: 'Oberer Rücken',     en: 'Upper back' },
+  { id: 'lower_back',  de: 'Unterer Rücken',    en: 'Lower back' },
+  { id: 'abs',         de: 'Bauch',             en: 'Abs' },
+  { id: 'quads',       de: 'Quadrizeps',        en: 'Quads' },
+  { id: 'hamstrings',  de: 'Beinbeuger',        en: 'Hamstrings' },
+  { id: 'glutes',      de: 'Gesäß',             en: 'Glutes' },
+  { id: 'adductors',   de: 'Adduktoren',        en: 'Adductors' },
+  { id: 'calves',      de: 'Waden',             en: 'Calves' }
 ];
 const MUSCLE_IDS = MUSCLES.map(m => m.id);
+
+/* Zählregel — überall dieselbe:
+     primär   = 1 Satz
+     sekundär = 0,5 Satz
+     Aufwärmsätze zählen nie.
+   Eine Einheit (ein Trainingstag) zählt für einen Muskel, sobald er an dem Tag
+   mindestens MUSCLE_SESSION_MIN_SETS gewichtete Sätze bekommen hat. So zählt
+   ein Muskel, der nur nebenbei mitläuft, nicht schon als "trainiert". */
+const MUSCLE_WEIGHT_PRIMARY = 1;
+const MUSCLE_WEIGHT_SECONDARY = 0.5;
+const MUSCLE_SESSION_MIN_SETS = 2;
 
 function muscleLabel(id) {
   const m = MUSCLES.find(x => x.id === id);
@@ -33,66 +51,128 @@ function muscleLabel(id) {
   return (typeof lang !== 'undefined' && lang === 'en') ? m.en : m.de;
 }
 
-/* Schlagwörter im Übungsnamen -> Muskelanteile.
-   1.0 = primär, 0.5 = sekundär. Die Reihenfolge zählt: der erste Treffer
-   gewinnt, deshalb stehen spezifische Begriffe ("beinbeuger") vor
-   allgemeinen ("bein"). */
-const MUSCLE_KEYWORDS = [
-  // Arme — vor allem anderen, weil "curl" auch in "Beincurl" steckt
-  [['beinbeuger', 'leg curl', 'beincurl', 'hamstring', 'beinbizeps'], { hamstrings: 1, glutes: 0.5 }],
-  [['bizeps', 'biceps', 'curl', 'hammer'],                            { biceps: 1, forearms: 0.5 }],
-  [['trizeps', 'triceps', 'pushdown', 'dip', 'french', 'kickback', 'skull'], { triceps: 1 }],
-  [['unterarm', 'forearm', 'handgelenk', 'wrist', 'griff', 'grip'],   { forearms: 1 }],
+/* ---------------------------------------------
+   ALTE ZUORDNUNGEN (bis v5.37: 12 Gruppen)
 
-  // Beine
-  [['wade', 'calf', 'calves'],                                        { calves: 1 }],
-  [['kniebeuge', 'squat', 'ausfallschritt', 'lunge', 'step-up', 'bulgar'], { quads: 1, glutes: 1, hamstrings: 0.5 }],
-  [['beinstrecker', 'leg extension', 'beinpresse', 'leg press', 'hackenschmidt'], { quads: 1, glutes: 0.5 }],
-  [['hip thrust', 'glute', 'gesäß', 'abduktor', 'abduction'],          { glutes: 1 }],
-  [['rumänisch', 'romanian', 'rdl', 'good morning', 'hyperextension', 'gestreckte'], { hamstrings: 1, glutes: 1, back: 0.5 }],
-  [['kreuzheben', 'deadlift'],                                        { hamstrings: 1, glutes: 1, back: 1, traps: 0.5, forearms: 0.5 }],
-
-  // Rücken
-  [['klimmzug', 'pull-up', 'pullup', 'chin-up', 'latzug', 'lat pull', 'pulldown'], { back: 1, biceps: 0.5 }],
-  [['rudern', 'row', 'pullover'],                                     { back: 1, biceps: 0.5, shoulders: 0.5 }],
-  [['nacken', 'shrug', 'trapez', 'trap'],                             { traps: 1 }],
-  [['face pull', 'reverse fly', 'reverse butterfly', 'vorgebeugtes seitheben'], { shoulders: 1, traps: 0.5, back: 0.5 }],
-
-  // Schultern
-  [['seitheben', 'lateral raise', 'frontheben', 'front raise'],        { shoulders: 1 }],
-  [['schulterdrücken', 'shoulder press', 'overhead press', 'military', 'arnold', 'nackendrücken'], { shoulders: 1, triceps: 0.5 }],
-  [['aufrechtes rudern', 'upright row'],                              { shoulders: 1, traps: 1 }],
-
-  // Brust
-  [['fliegende', 'butterfly', 'fly', 'kabelzug brust', 'cable cross'], { chest: 1, shoulders: 0.5 }],
-  [['bankdrücken', 'bench', 'brustpresse', 'chest press', 'liegestütz', 'push-up', 'pushup'], { chest: 1, triceps: 0.5, shoulders: 0.5 }],
-
-  // Bauch
-  [['crunch', 'sit-up', 'situp', 'bauch', 'plank', 'planke', 'beinheben', 'leg raise', 'russian twist', 'ab wheel', 'hollow'], { abs: 1 }]
-];
-
-// Wenn kein Schlagwort greift: grobe Zuordnung über die Kategorie.
-const CATEGORY_MUSCLES = {
-  'Brust':     { chest: 1, triceps: 0.5, shoulders: 0.5 },
-  'Rücken':    { back: 1, biceps: 0.5 },
-  'Schultern': { shoulders: 1 },
-  'Arme':      { biceps: 1, triceps: 1 },
-  'Beine':     { quads: 1, hamstrings: 1, glutes: 1 },
-  'Core':      { abs: 1 }
-  // Cardio und Dehnen zahlen bewusst nicht auf die Karte ein: sie sagen nichts
-  // darüber, ob eine Muskelgruppe wachstumswirksam trainiert wurde.
+   Gespeicherte Zuordnungen werden nie umgeschrieben, sondern beim Lesen
+   übersetzt. Erst wenn der Nutzer eine Übung oder Kategorie selbst wieder
+   speichert, landen die neuen Ids im Speicher.
+   --------------------------------------------- */
+const LEGACY_MUSCLE_MAP = {
+  shoulders: ['delts_front', 'delts_side'],
+  back:      ['lats', 'upper_back'],
+  traps:     ['upper_back']
 };
 
-/* Die Muskelanteile einer Übung. Reihenfolge: Übersteuerung -> Name -> Kategorie.
-   Die Übersteuerung liegt in db.exerciseFlags, das bereits über profiles.exercise_flags
-   synchronisiert wird — es braucht also keine neue Spalte. */
+// `hint` = automatisch erkannte Zuordnung derselben Übung. Steht dort schon
+// ein bestimmter Schulterkopf (z.B. hinten bei Reverse Butterfly), wird die
+// alte "Schultern"-Angabe auf genau diesen Kopf übersetzt.
+function normalizeMuscleMap(map, hint) {
+  if (!map || typeof map !== 'object') return {};
+  const out = {};
+  const put = (id, w) => { if (MUSCLE_IDS.includes(id) && w > 0) out[id] = Math.max(out[id] || 0, w); };
+  Object.entries(map).forEach(([id, w]) => {
+    const weight = Number(w) || 0;
+    if (!LEGACY_MUSCLE_MAP[id]) { put(id, weight); return; }
+    let targets = LEGACY_MUSCLE_MAP[id];
+    if (id === 'shoulders' && hint) {
+      const heads = ['delts_front', 'delts_side', 'delts_rear'].filter(h => hint[h]);
+      if (heads.length) targets = heads;
+    }
+    targets.forEach(tid => put(tid, weight));
+  });
+  return out;
+}
+
+/* ---------------------------------------------
+   ERKENNUNG aus dem Namen
+
+   Der Name wird erst vereinheitlicht: klein, Bindestriche/Unterstriche/Schrägstriche
+   werden zu Leerzeichen. Sonst fand "leg curl" die Übung "Leg-Curls-Machine"
+   nicht — und das allgemeine "curl" machte daraus eine Bizeps-Übung.
+   Reihenfolge zählt: der erste Treffer gewinnt, deshalb stehen spezifische
+   Begriffe vor allgemeinen.
+   --------------------------------------------- */
+function _normName(s) {
+  return ' ' + String(s || '').toLowerCase()
+    .replace(/[-_/.,()+]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim() + ' ';
+}
+
+const MUSCLE_KEYWORDS = [
+  // Beinbeuger vor allem mit "curl"
+  [['beinbeuger', 'leg curl', 'beincurl', 'hamstring', 'beinbizeps', 'nordic'], { hamstrings: 1 }],
+  // Unterarm-spezifisch vor Bizeps-Curls; Planks/Unterarmstütz sind Bauch
+  [['plank', 'planke', 'unterarmstütz', 'crunch', 'sit up', 'situp', 'beinheben', 'leg raise', 'knee raise',
+    'russian twist', 'ab wheel', 'ab roller', 'hollow', 'pallof', 'dead bug', 'bauch'], { abs: 1 }],
+  [['wrist curl', 'handgelenk', 'unterarmcurl', 'unterarm curl', 'forearm', 'reverse curl', 'griffkraft',
+    'farmer', 'dead hang', 'hang ', 'suitcase', 'carry'], { forearms: 1 }],
+  [['bizeps', 'biceps', 'curl', 'hammer curl', 'preacher', 'scott'], { biceps: 1, forearms: 0.5 }],
+  [['trizeps', 'triceps', 'pushdown', 'push down', 'skull', 'french', 'kickback', 'overhead extension'], { triceps: 1 }],
+  [[' dip'], { triceps: 1, chest: 0.5, delts_front: 0.5 }],
+
+  // Hintere Schulter vor Brust-Butterfly und vor Rudern
+  [['reverse butterfly', 'reverse fly', 'reverse pec', 'rear delt', 'face pull', 'vorgebeugtes seitheben',
+    'archer pull', 'hintere schulter'], { delts_rear: 1, upper_back: 0.5 }],
+  [['aufrechtes rudern', 'upright row'], { delts_side: 1, upper_back: 0.5 }],
+  [['seitheben', 'lateral raise', 'side raise', 'seitliche schulter'], { delts_side: 1 }],
+  [['frontheben', 'front raise'], { delts_front: 1 }],
+  [['schulterdrücken', 'shoulder press', 'overhead press', 'military', 'arnold', 'nackendrücken', 'ohp'],
+   { delts_front: 1, delts_side: 0.5, triceps: 0.5 }],
+
+  // Beine
+  [['wade', 'calf', 'calves', 'tibialis'], { calves: 1 }],
+  [['adduktor', 'adductor', 'copenhagen'], { adductors: 1 }],
+  [['abduktor', 'abductor', 'abduction'], { glutes: 1 }],
+  [['hip thrust', 'glute', 'gesäß', 'bridge', 'brücke'], { glutes: 1, hamstrings: 0.5 }],
+  [['rumänisch', 'romanian', 'rdl', 'good morning', 'gestreckte', 'stiff leg'], { hamstrings: 1, glutes: 1, lower_back: 0.5 }],
+  [['back extension', 'hyperextension', 'rückenstrecker', 'rückenstrecken'], { lower_back: 1, glutes: 0.5, hamstrings: 0.5 }],
+  [['trap bar', 'trapbar', 'kreuzheben', 'deadlift'],
+   { hamstrings: 1, glutes: 1, lower_back: 1, quads: 0.5, upper_back: 0.5, forearms: 0.5 }],
+  [['beinstrecker', 'leg extension'], { quads: 1 }],
+  [['beinpresse', 'leg press', 'hackenschmidt', 'hack squat'], { quads: 1, glutes: 0.5, adductors: 0.5 }],
+  [['kniebeuge', 'squat', 'ausfallschritt', 'lunge', 'step up', 'bulgar', 'split squat'], { quads: 1, glutes: 1, adductors: 0.5 }],
+  [['jump', 'sprung', 'sprünge'], { quads: 1, glutes: 0.5, calves: 0.5 }],
+
+  // Rücken
+  [['klimmz', 'pull up', 'pullup', 'chin up', 'chinup', 'latzug', 'lat pull', 'pulldown', 'pull down'],
+   { lats: 1, upper_back: 0.5, biceps: 0.5 }],
+  [['pullover'], { lats: 1, chest: 0.5 }],
+  [['shrug', 'nackenheben', 'trapez'], { upper_back: 1 }],
+  [['rudern', ' row'], { upper_back: 1, lats: 1, biceps: 0.5, delts_rear: 0.5 }],
+
+  // Brust
+  [['butterfly', 'fliegende', ' fly', 'flys', 'flyes', 'cable cross', 'crossover', 'pec deck'], { chest: 1, delts_front: 0.5 }],
+  [['bankdrücken', 'bench', 'brustpresse', 'chest press', 'incline press', 'decline press', 'schrägbank',
+    'liegestütz', 'push up', 'pushup'], { chest: 1, triceps: 0.5, delts_front: 0.5 }]
+];
+
+function _matchMuscleKeywords(text) {
+  const n = _normName(text);
+  for (const [keys, muscles] of MUSCLE_KEYWORDS) {
+    if (keys.some(k => n.includes(k))) return muscles;
+  }
+  return null;
+}
+
+// Wenn weder Name noch Kategoriename etwas hergeben: grobe Zuordnung der
+// Standard-Kategorie. Cardio und Dehnen zahlen bewusst nicht ein.
+const CATEGORY_MUSCLES = {
+  'Brust':     { chest: 1, triceps: 0.5, delts_front: 0.5 },
+  'Rücken':    { lats: 1, upper_back: 1, biceps: 0.5 },
+  'Schultern': { delts_front: 1, delts_side: 1 },
+  'Arme':      { biceps: 1, triceps: 1 },
+  'Beine':     { quads: 1, glutes: 0.5, hamstrings: 0.5 },
+  'Core':      { abs: 1 }
+};
+
 /* Vom Nutzer gesetzte Zuordnung einer (eigenen) Kategorie.
-   Liegt in db.settings und wandert damit über profiles.settings in die Cloud —
-   ohne neue Spalte und ohne Migration. */
+   Liegt in db.settings und wandert damit über profiles.settings in die Cloud. */
 function getCategoryMuscles(category) {
   const map = (db.settings && db.settings.categoryMuscles) || {};
-  const m = map[category];
-  return (m && typeof m === 'object' && Object.keys(m).length) ? m : null;
+  const m = normalizeMuscleMap(map[category]);
+  return Object.keys(m).length ? m : null;
 }
 
 function setCategoryMuscles(category, muscles) {
@@ -114,34 +194,71 @@ function renameCategoryMuscles(oldName, newName) {
   delete map[oldName];
 }
 
+// Was die App ohne Zutun des Nutzers vermutet: Name, dann Kategoriename
+// (fängt eigene Kategorien wie "Trizeps" oder "Rear Delts"), dann Standard-Kategorie.
+function guessExerciseMuscles(ex) {
+  if (!ex) return {};
+  return _matchMuscleKeywords(ex.name)
+      || _matchMuscleKeywords(ex.category)
+      || CATEGORY_MUSCLES[ex.category]
+      || {};
+}
+
 /* Die Muskelanteile einer Übung.
 
    Rangfolge: Ausdrückliches schlägt Geratenes.
      1. Zuordnung an dieser Übung          (der Nutzer meinte genau sie)
-     2. Zuordnung ihrer Kategorie          (der Nutzer hat die Kategorie angelegt)
-     3. Schlagwort im Übungsnamen          (Heuristik)
-     4. Standard-Kategorie                 (Heuristik)
-
-   Ohne Schritt 2 fiel jede eigene Kategorie durch: die Übung wurde geloggt,
-   zählte im Volumen — war auf der Muskelkarte aber unsichtbar. Die Karte
-   behauptete dann, eine Muskelgruppe werde nicht trainiert, obwohl doch. */
+     2. Zuordnung ihrer Kategorie          (der Nutzer hat die Kategorie zugeordnet)
+     3. Erkennung aus Name / Kategoriename / Standard-Kategorie */
 function getExerciseMuscles(ex) {
   if (!ex) return {};
+  const guess = guessExerciseMuscles(ex);
 
-  const flags = (db.exerciseFlags || {})[ex.id];
-  if (flags && flags.muscles && typeof flags.muscles === 'object' && Object.keys(flags.muscles).length) {
-    return flags.muscles;
+  const flags = ex.id ? (db.exerciseFlags || {})[ex.id] : null;
+  if (flags && flags.muscles && typeof flags.muscles === 'object') {
+    const own = normalizeMuscleMap(flags.muscles, guess);
+    if (Object.keys(own).length) return own;
   }
 
   const fromCategory = getCategoryMuscles(ex.category);
   if (fromCategory) return fromCategory;
 
-  const name = (ex.name || '').toLowerCase();
-  for (const [keys, muscles] of MUSCLE_KEYWORDS) {
-    if (keys.some(k => name.includes(k))) return muscles;
-  }
+  return guess;
+}
 
-  return CATEGORY_MUSCLES[ex.category] || {};
+// Die Übung hinter einem Log-Eintrag — auch für frei eingetragene Übungen.
+function _entryExercise(e) {
+  if (!e) return null;
+  if (e.isCustom) return { id: null, name: e.customName, category: e.customCategory };
+  return getEx(e.exId);
+}
+
+function _isStrengthEntry(e) {
+  return typeof getEntryType !== 'function' || getEntryType(e) === 'strength';
+}
+
+function _workSetCount(e) {
+  return (e.sets || []).filter(s => s.type !== 'W').length;
+}
+
+/* Gewichtete Arbeitssätze je Muskel im Zeitraum [since, until).
+   Gemeinsame Grundlage für Karte und Wochenvolumen. */
+function getMuscleSets(since, until = Infinity) {
+  const sets = {};
+  MUSCLE_IDS.forEach(id => { sets[id] = 0; });
+  (db.workouts || []).forEach(w => {
+    const ts = w.startTime || w.date;
+    if (!ts || ts < since || ts >= until) return;
+    (w.exercises || []).forEach(e => {
+      if (!_isStrengthEntry(e)) return;
+      const n = _workSetCount(e);
+      if (!n) return;
+      Object.entries(getExerciseMuscles(_entryExercise(e))).forEach(([mid, weight]) => {
+        if (sets[mid] !== undefined) sets[mid] += n * weight;
+      });
+    });
+  });
+  return sets;
 }
 
 /* Übungen, die auf der Karte nirgends einzahlen. Cardio und Mobility zählen
@@ -176,34 +293,32 @@ function getMuscleFrequency(windowDays = MUSCLE_FREQ_WINDOW_DAYS) {
   const since = Date.now() - windowDays * 86400000;
   const weeks = windowDays / 7;
 
-  const sessions = {};   // muscleId -> Set aus Tagesschlüsseln
-  const sets = {};       // muscleId -> gewichtete Satzzahl
-  MUSCLE_IDS.forEach(id => { sessions[id] = new Set(); sets[id] = 0; });
+  const perDay = {};     // dayKey -> muscleId -> gewichtete Sätze
+  const sets = {};       // muscleId -> gewichtete Sätze gesamt
+  MUSCLE_IDS.forEach(id => { sets[id] = 0; });
 
   (db.workouts || []).forEach(w => {
     const ts = w.startTime || w.date;
     if (!ts || ts < since) return;
     const dayKey = new Date(ts).toDateString();
+    const day = perDay[dayKey] || (perDay[dayKey] = {});
 
     (w.exercises || []).forEach(e => {
-      if (typeof getEntryType === 'function' && getEntryType(e) !== 'strength') return;
-      const ex = e.isCustom ? { name: e.customName, category: e.customCategory, id: e.exId } : getEx(e.exId);
-      const muscles = getExerciseMuscles(ex);
-      // Nur tatsächlich geloggte Arbeitssätze zählen — Aufwärmsätze nicht.
-      const workSets = (e.sets || []).filter(s => s.type !== 'W').length;
-      if (workSets === 0) return;
-
-      Object.entries(muscles).forEach(([mid, weight]) => {
-        if (!sessions[mid]) return;
-        sets[mid] += workSets * weight;
-        if (weight >= 0.5) sessions[mid].add(dayKey);
+      if (!_isStrengthEntry(e)) return;
+      const n = _workSetCount(e);
+      if (!n) return;
+      Object.entries(getExerciseMuscles(_entryExercise(e))).forEach(([mid, weight]) => {
+        if (sets[mid] === undefined) return;
+        sets[mid] += n * weight;
+        day[mid] = (day[mid] || 0) + n * weight;
       });
     });
   });
 
   const out = {};
   MUSCLE_IDS.forEach(id => {
-    const perWeek = sessions[id].size / weeks;
+    const days = Object.values(perDay).filter(d => (d[id] || 0) >= MUSCLE_SESSION_MIN_SETS).length;
+    const perWeek = days / weeks;
     out[id] = {
       sessionsPerWeek: perWeek,
       setsPerWeek: sets[id] / weeks,
@@ -230,33 +345,33 @@ function getMuscleStrengthChange(windowDays = MUSCLE_GROWTH_WINDOW_DAYS) {
   const priorFrom  = now - windowDays * 2 * 86400000;
 
   // Bester e1RM je Übung, getrennt nach Zeitfenster
-  const best = {};  // exId -> { recent, prior, sets }
+  const best = {};  // key -> { recent, prior, sets, ex }
   (db.workouts || []).forEach(w => {
     const ts = w.startTime || w.date;
     if (!ts || ts < priorFrom) return;
     const bucket = ts >= recentFrom ? 'recent' : 'prior';
 
     (w.exercises || []).forEach(e => {
-      if (typeof getEntryType === 'function' && getEntryType(e) !== 'strength') return;
+      if (!_isStrengthEntry(e)) return;
       const e1rm = (typeof _bestE1rm === 'function') ? _bestE1rm(e.sets) : 0;
       if (!e1rm) return;
-      if (!best[e.exId]) best[e.exId] = { recent: 0, prior: 0, sets: 0 };
-      if (e1rm > best[e.exId][bucket]) best[e.exId][bucket] = e1rm;
-      best[e.exId].sets += (e.sets || []).filter(s => s.type !== 'W').length;
+      const ex = _entryExercise(e);
+      if (!ex) return;
+      const key = e.isCustom ? 'custom:' + _normName(e.customName) : e.exId;
+      if (!best[key]) best[key] = { recent: 0, prior: 0, sets: 0, ex };
+      if (e1rm > best[key][bucket]) best[key][bucket] = e1rm;
+      best[key].sets += _workSetCount(e);
     });
   });
 
-  const acc = {};   // muscleId -> { weightedSum, weight }
+  const acc = {};
   MUSCLE_IDS.forEach(id => { acc[id] = { sum: 0, weight: 0, exercises: 0 }; });
 
-  Object.entries(best).forEach(([exId, b]) => {
+  Object.values(best).forEach(b => {
     if (!b.recent || !b.prior) return;          // ohne beide Fenster kein Vergleich
     const pct = ((b.recent - b.prior) / b.prior) * 100;
-    const ex = getEx(exId);
-    const muscles = getExerciseMuscles(ex);
-
-    Object.entries(muscles).forEach(([mid, weight]) => {
-      if (!acc[mid] || weight < 0.75) return;   // nur primäre Zuordnung
+    Object.entries(getExerciseMuscles(b.ex)).forEach(([mid, weight]) => {
+      if (!acc[mid] || weight < MUSCLE_WEIGHT_PRIMARY) return;   // nur primäre Zuordnung
       acc[mid].sum += pct * b.sets;
       acc[mid].weight += b.sets;
       acc[mid].exercises++;
@@ -284,6 +399,9 @@ window.getUnmappedExercises     = getUnmappedExercises;
 window.setExerciseMuscles       = setExerciseMuscles;
 window.getMuscleFrequency       = getMuscleFrequency;
 window.getMuscleStrengthChange  = getMuscleStrengthChange;
+window.getMuscleSets            = getMuscleSets;
+window.guessExerciseMuscles     = guessExerciseMuscles;
+window.normalizeMuscleMap       = normalizeMuscleMap;
 window.MUSCLE_FREQ_TARGET       = MUSCLE_FREQ_TARGET;
 
 /* =============================================
@@ -337,7 +455,7 @@ function _mixHex(a, b, t) {
    ZUORDNUNG: anatomische Region -> Muskelgruppe
 
    Die Grafik (js/bodyPaths.js) kennt 89 einzelne Regionen, die App rechnet mit
-   12 Gruppen. Hier wird beides verbunden. Regionen, die nicht auftauchen —
+   16 Gruppen. Hier wird beides verbunden. Regionen, die nicht auftauchen —
    Kopf, Hände, Füße, Knie, Wirbelsäule — bleiben dauerhaft neutral eingefärbt;
    sie sind keine trainierbaren Gruppen und dürfen nicht so aussehen.
    ============================================= */
@@ -345,8 +463,9 @@ const REGION_TO_MUSCLE = {};
 const _mapRegions = (muscleId, ids) => ids.forEach(id => { REGION_TO_MUSCLE[id] = muscleId; });
 
 _mapRegions('chest', ['chest-upper-left', 'chest-upper-right', 'chest-lower-left', 'chest-lower-right']);
-_mapRegions('shoulders', ['shoulder-front-left', 'shoulder-front-right', 'shoulder-side-left', 'shoulder-side-right',
-                          'deltoid-rear-left', 'deltoid-rear-right']);
+_mapRegions('delts_front', ['shoulder-front-left', 'shoulder-front-right']);
+_mapRegions('delts_side',  ['shoulder-side-left', 'shoulder-side-right']);
+_mapRegions('delts_rear',  ['deltoid-rear-left', 'deltoid-rear-right']);
 _mapRegions('biceps', ['biceps-left', 'biceps-right']);
 _mapRegions('triceps', ['triceps-long-left', 'triceps-long-right', 'triceps-lateral-left', 'triceps-lateral-right']);
 _mapRegions('forearms', ['forearm-left', 'forearm-right',
@@ -356,16 +475,16 @@ _mapRegions('forearms', ['forearm-left', 'forearm-right',
 _mapRegions('abs', ['abs-upper-left', 'abs-upper-right', 'abs-lower-left', 'abs-lower-right',
                     'obliques-left', 'obliques-right',
                     'serratus-anterior-left', 'serratus-anterior-right']);
-// Lats und die untere Rückenstrecker-Kette zählen zusammen als "Rücken".
-_mapRegions('back', ['lats-upper-left', 'lats-upper-right', 'lats-mid-left', 'lats-mid-right',
-                     'lats-lower-left', 'lats-lower-right',
-                     'lower-back-erectors-left', 'lower-back-erectors-right',
-                     'lower-back-ql-left', 'lower-back-ql-right']);
-_mapRegions('traps', ['traps-upper-left', 'traps-upper-right', 'traps-mid-left', 'traps-mid-right',
-                      'traps-lower-left', 'traps-lower-right']);
-// Adduktoren und Hüftbeuger laufen bei Kniebeugen und Beinpresse mit.
-_mapRegions('quads', ['quads-left', 'quads-right', 'adductors-left', 'adductors-right',
-                      'hip-flexor-left', 'hip-flexor-right']);
+_mapRegions('lats', ['lats-upper-left', 'lats-upper-right', 'lats-mid-left', 'lats-mid-right',
+                     'lats-lower-left', 'lats-lower-right']);
+// Oberer Rücken = Trapez (oben, mittel, unten) samt der Rhomboiden darunter.
+_mapRegions('upper_back', ['traps-upper-left', 'traps-upper-right', 'traps-mid-left', 'traps-mid-right',
+                           'traps-lower-left', 'traps-lower-right']);
+_mapRegions('lower_back', ['lower-back-erectors-left', 'lower-back-erectors-right',
+                           'lower-back-ql-left', 'lower-back-ql-right']);
+// Hüftbeuger laufen bei Kniebeugen und Beinpresse mit.
+_mapRegions('quads', ['quads-left', 'quads-right', 'hip-flexor-left', 'hip-flexor-right']);
+_mapRegions('adductors', ['adductors-left', 'adductors-right']);
 _mapRegions('glutes', ['gluteus-maximus-left', 'gluteus-maximus-right',
                        'gluteus-medius-left', 'gluteus-medius-right']);
 _mapRegions('hamstrings', ['hamstrings-medial-left', 'hamstrings-medial-right',
@@ -595,8 +714,8 @@ function toggleMusclePick(mid, hostId) {
   if (typeof haptic === 'function') haptic('light');
 }
 
-function initMusclePicker(hostId, current) {
-  _musclePickerState = Object.assign({}, current || {});
+function initMusclePicker(hostId, current, hint) {
+  _musclePickerState = normalizeMuscleMap(current || {}, hint);
   renderMusclePicker(hostId);
 }
 

@@ -93,7 +93,7 @@ const TR = {
     swAdopted: '✓ In Satz übernommen', swAdoptBtn: 'Übernehmen',
     swGrab: 'Stoppuhr-Zeit übernehmen',
     // Timer Targets
-    targetCurrentEx: 'Aktuelle Übungen', targetMuscleGroup: 'Muskelgruppe (Freies Training)',
+    targetCurrentEx: 'Aktuelle Übungen', targetMuscleGroup: 'Kategorie (Freies Training)',
     targetGymLab: 'Aus GymLab wählen', targetNewEx: 'Neue Übung erstellen',
     hiitAllRounds: 'Alle Runden gleich', hiitPerRound: 'Pro Runde wählen',
     hiitLogRound: 'Runde',
@@ -280,7 +280,7 @@ const TR = {
     swAdopted: '✓ Moved into set', swAdoptBtn: 'Move',
     swGrab: 'Take stopwatch time',
     // Timer Targets
-    targetCurrentEx: 'Current Exercises', targetMuscleGroup: 'Muscle Group (Free Training)',
+    targetCurrentEx: 'Current Exercises', targetMuscleGroup: 'Category (Free Training)',
     targetGymLab: 'Choose from GymLab', targetNewEx: 'Create New Exercise',
     hiitAllRounds: 'All rounds same', hiitPerRound: 'Choose per round',
     hiitLogRound: 'Round',
