@@ -64,13 +64,18 @@ const LEGACY_MUSCLE_MAP = {
   traps:     ['upper_back']
 };
 
-// `hint` = automatisch erkannte Zuordnung derselben Übung. Steht dort schon
-// ein bestimmter Schulterkopf (z.B. hinten bei Reverse Butterfly), wird die
-// alte "Schultern"-Angabe auf genau diesen Kopf übersetzt.
-function normalizeMuscleMap(map, hint) {
+/* Eine gespeicherte Auswahl lesbar machen: alte Gruppen-Ids übersetzen,
+   Einzelmuskeln (Katalog "m_…", eigene "c_…") behalten, Unbekanntes verwerfen.
+   `hint` = automatisch erkannte Zuordnung derselben Übung. Steht dort schon
+   ein bestimmter Schulterkopf (z.B. hinten bei Reverse Butterfly), wird die
+   alte "Schultern"-Angabe auf genau diesen Kopf übersetzt. */
+function normalizeMuscleSelection(map, hint) {
   if (!map || typeof map !== 'object') return {};
   const out = {};
-  const put = (id, w) => { if (MUSCLE_IDS.includes(id) && w > 0) out[id] = Math.max(out[id] || 0, w); };
+  const put = (id, w) => {
+    const known = MUSCLE_IDS.includes(id) || (typeof isSpecificMuscle === 'function' && isSpecificMuscle(id));
+    if (known && w > 0) out[id] = Math.max(out[id] || 0, w);
+  };
   Object.entries(map).forEach(([id, w]) => {
     const weight = Number(w) || 0;
     if (!LEGACY_MUSCLE_MAP[id]) { put(id, weight); return; }
@@ -82,6 +87,30 @@ function normalizeMuscleMap(map, hint) {
     targets.forEach(tid => put(tid, weight));
   });
   return out;
+}
+
+/* Auswahl -> Gruppenanteile. Ein Einzelmuskel zahlt mit seinem Gewicht auf
+   seine Gruppe ein; treffen mehrere dieselbe Gruppe, zählt das höchste
+   Gewicht (Brachialis primär + Bizeps sekundär = Bizeps-Gruppe primär). */
+function normalizeMuscleMap(map, hint) {
+  const out = {};
+  Object.entries(normalizeMuscleSelection(map, hint)).forEach(([id, w]) => {
+    const g = MUSCLE_IDS.includes(id) ? id : (typeof muscleGroupOf === 'function' ? muscleGroupOf(id) : null);
+    if (g) out[g] = Math.max(out[g] || 0, w);
+  });
+  return out;
+}
+
+// Nur die Einzelmuskeln einer Übung (aus ihrer eigenen oder der Kategorie-Zuordnung).
+function getExerciseSpecificMuscles(ex) {
+  if (!ex) return {};
+  const pick = sel => Object.fromEntries(Object.entries(sel).filter(([id]) => !MUSCLE_IDS.includes(id)));
+  const flags = ex.id ? (db.exerciseFlags || {})[ex.id] : null;
+  if (flags && flags.muscles && Object.keys(normalizeMuscleMap(flags.muscles)).length) {
+    return pick(normalizeMuscleSelection(flags.muscles));
+  }
+  const map = (db.settings && db.settings.categoryMuscles) || {};
+  return pick(normalizeMuscleSelection(map[ex.category]));
 }
 
 /* ---------------------------------------------
@@ -261,6 +290,25 @@ function getMuscleSets(since, until = Infinity) {
   return sets;
 }
 
+// Gewichtete Arbeitssätze je Einzelmuskel im Zeitraum — für die Aufschlüsselung
+// unter einer Gruppe ("davon Brachialis 3 Sätze").
+function getSpecificMuscleSets(since, until = Infinity) {
+  const sets = {};
+  (db.workouts || []).forEach(w => {
+    const ts = w.startTime || w.date;
+    if (!ts || ts < since || ts >= until) return;
+    (w.exercises || []).forEach(e => {
+      if (!_isStrengthEntry(e)) return;
+      const n = _workSetCount(e);
+      if (!n) return;
+      Object.entries(getExerciseSpecificMuscles(_entryExercise(e))).forEach(([id, weight]) => {
+        sets[id] = (sets[id] || 0) + n * weight;
+      });
+    });
+  });
+  return sets;
+}
+
 /* Übungen, die auf der Karte nirgends einzahlen. Cardio und Mobility zählen
    nicht dazu — die sollen bewusst nicht auf die Muskelkarte einzahlen. */
 function getUnmappedExercises() {
@@ -402,6 +450,9 @@ window.getMuscleStrengthChange  = getMuscleStrengthChange;
 window.getMuscleSets            = getMuscleSets;
 window.guessExerciseMuscles     = guessExerciseMuscles;
 window.normalizeMuscleMap       = normalizeMuscleMap;
+window.normalizeMuscleSelection = normalizeMuscleSelection;
+window.getSpecificMuscleSets    = getSpecificMuscleSets;
+window.getExerciseSpecificMuscles = getExerciseSpecificMuscles;
 window.MUSCLE_FREQ_TARGET       = MUSCLE_FREQ_TARGET;
 
 /* =============================================
@@ -561,6 +612,15 @@ function renderMuscleMap() {
   const freq   = getMuscleFrequency();
   const growth = getMuscleStrengthChange();
 
+  // Aufschlüsselung nach Einzelmuskeln (nur wo welche zugeordnet sind),
+  // im selben 14-Tage-Fenster wie die Frequenz, pro Woche.
+  const specificByGroup = {};
+  const specSets = getSpecificMuscleSets(Date.now() - MUSCLE_FREQ_WINDOW_DAYS * 86400000);
+  Object.entries(specSets).forEach(([id, n]) => {
+    const g = typeof muscleGroupOf === 'function' ? muscleGroupOf(id) : null;
+    if (g && n > 0) (specificByGroup[g] = specificByGroup[g] || []).push([id, n / (MUSCLE_FREQ_WINDOW_DAYS / 7)]);
+  });
+
   const colorFor = mode === 'frequency'
     ? (mid => muscleRampColor(freq[mid] ? freq[mid].step : 0))
     : (mid => muscleDivergingColor(growth[mid] ? growth[mid].pct : 0, growth[mid] && growth[mid].hasData));
@@ -600,8 +660,8 @@ function renderMuscleMap() {
       let value, note = '';
       if (mode === 'frequency') {
         value = `${_fmtNum(f.sessionsPerWeek)}×`;
-        note = `${_fmtNum(f.setsPerWeek, 0)} ${en ? 'sets/wk' : 'Sätze/Wo'}`;
-        if (f.sessionsPerWeek === 0) note = en ? 'not trained' : 'nicht trainiert';
+        note = `${_fmtNum(f.setsPerWeek, 1)} ${en ? 'sets/wk' : 'Sätze/Wo'}`;
+        if (f.sessionsPerWeek === 0 && f.setsPerWeek === 0) note = en ? 'not trained' : 'nicht trainiert';
       } else if (g.hasData) {
         value = `${g.pct >= 0 ? '+' : ''}${_fmtNum(g.pct)} %`;
         note = `${g.exercises} ${en ? 'exercises' : 'Übungen'}`;
@@ -609,10 +669,13 @@ function renderMuscleMap() {
         value = '–';
         note = en ? 'not enough data' : 'zu wenig Daten';
       }
-      const below = mode === 'frequency' && f.sessionsPerWeek > 0 && f.sessionsPerWeek < MUSCLE_FREQ_TARGET;
-      const missing = mode === 'frequency' && f.sessionsPerWeek === 0;
+      const below = mode === 'frequency' && f.setsPerWeek > 0 && f.sessionsPerWeek < MUSCLE_FREQ_TARGET;
+      const missing = mode === 'frequency' && f.sessionsPerWeek === 0 && f.setsPerWeek === 0;
       return `<div class="muscle-row">
-          <div class="muscle-row-name">${swatch}${muscleLabel(mid)}</div>
+          <div class="muscle-row-name">${swatch}<span>${muscleLabel(mid)}${(mode === 'frequency' && specificByGroup[mid])
+            ? `<span class="muscle-row-detail">${specificByGroup[mid].sort((a, b) => b[1] - a[1])
+                .map(([id, n]) => `${_escMp(specificMuscleLabel(id))} ${_fmtNum(n, 1)}`).join(' · ')} ${en ? 'sets/wk' : 'Sätze/Wo'}</span>`
+            : ''}</span></div>
           <div class="muscle-row-val${missing ? ' muscle-row-missing' : (below ? ' muscle-row-below' : '')}">${value}<span class="muscle-row-note">${note}</span></div>
         </div>`;
     }).join('');
@@ -666,13 +729,15 @@ window.setMuscleMapMode  = setMuscleMapMode;
 /* =============================================
    MUSKEL-AUSWAHL (Kategorie-Editor und Übungs-Editor)
 
-   Eine Reihe von Umschaltern statt eines Mehrfach-Auswahlfelds: auf dem Handy
-   ist ein <select multiple> praktisch nicht bedienbar. Primär/sekundär wird
-   durch wiederholtes Antippen durchlaufen — aus/primär/sekundär —, damit auch
-   die anteilige Belastung setzbar ist, ohne ein zweites Bedienelement.
+   Zwei Ebenen in einem Bedienelement:
+     - die 16 Gruppen als Umschalter (aus -> primär -> sekundär -> aus)
+     - darunter eine Suche für Einzelmuskeln aus dem Katalog. Was der Katalog
+       nicht kennt, kann als eigener Muskel angelegt werden — mit Pflicht-
+       Obergruppe, damit er auf der Karte immer mitzählt.
+   Das Eingabefeld wird nie neu gezeichnet, sonst verlöre es beim Tippen den Fokus.
    ============================================= */
 
-// Arbeitsstand, während ein Editor offen ist.
+// Arbeitsstand, während ein Editor offen ist: { gruppenId | m_… | c_… : Gewicht }
 let _musclePickerState = {};
 
 function _cycleMuscleWeight(w) {
@@ -688,34 +753,157 @@ function _muscleWeightLabel(w) {
   return '';
 }
 
+function _escMp(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function _mpWeightClass(w) {
+  return w === 1 ? ' mp-primary' : (w === 0.5 ? ' mp-secondary' : '');
+}
+
 function renderMusclePicker(hostId) {
   const host = document.getElementById(hostId);
   if (!host) return;
   const en = (typeof lang !== 'undefined' && lang === 'en');
 
-  host.innerHTML = MUSCLE_IDS.map(mid => {
+  if (!host.querySelector('.mp-search-input')) {
+    host.innerHTML = `
+      <div class="mp-groups"></div>
+      <div class="mp-specific"></div>
+      <div class="mp-search">
+        <input type="text" class="form-input mp-search-input" autocomplete="off" autocapitalize="off" spellcheck="false"
+               placeholder="${en ? 'Add a specific muscle, e.g. brachialis' : 'Bestimmten Muskel hinzufügen, z.B. Brachialis'}">
+        <div class="mp-suggest"></div>
+      </div>
+      <div class="muscle-pick-hint">${en
+        ? 'Tap once for primary, twice for secondary (counts half), a third time to clear. Specific muscles count toward their group.'
+        : 'Einmal tippen = primär, zweimal = sekundär (zählt halb), dreimal = aus. Einzelmuskeln zählen für ihre Gruppe mit.'}</div>`;
+    const input = host.querySelector('.mp-search-input');
+    input.addEventListener('input', () => _renderMuscleSuggest(hostId));
+    input.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const first = host.querySelector('.mp-suggest [data-mp-add]');
+        if (first) first.click();
+      }
+    });
+    host.addEventListener('click', ev => _onMusclePickerClick(ev, hostId));
+  }
+
+  // Gruppen
+  const via = {};   // Gruppe -> Namen der Einzelmuskeln, die sie treffen
+  Object.keys(_musclePickerState).forEach(id => {
+    if (MUSCLE_IDS.includes(id)) return;
+    const g = muscleGroupOf(id);
+    if (g) (via[g] = via[g] || []).push(specificMuscleLabel(id));
+  });
+  host.querySelector('.mp-groups').innerHTML = MUSCLE_IDS.map(mid => {
     const w = _musclePickerState[mid] || 0;
-    const cls = w === 1 ? ' mp-primary' : (w === 0.5 ? ' mp-secondary' : '');
-    const sub = _muscleWeightLabel(w);
-    return `<button type="button" class="muscle-pick${cls}" data-mp="${mid}"
-              onclick="toggleMusclePick('${mid}','${hostId}')">
-              ${muscleLabel(mid)}${sub ? `<span class="muscle-pick-sub">${sub}</span>` : ''}
+    let cls = _mpWeightClass(w);
+    let sub = _muscleWeightLabel(w);
+    if (!w && via[mid]) { cls = ' mp-via'; sub = (en ? 'via ' : 'über ') + via[mid][0] + (via[mid].length > 1 ? ' …' : ''); }
+    return `<button type="button" class="muscle-pick${cls}" data-mp-toggle="${mid}">
+              ${_escMp(muscleLabel(mid))}${sub ? `<span class="muscle-pick-sub">${_escMp(sub)}</span>` : ''}
             </button>`;
-  }).join('') +
-  `<div class="muscle-pick-hint">${en
-    ? 'Tap once for primary, twice for secondary (counts half), a third time to clear.'
-    : 'Einmal tippen = primär, zweimal = sekundär (zählt halb), dreimal = aus.'}</div>`;
+  }).join('');
+
+  // Einzelmuskeln
+  const specific = Object.keys(_musclePickerState).filter(id => !MUSCLE_IDS.includes(id));
+  host.querySelector('.mp-specific').innerHTML = specific.map(id => {
+    const w = _musclePickerState[id];
+    return `<button type="button" class="muscle-pick mp-specific-chip${_mpWeightClass(w)}" data-mp-toggle="${_escMp(id)}">
+              ${_escMp(specificMuscleLabel(id))}
+              <span class="muscle-pick-sub">${_escMp(_muscleWeightLabel(w))} · ${_escMp(muscleLabel(muscleGroupOf(id)))}</span>
+            </button>`;
+  }).join('');
 }
 
-function toggleMusclePick(mid, hostId) {
-  _musclePickerState[mid] = _cycleMuscleWeight(_musclePickerState[mid] || 0);
-  if (!_musclePickerState[mid]) delete _musclePickerState[mid];
+function _renderMuscleSuggest(hostId) {
+  const host = document.getElementById(hostId);
+  if (!host) return;
+  const box = host.querySelector('.mp-suggest');
+  const input = host.querySelector('.mp-search-input');
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  const q = (input.value || '').trim();
+  if (!q) { box.innerHTML = ''; return; }
+
+  const hits = searchMuscles(q, 6);
+  const rows = hits.map(h => {
+    const isGroup = h.kind === 'group';
+    const label = isGroup ? muscleLabel(h.id) : specificMuscleLabel(h.id);
+    const meta = isGroup ? (en ? 'muscle group' : 'Muskelgruppe')
+                         : muscleLabel(h.group) + (h.kind === 'custom' ? (en ? ' · own' : ' · eigener') : '');
+    const latin = h.kind === 'catalog' ? (MUSCLE_CATALOG.find(m => m.id === h.id) || {}).la : '';
+    const on = _musclePickerState[h.id] ? ' mp-suggest-on' : '';
+    return `<button type="button" class="mp-suggest-item${on}" data-mp-add="${_escMp(h.id)}">
+              <span class="mp-suggest-name">${_escMp(label)}</span>
+              <span class="mp-suggest-meta">${_escMp(meta)}${latin && latin !== label ? ' · ' + _escMp(latin) : ''}</span>
+            </button>`;
+  });
+
+  // Eigener Muskel: nur wenn nichts genau passt — sonst entstünden Duplikate.
+  if (q.length >= 3 && !hits.some(h => h.exact)) {
+    const guess = hits.length ? hits[0].group : '';
+    rows.push(`<div class="mp-create">
+      <div class="mp-create-title">${en ? `Create “${_escMp(q)}” as your own muscle` : `„${_escMp(q)}“ als eigenen Muskel anlegen`}</div>
+      <div class="mp-create-row">
+        <select class="form-input mp-create-group">
+          <option value="">${en ? 'Belongs to group …' : 'Gehört zur Gruppe …'}</option>
+          ${MUSCLE_IDS.map(id => `<option value="${id}"${id === guess ? ' selected' : ''}>${_escMp(muscleLabel(id))}</option>`).join('')}
+        </select>
+        <button type="button" class="btn btn-secondary btn-sm" data-mp-create="1">${en ? 'Create' : 'Anlegen'}</button>
+      </div>
+    </div>`);
+  }
+  box.innerHTML = rows.join('');
+}
+
+function _onMusclePickerClick(ev, hostId) {
+  const host = document.getElementById(hostId);
+  const el = ev.target.closest('[data-mp-toggle],[data-mp-add],[data-mp-create]');
+  if (!el || !host) return;
+  const input = host.querySelector('.mp-search-input');
+
+  if (el.dataset.mpToggle) {
+    const id = el.dataset.mpToggle;
+    _musclePickerState[id] = _cycleMuscleWeight(_musclePickerState[id] || 0);
+    if (!_musclePickerState[id]) delete _musclePickerState[id];
+  } else if (el.dataset.mpAdd) {
+    const id = el.dataset.mpAdd;
+    if (!_musclePickerState[id]) _musclePickerState[id] = 1;
+    input.value = '';
+    _renderMuscleSuggest(hostId);
+  } else if (el.dataset.mpCreate) {
+    const sel = host.querySelector('.mp-create-group');
+    const group = sel ? sel.value : '';
+    if (!group) {
+      if (sel) { sel.classList.add('mp-create-missing'); sel.focus(); }
+      return;
+    }
+    const entry = addCustomMuscle(input.value, group);
+    if (!entry) return;
+    _musclePickerState[entry.id] = 1;
+    input.value = '';
+    _renderMuscleSuggest(hostId);
+  }
   renderMusclePicker(hostId);
   if (typeof haptic === 'function') haptic('light');
 }
 
+// Für ältere Aufrufer (onclick im HTML) weiterhin vorhanden.
+function toggleMusclePick(mid, hostId) {
+  _musclePickerState[mid] = _cycleMuscleWeight(_musclePickerState[mid] || 0);
+  if (!_musclePickerState[mid]) delete _musclePickerState[mid];
+  renderMusclePicker(hostId);
+}
+
 function initMusclePicker(hostId, current, hint) {
-  _musclePickerState = normalizeMuscleMap(current || {}, hint);
+  _musclePickerState = normalizeMuscleSelection(current || {}, hint);
+  const host = document.getElementById(hostId);
+  if (host) {
+    const input = host.querySelector('.mp-search-input');
+    if (input) { input.value = ''; _renderMuscleSuggest(hostId); }
+  }
   renderMusclePicker(hostId);
 }
 
