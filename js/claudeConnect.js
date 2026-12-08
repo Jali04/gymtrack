@@ -17,12 +17,39 @@ function getClaudeConnectorUrl() {
 
 // Opens a new Claude chat with the prompt filled in. The hint at the end makes
 // Claude use the DSCPLN connector instead of answering without the data.
+// The prompt is also copied, in case Claude (e.g. the mobile app) does not
+// take it over from the link.
 function askClaude(prompt) {
   const hint = _ccEn()
     ? '\n\n(Use my DSCPLN connector for my data.)'
     : '\n\n(Nutze meinen DSCPLN-Connector für meine Daten.)';
-  const url = CLAUDE_NEW_CHAT_URL + '?q=' + encodeURIComponent(prompt + hint);
-  window.open(url, '_blank', 'noopener');
+  const full = prompt + hint;
+  const url = CLAUDE_NEW_CHAT_URL + '?q=' + encodeURIComponent(full);
+  // Open synchronously (popup blockers), copy in the background.
+  const win = window.open(url, '_blank');
+  if (win) { try { win.opener = null; } catch (_) {} }
+  else window.location.href = url; // popup blocked: open in the same tab
+  try { navigator.clipboard && navigator.clipboard.writeText(full).catch(() => {}); } catch (_) {}
+}
+
+function sendClaudePrompt() {
+  const input = document.getElementById('claudePromptInput');
+  const text = input ? input.value.trim() : '';
+  if (!text) { if (input) input.focus(); return; }
+  askClaude(text);
+}
+
+function updateClaudeSendState() {
+  const input = document.getElementById('claudePromptInput');
+  const btn = document.getElementById('btnClaudeSend');
+  if (btn) btn.disabled = !(input && input.value.trim());
+}
+
+function markClaudeConnected() {
+  localStorage.setItem('dscpln_claude_connected', '1');
+  const d = document.getElementById('claudeSetup');
+  if (d) d.open = false;
+  if (typeof showToast === 'function') showToast(_ccEn() ? 'Great, just ask away!' : 'Super, frag einfach los!');
 }
 
 function _claudePrompts() {
@@ -48,16 +75,34 @@ function renderClaudeConnect() {
   const en = _ccEn();
   const set = (id, de, enTxt) => { const el = document.getElementById(id); if (el) el.textContent = en ? enTxt : de; };
 
-  set('lblClaudeTitle', 'Mit Claude verbinden', 'Connect with Claude');
+  set('lblClaudeTitle', 'Claude fragen', 'Ask Claude');
+  set('btnClaudeSend', 'An Claude senden ↗', 'Send to Claude ↗');
+  set('lblClaudeNote',
+    'Claude öffnet sich mit deiner Frage und liest dafür deine DSCPLN-Daten. Die Frage wird auch kopiert, falls sie dort nicht schon drinsteht.',
+    'Claude opens with your question and reads your DSCPLN data for it. The question is also copied in case it is not filled in there.');
+  set('lblClaudeIdeas', 'Schnellfragen', 'Quick questions');
+  set('lblClaudeSetupSummary', 'Noch nicht verbunden? Einmal einrichten (2 Minuten)', 'Not connected yet? One-time setup (2 minutes)');
   set('lblClaudeIntro',
-    'Frag Claude nach deinem Training, deinen Supps oder deiner Ernährung. Claude liest dafür deine DSCPLN-Daten über einen Connector. Du brauchst nur ein Claude-Konto, das kostenlose reicht.',
-    'Ask Claude about your training, supplements or nutrition. Claude reads your DSCPLN data through a connector. All you need is a Claude account, the free one works.');
+    'Damit Claude deine Daten sieht, verbindest du DSCPLN einmal als Connector in Claude. Du brauchst nur ein Claude-Konto, das kostenlose reicht. Es kostet weder dich noch die App etwas.',
+    'So Claude can see your data, connect DSCPLN once as a connector in Claude. All you need is a Claude account, the free one works. It costs nothing, neither for you nor for the app.');
   set('lblClaudeUrl', 'Connector-URL', 'Connector URL');
-  set('btnClaudeCopy', en ? 'Copy' : 'Kopieren', 'Copy');
+  set('btnClaudeCopy', 'Kopieren', 'Copy');
   set('lblClaudeStepsTitle', "So geht's", 'How it works');
   set('btnClaudeOpenSettings', 'Claude-Connectors öffnen ↗', 'Open Claude connectors ↗');
-  set('lblClaudeIdeas', 'Ideen zum Fragen (öffnet Claude)', 'Things to ask (opens Claude)');
+  set('btnClaudeMarkConnected', '✓ Ich habe Claude verbunden', '✓ I have connected Claude');
   set('lblClaudeGrants', 'Verbundene Apps', 'Connected apps');
+
+  const promptInput = document.getElementById('claudePromptInput');
+  if (promptInput) promptInput.placeholder = en
+    ? 'What do you want to know? For example: How was my training week?'
+    : 'Was willst du wissen? Zum Beispiel: Wie war meine Trainingswoche?';
+  updateClaudeSendState();
+
+  const setup = document.getElementById('claudeSetup');
+  if (setup && !setup.dataset.init) {
+    setup.open = localStorage.getItem('dscpln_claude_connected') !== '1';
+    setup.dataset.init = '1';
+  }
 
   const urlInput = document.getElementById('claudeConnectorUrl');
   if (urlInput) urlInput.value = getClaudeConnectorUrl();
@@ -67,13 +112,13 @@ function renderClaudeConnect() {
     'In Claude open <strong>Settings → Connectors</strong> and tap <strong>Add custom connector</strong>.',
     'Name it <strong>DSCPLN</strong>, paste the URL and add it.',
     'Tap <strong>Connect</strong>, sign in with your DSCPLN account and tap <strong>Allow</strong>.',
-    'Done. Ask Claude about your training in any chat.',
+    'Done. Ask your questions here or in any Claude chat.',
   ] : [
     'Kopier oben die Connector-URL.',
     'Öffne in Claude <strong>Einstellungen → Connectors</strong> und tippe auf <strong>Eigenen Connector hinzufügen</strong>.',
     'Gib als Namen <strong>DSCPLN</strong> ein, füg die URL ein und bestätige.',
     'Tippe auf <strong>Verbinden</strong>, melde dich mit deinem DSCPLN-Konto an und tippe auf <strong>Erlauben</strong>.',
-    'Fertig. Frag Claude in jedem Chat nach deinem Training.',
+    'Fertig. Stell deine Fragen hier oder in jedem Claude-Chat.',
   ];
   const ol = document.getElementById('claudeSteps');
   if (ol) ol.innerHTML = steps.map(s => `<li>${s}</li>`).join('');
@@ -197,3 +242,6 @@ window.askCoachAboutNutrition = askCoachAboutNutrition;
 window.copyClaudeConnectorUrl = copyClaudeConnectorUrl;
 window.openClaudeConnectorSettings = openClaudeConnectorSettings;
 window.renderClaudeConnect = renderClaudeConnect;
+window.sendClaudePrompt = sendClaudePrompt;
+window.updateClaudeSendState = updateClaudeSendState;
+window.markClaudeConnected = markClaudeConnected;

@@ -4237,3 +4237,15 @@ body.modal-open .fab-add { display: none; }
   cursor: pointer;
   white-space: nowrap;
 }
+
+/* ---- Claude prompt window ---- */
+.claude-prompt-input { min-height: 96px; resize: vertical; line-height: 1.45; font-family: 'DM Sans', sans-serif; }
+.claude-send-btn { margin-top: 10px; }
+.claude-send-btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.claude-note { font-size: 12px; line-height: 1.45; color: var(--muted); margin: 8px 0 0; }
+.claude-setup { margin-top: 18px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
+.claude-setup > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--text); list-style: none; }
+.claude-setup > summary::-webkit-details-marker { display: none; }
+.claude-setup > summary::before { content: '▸ '; color: var(--accent); }
+.claude-setup[open] > summary::before { content: '▾ '; }
+.claude-setup[open] > summary { margin-bottom: 10px; }
