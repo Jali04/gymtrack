@@ -4139,8 +4139,6 @@ body.light-mode .modal-sticky-footer { box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.0
   justify-content: center;
 }
 .workout-icon-btn:active { transform: scale(0.93); }
-.workout-secondary-row { display: flex; gap: 8px; }
-.workout-secondary-row .btn { margin-top: 8px; font-size: 13px; padding: 12px 8px; }
 #activeWorkout { padding-bottom: 72px; }
 
 /* Floating "+ Übung" button above the bottom nav */
@@ -4197,3 +4195,30 @@ body.modal-open .fab-add { display: none; }
 .comeback-pill { font-size: 12px; font-weight: 600; color: #4ade80; padding: 4px 0 2px; }
 .il-last.il-comeback { background: rgba(74,222,128,0.06); border-color: rgba(74,222,128,0.3); }
 .il-last.il-comeback b { color: #4ade80; font-weight: 600; }
+
+/* Pausierte Supplements: gedimmt, kompakt, unter den aktiven */
+.supp-paused-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  margin: 20px 0 8px;
+}
+.supp-paused-card {
+  opacity: 0.6;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.supp-resume-btn {
+  background: rgba(200, 241, 53, 0.10);
+  border: 1px solid rgba(200, 241, 53, 0.35);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: 'DM Sans', sans-serif;
+  color: var(--accent);
+  cursor: pointer;
+  white-space: nowrap;
+}
