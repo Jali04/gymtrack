@@ -262,14 +262,18 @@ function _initExerciseMusclePicker(ex) {
     let inherited = '';
     if (!Object.keys(own).length && ex) {
       const eff = (typeof getExerciseMuscles === 'function') ? getExerciseMuscles(ex) : {};
-      const names = Object.keys(eff).map(m => muscleLabel(m)).join(', ');
+      const names = Object.entries(eff)
+        .sort((a, b) => b[1] - a[1])
+        .map(([m, w]) => muscleLabel(m) + (w < 1 ? ' (½)' : '')).join(', ');
       inherited = names
-        ? (en ? ` — currently from the category: ${names}` : ` — aktuell über die Kategorie: ${names}`)
+        ? (en ? ` — automatic: ${names}` : ` — automatisch: ${names}`)
         : (en ? ' — not assigned yet' : ' — noch nicht zugeordnet');
     }
     lbl.textContent = (en ? 'Muscle groups (optional)' : 'Muskelgruppen (optional)') + inherited;
   }
-  if (typeof initMusclePicker === 'function') initMusclePicker('exMusclePicker', own);
+  if (typeof initMusclePicker === 'function') {
+    initMusclePicker('exMusclePicker', own, (ex && typeof guessExerciseMuscles === 'function') ? guessExerciseMuscles(ex) : null);
+  }
 }
 
 function openEditExercise(id) {
