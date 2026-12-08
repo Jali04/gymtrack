@@ -371,7 +371,7 @@ function _buildTargetOptions(selectedVal) {
     });
     html += `</optgroup>`;
   }
-  html += `<optgroup label="${t('targetMuscleGroup') || 'Muskelgruppe (Freies Training)'}">`;
+  html += `<optgroup label="${t('targetMuscleGroup') || 'Kategorie (Freies Training)'}">`;
   const catsObj = t('cats') || {};
   // Own categories belong here too (that's where a "time" category lives), and
   // the "+ Neue Kategorie..." entry is a UI action, not a bookable target.
