@@ -422,6 +422,8 @@ function renderActiveWorkout() {
 
   if (!cw || !cw.exercises || cw.exercises.length === 0) {
     _openCardNotes.clear();
+    const slot = document.getElementById('tmplOrderSlot');
+    if (slot) slot.innerHTML = '';
     container.innerHTML = `<div class="empty-state" style="padding:30px 0;"><div class="empty-text">${t('enterExercise')}</div></div>`;
     return;
   }
@@ -531,8 +533,13 @@ function renderActiveWorkout() {
   }).join('');
 
   // Task 1: offer to persist the current exercise order into the template.
-  if (cwTmpl && _tmplOrderDiffers(cw, cwTmpl)) {
-    container.innerHTML += `<button class="tmpl-order-btn" onclick="saveTemplateOrder()">🔀 ${lang === 'en' ? 'Save order to template' : 'Reihenfolge in Vorlage speichern'}</button>`;
+  // Shown in the sticky workout header (not at the end of the list), so the
+  // option is visible right after reordering instead of only after scrolling down.
+  const orderSlot = document.getElementById('tmplOrderSlot');
+  if (orderSlot) {
+    orderSlot.innerHTML = (cwTmpl && _tmplOrderDiffers(cw, cwTmpl))
+      ? `<button class="tmpl-order-btn" onclick="saveTemplateOrder()">🔀 ${lang === 'en' ? 'Save order to template' : 'Reihenfolge in Vorlage speichern'}</button>`
+      : '';
   }
 
   initRipples();
@@ -2160,6 +2167,20 @@ function addExerciseToWorkout(exId) {
   closeModal('exercisePickerModal');
   renderActiveWorkout();
   haptic('light');
+  _revealLastWorkoutExercise();
+}
+
+/* Scroll the newest exercise card into view and briefly highlight it,
+   so the user doesn't have to hunt for it at the bottom of a long list. */
+function _revealLastWorkoutExercise() {
+  setTimeout(() => {
+    const cards = document.querySelectorAll('#workoutExercises .exercise-card');
+    const last = cards[cards.length - 1];
+    if (!last) return;
+    last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    last.classList.add('just-added');
+    setTimeout(() => last.classList.remove('just-added'), 1400);
+  }, 60);
 }
 
 /* ---- Log Sets ---- */
