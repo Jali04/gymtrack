@@ -4,13 +4,17 @@ Lets users connect their own Claude account (claude.ai, Desktop, mobile apps)
 to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
 
 - Read tools: `get_overview`, `get_workouts`, `get_exercise_history`,
-  `list_exercises`, `get_templates_and_programs`, `get_body_measurements`,
+  `list_exercises` (with each exercise's muscles), `list_muscles`, `get_templates_and_programs`, `get_body_measurements`,
   `get_supplements`, `get_nutrition`.
-- Write tools (create and change, **never delete**): `create_exercise`,
+- Write tools (create and change, **never delete**): `create_exercise` (optionally with muscles),
+  `set_exercise_muscles`,
   `create_template`, `update_template`, `create_program`, `update_program`,
   `create_supplement`, `update_supplement`. They are annotated as not
   read-only, so Claude asks before using them. Rows are written in the shape
   of `js/sync.js` with `updated_at = now`; the app adopts them on its next sync.
+  Muscle assignments go into `profiles.exercise_flags[<id>].muscles`, the same
+  place the app stores them. The muscle list itself comes from `js/muscleData.js`,
+  which the app and this function share (see `muscles.ts`).
   Unknown exercise names are only created when a category is given, and
   duplicate names are refused.
 - Every request uses the user's own OAuth access token, so Row Level Security

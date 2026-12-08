@@ -4258,3 +4258,35 @@ body.modal-open .fab-add { display: none; }
 .coach-praise strong { color: #4ade80; }
 .coach-warn strong { color: var(--accent2); }
 .coach-claude-link { background: none; border: none; padding: 0; margin-top: 10px; color: var(--accent); font-size: 12px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+
+/* Muskelkatalog (v5.39): Einzelmuskeln + Suche in der Muskel-Auswahl */
+.muscle-pick.mp-via {
+  border-style: dashed; border-color: rgba(200, 241, 53, 0.45); color: var(--text);
+}
+.mp-specific:empty { display: none; }
+.mp-specific { margin-top: 2px; }
+.mp-search { position: relative; margin: 4px 0 6px; }
+.mp-suggest:empty { display: none; }
+.mp-suggest {
+  margin-top: 6px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface2); overflow: hidden;
+}
+.mp-suggest-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%;
+  background: none; border: 0; border-bottom: 1px solid var(--border);
+  padding: 9px 12px; text-align: left; cursor: pointer; color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+}
+.mp-suggest-item:last-child { border-bottom: 0; }
+.mp-suggest-item:hover { background: rgba(200, 241, 53, 0.08); }
+.mp-suggest-item.mp-suggest-on .mp-suggest-name::after { content: ' ✓'; color: var(--accent); }
+.mp-suggest-name { font-size: 13.5px; font-weight: 600; }
+.mp-suggest-meta { font-size: 11px; color: var(--muted); }
+.mp-create { padding: 10px 12px; }
+.mp-create-title { font-size: 12.5px; font-weight: 600; margin-bottom: 7px; color: var(--text); }
+.mp-create-row { display: flex; gap: 8px; align-items: center; }
+.mp-create-row select { flex: 1; min-width: 0; }
+.mp-create-missing { border-color: #f5a623 !important; }
+.muscle-row-detail {
+  display: block; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 2px;
+}
