@@ -594,6 +594,7 @@ function _weekStatusExtras() {
   if (ws.comeback)  extra.comeback  = ws.comeback;
   if (Array.isArray(ws.absences)) extra.absences = ws.absences;
   if (ws.absencesMigrated) extra.absencesMigrated = true;
+  if (ws.comebackPrompted) extra.comebackPrompted = ws.comebackPrompted;
   return extra;
 }
 
@@ -607,6 +608,7 @@ function setWeekMode(mode) {
   save();
   renderWeekStatusBanner();
   if (typeof renderComebackBanner === 'function') renderComebackBanner();
+  if (mode === 'normal' && typeof maybePromptComeback === 'function') maybePromptComeback(300);
   if (typeof applyModeFrame === 'function') applyModeFrame();
   if (typeof renderCalendar === 'function') { try { renderCalendar(); } catch (e) {} }
 }
