@@ -131,7 +131,7 @@ function renderGymDepartment() {
   renderTemplates();
   renderExercises();
   if (typeof renderPrograms === 'function') renderPrograms();
-  renderGymLabCategoryChips();
+  renderGymLabGroupChips();
 }
 
 function switchGymSubTab(sub) {
@@ -148,10 +148,10 @@ function switchGymSubTab(sub) {
   // Suchfeld nur dort, wo es etwas zu suchen gibt.
   const searchWrapper = document.getElementById('gymSearchWrapper');
   if (searchWrapper) searchWrapper.style.display = sub === 'today' ? 'none' : 'block';
-  const chips = document.getElementById('gymlabCategoryChipsWrapper');
+  const chips = document.getElementById('gymlabGroupChipsWrapper');
   if (chips) {
     chips.style.display = sub === 'exercises' ? 'block' : 'none';
-    if (sub === 'exercises') renderGymLabCategoryChips();
+    if (sub === 'exercises') renderGymLabGroupChips();
   }
 
   if (sub === 'today') {
@@ -176,7 +176,7 @@ function switchGymLabTab(tab) {
 function renderMobilityDepartment() {
   renderTemplates();
   renderExercises();
-  renderMobilityCategoryChips();
+  renderMobilityGroupChips();
   renderMobilityStats();
   renderMobilityQuickRoutines();
   updateMobilityInterconnectCard();
@@ -196,10 +196,10 @@ function switchMobilitySubTab(sub) {
 
   const searchWrapper = document.getElementById('mobilitySearchWrapper');
   if (searchWrapper) searchWrapper.style.display = sub === 'today' ? 'none' : 'block';
-  const chips = document.getElementById('mobilityCategoryChipsWrapper');
+  const chips = document.getElementById('mobilityGroupChipsWrapper');
   if (chips) {
     chips.style.display = sub === 'exercises' ? 'block' : 'none';
-    if (sub === 'exercises') renderMobilityCategoryChips();
+    if (sub === 'exercises') renderMobilityGroupChips();
   }
 
   if (sub === 'today') {
@@ -221,68 +221,45 @@ function onMobilitySearchInput() {
   else if (sub === 'exercises') renderExercises();
 }
 
-function renderMobilityCategoryChips() {
-  const wrapper = document.getElementById('mobilityCategoryChipsWrapper');
-  if (!wrapper) return;
-
-  // Nur Kategorien, in denen es tatsächlich Mobility-Übungen gibt.
-  const cats = [...new Set(
-    activeExercises()
-      .filter(e => getExerciseDomain(e) === DOMAIN_MOBILITY)
-      .map(e => e.category)
-  )];
-
-  const current = window._mobilityCategoryFilter || 'all';
+/* Filter-Chips nach Körperregion — nur Regionen, in denen es Übungen gibt. */
+function _groupChipsHtml(domain, current, attr, handler) {
+  const groups = groupExercises(activeExercises().filter(e => getExerciseDomain(e) === domain));
   let html = `<div style="display:inline-flex;gap:8px;">`;
-  html += `<button class="filter-chip ${current === 'all' ? 'active' : ''}" data-mobcat="all" onclick="filterMobilityByCategory('all')">${t('allLabel') || 'Alle'}</button>`;
-  cats.forEach(cat => {
-    const catsObj = t('cats');
-    const label = (catsObj && typeof catsObj === 'object') ? (catsObj[cat] || cat) : cat;
-    html += `<button class="filter-chip ${current === cat ? 'active' : ''}" data-mobcat="${esc(cat)}" onclick="filterMobilityByCategory(${jsArg(cat)})">${esc(label)}</button>`;
+  html += `<button class="filter-chip ${current === 'all' ? 'active' : ''}" ${attr}="all" onclick="${handler}('all')">${t('allLabel') || 'Alle'}</button>`;
+  groups.forEach(g => {
+    html += `<button class="filter-chip ${current === g.key ? 'active' : ''}" ${attr}="${esc(g.key)}" onclick="${handler}(${jsArg(g.key)})">${esc(g.label)}</button>`;
   });
-  html += `</div>`;
-  wrapper.innerHTML = html;
+  return html + `</div>`;
 }
 
-function filterMobilityByCategory(category) {
-  window._mobilityCategoryFilter = category;
-  document.querySelectorAll('[data-mobcat]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.mobcat === category);
+function renderMobilityGroupChips() {
+  const wrapper = document.getElementById('mobilityGroupChipsWrapper');
+  if (!wrapper) return;
+  wrapper.innerHTML = _groupChipsHtml(DOMAIN_MOBILITY, window._mobilityGroupFilter || 'all', 'data-mobgroup', 'filterMobilityByGroup');
+}
+
+function filterMobilityByGroup(group) {
+  window._mobilityGroupFilter = group;
+  document.querySelectorAll('[data-mobgroup]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mobgroup === group);
   });
-  renderExercises();
+  renderExercises(window._gymlabSearchQuery || '', window._gymlabGroupFilter || 'all');
   if (typeof haptic === 'function') haptic('light');
 }
 
-window._mobilitySearchQuery   = '';
-window._mobilityCategoryFilter = 'all';
+window._mobilitySearchQuery = '';
+window._mobilityGroupFilter = 'all';
 
-function renderGymLabCategoryChips() {
-  const wrapper = document.getElementById('gymlabCategoryChipsWrapper');
+function renderGymLabGroupChips() {
+  const wrapper = document.getElementById('gymlabGroupChipsWrapper');
   if (!wrapper) return;
-
-  // getAllCategories() dedupes: a standard category that merely carries a type
-  // override also lives in customCategories and must not show up twice.
-  const allCategories = getAllCategories();
-
-  const currentFilter = window._gymlabCategoryFilter || 'all';
-
-  let html = `<div style="display: inline-flex; gap: 8px;">`;
-  html += `<button class="filter-chip ${currentFilter === 'all' ? 'active' : ''}" data-cat="all" onclick="filterGymLabExercisesByCategory('all')">${t('allLabel') || 'Alle'}</button>`;
-  
-  allCategories.forEach(cat => {
-    const catsObj = t('cats');
-    const label = (catsObj && typeof catsObj === 'object') ? (catsObj[cat] || cat) : cat;
-    html += `<button class="filter-chip ${currentFilter === cat ? 'active' : ''}" data-cat="${esc(cat)}" onclick="filterGymLabExercisesByCategory(${jsArg(cat)})">${esc(label)}</button>`;
-  });
-  
-  html += `</div>`;
-  wrapper.innerHTML = html;
+  wrapper.innerHTML = _groupChipsHtml(DOMAIN_GYM, window._gymlabGroupFilter || 'all', 'data-group', 'filterGymLabExercisesByGroup');
 }
-window.renderGymLabCategoryChips = renderGymLabCategoryChips;
+window.renderGymLabGroupChips = renderGymLabGroupChips;
 
 
 window._gymlabSearchQuery = '';
-window._gymlabCategoryFilter = 'all';
+window._gymlabGroupFilter = 'all';
 
 function onGymLabSearchInput() {
   const el = document.getElementById('gymlabSearch');
@@ -293,21 +270,19 @@ function onGymLabSearchInput() {
   // muss dort beide Listen filtern.
   const sub = localStorage.getItem('gymtrack_gym_subtab') || 'today';
   if (sub === 'exercises') {
-    renderExercises(searchVal, window._gymlabCategoryFilter || 'all');
+    renderExercises(searchVal, window._gymlabGroupFilter || 'all');
   } else {
     renderTemplates(searchVal);
     if (typeof renderPrograms === 'function') renderPrograms(searchVal);
   }
 }
 
-function filterGymLabExercisesByCategory(category) {
-  window._gymlabCategoryFilter = category;
-  
-  document.querySelectorAll('.filter-chip').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.cat === category);
+function filterGymLabExercisesByGroup(group) {
+  window._gymlabGroupFilter = group;
+  document.querySelectorAll('[data-group]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.group === group);
   });
-  
-  renderExercises(window._gymlabSearchQuery || '', category);
+  renderExercises(window._gymlabSearchQuery || '', group);
   if (typeof haptic === 'function') haptic('light');
 }
 
@@ -369,11 +344,11 @@ window.setProgressDomainFilter = setProgressDomainFilter;
 window.renderGymDepartment = renderGymDepartment;
 window.switchGymSubTab = switchGymSubTab;
 window.switchGymLabTab = switchGymLabTab;           // Kompatibilität (Guide/Tour)
-window.filterGymLabExercisesByCategory = filterGymLabExercisesByCategory;
+window.filterGymLabExercisesByGroup = filterGymLabExercisesByGroup;
 window.onGymLabSearchInput = onGymLabSearchInput;
 
 // Mobility-Abteilung
 window.switchMobilitySubTab = switchMobilitySubTab;
 window.onMobilitySearchInput = onMobilitySearchInput;
-window.renderMobilityCategoryChips = renderMobilityCategoryChips;
-window.filterMobilityByCategory = filterMobilityByCategory;
+window.renderMobilityGroupChips = renderMobilityGroupChips;
+window.filterMobilityByGroup = filterMobilityByGroup;

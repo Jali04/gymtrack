@@ -691,28 +691,21 @@ function renderExerciseProgressTracker() {
     return;
   }
 
-  // Group by category
-  const cats = [...new Set(activeExs.map(e => e.category))];
-  const CAT_ORDER = ['Brust', 'Rücken', 'Beine', 'Schultern', 'Arme', 'Core', 'Cardio', 'Dehnen'];
-  cats.sort((a,b) => {
-    const ia = CAT_ORDER.indexOf(a), ib = CAT_ORDER.indexOf(b);
-    return (ia===-1?99:ia) - (ib===-1?99:ib);
-  });
-  
+  // Group by body region
   const locale = lang === 'de' ? 'de-DE' : 'en-GB';
 
-  const catsHtml = cats.map(cat => {
-    const type     = getCatType(cat);
-    const catClass = getCatClass(type);
-    const catLabel = t('cats')[cat] || cat;
-    const exs      = activeExs.filter(e => e.category === cat);
+  const catsHtml = groupExercises(activeExs).map(g => {
+    const cat      = g.key;
+    const catClass = getTypeClass(cat === 'cardio' ? 'cardio' : cat === 'mobility' ? 'stretch' : 'strength');
+    const catLabel = g.label;
+    const exs      = g.exs;
     // Sort exercises alphabetically
     exs.sort((a,b) => a.name.localeCompare(b.name));
 
     const catId    = 'progCat_' + cat.replace(/[^a-z]/gi, '');
     const isOpen   = localStorage.getItem('gymtrack_acc_' + cat) === 'true';
 
-    const cards = exs.map(ex => _buildExCard(ex, type, locale, catClass)).filter(Boolean);
+    const cards = exs.map(ex => _buildExCard(ex, getExType(ex), locale, getTypeClass(getExType(ex)))).filter(Boolean);
     if (!cards.length) return '';
     return `<div class="prog-cat-group">
       <div class="prog-cat-header" onclick="toggleProgCat(${jsArg(catId)}, ${jsArg(cat)})">
@@ -1078,7 +1071,7 @@ function _renderExGraph() {
   const chartContainer = document.getElementById('exGraphChart');
   chartContainer.innerHTML = '';
 
-  const type    = getCatType(ex.category);
+  const type    = getExType(ex);
   const metrics = _exGraphMetricsFor(type, exId);
   const metric  = metrics.find(m => m.key === _exGraphMetric) || metrics[0];
 
@@ -1119,7 +1112,7 @@ window.openExGraph = function(exId, dayKey) {
   _exGraphExId    = exId;
   _exGraphCardDay = dayKey || null;
   _exGraphDayKey  = _exGraphCardDay; // open on the same day the card showed
-  _renderExGraphToggle(getCatType(ex.category));
+  _renderExGraphToggle(getExType(ex));
   _renderExGraphDayHint();
   _renderExGraph();
   openModal('exGraphModal');
