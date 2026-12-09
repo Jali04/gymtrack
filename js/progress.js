@@ -99,7 +99,7 @@ function renderMeasurements() {
     const d = new Date(m.date);
     const dateStr = `${d.getDate().toString().padStart(2,'0')}.${(d.getMonth()+1).toString().padStart(2,'0')}.${d.getFullYear()}`;
     const bfStr = m.bf ? `<span style="margin-left:8px;opacity:0.6;">${m.bf}% KFA</span>` : '';
-    const noteStr = m.note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${m.note}</div>` : '';
+    const noteStr = m.note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(m.note)}</div>` : '';
     
     html += `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid var(--border);">
@@ -108,7 +108,7 @@ function renderMeasurements() {
           <div style="font-weight:700;font-size:16px;">${fmtWeight(m.weight)}${bfStr}</div>
           ${noteStr}
         </div>
-        <button class="icon-btn" style="color:var(--accent2);width:30px;height:30px;" onclick="deleteMeasurement('${m.id}')">✕</button>
+        <button class="icon-btn" style="color:var(--accent2);width:30px;height:30px;" onclick="deleteMeasurement(${jsArg(m.id)})">✕</button>
       </div>
     `;
   });
@@ -355,10 +355,10 @@ function _buildTransformationHtml() {
   const fmtW = v => v == null ? '' : ((typeof fmtWeight === 'function') ? fmtWeight(v) : `${v} kg`);
 
   const side = (pic, weight, label) => `
-    <div class="transform-side" onclick="openPic('${pic.id}')">
-      <img src="${pic.dataUrl}" alt="${label}">
+    <div class="transform-side" onclick="openPic(${jsArg(pic.id)})">
+      <img src="${esc(pic.dataUrl)}" alt="${esc(label)}">
       <div class="transform-caption">
-        <span class="transform-label">${label}</span>
+        <span class="transform-label">${esc(label)}</span>
         <span class="transform-date">${_picDateStr(pic.date)}</span>
         ${weight != null ? `<span class="transform-weight">${fmtW(weight)}</span>` : ''}
       </div>
@@ -423,7 +423,7 @@ function renderProgressPics() {
         ? `<img src="${p.dataUrl}" style="width:100%;height:100%;object-fit:cover;">`
         : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;">⏳</div>`;
       return `
-        <div style="position:relative;width:100%;aspect-ratio:3/4;border-radius:8px;overflow:hidden;cursor:pointer;background:var(--surface2);" onclick="openPic('${p.id}')">
+        <div style="position:relative;width:100%;aspect-ratio:3/4;border-radius:8px;overflow:hidden;cursor:pointer;background:var(--surface2);" onclick="openPic(${jsArg(p.id)})">
           ${inner}
           <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);padding:6px;font-size:11px;text-align:center;font-weight:600;backdrop-filter:blur(4px);">${dateStr}</div>
         </div>
@@ -528,7 +528,7 @@ function renderMilestones() {
     <div style="background:var(--bg);border-radius:10px;padding:12px;display:flex;align-items:center;gap:12px;">
       <div style="font-size:24px;">${m.icon}</div>
       <div>
-        <div style="font-weight:700;font-size:14px;color:var(--text);">${m.title}</div>
+        <div style="font-weight:700;font-size:14px;color:var(--text);">${esc(m.title)}</div>
         <div style="font-size:12px;color:var(--muted);">${m.desc}</div>
       </div>
     </div>
@@ -659,13 +659,13 @@ function renderExerciseProgressTracker() {
   if (dayOptions.length > 0) {
     const noData = de ? 'noch keine Daten' : 'no data yet';
     const hint = activeDay
-      ? (de ? `Nur Trainings von „${activeDay.label}“.` : `Only sessions from "${activeDay.label}".`)
+      ? (de ? `Nur Trainings von „${esc(activeDay.label)}“.` : `Only sessions from "${esc(activeDay.label)}".`)
       : (de ? 'Jede Übung wird pro Tag verglichen — mit dem letzten Mal an genau diesem Tag.'
             : 'Every exercise is compared per day — against the last time on that same day.');
     filterHtml = `<div class="prog-filter-bar">
       <select class="form-input prog-filter-select" id="progressTemplateFilter" onchange="setProgressDayFilter(this.value)">
         <option value="">${de ? 'Alle Tage' : 'All days'}</option>
-        ${dayOptions.map(o => `<option value="${o.id}"${_progressTemplateFilter === o.id ? ' selected' : ''}>${o.label} ${o.count ? `(${o.count}×)` : `— ${noData}`}</option>`).join('')}
+        ${dayOptions.map(o => `<option value="${esc(o.id)}"${_progressTemplateFilter === o.id ? ' selected' : ''}>${esc(o.label)} ${o.count ? `(${o.count}×)` : `— ${noData}`}</option>`).join('')}
       </select>
       <div class="prog-filter-hint">${hint}</div>
     </div>`;
@@ -682,7 +682,7 @@ function renderExerciseProgressTracker() {
 
   const emptyHtml = `<div class="empty-state" style="padding:30px 0;"><div class="empty-icon">📈</div><div class="empty-text">${
     activeDay
-      ? (de ? `Für „${activeDay.label}“ ist noch kein Training geloggt.` : `No session logged for "${activeDay.label}" yet.`)
+      ? (de ? `Für „${esc(activeDay.label)}“ ist noch kein Training geloggt.` : `No session logged for "${esc(activeDay.label)}" yet.`)
       : (de ? 'Noch keine Trainingsdaten für Übungen verfügbar.' : 'No exercise training data yet.')
   }</div></div>`;
 
@@ -715,8 +715,8 @@ function renderExerciseProgressTracker() {
     const cards = exs.map(ex => _buildExCard(ex, type, locale, catClass)).filter(Boolean);
     if (!cards.length) return '';
     return `<div class="prog-cat-group">
-      <div class="prog-cat-header" onclick="toggleProgCat('${catId}', '${cat}')">
-        <span class="cat-badge ${catClass}">${catLabel}</span>
+      <div class="prog-cat-header" onclick="toggleProgCat(${jsArg(catId)}, ${jsArg(cat)})">
+        <span class="cat-badge ${catClass}">${esc(catLabel)}</span>
         <span class="prog-cat-count">${cards.length} ${t('exercises')}</span>
         <span class="prog-cat-chevron" id="${catId}_chevron" style="transform:${isOpen ? 'rotate(180deg)' : 'none'};transition:0.2s;">▾</span>
       </div>
@@ -893,13 +893,13 @@ function _buildExCard(ex, type, locale, catClass) {
   // Only worth showing when the exercise actually spans several days — then it
   // says which day's series the number and the trend belong to.
   const dayChip = mixedDays
-    ? `<span class="prog-day-chip">📅 ${_progDayLabel(dayKey)} · ${workoutsWithEx.length}×</span>`
+    ? `<span class="prog-day-chip">📅 ${esc(_progDayLabel(dayKey))} · ${workoutsWithEx.length}×</span>`
     : '';
 
-  return `<div class="prog-ex-card" onclick="openExGraph('${ex.id}','${dayKey}')" style="cursor:pointer;" title="Klicke für Fortschrittsgraph">
+  return `<div class="prog-ex-card" onclick="openExGraph(${jsArg(ex.id)},${jsArg(dayKey)})" style="cursor:pointer;" title="Klicke für Fortschrittsgraph">
     <div class="prog-ex-top">
       <div class="prog-ex-info">
-        <div style="font-weight:600;font-size:15px;">${ex.name}</div>
+        <div style="font-weight:600;font-size:15px;">${esc(ex.name)}</div>
         <div style="font-size:12px;color:var(--muted);margin-top:2px;">${d} · ${totalSessions}× ${t('trainedX').replace('×','').trim()}</div>
         ${dayChip}
         ${progressTag}
@@ -1060,8 +1060,8 @@ function _renderExGraphDayHint() {
   const label = _progDayLabel(_exGraphCardDay);
   host.style.display = 'block';
   host.innerHTML = _exGraphDayKey
-    ? `${de ? 'Nur' : 'Only'} <b>${label}</b> · <button class="exg-scope-btn" onclick="setExGraphDayScope('')">${de ? 'alle Tage' : 'all days'}</button>`
-    : `${de ? 'Alle Tage zusammen' : 'All days combined'} · <button class="exg-scope-btn" onclick="setExGraphDayScope('${_exGraphCardDay}')">${de ? 'nur' : 'only'} ${label}</button>`;
+    ? `${de ? 'Nur' : 'Only'} <b>${esc(label)}</b> · <button class="exg-scope-btn" onclick="setExGraphDayScope('')">${de ? 'alle Tage' : 'all days'}</button>`
+    : `${de ? 'Alle Tage zusammen' : 'All days combined'} · <button class="exg-scope-btn" onclick="setExGraphDayScope(${jsArg(_exGraphCardDay)})">${de ? 'nur' : 'only'} ${esc(label)}</button>`;
 }
 
 window.setExGraphDayScope = function(key) {
@@ -1099,7 +1099,7 @@ function _renderExGraph() {
   if (dataPoints.length < 2) {
     const de = lang !== 'en';
     const scopeNote = _exGraphDayKey
-      ? `<div style="margin-top:6px;font-size:12px;">${de ? `an diesem Tag („${_progDayLabel(_exGraphDayKey)}“)` : `on this day ("${_progDayLabel(_exGraphDayKey)}")`}</div>`
+      ? `<div style="margin-top:6px;font-size:12px;">${de ? `an diesem Tag („${esc(_progDayLabel(_exGraphDayKey))}“)` : `on this day ("${esc(_progDayLabel(_exGraphDayKey))}")`}</div>`
       : '';
     chartContainer.innerHTML = `<div style="text-align:center;width:100%;color:var(--muted);font-size:13px;padding:40px 0;">${de ? 'Nicht genug Daten (min. 2)' : 'Not enough data (min. 2)'}${scopeNote}</div>`;
     return;

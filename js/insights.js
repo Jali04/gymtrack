@@ -267,12 +267,12 @@ function renderStagnationSection() {
   const rows = list.slice(0, 3).map(({ ex, stag }) => `
     <div class="insight-row">
       <div>
-        <div class="insight-row-name">${ex.name}</div>
+        <div class="insight-row-name">${esc(ex.name)}</div>
         <div class="insight-row-meta">${en
           ? `${stag.sessions} sessions · ${stag.days} days at ${fmt(stag.peak)}`
           : `${stag.sessions} Einheiten · ${stag.days} Tage bei ${fmt(stag.peak)}`}</div>
       </div>
-      <button class="close-btn insight-row-btn" onclick="askCoachAboutStagnation('${ex.id}')">${en ? 'Ideas' : 'Ideen'}</button>
+      <button class="close-btn insight-row-btn" onclick="askCoachAboutStagnation(${jsArg(ex.id)})">${en ? 'Ideas' : 'Ideen'}</button>
     </div>`).join('');
 
   host.innerHTML = _insightCard(

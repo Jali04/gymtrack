@@ -348,10 +348,10 @@ function _buildSupplyWarningHtml() {
             : (en ? `approx. ${status.daysLeft} days left` : `noch ca. ${status.daysLeft} Tage`));
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;">
         <div style="min-width:0;">
-          <span style="font-weight:600;font-size:13.5px;color:var(--text);">${isEmpty ? '🚫' : '⚠️'} ${sup.name}</span>
+          <span style="font-weight:600;font-size:13.5px;color:var(--text);">${isEmpty ? '🚫' : '⚠️'} ${esc(sup.name)}</span>
           <span style="font-size:12px;color:var(--muted);margin-left:6px;">${reach}</span>
         </div>
-        <button class="supp-refill-btn" style="flex-shrink:0;" onclick="event.stopPropagation();refillSupplement('${sup.id}')">🔄 ${t('suppRefill')}</button>
+        <button class="supp-refill-btn" style="flex-shrink:0;" onclick="event.stopPropagation();refillSupplement(${jsArg(sup.id)})">🔄 ${t('suppRefill')}</button>
       </div>`;
   };
 
@@ -431,14 +431,14 @@ function renderSupplements() {
         todayHtml += `
           <div class="supp-check-card ${taken ? 'supp-taken' : ''}${supplyBlocked ? ' supp-out-of-stock' : ''}"
                ${supplyBlocked ? `title="${lang === 'en' ? 'Out of stock — refill first' : 'Vorrat leer — bitte erst auffüllen'}"` : ''}
-               onclick="toggleSuppTaken('${s.id}')">
+               onclick="toggleSuppTaken(${jsArg(s.id)})">
             <div class="supp-check-left">
-              <div class="supp-check-dot" style="background:${taken ? s.color : 'transparent'};border-color:${s.color};">
+              <div class="supp-check-dot" style="background:${esc(taken ? s.color : 'transparent')};border-color:${esc(s.color)};">
                 ${taken ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
               </div>
               <div>
-                <div class="supp-check-name${taken ? ' supp-name-done' : ''}">${s.name}</div>
-                <div class="supp-check-meta">${s.dosage} ${s.dosageUnit}${s.form === 'powder' && s.scoopSize ? ' · ' + s.scoopSize : ''}</div>
+                <div class="supp-check-name${taken ? ' supp-name-done' : ''}">${esc(s.name)}</div>
+                <div class="supp-check-meta">${esc(s.dosage)} ${esc(s.dosageUnit)}${s.form === 'powder' && s.scoopSize ? ' · ' + esc(s.scoopSize) : ''}</div>
               </div>
             </div>
             <div class="supp-check-right">
@@ -482,25 +482,25 @@ function renderSupplements() {
                 ? ` · ${lang === 'en' ? `~${listStatus.daysLeft}d` : `~${listStatus.daysLeft} Tage`}`
                 : (listStatus.level === 'empty' ? ` · ${lang === 'en' ? 'empty' : 'leer'}` : '')
             }</span>
-            <button class="supp-refill-btn" onclick="event.stopPropagation();refillSupplement('${s.id}')">🔄 ${t('suppRefill')}</button>
+            <button class="supp-refill-btn" onclick="event.stopPropagation();refillSupplement(${jsArg(s.id)})">🔄 ${t('suppRefill')}</button>
           </div>`;
       }
 
       return `
-        <div class="card supp-list-card" style="border-left:3px solid ${s.color};">
+        <div class="card supp-list-card" style="border-left:3px solid ${esc(s.color)};">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
             <div style="flex:1;min-width:0;">
               <div style="font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;">
-                ${s.name}
+                ${esc(s.name)}
               </div>
               <div style="font-size:13px;color:var(--muted);margin-top:4px;">
-                ${s.dosage} ${s.dosageUnit} · ${_formLabel(s.form)} · ${_freqLabel(s)}
+                ${esc(s.dosage)} ${esc(s.dosageUnit)} · ${_formLabel(s.form)} · ${_freqLabel(s)}
               </div>
-              ${s.notes ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">💬 ${s.notes}</div>` : ''}
+              ${s.notes ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">💬 ${esc(s.notes)}</div>` : ''}
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
-              <button class="close-btn" title="${lang === 'en' ? 'Pause' : 'Pausieren'}" aria-label="${lang === 'en' ? 'Pause' : 'Pausieren'}" onclick="event.stopPropagation();toggleSuppPaused('${s.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;display:inline-flex;align-items:center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
-              <button class="close-btn" onclick="event.stopPropagation();openEditSupplement('${s.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">✏️</button>
+              <button class="close-btn" title="${lang === 'en' ? 'Pause' : 'Pausieren'}" aria-label="${lang === 'en' ? 'Pause' : 'Pausieren'}" onclick="event.stopPropagation();toggleSuppPaused(${jsArg(s.id)})" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;display:inline-flex;align-items:center;"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
+              <button class="close-btn" onclick="event.stopPropagation();openEditSupplement(${jsArg(s.id)})" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">✏️</button>
             </div>
           </div>
           <div style="display:flex;gap:12px;margin-top:10px;">
@@ -526,15 +526,15 @@ function renderSupplements() {
           ? (en ? 'since ' : 'seit ') + new Date(since).toLocaleDateString(en ? 'en-US' : 'de-DE', { day: 'numeric', month: 'short' })
           : '';
         return `
-        <div class="card supp-list-card supp-paused-card" style="border-left:3px solid ${s.color};">
+        <div class="card supp-list-card supp-paused-card" style="border-left:3px solid ${esc(s.color)};">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <div style="flex:1;min-width:0;">
-              <div style="font-weight:600;font-size:15px;">${s.name}</div>
-              <div style="font-size:12px;color:var(--muted);margin-top:2px;">⏸ ${en ? 'Paused' : 'Pausiert'}${sinceTxt ? ' ' + sinceTxt : ''} · ${s.dosage} ${s.dosageUnit}</div>
+              <div style="font-weight:600;font-size:15px;">${esc(s.name)}</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">⏸ ${en ? 'Paused' : 'Pausiert'}${sinceTxt ? ' ' + sinceTxt : ''} · ${esc(s.dosage)} ${esc(s.dosageUnit)}</div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
-              <button class="supp-resume-btn" onclick="event.stopPropagation();toggleSuppPaused('${s.id}')">▶ ${en ? 'Resume' : 'Fortsetzen'}</button>
-              <button class="close-btn" onclick="event.stopPropagation();openEditSupplement('${s.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">✏️</button>
+              <button class="supp-resume-btn" onclick="event.stopPropagation();toggleSuppPaused(${jsArg(s.id)})">▶ ${en ? 'Resume' : 'Fortsetzen'}</button>
+              <button class="close-btn" onclick="event.stopPropagation();openEditSupplement(${jsArg(s.id)})" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">✏️</button>
             </div>
           </div>
         </div>`;

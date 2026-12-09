@@ -367,7 +367,7 @@ function _buildTargetOptions(selectedVal) {
       const ex = getEx(e.exId);
       const name = e.isCustom ? e.customName : (ex ? ex.name : '?');
       const sel = (selectedVal === `workout_${i}`) ? 'selected' : '';
-      html += `<option value="workout_${i}" ${sel}>${name}</option>`;
+      html += `<option value="workout_${i}" ${sel}>${esc(name)}</option>`;
     });
     html += `</optgroup>`;
   }
@@ -379,7 +379,7 @@ function _buildTargetOptions(selectedVal) {
   Object.keys(db.customCategories || {}).forEach(c => { if (!cats.includes(c)) cats.push(c); });
   cats.forEach(cat => {
     const sel = (selectedVal === `custom_${cat}`) ? 'selected' : '';
-    html += `<option value="custom_${cat}" ${sel}>${catsObj[cat] || cat}</option>`;
+    html += `<option value="custom_${esc(cat)}" ${sel}>${esc(catsObj[cat] || cat)}</option>`;
   });
   html += `</optgroup>`;
   html += `<optgroup label="Optionen">`;
@@ -445,7 +445,7 @@ function _renderHiitLogContent() {
           <select class="form-input" style="margin-bottom:8px;" onchange="window._timerLogState.roundTargets[${r}]=this.value; _checkTimerLogTarget(this.value, 'hiit', ${r})">
             ${_buildTargetOptions(state.roundTargets[r])}
           </select>
-          <input type="text" class="form-input" style="height:36px;font-size:13px;" placeholder="${t('sessionNotePlaceholder') || 'Anmerkung...'}" value="${state.roundNotes[r]}" oninput="window._timerLogState.roundNotes[${r}]=this.value">
+          <input type="text" class="form-input" style="height:36px;font-size:13px;" placeholder="${t('sessionNotePlaceholder') || 'Anmerkung...'}" value="${esc(state.roundNotes[r])}" oninput="window._timerLogState.roundNotes[${r}]=this.value">
         </div>
       `;
     }
@@ -456,7 +456,7 @@ function _renderHiitLogContent() {
         <select class="form-input" style="margin-bottom:8px;" onchange="window._timerLogState.allTarget=this.value; _checkTimerLogTarget(this.value, 'hiit')">
            ${_buildTargetOptions(state.allTarget)}
         </select>
-        <textarea class="form-input" style="resize:none;height:60px;line-height:1.5;font-size:13px;" placeholder="${t('sessionNotePlaceholder') || 'Anmerkung...'}" oninput="window._timerLogState.allNote=this.value">${state.allNote}</textarea>
+        <textarea class="form-input" style="resize:none;height:60px;line-height:1.5;font-size:13px;" placeholder="${t('sessionNotePlaceholder') || 'Anmerkung...'}" oninput="window._timerLogState.allNote=this.value">${esc(state.allNote)}</textarea>
       </div>
     `;
   }

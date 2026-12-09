@@ -537,7 +537,7 @@ function renderMilestones() {
           html: `<div class="card" style="padding:12px;display:flex;align-items:center;gap:12px;margin-bottom:0;">
             <div style="font-size:24px;">📈</div>
             <div>
-              <div style="font-weight:700;font-size:15px;">${ex.name}</div>
+              <div style="font-weight:700;font-size:15px;">${esc(ex.name)}</div>
               <div style="font-size:13px;color:var(--text);">+<span style="color:var(--accent);font-weight:700;">${diffW} kg</span> in ${diffWeeks} Woche${diffWeeks !== 1 ? 'n' : ''} gesteigert</div>
             </div>
           </div>`

@@ -67,11 +67,11 @@ function _renderExercisesInto(listId, domain, searchQuery = '', categoryFilter =
     const type     = getCatType(cat);
     const catClass = getCatClass(type);
     const exs      = filteredExercises.filter(e => e.category === cat);
-    return `<div style="margin-bottom:6px; margin-top: 10px;"><span class="cat-badge ${catClass}" style="font-size:11px;">${catLabel}</span></div>` +
-      exs.map(e => `<div class="exercise-card" onclick="openEditExercise('${e.id}')">
-        <div class="exercise-name">${e.name}</div>
+    return `<div style="margin-bottom:6px; margin-top: 10px;"><span class="cat-badge ${catClass}" style="font-size:11px;">${esc(catLabel)}</span></div>` +
+      exs.map(e => `<div class="exercise-card" onclick="openEditExercise(${jsArg(e.id)})">
+        <div class="exercise-name">${esc(e.name)}</div>
         <div class="exercise-meta" style="margin-top:4px;">${getProgressSummary(e.id)}</div>
-        ${e.notes ? `<div style="margin-top:8px;font-size:12px;color:var(--muted);background:var(--surface2);border-radius:8px;padding:8px 10px;">📝 ${e.notes}</div>` : ''}
+        ${e.notes ? `<div style="margin-top:8px;font-size:12px;color:var(--muted);background:var(--surface2);border-radius:8px;padding:8px 10px;">📝 ${esc(e.notes)}</div>` : ''}
       </div>`).join('') + '<div class="divider" style="margin: 12px 0;"></div>';
   }).join('') + archivedHtml;
 }
@@ -98,8 +98,8 @@ function _renderArchivedExercises(q, categoryFilter, domain) {
 
   return head + archived.sort((a, b) => a.name.localeCompare(b.name)).map(e => {
     const type = getCatType(e.category);
-    return `<div class="exercise-card archived-ex-card" onclick="openEditExercise('${e.id}')">
-      <div class="exercise-name">${e.name} <span class="cat-badge ${getCatClass(type)}" style="font-size:10px;">${t('cats')[e.category] || e.category}</span></div>
+    return `<div class="exercise-card archived-ex-card" onclick="openEditExercise(${jsArg(e.id)})">
+      <div class="exercise-name">${esc(e.name)} <span class="cat-badge ${getCatClass(type)}" style="font-size:10px;">${esc(t('cats')[e.category] || e.category)}</span></div>
       <div class="exercise-meta" style="margin-top:4px;">${getProgressSummary(e.id)}</div>
     </div>`;
   }).join('');
@@ -153,7 +153,7 @@ function populateCategoryDropdown(selectedValue) {
   let html = '';
   // Predefined categories
   standardCategories.forEach(cat => {
-    html += `<option value="${cat}">${t('cats')[cat] || cat}</option>`;
+    html += `<option value="${esc(cat)}">${esc(t('cats')[cat] || cat)}</option>`;
   });
   
   // Custom categories
@@ -161,7 +161,7 @@ function populateCategoryDropdown(selectedValue) {
     const sortedCustom = Object.keys(db.customCategories).sort();
     sortedCustom.forEach(cat => {
       if (!standardCategories.includes(cat)) {
-        html += `<option value="${cat}">${cat}</option>`;
+        html += `<option value="${esc(cat)}">${esc(cat)}</option>`;
       }
     });
   }
