@@ -9,9 +9,10 @@ to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
 - Write tools (create and change, **never delete**): `create_exercise` (optionally with muscles),
   `set_exercise_muscles`,
   `create_template`, `update_template`, `create_program`, `update_program`,
-  `create_supplement`, `update_supplement`, `set_comeback_plan` (comeback
-  targets per existing exercise after a break, stored in
-  `profiles.week_status.comeback.plan`). They are annotated as not
+  `create_supplement`, `update_supplement`, `set_comeback_plan` (temporary
+  warm-up after a break: 1–6 units with targets per existing exercise and a
+  validity in days, stored in `profiles.week_status.comeback`; the app removes
+  it after the last unit or when it expires). They are annotated as not
   read-only, so Claude asks before using them. Rows are written in the shape
   of `js/sync.js` with `updated_at = now`; the app adopts them on its next sync.
   Muscle assignments go into `profiles.exercise_flags[<id>].muscles`, the same
