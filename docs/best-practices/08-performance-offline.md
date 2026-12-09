@@ -20,9 +20,9 @@
 
 ### Speicher
 - **`localStorage` ist auf ~5 MB pro Origin begrenzt**, synchron und blockiert den Main-Thread. Mit Base64-Fortschrittsfotos und jahrelanger Trainingshistorie wird das zum Problem (`QuotaExceededError` = Datenverlust-Risiko).
-  - Kurzfristig: `QuotaExceededError` abfangen und dem Nutzer klar sagen, statt still zu scheitern.
+  - ✅ Kurzfristig: `QuotaExceededError` abfangen und dem Nutzer klar sagen, statt still zu scheitern. *(erledigt, `js/db.js`)*
   - Mittelfristig: Auf **IndexedDB** umziehen (z. B. mit der winzigen Bibliothek `idb-keyval`), Fotos als `Blob` statt Base64 (spart ~33 %).
-  - `navigator.storage.persist()` anfragen, damit der Browser die Daten nicht bei Speicherknappheit löscht (iOS Safari löscht Daten von Web-Apps, die 7 Tage nicht genutzt wurden, *außer* die PWA ist zum Homescreen hinzugefügt).
+  - ✅ `navigator.storage.persist()` anfragen *(erledigt, `js/db.js`)*, damit der Browser die Daten nicht bei Speicherknappheit löscht (iOS Safari löscht Daten von Web-Apps, die 7 Tage nicht genutzt wurden, *außer* die PWA ist zum Homescreen hinzugefügt).
 - Nutzer auf Export/Cloud-Sync als Backup hinweisen, bevor iOS aufräumt.
 
 ### Sync

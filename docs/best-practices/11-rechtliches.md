@@ -6,6 +6,8 @@
 
 ## Impressum
 
+> **In Arbeit:** Entwurf in PR #68 (`legal/impressum.html`), Name/Anschrift/E-Mail werden ergänzt, sobald die eigene Domain und Support-Adresse stehen.
+
 Du sitzt in **Österreich**, deshalb gilt in erster Linie österreichisches Recht: Informationspflichten nach **§ 5 E-Commerce-Gesetz (ECG)** und Offenlegung nach **§ 25 Mediengesetz**. Für deutsche Nutzer ist das deutsche Pendant **§ 5 DDG** (früher TMG); inhaltlich deckt ein vollständiges österreichisches Impressum das in der Regel ab. Generatoren für Österreich: z. B. WKO-Musterimpressum.
 
 Pflicht für „geschäftsmäßige" Dienste, das umfasst in der Praxis jede öffentlich angebotene App, auch kostenlos, sobald sie nicht rein privat ist. Inhalt: Name, ladungsfähige Anschrift (kein Postfach), E-Mail, ggf. Telefon/Kontaktformular, ggf. USt-ID. Erreichbar mit max. 2 Klicks, in der App (z. B. Einstellungen → „Impressum & Datenschutz") und auf der Website.
@@ -18,7 +20,7 @@ Siehe [02-datenschutz-dsgvo.md](02-datenschutz-dsgvo.md).
 ## Nutzungsbedingungen (AGB)
 
 Bei einer kostenlosen App nicht zwingend, aber sinnvoll:
-- **Kein medizinischer Rat:** „DSCPLN ersetzt keine ärztliche Beratung. Trainingsvorschläge (inkl. Wiedereinstieg nach Krankheit, Coach-Hinweise) sind allgemeine Informationen. Bei Beschwerden Arzt fragen." Diesen Hinweis auch **in der App** beim Comeback/Krankheitsmodus und beim Coach anzeigen.
+- **Kein medizinischer Rat:** „DSCPLN ersetzt keine ärztliche Beratung. Trainingsvorschläge (inkl. Wiedereinstieg nach Krankheit, Coach-Hinweise) sind allgemeine Informationen. Bei Beschwerden Arzt fragen." Diesen Hinweis auch **in der App** beim Comeback/Krankheitsmodus und beim Coach anzeigen. ✅ *(erledigt in PR #66)*
 - Haftungsbegrenzung (im Rahmen des deutschen Rechts: Vorsatz/grobe Fahrlässigkeit und Leben/Körper/Gesundheit lassen sich nicht ausschließen).
 - Regeln zur Kontonutzung, Kündigung/Löschung, Änderungen der Bedingungen.
 - Claude-Connector: Nutzung von Claude unterliegt Anthropics Bedingungen; DSCPLN ist nicht mit Anthropic verbunden. Kein Anthropic-Logo/-Branding ohne Erlaubnis verwenden.
@@ -39,7 +41,7 @@ Eine kostenlose App ohne Einnahmeabsicht ist meist kein Gewerbe. Mit Abos, Werbu
 - Bereits gut: `LICENSES/` für das Body-Muscles-Asset (Apache-2.0) inkl. NOTICE.
 - Für jede eingebundene Bibliothek die Lizenz notieren: supabase-js (MIT), canvas-confetti (ISC), html5-qrcode (Apache-2.0), Fonts (SIL OFL). Eine Seite „Open-Source-Lizenzen" in der App ist Best Practice und bei Apache-2.0 faktisch Pflicht (NOTICE weitergeben).
 - **Open Food Facts:** Daten unter ODbL, Bilder unter CC BY-SA → Quellenangabe „Daten von Open Food Facts" in der Nutrition-Ansicht. User-Agent mit App-Namen setzen (deren API-Regeln).
-- **Eigene Lizenz:** Das Repo `Jali04/gymtrack` ist öffentlich, hat aber keine `LICENSE`-Datei. Ohne Lizenz gilt „alle Rechte vorbehalten" (darf niemand nutzen) – bewusst entscheiden: proprietär (dann ausdrücklich so vermerken) oder Open Source (MIT/AGPL). Wenn proprietär: überlegen, ob das Repo privat sein soll (GitHub Pages geht mit privaten Repos nur im bezahlten Plan; alternativ Cloudflare Pages/Netlify).
+- ✅ **Eigene Lizenz** *(erledigt in PR #66: proprietär, „alle Rechte vorbehalten“, Font-Lizenzen in `LICENSES/`)*: Das Repo `Jali04/gymtrack` ist öffentlich, hatte aber keine `LICENSE`-Datei. Ohne Lizenz gilt „alle Rechte vorbehalten" (darf niemand nutzen) – bewusst entscheiden: proprietär (dann ausdrücklich so vermerken) oder Open Source (MIT/AGPL). Wenn proprietär: überlegen, ob das Repo privat sein soll (GitHub Pages geht mit privaten Repos nur im bezahlten Plan; alternativ Cloudflare Pages/Netlify).
 
 ## Barrierefreiheit
 Siehe [09-accessibility.md](09-accessibility.md) (BFSG eher nicht anwendbar, aber sinnvoll).
