@@ -6,6 +6,8 @@ Sie ersetzen keine Rechtsberatung. Bei Datenschutz und Recht sind sie eine Check
 
 ## Start hier
 
+🤖 Für KI-Agents: verbindliche Regeln in [`CLAUDE.md`](../../CLAUDE.md), spezialisierte Agents in [`AGENTS.md`](../../AGENTS.md).
+
 👉 **[00 · Checkliste vor dem Release](00-release-checkliste.md)**: alle Punkte priorisiert (P0/P1/P2) an einer Stelle.
 
 ## Leitfäden
