@@ -22,7 +22,9 @@ Körpergewicht, Körpermaße, Fortschrittsfotos, Krankheitsmodus („sick“), S
 
 ## Was fehlt
 
-### 🔴 Datenschutzerklärung
+### 🟠 Datenschutzerklärung
+
+> **In Arbeit:** Entwurf in PR #68 (`legal/datenschutz.html`), Platzhalter für Name/Anschrift/E-Mail offen, bis die eigene Domain steht.
 Muss in der App und auf der Website erreichbar sein (max. 2 Klicks, auch ohne Login). Inhalte speziell für DSCPLN:
 - Verantwortlicher (Name, Anschrift, E-Mail).
 - Welche Daten: Konto (E-Mail), Trainingsdaten, Körperdaten, Fotos, Ernährung, Supplements, Abwesenheiten (inkl. „krank").
@@ -32,7 +34,9 @@ Muss in der App und auf der Website erreichbar sein (max. 2 Klicks, auch ohne Lo
 - Claude-Connector: Daten gehen nur an Anthropic, wenn der Nutzer selbst verbindet; dann gilt Anthropics Datenschutz für das Konto des Nutzers.
 - Speicherdauer, Löschung, Betroffenenrechte, Beschwerderecht bei der Aufsichtsbehörde (für dich als österreichischen Verantwortlichen: Datenschutzbehörde, dsb.gv.at).
 
-### 🔴 Konto- und Datenlöschung in der App
+### ✅ Konto- und Datenlöschung in der App
+
+> **Erledigt** in PR #61 (v5.46): Edge Function `delete-account` + Button in der App. Die Web-Lösch-URL (`legal/konto-loeschen.html`) kommt mit PR #68.
 Es gibt aktuell keinen „Konto löschen"-Button. Das ist DSGVO-Pflicht (Art. 17) **und** Pflicht für App Store (Guideline 5.1.1(v)) und Google Play (Löschlink auch im Web).
 
 Umsetzung:
@@ -42,17 +46,21 @@ Umsetzung:
 4. Web-Seite `/account-delete/` mit Anleitung oder Login + Button (für Google Play nötig).
 5. Backups: In der Datenschutzerklärung sagen, dass Daten in Backups nach spätestens X Tagen (Backup-Aufbewahrung) verschwinden.
 
-### 🔴 Einwilligung für Gesundheitsdaten
+### 🟠 Einwilligung für Gesundheitsdaten
+
+> **In Arbeit:** PR #68. Häkchen bei der Registrierung (inkl. 18+), Abfrage für bestehende Konten, ohne Einwilligung kein Sync. Gespeichert in den Auth-Metadaten statt in `profiles` (keine Schemaänderung); eine insert-only-Tabelle `consent_log` als stärkerer Nachweis ist offen.
 Beim Registrieren (bzw. beim ersten Aktivieren des Cloud-Syncs) eine eigene Checkbox, nicht vorausgewählt:
 > „Ich willige ein, dass DSCPLN meine Trainings-, Körper- und Ernährungsdaten (Gesundheitsdaten) speichert, um sie zwischen meinen Geräten zu synchronisieren. Ich kann die Einwilligung jederzeit widerrufen, indem ich den Sync ausschalte oder mein Konto lösche."
 
 Zeitpunkt und Version der Einwilligung in `profiles` speichern (`consent_health_at`, `consent_version`), damit sie nachweisbar ist.
 
-### 🟠 Google Fonts lokal hosten
+### ✅ Google Fonts lokal hosten
+
+> **Erledigt** in PR #66 (v5.48): `fonts/` + `css/fonts.css`, auch auf der OAuth-Zustimmungsseite.
 `index.html` lädt Fonts von `fonts.googleapis.com`. Dabei geht die IP an Google; deutsche Gerichte (LG München I, 2022) haben das ohne Einwilligung als Verstoß gewertet. **Fix:** Bebas Neue, DM Sans und Orbitron als `woff2` nach `fonts/` legen, `@font-face` in `css/styles.css`, in `sw.js` cachen. Bonus: schneller und offline.
 
 ### 🟠 Auftragsverarbeitungsverträge (AVV/DPA)
-- **Supabase:** DPA im Dashboard abschließen (Organization → Legal Documents). Region prüfen: Projekt idealerweise in der EU (z. B. Frankfurt `eu-central-1`). Falls das jetzige Projekt außerhalb der EU liegt, das neue Prod-Projekt (siehe 03) in der EU anlegen.
+- **Supabase:** DPA im Dashboard abschließen (Organization → Legal Documents). Region prüfen: Projekt idealerweise in der EU (z. B. Frankfurt `eu-central-1`). Falls das jetzige Projekt außerhalb der EU liegt, das neue Prod-Projekt (siehe 03) in der EU anlegen. *(Geprüft 2026-12-09: Prod liegt in `eu-west-1`, Irland ✅. DPA noch offen.)*
 - Mail-Anbieter, Error-Tracking etc.: jeweils DPA.
 
 ### 🟠 Verzeichnis von Verarbeitungstätigkeiten (VVT)
@@ -72,7 +80,7 @@ Bei einem Leak muss innerhalb von **72 Stunden** die Aufsichtsbehörde informier
 |---|---|
 | Auskunft (Art. 15) | JSON-Export (✅ vorhanden), plus E-Mail-Kontakt |
 | Berichtigung (Art. 16) | Daten in der App editierbar (✅) |
-| Löschung (Art. 17) | „Konto löschen" (❌ fehlt) |
+| Löschung (Art. 17) | „Konto löschen" (✅ PR #61) |
 | Datenübertragbarkeit (Art. 20) | JSON-Export (✅), optional CSV für Workouts |
 | Widerruf der Einwilligung | Sync ausschalten + Cloud-Daten löschen-Option (❌ fehlt) |
 
