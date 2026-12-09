@@ -312,6 +312,9 @@ function renderCoach() {
     `<span class="coach-item coach-${i.tone}"><span class="coach-item-icon">${i.icon}</span><span>${i.html}</span></span>`
   ).join('');
 
+  const note = document.getElementById('coachMedicalNote');
+  if (note) note.textContent = en ? 'General training tips, not medical advice.' : 'Allgemeine Trainingstipps, kein medizinischer Rat.';
+
   const link = document.getElementById('btnCoachAskClaude');
   if (link) {
     link.textContent = en ? 'Dig deeper with Claude ↗' : 'Mit Claude vertiefen ↗';
