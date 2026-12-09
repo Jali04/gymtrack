@@ -78,10 +78,10 @@ function renderMobilityQuickRoutines() {
       ${en ? 'Quick start' : 'Schnellstart'}
     </div>` +
     routines.slice(0, 5).map(tm => `
-      <div class="card" style="margin-bottom:8px;padding:12px;cursor:pointer;" onclick="startMobilityRoutine('${tm.id}')">
+      <div class="card" style="margin-bottom:8px;padding:12px;cursor:pointer;" onclick="startMobilityRoutine(${jsArg(tm.id)})">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
-            <div style="font-weight:700;font-size:15px;">${tm.name}</div>
+            <div style="font-weight:700;font-size:15px;">${esc(tm.name)}</div>
             <div style="font-size:12px;color:var(--muted);margin-top:2px;">${tm.exerciseIds.length} ${en ? 'exercises' : 'Übungen'}</div>
           </div>
           <div style="font-size:18px;flex-shrink:0;">▶</div>

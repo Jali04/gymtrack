@@ -179,9 +179,9 @@ function _renderRecentWorkouts() {
     const durMin = Math.max(0, Math.round((endTs - ts) / 60000));
     const durStr = durMin >= 60 ? `${Math.floor(durMin / 60)}h ${durMin % 60}m` : `${durMin}m`;
     const volStr = vol > 0 ? ` · ${fmtWeightBig(vol)}` : '';
-    return `<button class="recent-wo" onclick="_openRecentWorkout('${w.id}')">
+    return `<button class="recent-wo" onclick="_openRecentWorkout(${jsArg(w.id)})">
       <div class="recent-wo-main">
-        <div class="recent-wo-name">${name}</div>
+        <div class="recent-wo-name">${esc(name)}</div>
         <div class="recent-wo-meta">${dateStr} · ${durStr} · ${sets} ${t('sets') || 'Sätze'}${volStr}</div>
       </div>
       <div class="recent-wo-arrow">›</div>
@@ -219,8 +219,8 @@ function _renderQuickStartTemplates() {
     <div class="qs-scroll">
       ${trainingTmpls.map(tmpl => {
         const exCount = tmpl.exerciseIds ? tmpl.exerciseIds.length : 0;
-        return `<button class="qs-chip" onclick="startWorkoutFromTemplate('${tmpl.id}')">
-          <span class="qs-chip-name">${tmpl.name}</span>
+        return `<button class="qs-chip" onclick="startWorkoutFromTemplate(${jsArg(tmpl.id)})">
+          <span class="qs-chip-name">${esc(tmpl.name)}</span>
           <span class="qs-chip-count">${exCount} ${t('exercises')}</span>
         </button>`;
       }).join('')}
@@ -377,7 +377,7 @@ function renderActiveWorkout() {
       ssPartnerName = pe.isCustom ? pe.customName : (getEx(pe.exId) ? getEx(pe.exId).name : '');
     }
     const ssLabel = hasSS
-      ? `<span style="background:rgba(200,241,53,0.15);border:1px solid rgba(200,241,53,0.4);border-radius:6px;font-size:10px;padding:2px 6px;color:var(--accent);font-weight:700;margin-left:6px;">⟨ SS ⟩${ssPartnerName ? ' · ' + ssPartnerName : ''}</span>`
+      ? `<span style="background:rgba(200,241,53,0.15);border:1px solid rgba(200,241,53,0.4);border-radius:6px;font-size:10px;padding:2px 6px;color:var(--accent);font-weight:700;margin-left:6px;">⟨ SS ⟩${ssPartnerName ? ' · ' + esc(ssPartnerName) : ''}</span>`
       : '';
     const ssBtn = hasSS
       ? `<button class="btn btn-secondary btn-sm" style="margin-top:6px;margin-right:4px;font-size:11px;padding:4px 8px;color:var(--accent2);" onclick="unlinkSuperset(${i})">🔗 Superset lösen</button>`
@@ -388,9 +388,9 @@ function renderActiveWorkout() {
     let persistBtn = '';
     if (cwTmpl && e.exId && !e.isCustom) {
       if (cwTmpl.exerciseIds.includes(e.exId)) {
-        persistBtn = `<button class="tmpl-persist-btn danger" onclick="event.stopPropagation();removeExerciseFromTemplate('${e.exId}', ${i})">${lang === 'en' ? '✕ From template' : '✕ Aus Vorlage'}</button>`;
+        persistBtn = `<button class="tmpl-persist-btn danger" onclick="event.stopPropagation();removeExerciseFromTemplate(${jsArg(e.exId)}, ${i})">${lang === 'en' ? '✕ From template' : '✕ Aus Vorlage'}</button>`;
       } else {
-        persistBtn = `<button class="tmpl-persist-btn" onclick="event.stopPropagation();saveExerciseToTemplate('${e.exId}', this)">${t('saveToTemplate')}</button>`;
+        persistBtn = `<button class="tmpl-persist-btn" onclick="event.stopPropagation();saveExerciseToTemplate(${jsArg(e.exId)}, this)">${t('saveToTemplate')}</button>`;
       }
     }
 
@@ -413,7 +413,7 @@ function renderActiveWorkout() {
       <div id="cardNote-${i}" class="card-note-editor" style="display:${noteOpen ? 'block' : 'none'};">
         ${permNote !== null ? `
         <div class="card-note-label">📌 ${permLabel}</div>
-        <textarea class="form-input card-note-input" placeholder="${permPlace}" oninput="updateGlobalExNote('${e.exId}', this.value)">${_escNote(permNote)}</textarea>` : ''}
+        <textarea class="form-input card-note-input" placeholder="${permPlace}" oninput="updateGlobalExNote(${jsArg(e.exId)}, this.value)">${_escNote(permNote)}</textarea>` : ''}
         <div class="card-note-label" style="${permNote !== null ? 'margin-top:10px;' : ''}">📝 ${sessLabel}</div>
         <textarea class="form-input card-note-input" placeholder="${sessPlace}" oninput="_setCardNote(${i}, this.value)">${_escNote(sessNote)}</textarea>
       </div>`;
@@ -427,7 +427,7 @@ function renderActiveWorkout() {
 
     return `<div class="exercise-card${hasSS ? ' superset-card' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div class="exercise-name" style="margin-bottom:0;">${name}<span class="cat-badge ${catClass}">${catLabel}</span>${ssLabel}</div>
+        <div class="exercise-name" style="margin-bottom:0;">${esc(name)}<span class="cat-badge ${catClass}">${esc(catLabel)}</span>${ssLabel}</div>
         <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
           ${actionBtns}
           <button class="close-btn" onclick="event.stopPropagation();removeWorkoutExercise(${i})">✕</button>
@@ -578,7 +578,7 @@ function _renderInlineSetEditor(e, i, type) {
     lastLine = `<div class="il-last il-comeback"><span class="il-last-txt">${en ? 'Before break' : 'Vor der Pause'}: ${_lastPerfShort(cbt.base.sets.filter(s => s.type !== 'W'), type)}<br><b>${cbt.fromClaude ? '✳️' : '🌱'} ${en ? 'Comeback target' : 'Comeback-Ziel'}: ${_lastPerfShort(cbt.sets.filter(s => s.type !== 'W'), type)}</b>${cbt.note ? `<br><span style="font-size:11px;">${_cbEsc(cbt.note)}</span>` : ''}</span>
       <button class="il-apply" onclick="applyLastPerformance(${i})">${t('applyLast')}</button></div>`;
   } else if (lp && lp.sets && lp.sets.length) {
-    lastLine = `<div class="il-last"><span class="il-last-txt">${_lastPerfLabel(lp)}: ${_lastPerfShort(lp.sets, type)}</span>
+    lastLine = `<div class="il-last"><span class="il-last-txt">${esc(_lastPerfLabel(lp))}: ${_lastPerfShort(lp.sets, type)}</span>
       <button class="il-apply" onclick="applyLastPerformance(${i})">${t('applyLast')}</button></div>`;
   }
 
@@ -1388,7 +1388,7 @@ function _showWorkoutSummary(s) {
       s.prs.map(p => {
         const tag = p.kind === 'e1rm' ? ' e1RM' : '';
         return `<div style="display:flex;justify-content:space-between;align-items:center;background:rgba(200,241,53,0.06);border:1px solid rgba(200,241,53,0.25);border-radius:10px;padding:10px 12px;margin-bottom:6px;">
-        <span style="font-weight:600;font-size:14px;">${p.name}${p.kind === 'e1rm' ? ` <span style="font-size:10px;color:var(--muted);text-transform:uppercase;">e1RM</span>` : ''}</span>
+        <span style="font-weight:600;font-size:14px;">${esc(p.name)}${p.kind === 'e1rm' ? ` <span style="font-size:10px;color:var(--muted);text-transform:uppercase;">e1RM</span>` : ''}</span>
         <span style="font-size:13px;color:var(--accent);font-weight:700;">${fmtWeight(p.prior, {noUnit:true})} → ${fmtWeight(p.value)}</span>
       </div>`;
       }).join('');
@@ -1712,7 +1712,7 @@ function _renderSwLogContent() {
       <select class="form-input" style="margin-bottom:8px;" onchange="window._timerLogState.swTarget=this.value; window._timerLogState.swDest=null; if(typeof _checkTimerLogTarget === 'function') _checkTimerLogTarget(this.value, 'sw'); _renderSwLogContent();">
          ${typeof _buildTargetOptions === 'function' ? _buildTargetOptions(state.swTarget) : ''}
       </select>
-      <input type="text" class="form-input" style="height:36px;font-size:13px;margin-bottom:0;" placeholder="${t('sessionNotePlaceholder') || 'Anmerkung...'}" value="${state.swNote}" oninput="window._timerLogState.swNote=this.value">
+      <input type="text" class="form-input" style="height:36px;font-size:13px;margin-bottom:0;" placeholder="${t('sessionNotePlaceholder') || 'Anmerkung...'}" value="${esc(state.swNote)}" oninput="window._timerLogState.swNote=this.value">
       ${_buildDestBlock(entry, state.swDest, "window._timerLogState.swDest=this.value")}
     </div>
     <button class="btn btn-primary" style="width:100%;margin-top:4px;" onclick="_saveSwLog()">✓ ${t('save') || 'Speichern'}</button>
@@ -1876,8 +1876,8 @@ function _buildExPickerListHtml(query) {
           const type = getCatType(cat);
           const catClass = getCatClass(type);
           const catLabel = t('cats')[cat] || cat;
-          return `<div class="exercise-list-item" onclick="addExerciseToWorkout('${e.id}')">
-            <div class="exercise-list-name">${e.name} <span class="cat-badge ${catClass}" style="font-size:10px;">${catLabel}</span></div>
+          return `<div class="exercise-list-item" onclick="addExerciseToWorkout(${jsArg(e.id)})">
+            <div class="exercise-list-name">${esc(e.name)} <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span></div>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </div>`;
         }).join('') + '<div class="divider"></div>';
@@ -1911,11 +1911,11 @@ function _buildExPickerListHtml(query) {
       });
     }
     if (exs.length === 0) return '';
-    return `<div style="margin-bottom:8px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">${catLabel}</div>` +
+    return `<div style="margin-bottom:8px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">${esc(catLabel)}</div>` +
       exs.map(e => {
         const inWo = alreadyIn.includes(e.id);
-        return `<div class="exercise-list-item${inWo ? ' ex-picker-disabled' : ''}" ${inWo ? '' : `onclick="addExerciseToWorkout('${e.id}')"`}>
-          <div class="exercise-list-name">${e.name} <span class="cat-badge ${catClass}" style="font-size:10px;">${catLabel}</span></div>
+        return `<div class="exercise-list-item${inWo ? ' ex-picker-disabled' : ''}" ${inWo ? '' : `onclick="addExerciseToWorkout(${jsArg(e.id)})"`}>
+          <div class="exercise-list-name">${esc(e.name)} <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span></div>
           ${inWo ? '<span style="font-size:11px;color:var(--muted);">✓</span>' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'}
         </div>`;
       }).join('');
@@ -1958,13 +1958,13 @@ function openExercisePicker() {
   const standardCategories = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen'];
   let quickAddCatOptions = '';
   standardCategories.forEach(cat => {
-    quickAddCatOptions += `<option value="${cat}">${t('cats')[cat] || cat}</option>`;
+    quickAddCatOptions += `<option value="${esc(cat)}">${esc(t('cats')[cat] || cat)}</option>`;
   });
   if (db.customCategories) {
     const sortedCustom = Object.keys(db.customCategories).sort();
     sortedCustom.forEach(cat => {
       if (!standardCategories.includes(cat)) {
-        quickAddCatOptions += `<option value="${cat}">${cat}</option>`;
+        quickAddCatOptions += `<option value="${esc(cat)}">${esc(cat)}</option>`;
       }
     });
   }
@@ -2127,13 +2127,13 @@ function openLogSets(idx) {
   if (ex && !we.isCustom) {
     lpHtml += `<div style="margin-bottom:10px;">
       <div style="font-size:11px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Notiz (GymLab)</div>
-      <textarea class="form-input" placeholder="Notiz für diese Übung..." style="resize:none;height:50px;line-height:1.4;font-size:13px;background:rgba(200,241,53,0.03);border-color:rgba(200,241,53,0.2);" oninput="updateGlobalExNote('${ex.id}', this.value)">${ex.notes || ''}</textarea>
+      <textarea class="form-input" placeholder="Notiz für diese Übung..." style="resize:none;height:50px;line-height:1.4;font-size:13px;background:rgba(200,241,53,0.03);border-color:rgba(200,241,53,0.2);" oninput="updateGlobalExNote(${jsArg(ex.id)}, this.value)">${esc(ex.notes || '')}</textarea>
     </div>`;
   }
   if (lastPerf && lastPerf.sets.length > 0) {
     const setsHtml = _renderSetBadges(lastPerf.sets, type);
-    const lastNoteHtml = lastPerf.note ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">💬 ${lastPerf.note}</div>` : '';
-    lpHtml += `<div class="exercise-last"><div class="label">${_lastPerfLabel(lastPerf)}</div><div class="sets-row">${setsHtml}</div>${lastNoteHtml}</div>`;
+    const lastNoteHtml = lastPerf.note ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">💬 ${esc(lastPerf.note)}</div>` : '';
+    lpHtml += `<div class="exercise-last"><div class="label">${esc(_lastPerfLabel(lastPerf))}</div><div class="sets-row">${setsHtml}</div>${lastNoteHtml}</div>`;
   }
   lpDiv.innerHTML = lpHtml;
 
@@ -2473,7 +2473,7 @@ function _showNextExSuggestions() {
       ${suggestions.map(e => {
         const type = getCatType(e.category);
         const catClass = getCatClass(type);
-        return `<button class="next-ex-chip ${catClass}" onclick="addExerciseToWorkout('${e.id}');this.parentElement.parentElement.remove();">${e.name}</button>`;
+        return `<button class="next-ex-chip ${catClass}" onclick="addExerciseToWorkout(${jsArg(e.id)});this.parentElement.parentElement.remove();">${esc(e.name)}</button>`;
       }).join('')}
     </div>
   `;
@@ -2924,11 +2924,11 @@ function _renderTemplateUpdateDialog() {
     const catClass = getCatClass(catType);
     const isSelected = state.selected.includes(exId);
     
-    return `<div class="tmpl-update-item${isSelected ? ' selected' : ''}" onclick="_toggleTmplUpdateItem('${exId}')">
+    return `<div class="tmpl-update-item${isSelected ? ' selected' : ''}" onclick="_toggleTmplUpdateItem(${jsArg(exId)})">
       <div class="tmpl-update-check">${isSelected ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</div>
       <div>
-        <div style="font-weight:600;font-size:14px;">${name}</div>
-        <span class="cat-badge ${catClass}" style="font-size:10px;">${cat}</span>
+        <div style="font-weight:600;font-size:14px;">${esc(name)}</div>
+        <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(cat)}</span>
       </div>
     </div>`;
   }).join('');

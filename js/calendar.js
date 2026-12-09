@@ -195,7 +195,7 @@ function renderMonthlyRecap() {
 
   const prHtml = prThisMonth.length > 0
     ? prThisMonth.slice(0, 3).map(p => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;">
-        <span>${p.name}</span><span style="color:var(--accent);font-weight:700;">🏆 ${fmtWeight(p.weight)}</span>
+        <span>${esc(p.name)}</span><span style="color:var(--accent);font-weight:700;">🏆 ${fmtWeight(p.weight)}</span>
       </div>`).join('')
     : `<div style="color:var(--muted);font-size:13px;text-align:center;padding:8px 0;">Noch keine PRs diesen Monat</div>`;
 
@@ -264,10 +264,10 @@ function openCalDay(year, month, day) {
       // all workouts, stored on the exercise) and 💬 session (this workout only).
       const permNote = (!e.isCustom && ex && ex.notes) ? ex.notes : '';
       const notesHtml =
-        (permNote ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">📌 ${permNote}</div>` : '') +
-        (e.note   ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">💬 ${e.note}</div>` : '');
+        (permNote ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">📌 ${esc(permNote)}</div>` : '') +
+        (e.note   ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">💬 ${esc(e.note)}</div>` : '');
       return `<div style="margin-bottom:10px;">
-        <div style="font-weight:600;font-size:14px;margin-bottom:6px;">${getExName(e.exId)} <span class="cat-badge ${catClass}" style="font-size:10px;">${catLabel}</span></div>
+        <div style="font-weight:600;font-size:14px;margin-bottom:6px;">${esc(getExName(e.exId))} <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">${setsHtml}</div>
         ${notesHtml}
       </div>`;
@@ -276,12 +276,12 @@ function openCalDay(year, month, day) {
     const woName = typeof _resolveWorkoutName === 'function' ? _resolveWorkoutName(w) : '';
 
     return `<div class="cal-detail-workout" style="margin-bottom:16px; border: 1px solid var(--border); padding: 12px; border-radius: 12px; background: var(--card);">
-      ${woName ? `<div style="font-weight:700;font-size:15px;margin-bottom:8px;">${woName}</div>` : ''}
+      ${woName ? `<div style="font-weight:700;font-size:15px;margin-bottom:8px;">${esc(woName)}</div>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;">
         <div class="cal-time-badge" style="margin:0;">🕐 ${startTime} – ${endTime} &nbsp;·&nbsp; ${durStr}</div>
         <div style="display:flex;gap:6px;">
-          <button style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:4px 8px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;" onclick="closeModal('calDayModal');openEditWorkout('${w.id}')">✏️</button>
-          <button class="close-btn" onclick="closeModal('calDayModal');deleteLogWorkout('${w.id}')" style="color:var(--accent2);border-color:rgba(255,77,77,0.3);margin-left:0px;padding:4px 8px;font-size:12px;">🗑</button>
+          <button style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:4px 8px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;" onclick="closeModal('calDayModal');openEditWorkout(${jsArg(w.id)})">✏️</button>
+          <button class="close-btn" onclick="closeModal('calDayModal');deleteLogWorkout(${jsArg(w.id)})" style="color:var(--accent2);border-color:rgba(255,77,77,0.3);margin-left:0px;padding:4px 8px;font-size:12px;">🗑</button>
         </div>
       </div>
       ${exHtml}

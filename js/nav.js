@@ -238,7 +238,7 @@ function renderMobilityCategoryChips() {
   cats.forEach(cat => {
     const catsObj = t('cats');
     const label = (catsObj && typeof catsObj === 'object') ? (catsObj[cat] || cat) : cat;
-    html += `<button class="filter-chip ${current === cat ? 'active' : ''}" data-mobcat="${cat}" onclick="filterMobilityByCategory('${cat}')">${label}</button>`;
+    html += `<button class="filter-chip ${current === cat ? 'active' : ''}" data-mobcat="${esc(cat)}" onclick="filterMobilityByCategory(${jsArg(cat)})">${esc(label)}</button>`;
   });
   html += `</div>`;
   wrapper.innerHTML = html;
@@ -272,7 +272,7 @@ function renderGymLabCategoryChips() {
   allCategories.forEach(cat => {
     const catsObj = t('cats');
     const label = (catsObj && typeof catsObj === 'object') ? (catsObj[cat] || cat) : cat;
-    html += `<button class="filter-chip ${currentFilter === cat ? 'active' : ''}" data-cat="${cat}" onclick="filterGymLabExercisesByCategory('${cat}')">${label}</button>`;
+    html += `<button class="filter-chip ${currentFilter === cat ? 'active' : ''}" data-cat="${esc(cat)}" onclick="filterGymLabExercisesByCategory(${jsArg(cat)})">${esc(label)}</button>`;
   });
   
   html += `</div>`;

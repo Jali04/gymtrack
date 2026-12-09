@@ -37,15 +37,15 @@ function renderEditWorkout() {
     if (!setsHtml && !e.timerSec && hiits.length === 0) {
       setsHtml = `<span style="color:var(--muted);font-size:13px;">${t('noEntries')}</span>`;
     }
-    const hiitsHtml = hiits.map(h => `<span class="set-badge" style="border-color:var(--accent);">⏱ ${h.duration}s${h.note?' ('+h.note+')':''}</span>`).join('');
+    const hiitsHtml = hiits.map(h => `<span class="set-badge" style="border-color:var(--accent);">⏱ ${h.duration}s${h.note?' ('+esc(h.note)+')':''}</span>`).join('');
     const timerBadge = e.timerSec ? `<span class="set-badge" style="border-color:rgba(200,241,53,0.4);color:var(--accent);">⏱ ${_fmtSwSec(e.timerSec)}</span>` : '';
 
     return `<div class="exercise-card" style="cursor:default;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div class="exercise-name">${name}<span class="cat-badge ${catClass}" style="margin-left:6px;">${catLabel}</span></div>
+        <div class="exercise-name">${esc(name)}<span class="cat-badge ${catClass}" style="margin-left:6px;">${esc(catLabel)}</span></div>
         <button class="close-btn" onclick="removeEditWorkoutExercise(${i})">✕</button>
       </div>
-      ${e.note ? `<div style="font-size:12px;color:var(--muted);margin-top:6px;">💬 ${e.note}</div>` : ''}
+      ${e.note ? `<div style="font-size:12px;color:var(--muted);margin-top:6px;">💬 ${esc(e.note)}</div>` : ''}
       <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">${setsHtml}${hiitsHtml}${timerBadge}</div>
       <button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="openEditWorkoutSets(${i})">
         ${e.sets.length > 0 ? t('editSets') : t('enterSets')}
@@ -74,7 +74,7 @@ function openEditWorkoutSets(idx) {
 
   const lpDiv = document.getElementById('lastPerformance');
   lpDiv.innerHTML = ex && ex.notes && !we.isCustom
-    ? `<div style="background:rgba(200,241,53,0.07);border:1px solid rgba(200,241,53,0.2);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--text);">📝 ${ex.notes}</div>`
+    ? `<div style="background:rgba(200,241,53,0.07);border:1px solid rgba(200,241,53,0.2);border-radius:8px;padding:10px 12px;font-size:13px;color:var(--text);">📝 ${esc(ex.notes)}</div>`
     : '';
 
   document.getElementById('sessionNote').value = we.note || '';

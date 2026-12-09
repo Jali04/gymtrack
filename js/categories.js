@@ -123,10 +123,10 @@ function renderCategoryManager() {
     const meta    = _L(
       `${exCount} ${exCount === 1 ? 'Übung' : 'Übungen'} · ${entries} ${entries === 1 ? 'Eintrag' : 'Einträge'}`,
       `${exCount} ${exCount === 1 ? 'exercise' : 'exercises'} · ${entries} ${entries === 1 ? 'entry' : 'entries'}`);
-    return `<div class="cat-manage-row" onclick="openCategoryEditor('${encodeURIComponent(cat)}')">
+    return `<div class="cat-manage-row" onclick="openCategoryEditor(${jsArg(encodeURIComponent(cat))})">
       <div class="cat-manage-main">
         <div class="cat-manage-name">
-          ${catLabel(cat)}
+          ${esc(catLabel(cat))}
           <span class="cat-badge ${getCatClass(type)}" style="font-size:10px;">${catTypeShort(type)}</span>
           ${std ? '' : `<span style="font-size:10px;color:var(--muted);">${_L('eigene', 'custom')}</span>`}
         </div>
@@ -219,7 +219,7 @@ function _renderCategoryDeleteGroup(show) {
   const sel = document.getElementById('catDeleteTarget');
   sel.style.display = exCount ? 'block' : 'none';
   sel.innerHTML = targets.map(c =>
-    `<option value="${c}">${catLabel(c)} · ${catTypeShort(getCatType(c))}</option>`).join('');
+    `<option value="${esc(c)}">${esc(catLabel(c))} · ${catTypeShort(getCatType(c))}</option>`).join('');
   document.getElementById('btnConfirmDeleteCategory').textContent = _L('Verschieben & löschen', 'Move & delete');
 }
 
