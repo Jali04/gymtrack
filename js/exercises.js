@@ -8,13 +8,13 @@ let editingExId = null;
    #exercisesList, Mobility nach #mobilityExercisesList. Dadurch bleibt jeder
    bestehende Aufruf von renderExercises() unverändert gültig und hält trotzdem
    beide Abteilungen aktuell. Fehlt ein Container, wird er still übersprungen. */
-function renderExercises(searchQuery = '', categoryFilter = 'all') {
-  _renderExercisesInto('exercisesList', DOMAIN_GYM, searchQuery, categoryFilter);
+function renderExercises(searchQuery = '', groupFilter = 'all') {
+  _renderExercisesInto('exercisesList', DOMAIN_GYM, searchQuery, groupFilter);
   _renderExercisesInto('mobilityExercisesList', DOMAIN_MOBILITY,
-                       window._mobilitySearchQuery || '', window._mobilityCategoryFilter || 'all');
+                       window._mobilitySearchQuery || '', window._mobilityGroupFilter || 'all');
 }
 
-function _renderExercisesInto(listId, domain, searchQuery = '', categoryFilter = 'all') {
+function _renderExercisesInto(listId, domain, searchQuery = '', groupFilter = 'all') {
   const list = document.getElementById(listId);
   if (!list) return;
   
@@ -41,49 +41,44 @@ function _renderExercisesInto(listId, domain, searchQuery = '', categoryFilter =
       return scoreB - scoreA;
     });
   }
-  if (categoryFilter !== 'all') {
-    filteredExercises = filteredExercises.filter(e => e.category === categoryFilter);
+  if (groupFilter !== 'all') {
+    filteredExercises = filteredExercises.filter(e => getExGroup(e) === groupFilter);
   }
   
-  const archivedHtml = _renderArchivedExercises(q, categoryFilter, domain);
+  const archivedHtml = _renderArchivedExercises(q, groupFilter, domain);
 
   if (filteredExercises.length === 0) {
     list.innerHTML = `<div style="text-align:center;padding:32px 16px;color:var(--muted);font-size:14px;">${t('noSearchResults') || 'Keine Übungen gefunden.'}</div>` + archivedHtml;
     return;
   }
-  
-  const categories = [...new Set(filteredExercises.map(e => e.category))];
-  const CAT_ORDER = ['Brust', 'Rücken', 'Beine', 'Schultern', 'Arme', 'Core', 'Cardio', 'Dehnen'];
-  categories.sort((a, b) => {
-    const ia = CAT_ORDER.indexOf(a), ib = CAT_ORDER.indexOf(b);
-    if (ia !== -1 && ib !== -1) return ia - ib;
-    if (ia !== -1) return -1;
-    if (ib !== -1) return 1;
-    return a.localeCompare(b);
-  });
-  
-  list.innerHTML = categories.map(cat => {
-    const catLabel = t('cats')[cat] || cat;
-    const type     = getCatType(cat);
-    const catClass = getCatClass(type);
-    const exs      = filteredExercises.filter(e => e.category === cat);
-    return `<div style="margin-bottom:6px; margin-top: 10px;"><span class="cat-badge ${catClass}" style="font-size:11px;">${esc(catLabel)}</span></div>` +
-      exs.map(e => `<div class="exercise-card" onclick="openEditExercise(${jsArg(e.id)})">
-        <div class="exercise-name">${esc(e.name)}</div>
+
+  // Bei einer Suche bleibt die Relevanz-Reihenfolge innerhalb jeder Gruppe erhalten.
+  list.innerHTML = groupExercises(filteredExercises).map(g => {
+    return `<div style="margin-bottom:6px; margin-top: 10px;"><span class="cat-badge ${getTypeClass(g.key === 'cardio' ? 'cardio' : g.key === 'mobility' ? 'stretch' : 'strength')}" style="font-size:11px;">${esc(g.label)}</span></div>` +
+      g.exs.map(e => `<div class="exercise-card" onclick="openEditExercise(${jsArg(e.id)})">
+        <div class="exercise-name">${esc(e.name)} ${_typeTag(e)}</div>
         <div class="exercise-meta" style="margin-top:4px;">${getProgressSummary(e.id)}</div>
         ${e.notes ? `<div style="margin-top:8px;font-size:12px;color:var(--muted);background:var(--surface2);border-radius:8px;padding:8px 10px;">📝 ${esc(e.notes)}</div>` : ''}
       </div>`).join('') + '<div class="divider" style="margin: 12px 0;"></div>';
   }).join('') + archivedHtml;
 }
 
+/* Kleines Typ-Etikett, nur wenn der Typ nicht schon aus der Gruppe folgt
+   (Kraft ist der Normalfall, Cardio/Dehnen stehen in eigenen Gruppen). */
+function _typeTag(ex) {
+  const type = getExType(ex);
+  if (type === 'strength' || type === 'cardio' || type === 'stretch') return '';
+  return `<span class="cat-badge ${getTypeClass(type)}" style="font-size:10px;">${esc(exTypeShort(type))}</span>`;
+}
+
 /* Archived exercises keep every set they were ever part of — they are only
    taken out of the pickers. They stay listed here so they can be brought back
    (or looked up) at any time. */
-function _renderArchivedExercises(q, categoryFilter, domain) {
+function _renderArchivedExercises(q, groupFilter, domain) {
   let archived = (db.exercises || []).filter(e => isArchivedEx(e.id));
   if (domain) archived = archived.filter(e => getExerciseDomain(e) === domain);
   if (q) archived = archived.filter(e => e.name.toLowerCase().includes(q));
-  if (categoryFilter && categoryFilter !== 'all') archived = archived.filter(e => e.category === categoryFilter);
+  if (groupFilter && groupFilter !== 'all') archived = archived.filter(e => getExGroup(e) === groupFilter);
   if (archived.length === 0) return '';
 
   const open  = !!window._showArchivedEx;
@@ -97,9 +92,9 @@ function _renderArchivedExercises(q, categoryFilter, domain) {
   if (!open) return head;
 
   return head + archived.sort((a, b) => a.name.localeCompare(b.name)).map(e => {
-    const type = getCatType(e.category);
+    const type = getExType(e);
     return `<div class="exercise-card archived-ex-card" onclick="openEditExercise(${jsArg(e.id)})">
-      <div class="exercise-name">${esc(e.name)} <span class="cat-badge ${getCatClass(type)}" style="font-size:10px;">${esc(t('cats')[e.category] || e.category)}</span></div>
+      <div class="exercise-name">${esc(e.name)} <span class="cat-badge ${getTypeClass(type)}" style="font-size:10px;">${esc(exBadgeLabel(e))}</span></div>
       <div class="exercise-meta" style="margin-top:4px;">${getProgressSummary(e.id)}</div>
     </div>`;
   }).join('');
@@ -107,7 +102,7 @@ function _renderArchivedExercises(q, categoryFilter, domain) {
 
 function toggleArchivedExercises() {
   window._showArchivedEx = !window._showArchivedEx;
-  renderExercises(window._gymlabSearchQuery || '', window._gymlabCategoryFilter || 'all');
+  renderExercises(window._gymlabSearchQuery || '', window._gymlabGroupFilter || 'all');
   haptic('light');
 }
 
@@ -117,7 +112,7 @@ function getProgressSummary(exId) {
     .sort((a, b) => b.date - a.date);
   if (workouts.length === 0) return t('noTrainingYet');
   const last = workouts[0].exercises.find(e => e.exId === exId && e.sets && e.sets.length);
-  // The units the entry was logged in — not necessarily today's category type.
+  // The units the entry was logged in — not necessarily the exercise's type today.
   const type = getEntryType(last);
   if (type === 'cardio') {
     const maxKm = Math.max(...last.sets.map(s => s.km));
@@ -137,64 +132,24 @@ function getProgressSummary(exId) {
   }
 }
 
-function populateCategoryDropdown(selectedValue) {
-  const select = document.getElementById('exCategory');
+function populateTypeSelect(selected) {
+  const select = document.getElementById('exType');
   if (!select) return;
-
-  const standardCategories = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen'];
-  
-  if (selectedValue && selectedValue !== 'new_custom' && !standardCategories.includes(selectedValue)) {
-    if (!db.customCategories) db.customCategories = {};
-    if (!db.customCategories[selectedValue]) {
-      db.customCategories[selectedValue] = 'strength';
-    }
-  }
-  
-  let html = '';
-  // Predefined categories
-  standardCategories.forEach(cat => {
-    html += `<option value="${esc(cat)}">${esc(t('cats')[cat] || cat)}</option>`;
-  });
-  
-  // Custom categories
-  if (db.customCategories) {
-    const sortedCustom = Object.keys(db.customCategories).sort();
-    sortedCustom.forEach(cat => {
-      if (!standardCategories.includes(cat)) {
-        html += `<option value="${esc(cat)}">${esc(cat)}</option>`;
-      }
-    });
-  }
-  
-  // Custom category trigger
-  html += `<option value="new_custom">${t('cats')['new_custom'] || '+ Neue Kategorie...'}</option>`;
-  
-  select.innerHTML = html;
-  select.value = selectedValue;
+  select.innerHTML = exTypeOptionsHtml(selected || 'strength');
+  select.value = selected || 'strength';
 }
 
-function onCategoryChange() {
-  const select = document.getElementById('exCategory');
-  const customGroup = document.getElementById('customCategoryGroup');
-  const hintGroup = document.getElementById('categoryHint');
-  if (!select) return;
-  
-  if (select.value === 'new_custom') {
-    if (customGroup) customGroup.style.display = 'block';
-    if (hintGroup) hintGroup.style.display = 'none';
-    const customNameInput = document.getElementById('customCategoryName');
-    if (customNameInput) {
-      customNameInput.value = '';
-      customNameInput.focus();
-    }
-    const customTypeSelect = document.getElementById('customCategoryType');
-    if (customTypeSelect) customTypeSelect.value = 'strength';
-  } else {
-    if (customGroup) customGroup.style.display = 'none';
-    if (hintGroup) hintGroup.style.display = 'block';
-  }
-  
-  updateCategoryHint();
+// Hinweis unter der Typ-Auswahl + KI-Analyse passend zum gewählten Typ.
+function onExTypeChange() {
+  updateExTypeHint();
+}
+
+function updateExTypeHint() {
+  const sel  = document.getElementById('exType');
+  const hint = document.getElementById('exTypeHint');
+  if (!sel || !hint) return;
+  hint.textContent = t('typeHint')[sel.value] || '';
+  if (editingExId) _updateExerciseAiAnalysis(editingExId);
 }
 
 function _localizeBodyweightLabel() {
@@ -226,8 +181,10 @@ function openAddExercise() {
   editingExId = null;
   document.getElementById('addExerciseTitle').textContent = t('newExercise');
   document.getElementById('exName').value     = '';
-  
-  populateCategoryDropdown('Brust');
+  // Abteilung, aus der die neue Übung angelegt wird (Mobility setzt sie nach dem Öffnen).
+  window._newExDomain = DOMAIN_GYM;
+
+  populateTypeSelect('strength');
   
   document.getElementById('exNotes').value    = '';
   const bwEl = document.getElementById('exBodyweight'); if (bwEl) bwEl.checked = false;
@@ -238,19 +195,14 @@ function openAddExercise() {
   const container = document.getElementById('exerciseAiAnalysisContainer');
   if (container) container.style.display = 'none';
 
-  const customGroup = document.getElementById('customCategoryGroup');
-  if (customGroup) customGroup.style.display = 'none';
-  const hintGroup = document.getElementById('categoryHint');
-  if (hintGroup) hintGroup.style.display = 'block';
-
   _initExerciseMusclePicker(null);
 
-  updateCategoryHint();
+  updateExTypeHint();
   openModal('addExerciseModal');
 }
 
-/* Die Auswahl zeigt die Übersteuerung dieser Übung. Leer heisst: die Kategorie
-   entscheidet. Das Etikett sagt, was gerade greift, damit niemand glaubt, eine
+/* Die Auswahl zeigt die eigene Zuordnung dieser Übung. Leer heisst: die App
+   erkennt die Muskeln selbst (aus dem Namen bzw. dem Altbestand). Das Etikett sagt, was gerade greift, damit niemand glaubt, eine
    leere Auswahl bedeute "zählt nirgends". */
 function _initExerciseMusclePicker(ex) {
   const lbl = document.getElementById('lblExMuscles');
@@ -281,8 +233,9 @@ function openEditExercise(id) {
   editingExId = id;
   document.getElementById('addExerciseTitle').textContent = t('editExercise');
   document.getElementById('exName').value     = ex.name;
-  
-  populateCategoryDropdown(ex.category);
+  window._newExDomain = null;
+
+  populateTypeSelect(getExType(ex));
   
   document.getElementById('exNotes').value    = ex.notes || '';
   const bwEl = document.getElementById('exBodyweight'); if (bwEl) bwEl.checked = (typeof isBodyweightEx === 'function') && isBodyweightEx(id);
@@ -290,21 +243,31 @@ function openEditExercise(id) {
   _setupArchiveRow(id);
   document.getElementById('deleteExBtn').style.display = 'block';
   
-  const customGroup = document.getElementById('customCategoryGroup');
-  if (customGroup) customGroup.style.display = 'none';
-  const hintGroup = document.getElementById('categoryHint');
-  if (hintGroup) hintGroup.style.display = 'block';
-
   _initExerciseMusclePicker(ex);
 
-  updateCategoryHint();
+  updateExTypeHint();
   _updateExerciseAiAnalysis(id);
   openModal('addExerciseModal');
 }
 
+/* Die Abteilung beim Speichern: Dehnen ist immer Mobility. Haltezeit- und
+   Zeit-Übungen bleiben in der Abteilung, aus der sie kommen; Kraft und Cardio
+   gehören ins Gym. */
+function _domainForSavedExercise(type, baseDomain) {
+  if (type === 'stretch') return DOMAIN_MOBILITY;
+  if (baseDomain === DOMAIN_MOBILITY && (type === 'isometric' || type === 'time')) return DOMAIN_MOBILITY;
+  return DOMAIN_GYM;
+}
+
+function _setExFlags(exId, patch) {
+  if (!db.exerciseFlags) db.exerciseFlags = {};
+  db.exerciseFlags[exId] = Object.assign({}, db.exerciseFlags[exId], patch);
+}
+
 async function saveExercise() {
   const name     = document.getElementById('exName').value.trim();
-  let category   = document.getElementById('exCategory').value;
+  const typeSel  = document.getElementById('exType');
+  const type     = (typeSel && EX_TYPES.includes(typeSel.value)) ? typeSel.value : 'strength';
   const notes    = document.getElementById('exNotes').value.trim();
   if (!name) { showAlert(t('enterName')); return; }
 
@@ -320,23 +283,6 @@ async function saveExercise() {
     }
   }
 
-  if (category === 'new_custom') {
-    const customName = document.getElementById('customCategoryName').value.trim();
-    const customType = document.getElementById('customCategoryType').value;
-    if (!customName) {
-      showAlert(lang === 'de' ? 'Bitte Namen für die neue Kategorie eingeben!' : 'Please enter a name for the new category!');
-      return;
-    }
-    const standardCategories = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen'];
-    if (standardCategories.includes(customName)) {
-      category = customName;
-    } else {
-      if (!db.customCategories) db.customCategories = {};
-      db.customCategories[customName] = customType;
-      category = customName;
-    }
-  }
-  
   const bwEl = document.getElementById('exBodyweight');
   const bodyweight = !!(bwEl && bwEl.checked);
   const archEl = document.getElementById('exArchived');
@@ -346,41 +292,51 @@ async function saveExercise() {
 
   if (editingExId) {
     const ex = getEx(editingExId);
-    const oldType = getCatType(ex.category);
-    const newType = getCatType(category);
+    const oldType = getExType(ex);
+    const domain  = _domainForSavedExercise(type, getExerciseDomain(ex));
 
-    // Moving to a category of a different type would re-read every set that
-    // was ever logged here (kg suddenly meaning seconds). Ask first — and only
-    // when there is actually something logged that could be misread.
-    if (oldType !== newType) {
+    // A new type would re-read every set that was ever logged here (kg
+    // suddenly meaning seconds). Ask first — and only when there is actually
+    // something logged that could be misread.
+    if (oldType !== type) {
       const affected = countLoggedEntries(matchExerciseEntry(editingExId));
       if (affected > 0) {
-        decision = await askTrackingDecision(affected, oldType, newType, { allowNew: true, title: t('editExercise') });
+        decision = await askTrackingDecision(affected, oldType, type, { allowNew: true, title: t('editExercise') });
         if (!decision) return; // cancelled → nothing changes at all
       }
     }
 
     if (decision === 'new') {
-      // The old exercise keeps its category, its type and its whole history;
-      // it just moves out of the way into the archive.
+      // The old exercise keeps its type and its whole history; it just moves
+      // out of the way into the archive. The new one inherits the old record's
+      // legacy category so muscles that were only known through it carry over.
       setArchivedEx(editingExId, true);
       newId = uid();
-      db.exercises.push({ id: newId, name, category, notes });
+      db.exercises.push({ id: newId, name, category: ex.category || legacyCategoryForType(type), notes });
+      _setExFlags(newId, { type, domain });
       if (typeof setBodyweightEx === 'function') setBodyweightEx(newId, bodyweight);
     } else {
-      // Must run before the category moves — 'convert' reads the old type off it.
-      if (decision) applyTrackingDecision(decision, matchExerciseEntry(editingExId), oldType, newType);
-      ex.name = name; ex.category = category; ex.notes = notes;
+      // Must run before the type changes — 'convert' reads the old type off it.
+      if (decision) applyTrackingDecision(decision, matchExerciseEntry(editingExId), oldType, type);
+      // `category` bleibt unangetastet: es ist Altbestand, aus dem die App
+      // ggf. noch Muskeln liest.
+      ex.name = name; ex.notes = notes;
+      ex.updated_at = Date.now();
+      _setExFlags(editingExId, { type, domain });
       if (typeof setBodyweightEx === 'function') setBodyweightEx(editingExId, bodyweight);
       setArchivedEx(editingExId, archived);
     }
   } else {
     newId = uid();
-    db.exercises.push({ id: newId, name, category, notes });
+    const domain = _domainForSavedExercise(type, window._newExDomain || DOMAIN_GYM);
+    db.exercises.push({ id: newId, name, category: legacyCategoryForType(type), notes });
+    _setExFlags(newId, { type, domain });
     if (typeof setBodyweightEx === 'function') setBodyweightEx(newId, bodyweight);
   }
-  // Muskel-Übersteuerung dieser Übung. Leer = löschen, dann entscheidet wieder
-  // die Kategorie; sonst bliebe eine einmal gesetzte Auswahl für immer kleben.
+  window._newExDomain = null;
+
+  // Eigene Muskelzuordnung dieser Übung. Leer = löschen, dann erkennt die App
+  // die Muskeln wieder selbst; sonst bliebe eine einmal gesetzte Auswahl kleben.
   if (typeof getMusclePickerValue === 'function') {
     const picked = getMusclePickerValue();
     const targetId = newId || editingExId;
@@ -399,10 +355,9 @@ async function saveExercise() {
 
   save();
   closeModal('addExerciseModal');
-  if (typeof renderGymLabCategoryChips === 'function') {
-    renderGymLabCategoryChips();
-  }
-  renderExercises();
+  if (typeof renderGymLabGroupChips === 'function') renderGymLabGroupChips();
+  if (typeof renderMobilityGroupChips === 'function') renderMobilityGroupChips();
+  renderExercises(window._gymlabSearchQuery || '', window._gymlabGroupFilter || 'all');
   showToast(decision === 'new'
     ? (lang === 'en' ? 'New exercise created · old one archived ✓' : 'Neue Übung angelegt · alte archiviert ✓')
     : t('save') + ' ✓');
@@ -468,9 +423,8 @@ async function deleteExercise() {
   db.exercises = db.exercises.filter(e => e.id !== editingExId);
   save();
   closeModal('addExerciseModal');
-  if (typeof renderGymLabCategoryChips === 'function') {
-    renderGymLabCategoryChips();
-  }
+  if (typeof renderGymLabGroupChips === 'function') renderGymLabGroupChips();
+  if (typeof renderMobilityGroupChips === 'function') renderMobilityGroupChips();
   renderExercises();
 }
 
@@ -485,10 +439,9 @@ function _updateExerciseAiAnalysis(exId) {
     return;
   }
 
-  // Support responsive updates when dropdown changes value
-  const catSelect = document.getElementById('exCategory');
-  const activeCategory = catSelect ? catSelect.value : ex.category;
-  const type = getCatType(activeCategory);
+  // Follows the type select while the form is open.
+  const typeSel = document.getElementById('exType');
+  const type = (typeSel && EX_TYPES.includes(typeSel.value)) ? typeSel.value : getExType(ex);
   const unit = type === 'cardio' ? ' km' : type === 'stretch' ? ' Min' : (type === 'isometric' || type === 'time') ? ' s' : ' kg';
 
   // Filter workouts that contain this exercise, sorted oldest to newest

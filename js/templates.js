@@ -139,9 +139,9 @@ function renderTmplExerciseList() {
   }
   container.innerHTML = tmplExercises.map((exId, i) => {
     const ex       = getEx(exId);
-    const type     = ex ? getCatType(ex.category) : 'strength';
-    const catClass = getCatClass(type);
-    const catLabel = ex ? (t('cats')[ex.category] || ex.category) : '';
+    const type     = ex ? getExType(ex) : 'strength';
+    const catClass = getTypeClass(type);
+    const catLabel = ex ? exBadgeLabel(ex) : '';
     const isFirst  = i === 0, isLast = i === tmplExercises.length - 1;
     return `<div class="tmpl-ex-row">
       <span class="ex-order-num">${i + 1}</span>
@@ -202,12 +202,10 @@ function _renderTmplExPickerList(query) {
   const list = document.getElementById('tmplExPickerList');
   const q = (query || '').toLowerCase().trim();
   const pickable = activeExercises();
-  const categories = [...new Set(pickable.map(e => e.category))];
-  list.innerHTML = categories.map(cat => {
-    const catLabel = t('cats')[cat] || cat;
-    const type     = getCatType(cat);
-    const catClass = getCatClass(type);
-    let exs = pickable.filter(e => e.category === cat);
+  list.innerHTML = groupExercises(pickable).map(g => {
+    const catLabel = g.label;
+    const catClass = getTypeClass(g.key === 'cardio' ? 'cardio' : g.key === 'mobility' ? 'stretch' : 'strength');
+    let exs = g.exs;
     if (q) {
       exs = exs.filter(e => e.name.toLowerCase().includes(q));
       

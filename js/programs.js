@@ -321,7 +321,7 @@ async function openProgramShare(id) {
   const exercises = exIds
     .map(eid => db.exercises.find(e => e.id === eid))
     .filter(Boolean)
-    .map(({ id, name, category, notes }) => ({ id, name, category, ...(notes ? { notes } : {}) }));
+    .map(_shareExercise);
 
   const payload = { v: 'p', p: { id: prog.id, name: prog.name, schedule: prog.schedule }, t: templates, e: exercises };
   const code = await compressPayload(payload);
