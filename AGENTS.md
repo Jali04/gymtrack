@@ -16,6 +16,8 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 | [`release-manager`](.claude/agents/release-manager.md) | Release & DevOps | Versionsbump, Merge-Check, Deploys, Rollback, CI | nein, nur Prüfung/Plan |
 | [`architect`](.claude/agents/architect.md) | Architektur & Code-Qualität | größere Features, Refactorings, „wo gehört das hin?“ | nein, nur Plan |
 | [`mobile-release`](.claude/agents/mobile-release.md) | Native Apps & Stores | Capacitor/React Native, App Store, Google Play | nein, nur Plan |
+| [`personal-trainer`](.claude/agents/personal-trainer.md) | Fachwissen Training | Übungen, Muskeln, Progression, Coach-Tipps, Comeback | nein, nur Befunde |
+| [`nutritionist`](.claude/agents/nutritionist.md) | Fachwissen Ernährung | Kalorien/Makros, Lebensmitteldaten, Supplements | nein, nur Befunde |
 
 ## Typische Abläufe
 
@@ -39,6 +41,18 @@ Alle Reviewer einmal über den Stand laufen lassen und gegen [`00-release-checkl
 
 - **Claude Code:** Agents werden automatisch anhand ihrer Beschreibung vorgeschlagen oder gezielt aufgerufen, z. B. „Lass den security-reviewer über den Diff schauen“.
 - **Andere Tools (Codex, Cursor …):** die Datei des jeweiligen Agents als Rollenanweisung verwenden; die Regeln in `CLAUDE.md` gelten genauso.
+
+## Herkunft: die frühere „Virtual Company“
+
+Vor diesen Agents gab es lokal eine `AGENTS.md` mit 19 Rollen-Prompts (Stand Juni 2026, v4.9). Übernommen wurde, was zum Software-Engineering und zum heutigen Stand passt:
+- Personal Trainer und Nutritionist als fachliche Prüfer,
+- kritische Nutzerflüsse, Grenzfälle und Schweregrade P0–P3 im `qa-engineer`,
+- Designsystem und Daumenzone im `frontend-ux`,
+- native Plugins und Mindestversionen im `mobile-release`,
+- österreichischer Rechtsrahmen (ECG, MedienG, DSB, Mindestalter 18) im `privacy-officer` und in den Leitfäden,
+- Analytics-Datenschutzregeln und Alarme.
+
+Nicht übernommen, weil veraltet: Vercel, Gemini-AI-Coach mit Proxy, Stripe-Annahmen, `aiCoach.js`, `ai_chats`. Die Business-Rollen (CEO, Chief of Staff, Growth, Marketing, Finance, Customer Success, Business Analyst, Data) sind keine Engineering-Agents und bleiben vorerst draußen; sie lassen sich bei Bedarf als weitere Agents ergänzen.
 
 ## Pflege
 

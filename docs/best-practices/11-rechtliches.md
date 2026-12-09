@@ -4,9 +4,11 @@
 
 **Keine Rechtsberatung.** Diese Liste zeigt, *woran* du denken musst. Für die Texte Generatoren nutzen (eRecht24, IT-Recht Kanzlei, Händlerbund) und vor Monetarisierung einmal anwaltlich prüfen lassen.
 
-## Impressum (§ 5 DDG, früher TMG)
+## Impressum
 
-Pflicht für „geschäftsmäßige" Telemedien, das umfasst in der Praxis jede öffentlich angebotene App, auch kostenlos, sobald sie nicht rein privat ist. Inhalt: Name, ladungsfähige Anschrift (kein Postfach), E-Mail, ggf. Telefon/Kontaktformular, ggf. USt-ID. Erreichbar mit max. 2 Klicks, in der App (z. B. Einstellungen → „Impressum & Datenschutz") und auf der Website.
+Du sitzt in **Österreich**, deshalb gilt in erster Linie österreichisches Recht: Informationspflichten nach **§ 5 E-Commerce-Gesetz (ECG)** und Offenlegung nach **§ 25 Mediengesetz**. Für deutsche Nutzer ist das deutsche Pendant **§ 5 DDG** (früher TMG); inhaltlich deckt ein vollständiges österreichisches Impressum das in der Regel ab. Generatoren für Österreich: z. B. WKO-Musterimpressum.
+
+Pflicht für „geschäftsmäßige" Dienste, das umfasst in der Praxis jede öffentlich angebotene App, auch kostenlos, sobald sie nicht rein privat ist. Inhalt: Name, ladungsfähige Anschrift (kein Postfach), E-Mail, ggf. Telefon/Kontaktformular, ggf. USt-ID. Erreichbar mit max. 2 Klicks, in der App (z. B. Einstellungen → „Impressum & Datenschutz") und auf der Website.
 
 Wenn du deine Privatadresse nicht veröffentlichen willst: Impressum-Service / Geschäftsadresse mieten (ladungsfähig muss sie sein).
 
@@ -24,6 +26,8 @@ Bei einer kostenlosen App nicht zwingend, aber sinnvoll:
 Sobald **Abos/Bezahlung** kommen: AGB, Widerrufsbelehrung (14 Tage, bei digitalen Inhalten mit Verzicht), **Kündigungsbutton** (§ 312k BGB) im Web, Preisangaben, ggf. Gewerbeanmeldung und Steuern (Kleinunternehmerregelung prüfen). Bei Store-Käufen übernehmen Apple/Google einen Teil (Widerruf, Abrechnung).
 
 ## Gewerbe
+In Österreich: Gewerbeanmeldung über das Unternehmensserviceportal bzw. die WKO, Steuerfragen mit dem Finanzamt/Steuerberater klären. Abo-Verträge mit Verbrauchern unterliegen dem KSchG und dem FAGG (Widerrufsrecht im Fernabsatz).
+
 Eine kostenlose App ohne Einnahmeabsicht ist meist kein Gewerbe. Mit Abos, Werbung oder Spenden mit Gegenleistung schon → Gewerbeanmeldung, Finanzamt. Beim Finanzamt/Steuerberater klären, bevor Geld fließt.
 
 ## Marke & Name
