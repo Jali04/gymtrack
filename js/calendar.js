@@ -252,8 +252,8 @@ function openCalDay(year, month, day) {
     const exHtml = w.exercises.map(e => {
       const ex       = getEx(e.exId);
       const type     = getEntryType(e);
-      const catClass = getCatClass(type);
-      const catLabel = ex ? (t('cats')[ex.category] || ex.category) : '';
+      const catClass = getTypeClass(type);
+      const catLabel = entryBadgeLabel(e);
       let setsHtml   = '';
       if (type === 'cardio')        setsHtml = e.sets.map(s => `<span class="set-badge">${s.km}km ${s.time} (${s.pace})</span>`).join('');
       else if (type === 'stretch')  setsHtml = e.sets.map(s => `<span class="set-badge">${s.minutes} ${t('colMin')}</span>`).join('');

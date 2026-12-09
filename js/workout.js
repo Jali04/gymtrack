@@ -3,7 +3,7 @@
    ============================================= */
 
 let currentWorkoutExIdx = null;
-let currentExCategory   = 'strength';
+let currentExType   = 'strength';
 let timerInterval       = null;
 
 // Which cards have their inline note editor expanded (by exercise index). The
@@ -26,7 +26,7 @@ function _fmtSwSec(s) {
 }
 
 /* ---- Time-in-a-set helpers (stopwatch → set) ----
-   Every category except pure strength has a place for a duration in its set
+   Every type except pure strength has a place for a duration in its set
    row, so a stopped time can be adopted into the set itself instead of only
    living as the separate green total on the card. */
 function _typeAcceptsSetTime(type) {
@@ -271,7 +271,11 @@ function repeatLastWorkout() {
   closeModal('startOptionsModal');
   const exercises = (last.exercises || []).map(e => {
     const ne = { exId: e.exId, sets: [] };
-    if (e.isCustom) { ne.isCustom = true; ne.customName = e.customName; ne.customCategory = e.customCategory; }
+    if (e.isCustom) {
+      ne.isCustom = true; ne.customName = e.customName;
+      ne.exType = getEntryType(e);
+      if (e.customCategory != null) ne.customCategory = e.customCategory; // Altbestand, für alte App-Versionen
+    }
     if (e.supersetGroup) ne.supersetGroup = e.supersetGroup;
     if (e.restSec) ne.restSec = e.restSec;
     return ne;
@@ -352,8 +356,8 @@ function renderActiveWorkout() {
       const ex       = getEx(e.exId);
       const name     = e.isCustom ? e.customName : (ex ? ex.name : t('noEntries'));
       const type     = getEntryType(e);
-      const catLabel = e.isCustom ? (t('cats')[e.customCategory] || e.customCategory) : (ex ? (t('cats')[ex.category] || ex.category) : '');
-      const catClass = getCatClass(type);
+      const catLabel = entryBadgeLabel(e);
+      const catClass = getTypeClass(type);
 
     const hiits    = e.hiitSets || [];
     const hiitBadges  = hiits.map(_hiitBadge).join('');
@@ -487,7 +491,7 @@ function _lastPerf(we) {
   if (!we || !db.currentWorkout) return null;
   const type = getEntryType(we);
   return we.isCustom
-    ? getLastCustomPerformance(we.customName, we.customCategory, db.currentWorkout.id, type)
+    ? getLastCustomPerformance(we.customName, db.currentWorkout.id, type)
     : getLastPerformance(we.exId, db.currentWorkout.id, type);
 }
 
@@ -1627,17 +1631,17 @@ function _buildDestBlock(exEntry, selected, onchange) {
     <select class="form-input" style="margin-bottom:0;" onchange="${onchange}">${opts}</select>`;
 }
 
-// Resolve the target select value ("workout_2" / "custom_Brust") to a workout
+// Resolve the target select value ("workout_2" / "custom_time") to a workout
 // entry, creating the free-training placeholder exercise when needed.
 function _resolveTimerTarget(tVal, customName) {
   const cw = db.currentWorkout;
   if (!cw) return null;
   if (tVal.startsWith('workout_')) return cw.exercises[parseInt(tVal.split('_')[1], 10)] || null;
   if (tVal.startsWith('custom_')) {
-    const cat = tVal.split('_')[1];
-    let entry = cw.exercises.find(e => e.isCustom && e.customCategory === cat && e.customName === customName);
+    const type = _freeTrainingType(tVal);
+    let entry = cw.exercises.find(e => e.isCustom && e.customName === customName && getEntryType(e) === type);
     if (!entry) {
-      entry = { isCustom: true, customCategory: cat, customName, sets: [] };
+      entry = _newFreeEntry(customName, type);
       cw.exercises.push(entry);
     }
     return entry;
@@ -1679,7 +1683,7 @@ function openLogTimerModal() {
 
   if (typeof window._timerLogState !== 'undefined') {
     window._timerLogState.type = 'sw';
-    window._timerLogState.swTarget = (cw.exercises.length > 0) ? 'workout_0' : 'custom_Brust';
+    window._timerLogState.swTarget = (cw.exercises.length > 0) ? 'workout_0' : 'custom_strength';
     window._timerLogState.swNote = '';
     window._timerLogState.swDest = _timerDestDefault(cw.exercises[0]);
     _renderSwLogContent();
@@ -1727,13 +1731,27 @@ function _peekTimerTarget(tVal) {
   if (!cw || !tVal) return null;
   if (tVal.startsWith('workout_')) return cw.exercises[parseInt(tVal.split('_')[1], 10)] || null;
   if (tVal.startsWith('custom_')) {
-    // A not-yet-created free-training entry: type comes from the category, and
-    // it starts out with no sets.
-    const cat = tVal.split('_')[1];
-    return { isCustom: true, customCategory: cat, sets: [] };
+    // A not-yet-created free-training entry: it starts out with no sets.
+    return { isCustom: true, exType: _freeTrainingType(tVal), sets: [] };
   }
   return null;
 }
+
+/* Freies Training: "custom_<typ>" aus der Ziel-Auswahl. Der Eintrag trägt
+   seinen Typ in exType. customCategory bekommt nur noch einen Wert, aus dem
+   alte App-Versionen denselben Typ herleiten (Cardio/Dehnen). */
+function _freeTrainingType(tVal) {
+  const type = String(tVal || '').split('_')[1];
+  return EX_TYPES.includes(type) ? type : 'strength';
+}
+function _newFreeEntry(customName, type) {
+  const entry = { isCustom: true, customName, exType: type, sets: [] };
+  const legacy = legacyCategoryForType(type);
+  if (legacy) entry.customCategory = legacy;
+  return entry;
+}
+window._freeTrainingType = _freeTrainingType;
+window._newFreeEntry     = _newFreeEntry;
 
 function _destValidFor(entry, dest) {
   if (!dest) return false;
@@ -1860,7 +1878,6 @@ function _buildExPickerListHtml(query) {
   const pickable = pickerDomain
     ? activeExercises().filter(e => getExerciseDomain(e) === pickerDomain)
     : activeExercises();
-  const categories = [...new Set(pickable.map(e => e.category))];
   const alreadyIn = db.currentWorkout ? db.currentWorkout.exercises.map(e => e.exId) : [];
 
   // Frequent exercises section
@@ -1872,10 +1889,8 @@ function _buildExPickerListHtml(query) {
     if (freqs.length > 0) {
       freqHtml = `<div class="picker-section-label">⭐ ${t('frequentlyUsed')}</div>` +
         freqs.map(e => {
-          const cat = e.category;
-          const type = getCatType(cat);
-          const catClass = getCatClass(type);
-          const catLabel = t('cats')[cat] || cat;
+          const catClass = getTypeClass(getExType(e));
+          const catLabel = exBadgeLabel(e);
           return `<div class="exercise-list-item" onclick="addExerciseToWorkout(${jsArg(e.id)})">
             <div class="exercise-list-name">${esc(e.name)} <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span></div>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -1884,12 +1899,10 @@ function _buildExPickerListHtml(query) {
     }
   }
 
-  // Category-based list (filtered)
-  let catHtml = categories.map(cat => {
-    const catLabel = t('cats')[cat] || cat;
-    const type = getCatType(cat);
-    const catClass = getCatClass(type);
-    let exs = pickable.filter(e => e.category === cat);
+  // Grouped by body region (filtered)
+  let catHtml = groupExercises(pickable).map(g => {
+    const catLabel = g.label;
+    let exs = g.exs;
     if (q) {
       exs = exs.filter(e => e.name.toLowerCase().includes(q));
       
@@ -1914,8 +1927,11 @@ function _buildExPickerListHtml(query) {
     return `<div style="margin-bottom:8px;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">${esc(catLabel)}</div>` +
       exs.map(e => {
         const inWo = alreadyIn.includes(e.id);
+        const type = getExType(e);
+        const typeTag = (type === 'isometric' || type === 'time')
+          ? ` <span class="cat-badge ${getTypeClass(type)}" style="font-size:10px;">${esc(exTypeShort(type))}</span>` : '';
         return `<div class="exercise-list-item${inWo ? ' ex-picker-disabled' : ''}" ${inWo ? '' : `onclick="addExerciseToWorkout(${jsArg(e.id)})"`}>
-          <div class="exercise-list-name">${esc(e.name)} <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span></div>
+          <div class="exercise-list-name">${esc(e.name)}${typeTag}</div>
           ${inWo ? '<span style="font-size:11px;color:var(--muted);">✓</span>' : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'}
         </div>`;
       }).join('');
@@ -1954,21 +1970,10 @@ function openExercisePicker() {
     list.parentElement.insertBefore(bar, list);
   }
 
-  // Build category options including custom categories
-  const standardCategories = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen'];
-  let quickAddCatOptions = '';
-  standardCategories.forEach(cat => {
-    quickAddCatOptions += `<option value="${esc(cat)}">${esc(t('cats')[cat] || cat)}</option>`;
-  });
-  if (db.customCategories) {
-    const sortedCustom = Object.keys(db.customCategories).sort();
-    sortedCustom.forEach(cat => {
-      if (!standardCategories.includes(cat)) {
-        quickAddCatOptions += `<option value="${esc(cat)}">${esc(cat)}</option>`;
-      }
-    });
-  }
-  quickAddCatOptions += `<option value="new_custom">${t('cats')['new_custom'] || '+ Neue Kategorie...'}</option>`;
+  // Quick add: name + type, the full form opens prefilled.
+  const quickAddTypeOptions = EX_TYPES
+    .map(k => `<option value="${k}"${(window._pickerDomain === DOMAIN_MOBILITY ? k === 'stretch' : k === 'strength') ? ' selected' : ''}>${esc(exTypeShort(k))}</option>`)
+    .join('');
 
   const domainNotice = window._pickerDomain === DOMAIN_MOBILITY
     ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:8px;">
@@ -1981,8 +1986,8 @@ function openExercisePicker() {
     <input class="form-input picker-search" id="exPickerSearch" type="text" placeholder="${t('searchExercise')}" oninput="filterExercisePicker()" autocomplete="off">
     <div class="quick-add-row" id="exPickerQuickAdd">
       <input class="form-input quick-add-input" id="quickAddName" type="text" placeholder="${t('quickAddPlaceholder')}" autocomplete="off">
-      <select class="form-input quick-add-cat" id="quickAddCat">
-        ${quickAddCatOptions}
+      <select class="form-input quick-add-cat" id="quickAddType" aria-label="${lang === 'en' ? 'Type' : 'Typ'}">
+        ${quickAddTypeOptions}
       </select>
       <button class="btn btn-primary quick-add-btn" onclick="quickAddExercise()">+</button>
     </div>
@@ -2009,22 +2014,20 @@ window.clearExercisePickerDomain = clearExercisePickerDomain;
 
 function quickAddExercise() {
   const nameInput = document.getElementById('quickAddName');
-  const catSelect = document.getElementById('quickAddCat');
-  if (!nameInput || !catSelect) return;
+  const typeSelect = document.getElementById('quickAddType');
+  if (!nameInput || !typeSelect) return;
   const name = nameInput.value.trim();
-  const category = catSelect.value;
+  const type = typeSelect.value;
+  const fromMobility = window._pickerDomain === DOMAIN_MOBILITY;
   if (!name) { nameInput.focus(); return; }
   
   closeSubModal('exercisePickerModal');
   openAddExerciseFromPicker();
+  if (fromMobility) window._newExDomain = DOMAIN_MOBILITY;
   
   document.getElementById('exName').value = name;
-  document.getElementById('exCategory').value = category;
-  if (typeof onCategoryChange === 'function') {
-    onCategoryChange();
-  } else if (typeof updateCategoryHint === 'function') {
-    updateCategoryHint();
-  }
+  if (typeof populateTypeSelect === 'function') populateTypeSelect(type);
+  if (typeof updateExTypeHint === 'function') updateExTypeHint();
   
   nameInput.value = '';
 }
@@ -2040,6 +2043,8 @@ function addExerciseToWorkout(exId) {
     if (cw.exercises.some((e, j) => j !== idx && e.exId === exId)) { showAlert(t('alreadyAdded')); return; }
     const entry = cw.exercises[idx];
     entry.exId = exId;
+    // A free-training entry carried its own type; the real exercise brings its own.
+    if (entry.isCustom) delete entry.exType;
     delete entry.isCustom;
     delete entry.customName;
     delete entry.customCategory;
@@ -2113,14 +2118,14 @@ function openLogSets(idx) {
   const ex   = getEx(we.exId);
   const type = getEntryType(we);
   const name = we.isCustom ? we.customName : (ex ? ex.name : '');
-  currentExCategory = type;
+  currentExType = type;
   document.getElementById('logSetsTitle').textContent = name;
 
   _setupSetColHeaders(type);
 
   // Last performance + exercise notes. Only sessions logged in the same units
   // may fill the ghost text — a seconds hold must not seed a kg field.
-  const lastPerf = we.isCustom ? getLastCustomPerformance(we.customName, we.customCategory, cw.id, type) : getLastPerformance(we.exId, cw.id, type);
+  const lastPerf = we.isCustom ? getLastCustomPerformance(we.customName, cw.id, type) : getLastPerformance(we.exId, cw.id, type);
   const lpDiv    = document.getElementById('lastPerformance');
   let lpHtml = '';
 
@@ -2186,10 +2191,9 @@ function getLastPerformance(exId, currentWorkoutId, type) {
   );
 }
 
-function getLastCustomPerformance(name, category, currentWorkoutId, type) {
+function getLastCustomPerformance(name, currentWorkoutId, type) {
   return _pickLastPerformance(
-    e => e.isCustom && e.customName === name && e.customCategory === category &&
-         (!type || getEntryType(e) === type),
+    e => e.isCustom && e.customName === name && (!type || getEntryType(e) === type),
     currentWorkoutId
   );
 }
@@ -2253,17 +2257,17 @@ function addSetRow(data) {
     const last    = container.lastElementChild;
     const inputs  = last.querySelectorAll('.set-input:not(.set-rpe)');
     const typeBtn = last.querySelector('.set-type-btn');
-    if (currentExCategory === 'stretch') {
+    if (currentExType === 'stretch') {
       data = { minutes: inputs[0] ? inputs[0].value : '' };
-    } else if (currentExCategory === 'time') {
+    } else if (currentExType === 'time') {
       data = { secs: inputs[0] ? parseDurSec(inputs[0].value) : null };
-    } else if (currentExCategory === 'isometric') {
+    } else if (currentExType === 'isometric') {
       data = {
         type: typeBtn ? (typeBtn.dataset.type || 'N') : 'N',
         weight: inputs[0] ? toKg(inputs[0].value) : '',
         secs: inputs[1] ? inputs[1].value : ''
       };
-    } else if (currentExCategory !== 'cardio') {
+    } else if (currentExType !== 'cardio') {
       data = {
         type:   typeBtn ? (typeBtn.dataset.type || 'N') : 'N',
         weight: inputs[0] ? toKg(inputs[0].value) : '', // F2: normalize to kg so the row re-renders in the display unit
@@ -2274,7 +2278,7 @@ function addSetRow(data) {
 
   const idx       = container.children.length + 1;
   const row       = document.createElement('div');
-  const type      = currentExCategory;
+  const type      = currentExType;
   
   const sType = data && data.type ? data.type : 'N';
   const rpe   = data && data.rpe ? data.rpe : '';
@@ -2359,7 +2363,7 @@ function reindexSets() {
 function saveSets() {
   const rows = document.querySelectorAll('#setsContainer .set-row');
   const sets = [];
-  const type = currentExCategory;
+  const type = currentExType;
 
   rows.forEach(row => {
     let sType = 'N';
@@ -2437,19 +2441,19 @@ function _showNextExSuggestions() {
   if (existing) existing.remove();
   
   const addedIds = cw.exercises.map(e => e.exId).filter(Boolean);
-  // Find last exercise's category
+  // Body region of the last exercise
   const lastEx = cw.exercises[cw.exercises.length - 1];
-  let lastCat = null;
+  let lastGroup = null;
   if (lastEx && !lastEx.isCustom) {
     const exDef = getEx(lastEx.exId);
-    if (exDef) lastCat = exDef.category;
+    if (exDef) lastGroup = getExGroup(exDef);
   }
   
-  // Build suggestions: same-category exercises not yet added + frequent
+  // Build suggestions: same-region exercises not yet added + frequent
   let suggestions = [];
-  if (lastCat) {
+  if (lastGroup) {
     suggestions = activeExercises()
-      .filter(e => e.category === lastCat && !addedIds.includes(e.id))
+      .filter(e => !addedIds.includes(e.id) && getExGroup(e) === lastGroup)
       .slice(0, 3);
   }
   if (suggestions.length < 3) {
@@ -2471,8 +2475,7 @@ function _showNextExSuggestions() {
     </div>
     <div class="next-ex-chips">
       ${suggestions.map(e => {
-        const type = getCatType(e.category);
-        const catClass = getCatClass(type);
+        const catClass = getTypeClass(getExType(e));
         return `<button class="next-ex-chip ${catClass}" onclick="addExerciseToWorkout(${jsArg(e.id)});this.parentElement.parentElement.remove();">${esc(e.name)}</button>`;
       }).join('')}
     </div>
@@ -2919,9 +2922,9 @@ function _renderTemplateUpdateDialog() {
   list.innerHTML = state.newExIds.map(exId => {
     const ex = getEx(exId);
     const name = ex ? ex.name : exId;
-    const cat = ex ? (t('cats')[ex.category] || ex.category) : '';
-    const catType = ex ? getCatType(ex.category) : 'strength';
-    const catClass = getCatClass(catType);
+    const cat = ex ? exBadgeLabel(ex) : '';
+    const catType = ex ? getExType(ex) : 'strength';
+    const catClass = getTypeClass(catType);
     const isSelected = state.selected.includes(exId);
     
     return `<div class="tmpl-update-item${isSelected ? ' selected' : ''}" onclick="_toggleTmplUpdateItem(${jsArg(exId)})">

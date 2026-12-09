@@ -30,8 +30,8 @@ function renderEditWorkout() {
     const exDef    = getEx(e.exId);
     const name     = e.isCustom ? e.customName : (exDef ? exDef.name : t('noEntries'));
     const type     = getEntryType(e);
-    const catLabel = e.isCustom ? (t('cats')[e.customCategory] || e.customCategory) : (exDef ? (t('cats')[exDef.category] || exDef.category) : '');
-    const catClass = getCatClass(type);
+    const catLabel = entryBadgeLabel(e);
+    const catClass = getTypeClass(type);
     const hiits = e.hiitSets || [];
     let setsHtml = _renderSetBadges(e.sets, type);
     if (!setsHtml && !e.timerSec && hiits.length === 0) {
@@ -67,7 +67,7 @@ function openEditWorkoutSets(idx) {
   const ex   = getEx(we.exId);
   const type = getEntryType(we);
   const name = we.isCustom ? we.customName : (ex ? ex.name : '');
-  currentExCategory = type;
+  currentExType = type;
   document.getElementById('logSetsTitle').textContent = name;
 
   _setupSetColHeaders(type);

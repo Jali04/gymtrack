@@ -7,7 +7,6 @@ const TR = {
     navTraining: 'Training', navGymLab: 'GymLab', navStats: 'Stats', navCalendar: 'Kalender', allLabel: 'Alles',
     startTraining: 'Training starten', newWorkout: '+ Neues Training', lastWorkouts: 'Verlauf',
     gymLab: 'GymLab', myTemplates: 'Vorlagen', myExercisesShort: 'Übungen',
-    manageCategories: '🗂 Kategorien',
     fromTemplate: '📋 Aus Vorlage starten', noWorkoutYet: 'Noch kein Training aufgezeichnet',
     activeWorkout: 'Aktives Training', done: 'Fertig ✓', addExercise: '+ Übung hinzufügen',
     cancelWorkout: 'Training abbrechen',
@@ -26,10 +25,9 @@ const TR = {
     noDataYet: 'Noch keine Daten', trainedX: '× trainiert', max: 'Max', data: 'Daten',
     exportData: '📤 Daten exportieren', importData: '📥 Daten importieren',
     chooseExercise: 'Übung wählen', newExercise: 'Neue Übung', editExercise: 'Übung bearbeiten',
-    name: 'Name', category: 'Kategorie', save: 'Speichern', cancel: 'Abbrechen',
+    name: 'Name', exType: 'Typ', save: 'Speichern', cancel: 'Abbrechen',
     deleteExercise: 'Übung löschen', namePlaceholder: 'z.B. Bankdrücken',
-    cats: { Brust: 'Brust', Rücken: 'Rücken', Schultern: 'Schultern', Arme: 'Arme', Beine: 'Beine', Core: 'Core', Cardio: 'Cardio', Dehnen: 'Dehnen', new_custom: '+ Neue Kategorie...' },
-    catHint: { strength: '📊 Kraft: kg & Wiederholungen', cardio: '🏃 Cardio: Distanz (km) & Zeit → Tempo wird berechnet', stretch: '🧘 Dehnen: Dauer in Minuten', isometric: '🧱 Isometrie: Last (kg) & Haltezeit (Sekunden)', time: '⏱ Zeit: nur die Dauer pro Satz (mm:ss) – direkt aus der Stoppuhr übernehmbar' },
+    typeHint: { strength: '📊 Kraft: kg & Wiederholungen', cardio: '🏃 Cardio: Distanz (km) & Zeit → Tempo wird berechnet', stretch: '🧘 Dehnen: Dauer in Minuten', isometric: '🧱 Isometrie: Last (kg) & Haltezeit (Sekunden)', time: '⏱ Zeit: nur die Dauer pro Satz (mm:ss) – direkt aus der Stoppuhr übernehmbar' },
     lastPerf: 'Letztes Mal', kg: 'kg', reps: 'Wdh', addSet: '+ Satz', saveSets: 'Speichern',
     colKm: 'km', colTime: 'Zeit', colPace: 'Tempo', colMin: 'Min', colLoad: 'Last', colHold: 'Zeit (s)', colDuration: 'Dauer', holdTimer: 'Zeit stoppen',
     exportTitle: 'Daten exportieren', exportDesc: 'Code kopieren, als Datei herunterladen oder direkt zu Notizen teilen.',
@@ -93,7 +91,7 @@ const TR = {
     swAdopted: '✓ In Satz übernommen', swAdoptBtn: 'Übernehmen',
     swGrab: 'Stoppuhr-Zeit übernehmen',
     // Timer Targets
-    targetCurrentEx: 'Aktuelle Übungen', targetMuscleGroup: 'Kategorie (Freies Training)',
+    targetCurrentEx: 'Aktuelle Übungen', targetFreeTraining: 'Freies Training',
     targetGymLab: 'Aus GymLab wählen', targetNewEx: 'Neue Übung erstellen',
     hiitAllRounds: 'Alle Runden gleich', hiitPerRound: 'Pro Runde wählen',
     hiitLogRound: 'Runde',
@@ -116,7 +114,7 @@ const TR = {
     quickStartTemplates: 'Schnellstart', noTemplatesQuick: 'Vorlagen erstellen im GymLab',
     programFilter: 'Programm-Filter', allPrograms: 'Alle Programme', thisProgram: 'Dieses Programm',
     quickAddPlaceholder: 'Neue Übung…', quickAddBtn: 'Erstellen & hinzufügen',
-    suggestNextEx: 'Nächste Übung?', fromSameCat: 'Gleiche Kategorie',
+    suggestNextEx: 'Nächste Übung?',
     noSearchResults: 'Keine Treffer',
     weekDays: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'],
     // Supplements
@@ -194,7 +192,6 @@ const TR = {
     navTraining: 'Workout', navGymLab: 'GymLab', navStats: 'Stats', navCalendar: 'Calendar', allLabel: 'All',
     startTraining: 'Start Workout', newWorkout: '+ New Workout', lastWorkouts: 'History',
     gymLab: 'GymLab', myTemplates: 'Templates', myExercisesShort: 'Exercises',
-    manageCategories: '🗂 Categories',
     fromTemplate: '📋 Start from Template', noWorkoutYet: 'No workouts recorded yet',
     activeWorkout: 'Active Workout', done: 'Done ✓', addExercise: '+ Add Exercise',
     cancelWorkout: 'Cancel Workout',
@@ -213,10 +210,9 @@ const TR = {
     noDataYet: 'No data yet', trainedX: '× trained', max: 'Max', data: 'Data',
     exportData: '📤 Export Data', importData: '📥 Import Data',
     chooseExercise: 'Choose Exercise', newExercise: 'New Exercise', editExercise: 'Edit Exercise',
-    name: 'Name', category: 'Category', save: 'Save', cancel: 'Cancel',
+    name: 'Name', exType: 'Type', save: 'Save', cancel: 'Cancel',
     deleteExercise: 'Delete Exercise', namePlaceholder: 'e.g. Bench Press',
-    cats: { Brust: 'Chest', Rücken: 'Back', Schultern: 'Shoulders', Arme: 'Arms', Beine: 'Legs', Core: 'Core', Cardio: 'Cardio', Dehnen: 'Stretching', new_custom: '+ New Category...' },
-    catHint: { strength: '📊 Strength: kg & reps', cardio: '🏃 Cardio: distance (km) & time → pace calculated', stretch: '🧘 Stretching: duration in minutes', isometric: '🧱 Isometric: load (kg) & hold time (seconds)', time: '⏱ Time: just the duration per set (mm:ss) – can be taken straight from the stopwatch' },
+    typeHint: { strength: '📊 Strength: kg & reps', cardio: '🏃 Cardio: distance (km) & time → pace calculated', stretch: '🧘 Stretching: duration in minutes', isometric: '🧱 Isometric: load (kg) & hold time (seconds)', time: '⏱ Time: just the duration per set (mm:ss) – can be taken straight from the stopwatch' },
     lastPerf: 'Last Time', kg: 'kg', reps: 'Reps', addSet: '+ Set', saveSets: 'Save',
     colKm: 'km', colTime: 'Time', colPace: 'Pace', colMin: 'Min', colLoad: 'Load', colHold: 'Time (s)', colDuration: 'Duration', holdTimer: 'Time it',
     exportTitle: 'Export Data', exportDesc: 'Copy code, download as file, or share directly to Notes.',
@@ -280,7 +276,7 @@ const TR = {
     swAdopted: '✓ Moved into set', swAdoptBtn: 'Move',
     swGrab: 'Take stopwatch time',
     // Timer Targets
-    targetCurrentEx: 'Current Exercises', targetMuscleGroup: 'Category (Free Training)',
+    targetCurrentEx: 'Current Exercises', targetFreeTraining: 'Free training',
     targetGymLab: 'Choose from GymLab', targetNewEx: 'Create New Exercise',
     hiitAllRounds: 'All rounds same', hiitPerRound: 'Choose per round',
     hiitLogRound: 'Round',
@@ -303,7 +299,7 @@ const TR = {
     quickStartTemplates: 'Quick Start', noTemplatesQuick: 'Create templates in GymLab',
     programFilter: 'Program Filter', allPrograms: 'All Programs', thisProgram: 'This Program',
     quickAddPlaceholder: 'New exercise…', quickAddBtn: 'Create & add',
-    suggestNextEx: 'Next exercise?', fromSameCat: 'Same category',
+    suggestNextEx: 'Next exercise?',
     noSearchResults: 'No results',
     weekDays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     // Supplements
@@ -453,7 +449,6 @@ function applyTranslations() {
   s('tabGymLabTemplates', 'templates');
   s('tabGymLabExercises', 'myExercisesShort');
   s('ttlTemplates', 'myTemplates'); s('ttlExercises', 'myExercisesShort');
-  s('btnManageCategories', 'manageCategories');
   s('templateModalTitle', (typeof editingTemplateId !== 'undefined' && editingTemplateId) ? 'tmplEditTitle' : 'tmplNewTitle');
   s('lblTmplName', 'tmplName'); sp('tmplName', 'tmplNamePlaceholder');
   s('lblTmplEx', 'tmplExercises'); s('btnAddExToTemplate', 'addExToTmpl'); s('btnConfirmTmplEx', 'addExToTmpl');
@@ -462,13 +457,14 @@ function applyTranslations() {
 
   // Exercises modal
   s('btnCreateExercise', 'createExercise');
-  s('lblExName', 'name'); s('lblExCategory', 'category');
+  s('lblExName', 'name'); s('lblExType', 'exType');
   s('lblExNotes', 'exNotes');
   s('btnSaveExercise', 'save'); s('deleteExBtn', 'deleteExercise'); s('btnCancelExercise', 'cancel');
   sp('exName', 'namePlaceholder'); sp('exNotes', 'exNotesPlaceholder');
   s('lblSessionNote', 'sessionNote'); sp('sessionNote', 'sessionNotePlaceholder');
-  document.querySelectorAll('#exCategory option').forEach(o => { o.textContent = t('cats')[o.value] || o.value; });
-  updateCategoryHint();
+  const exTypeSel = document.getElementById('exType');
+  if (exTypeSel && typeof exTypeOptionsHtml === 'function') { const v = exTypeSel.value; exTypeSel.innerHTML = exTypeOptionsHtml(v); }
+  if (typeof updateExTypeHint === 'function') updateExTypeHint();
 
   // Stats
   s('ttlStats', 'stats'); s('ttlData', 'data');
@@ -563,14 +559,4 @@ function applyTranslations() {
   
   if (typeof renderClaudeConnect === 'function' && document.getElementById('aiCoachModal')?.classList.contains('open')) renderClaudeConnect();
   if (typeof renderGuide === 'function') renderGuide();
-}
-
-function updateCategoryHint() {
-  const sel  = document.getElementById('exCategory');
-  const hint = document.getElementById('categoryHint');
-  if (!sel || !hint) return;
-  hint.textContent = t('catHint')[getCatType(sel.value)] || '';
-  if (typeof _updateExerciseAiAnalysis === 'function' && typeof editingExId !== 'undefined' && editingExId) {
-    _updateExerciseAiAnalysis(editingExId);
-  }
 }

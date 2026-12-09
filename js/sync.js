@@ -33,10 +33,12 @@ const SYNC_MAPPINGS = {
     toDb: item => ({
       id: item.id,
       name: item.name,
-      category: item.category,
+      // Altbestand: Spalte ist Pflicht und wird von alten App-Versionen noch
+      // gelesen. Die App selbst nutzt sie nur noch zum Übersetzen alter Daten.
+      category: item.category != null ? item.category : '',
       notes: item.notes || null,
-      // Abteilung (gym | mobility). Fällt auf die Herleitung aus der Kategorie
-      // zurück, falls ein Objekt das Feld noch nicht trägt.
+      // Abteilung (gym | mobility). Fällt auf die Herleitung zurück, falls ein
+      // Objekt das Feld noch nicht trägt.
       domain: item.domain || (typeof getExerciseDomain === 'function' ? getExerciseDomain(item) : 'gym'),
       updated_at: Number(item.updated_at || Date.now())
     }),
@@ -564,7 +566,8 @@ async function syncUserProfile(userId) {
       db.weekStatus = remoteProfile.week_status;
       // Local-only maps now live on the profile. Only apply when the remote
       // actually has a value (!= null) so a legacy row whose column was never
-      // written can't wipe locally created categories/flags/settings. Once every
+      // written can't wipe local flags/settings (custom_categories is legacy,
+      // read-only since v5.47, but still synced for older app versions). Once every
       // client runs this code, pushes always send these fields (even as {}), so
       // deletions still propagate.
       if (remoteProfile.custom_categories != null) db.customCategories = remoteProfile.custom_categories;

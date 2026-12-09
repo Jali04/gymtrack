@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.46';
+const CACHE_VERSION = 'v5.47';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -29,7 +29,7 @@ const ASSETS_TO_CACHE = [
   './js/nav.js',
   './js/workout.js',
   './js/exercises.js',
-  './js/categories.js',
+  './js/exerciseTypes.js',
   './js/history.js',
   './js/stats.js',
   './js/templates.js',

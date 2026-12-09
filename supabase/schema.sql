@@ -15,8 +15,8 @@ create table public.profiles (
   -- User-scoped maps that used to live only in localStorage. Kept on the
   -- profile row so they survive device changes / cache clears. Protected by the
   -- same row-level security as the rest of the profile (auth.uid() = id).
-  custom_categories jsonb not null default '{}'::jsonb, -- { "Kategorie": "isometric" | "strength" | … }
-  exercise_flags jsonb not null default '{}'::jsonb,     -- { exId: { bodyweight: true } }
+  custom_categories jsonb not null default '{}'::jsonb, -- Altbestand (bis v5.46): { "Kategorie": "isometric" | … }; seit v5.47 nur gelesen
+  exercise_flags jsonb not null default '{}'::jsonb,     -- { exId: { type, domain, muscles, bodyweight, archived } }
   settings jsonb not null default '{}'::jsonb,            -- unit, rir, barWeight, plates, weeklyGoal, …
   -- Laufende Session. Lag früher nur im localStorage, womit ein Gerätewechsel
   -- mitten im Training die Session gekostet hat.
@@ -40,7 +40,7 @@ create table public.exercises (
   id text not null,
   user_id uuid references auth.users on delete cascade not null,
   name text not null,
-  category text not null,
+  category text not null,  -- Altbestand (bis v5.46); neue Übungen: '' bzw. 'Cardio'/'Dehnen' für alte App-Versionen
   notes text,
   -- Abteilung: 'gym' | 'mobility'. Gemeinsames Rückgrat statt zwei Silos.
   domain text not null default 'gym',

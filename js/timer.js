@@ -371,15 +371,11 @@ function _buildTargetOptions(selectedVal) {
     });
     html += `</optgroup>`;
   }
-  html += `<optgroup label="${t('targetMuscleGroup') || 'Kategorie (Freies Training)'}">`;
-  const catsObj = t('cats') || {};
-  // Own categories belong here too (that's where a "time" category lives), and
-  // the "+ Neue Kategorie..." entry is a UI action, not a bookable target.
-  const cats = Object.keys(catsObj).filter(c => c !== 'new_custom');
-  Object.keys(db.customCategories || {}).forEach(c => { if (!cats.includes(c)) cats.push(c); });
-  cats.forEach(cat => {
-    const sel = (selectedVal === `custom_${cat}`) ? 'selected' : '';
-    html += `<option value="custom_${esc(cat)}" ${sel}>${esc(catsObj[cat] || cat)}</option>`;
+  // Freies Training, nach Typ: der Typ entscheidet, welche Felder der Eintrag hat.
+  html += `<optgroup label="${t('targetFreeTraining') || 'Freies Training'}">`;
+  EX_TYPES.forEach(type => {
+    const sel = (selectedVal === `custom_${type}`) ? 'selected' : '';
+    html += `<option value="custom_${type}" ${sel}>${esc(exTypeShort(type))}</option>`;
   });
   html += `</optgroup>`;
   html += `<optgroup label="Optionen">`;
@@ -408,7 +404,7 @@ function openHiitLogModal() {
 
   window._timerLogState.type = 'hiit';
   window._timerLogState.perRound = false;
-  window._timerLogState.allTarget = (cw.exercises.length > 0) ? 'workout_0' : 'custom_Brust';
+  window._timerLogState.allTarget = (cw.exercises.length > 0) ? 'workout_0' : 'custom_strength';
   window._timerLogState.allNote = '';
   window._timerLogState.roundTargets = Array(hiitState.rounds).fill(window._timerLogState.allTarget);
   window._timerLogState.roundNotes = Array(hiitState.rounds).fill('');
@@ -543,12 +539,12 @@ function _saveHiitLog() {
       const idx = parseInt(tVal.split('_')[1]);
       exEntry = cw.exercises[idx];
     } else if (tVal.startsWith('custom_')) {
-      const cat = tVal.split('_')[1];
+      const type = _freeTrainingType(tVal);
       const customName = `HIIT ${hiitState.mode.toUpperCase()}`;
       // Look for existing custom entry in this workout
-      exEntry = cw.exercises.find(e => e.isCustom && e.customCategory === cat && e.customName === customName);
+      exEntry = cw.exercises.find(e => e.isCustom && e.customName === customName && getEntryType(e) === type);
       if (!exEntry) {
-        exEntry = { isCustom: true, customCategory: cat, customName: customName, sets: [] };
+        exEntry = _newFreeEntry(customName, type);
         cw.exercises.push(exEntry);
       }
     }

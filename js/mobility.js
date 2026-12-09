@@ -174,16 +174,11 @@ function openCreateMobilityRoutine() {
 function openAddMobilityExercise() {
   if (typeof openAddExercise !== 'function') return;
   openAddExercise();
-  // Kategorie auf eine Mobility-Kategorie vorbelegen, damit die neue Übung in
-  // dieser Abteilung landet.
-  const sel = document.getElementById('exCategory');
-  if (sel) {
-    const preferred = Array.from(sel.options).find(o => MOBILITY_CATEGORIES.includes(o.value));
-    if (preferred) {
-      sel.value = preferred.value;
-      if (typeof updateCategoryHint === 'function') updateCategoryHint();
-    }
-  }
+  // Neue Mobility-Übungen starten als Dehnen und bleiben in dieser Abteilung,
+  // auch wenn der Nutzer auf Haltezeit oder Zeit umstellt.
+  window._newExDomain = DOMAIN_MOBILITY;
+  if (typeof populateTypeSelect === 'function') populateTypeSelect('stretch');
+  if (typeof updateExTypeHint === 'function') updateExTypeHint();
 }
 
 /* ---- AI Coach ---- */
