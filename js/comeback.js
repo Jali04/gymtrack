@@ -267,12 +267,12 @@ function _cbClaudePrompt(st) {
   const reason = st.kind === 'offer' ? st.reason : (st.cb && st.cb.reason);
   return en
     ? `I'm coming back after ${gap} days without training (${_cbReasonLabel(reason)}). Set up my warm-up in DSCPLN:\n` +
-      `1. Read get_overview (incl. absences), get_templates_and_programs (focus on my active program) and get_exercise_history for those exercises, to see what I did before the break.\n` +
-      `2. Decide whether one warm-up unit is enough or a short plan of several units is better, and for how many days it should stay. Give easier targets per exercise (sets × reps × weight). Only use my existing exercises, do not create new exercises or templates.\n` +
+      `1. Read get_overview (incl. absences) and get_comeback_basis: my active program and my most recent workouts, with my last sets before the break.\n` +
+      `2. Decide whether one warm-up unit is enough or a short plan of several units is better, and for how many days it should stay. Give easier targets per exercise (sets × reps × weight). Only use exercises from my active program or my most recent workouts, no old exercises I haven't done in ages, and do not create new exercises or templates.\n` +
       `3. Show me the units briefly. After my OK, save them with set_comeback_plan (with valid_days). They are temporary and disappear automatically afterwards.`
     : `Ich steige nach ${gap} Tagen ohne Training wieder ein (${_cbReasonLabel(reason)}). Leg mir den Wiedereinstieg in DSCPLN an:\n` +
-      `1. Lies get_overview (inkl. Abwesenheiten), get_templates_and_programs (vor allem meinen aktiven Plan) und get_exercise_history für diese Übungen, damit du siehst, was ich vor der Pause gemacht habe.\n` +
-      `2. Entscheide, ob eine Aufwärm-Einheit reicht oder ein kurzer Aufwärmplan mit mehreren Einheiten besser ist, und wie viele Tage er gelten soll. Gib pro Übung leichtere Ziele an (Sätze × Wdh × Gewicht). Nutze nur meine bestehenden Übungen, leg keine neuen Übungen oder Vorlagen an.\n` +
+      `1. Lies get_overview (inkl. Abwesenheiten) und get_comeback_basis: mein aktiver Plan und meine letzten Trainings, mit meinen letzten Sätzen vor der Pause.\n` +
+      `2. Entscheide, ob eine Aufwärm-Einheit reicht oder ein kurzer Aufwärmplan mit mehreren Einheiten besser ist, und wie viele Tage er gelten soll. Gib pro Übung leichtere Ziele an (Sätze × Wdh × Gewicht). Nimm nur Übungen aus meinem aktiven Plan oder meinen letzten Trainings, keine alten Übungen, die ich ewig nicht gemacht habe, und leg keine neuen Übungen oder Vorlagen an.\n` +
       `3. Zeig mir die Einheiten kurz. Nach meinem OK speicherst du sie mit set_comeback_plan (mit valid_days). Sie sind vorübergehend und verschwinden danach automatisch.`;
 }
 
