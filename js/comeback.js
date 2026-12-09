@@ -87,6 +87,7 @@ function getComebackState() {
       : (Date.now() - lastActivity) > COMEBACK_EXPIRE_DAYS * _DAY_MS;
     if (done >= sessions || expired) {
       // Comeback vorbei: der vorübergehende Plan wird entfernt, das Trainingslog bleibt.
+      if (done >= sessions) cb.completed = true;
       _cbFinish(cb);
       if (typeof save === 'function') save();
     } else {
@@ -100,8 +101,31 @@ function getComebackState() {
 
   const det = _cbDetect();
   if (!det) return null;
-  if (cb && Number(cb.key) === det.key && cb.status !== 'active') return null; // für diese Pause schon entschieden
+  // Für diese Pause schon entschieden. Ausnahme: die Entscheidung fiel noch während
+  // der Pause (z. B. Comeback beendet, als man noch krank war) → nach der Pause einmal neu anbieten.
+  if (cb && Number(cb.key) === det.key && cb.status !== 'active' && !_cbReofferAfterPause(cb)) return null;
   return { kind: 'offer', gapDays: det.gapDays, reason: det.reason, key: det.key, plan: comebackPlan(det.gapDays, det.reason) };
+}
+
+function _cbInPause() {
+  const mode = typeof effectiveWeekMode === 'function' ? effectiveWeekMode() : ((db.weekStatus && db.weekStatus.mode) || 'normal');
+  return COMEBACK_PAUSE_MODES.includes(mode);
+}
+
+// War die Entscheidung (Ablehnen / vorzeitig Beenden) noch während der Pause?
+function _cbDecidedDuringPause(cb) {
+  if (typeof cb.duringPause === 'boolean') return cb.duringPause;
+  // Ältere Einträge ohne Merker: aus den Kalender-Zeiträumen ableiten.
+  const ts = Number(cb.endedAt || cb.startedAt) || 0;
+  if (!ts || typeof absenceOnDay !== 'function') return false;
+  const a = absenceOnDay(absenceIso(ts));
+  return !!(a && COMEBACK_PAUSE_MODES.includes(a.mode));
+}
+
+function _cbReofferAfterPause(cb) {
+  if (cb.completed) return false;          // Comeback-Einheiten wurden gemacht
+  if (_cbInPause()) return false;          // noch krank/im Urlaub: erst danach
+  return _cbDecidedDuringPause(cb);
 }
 
 function _cbFinish(cb) {
@@ -128,11 +152,15 @@ function dismissComeback() {
   const st = getComebackState();
   if (!st) return;
   const ws = _cbWs();
+  const inPause = _cbInPause();
   if (st.kind === 'offer') {
-    ws.comeback = { key: st.key, status: 'dismissed', startedAt: Date.now(), sessions: 0, gapDays: st.gapDays, reason: st.reason };
+    ws.comeback = { key: st.key, status: 'dismissed', startedAt: Date.now(), sessions: 0, gapDays: st.gapDays, reason: st.reason, duringPause: inPause };
   } else if (st.kind === 'active') {
     _cbFinish(ws.comeback);
+    ws.comeback.duringPause = inPause;
   }
+  // Noch in der Pause abgelehnt: nach der Pause soll das Fenster nochmal kommen.
+  if (inPause) delete ws.comebackPrompted;
   save();
   renderComebackBanner();
   if (db.currentWorkout && typeof renderActiveWorkout === 'function') renderActiveWorkout();
