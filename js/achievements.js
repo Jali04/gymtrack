@@ -592,15 +592,23 @@ function _weekStatusExtras() {
   const extra = {};
   if (ws.lastPause) extra.lastPause = ws.lastPause;
   if (ws.comeback)  extra.comeback  = ws.comeback;
+  if (Array.isArray(ws.absences)) extra.absences = ws.absences;
+  if (ws.absencesMigrated) extra.absencesMigrated = true;
   return extra;
 }
 
 function setWeekMode(mode) {
+  // Der Modus wird als Zeitraum gespeichert, damit er im Kalender steht.
+  if (typeof syncWeekModeFromAbsences === 'function') syncWeekModeFromAbsences();
   db.weekStatus = Object.assign(_weekStatusExtras(), { weekKey: _currentWeekKey(), mode });
+  if (typeof applyWeekModeToAbsences === 'function') applyWeekModeToAbsences(mode);
+  db.weekStatus.mode = mode;
   if (typeof comebackNotePause === 'function') comebackNotePause(mode);
   save();
   renderWeekStatusBanner();
   if (typeof renderComebackBanner === 'function') renderComebackBanner();
+  if (typeof applyModeFrame === 'function') applyModeFrame();
+  if (typeof renderCalendar === 'function') { try { renderCalendar(); } catch (e) {} }
 }
 
 function renderWeekStatusBanner() {
@@ -608,10 +616,15 @@ function renderWeekStatusBanner() {
   if (!widget) return;
 
   const wk = _currentWeekKey();
+  let dirty = false;
   if (!db.weekStatus || db.weekStatus.weekKey !== wk) {
     db.weekStatus = Object.assign(_weekStatusExtras(), { weekKey: wk, mode: 'normal' });
-    save();
+    dirty = true;
   }
+  // Krank/Urlaub/Unterwegs laufen über den Wochenwechsel weiter, bis du "Normal" wählst.
+  if (typeof syncWeekModeFromAbsences === 'function' && syncWeekModeFromAbsences()) dirty = true;
+  if (dirty) save();
+  if (typeof applyModeFrame === 'function') applyModeFrame();
   const mode = db.weekStatus.mode || 'normal';
 
   const chips = Object.entries(WEEK_MODES).map(([key, m]) => {
@@ -626,9 +639,11 @@ function renderWeekStatusBanner() {
   if (mode !== 'normal') {
     const m    = WEEK_MODES[mode];
     const desc = { deload: 'Leichtere Woche geplant — Volumen runter, Regeneration hoch.', sick: 'Gute Besserung! Körper erholt sich am besten mit Ruhe.', vacation: 'Genieß den Urlaub — der Körper dankt es dir.', travel: 'Unterwegs — mach das Beste draus!' }[mode] || '';
+    const cur = typeof currentAbsence === 'function' ? currentAbsence() : null;
+    const since = cur && typeof absenceRangeLabel === 'function' ? ` <span style="font-weight:500;color:var(--muted);font-size:12px;">· ${absenceRangeLabel(cur)}</span>` : '';
     banner = `<div style="background:${m.bg};border:1px solid ${m.border};border-radius:12px;padding:10px 14px;font-size:13px;display:flex;align-items:center;gap:10px;margin-top:8px;">
       <span style="font-size:18px;">${m.emoji}</span>
-      <div><div style="font-weight:700;color:${m.color};">${m.label}-Woche</div>
+      <div><div style="font-weight:700;color:${m.color};">${m.label}${since}</div>
       <div style="color:var(--muted);font-size:12px;">${desc}</div></div>
     </div>`;
   }
