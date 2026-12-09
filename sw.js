@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.44';
+const CACHE_VERSION = 'v5.45';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -22,6 +22,7 @@ const ASSETS_TO_CACHE = [
   './js/config.js',
   './js/auth.js',
   './js/sync.js',
+  './js/escape.js',
   './js/db.js',
   './js/i18n.js',
   './js/modals.js',
