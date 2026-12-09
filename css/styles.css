@@ -4322,3 +4322,8 @@ body.mode-frame-sick     { --mode-frame: rgba(248,113,113,0.55); --mode-frame-gl
 body.mode-frame-vacation { --mode-frame: rgba(56,189,248,0.55);  --mode-frame-glow: rgba(56,189,248,0.18); }
 body.mode-frame-travel   { --mode-frame: rgba(148,163,184,0.55); --mode-frame-glow: rgba(148,163,184,0.18); }
 body.mode-frame-deload   { --mode-frame: rgba(167,139,250,0.55); --mode-frame-glow: rgba(167,139,250,0.18); }
+.cb-units { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.cb-unit { font-size: 12.5px; color: var(--muted); }
+.cb-unit span { font-size: 11px; opacity: 0.8; }
+.cb-unit.now { color: var(--text); font-weight: 700; }
+.cb-unit.done { text-decoration: line-through; opacity: 0.6; }

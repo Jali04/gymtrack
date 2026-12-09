@@ -907,72 +907,86 @@ const writeTools: Tool[] = [
   },
   {
     name: 'set_comeback_plan',
-    title: 'Comeback-Plan setzen',
+    title: 'Wiedereinstieg anlegen',
     description:
-      'After a break (illness, vacation, long pause): saves easier comeback targets per exercise and switches the app into comeback mode. ' +
-      'In the app each listed exercise then shows the target of the current comeback session (sets × reps × weight) instead of the generic reduction. ' +
-      'Use the exercises of the user\'s existing templates/active program (get_templates_and_programs) and their history (get_exercise_history); never create exercises for this. ' +
-      'Replaces an earlier comeback plan. Show the plan to the user and get their OK first.',
+      'After a break (illness, vacation, long pause): saves a TEMPORARY warm-up for the app. You decide whether one warm-up unit is enough ' +
+      'or a short plan of several units is better (1 to 6 units), and for how many days it stays (valid_days). ' +
+      'Each unit lists exercises with easier targets (sets × reps × weight). The app shows the units on the start page, starts them with one tap ' +
+      'and fills in the targets; after the last unit or after valid_days the warm-up is removed automatically (the training log stays). ' +
+      "Build the units from the user's existing templates/active program (get_templates_and_programs) and history (get_exercise_history); " +
+      'only use existing exercises, never create exercises or templates for this. Replaces an earlier warm-up. Show it to the user and get their OK first.',
     annotations: WRITE_UPDATE,
     inputSchema: {
       type: 'object',
       properties: {
-        sessions: { type: 'integer', minimum: 1, maximum: 6, description: 'Number of comeback sessions, usually 2 to 4.' },
-        exercises: {
+        units: {
           type: 'array',
           minItems: 1,
-          maxItems: 40,
+          maxItems: 6,
+          description: 'The warm-up units in order. One entry = a single warm-up session.',
           items: {
             type: 'object',
             properties: {
-              exercise: { type: 'string', description: 'Exercise id or exact name from list_exercises.' },
-              targets: {
+              name: { type: 'string', maxLength: 60, description: 'e.g. "Aufwärmen 1: Push leicht"' },
+              exercises: {
                 type: 'array',
                 minItems: 1,
-                maxItems: 6,
-                description: 'One entry per comeback session, in order.',
+                maxItems: 20,
                 items: {
                   type: 'object',
                   properties: {
+                    exercise: { type: 'string', description: 'Exercise id or exact name from list_exercises.' },
                     sets: { type: 'integer', minimum: 1, maximum: 10 },
                     reps: { type: 'integer', minimum: 1, maximum: 100 },
                     weight: { type: 'number', minimum: 0, description: "In the user's weight unit (see get_overview). 0 for bodyweight." },
                     secs: { type: 'integer', minimum: 1, maximum: 600, description: 'Hold time for isometric exercises instead of reps.' },
+                    note: { type: 'string', maxLength: 200, description: 'Short cue, e.g. "3 reps in reserve".' },
                   },
-                  required: ['sets'],
+                  required: ['exercise', 'sets'],
                   additionalProperties: false,
                 },
               },
-              note: { type: 'string', maxLength: 200, description: 'Short cue shown under the target, e.g. "stop 3 reps before failure".' },
             },
-            required: ['exercise', 'targets'],
+            required: ['exercises'],
             additionalProperties: false,
           },
         },
+        valid_days: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 28,
+          description: 'How many days the warm-up stays available before it is removed automatically. Default: 3 days per unit.',
+        },
       },
-      required: ['sessions', 'exercises'],
+      required: ['units'],
       additionalProperties: false,
     },
     async run(sb, args, ctx) {
-      const sessions = clampInt(args.sessions, 3, 1, 6)
-      if (!Array.isArray(args.exercises) || !args.exercises.length) throw new Error('exercises must be a non-empty list')
+      if (!Array.isArray(args.units) || !args.units.length) throw new Error('units must be a non-empty list')
+      if (args.units.length > 6) throw new Error('At most 6 units')
       const rows = await loadRows(sb, 'exercises', 'id,name,category')
       const all = [...rows, ...Object.entries(DEFAULT_EXERCISES).filter(([id]) => !rows.some((r) => r.id === id)).map(([id, e]) => ({ id, ...e }))]
+      const n = args.units.length
       const plan: Row = {}
-      const names: string[] = []
-      for (const item of args.exercises as Row[]) {
-        const ex = findOne(all, item.exercise, 'exercise')
-        const targets = (Array.isArray(item.targets) ? item.targets : []).slice(0, sessions).map((t: Row) => {
-          const o: Row = { sets: clampInt(t.sets, 2, 1, 10) }
-          const r = num(t.reps); if (r && r > 0) o.reps = Math.min(100, Math.round(r))
-          const w = num(t.weight); if (w !== null && w >= 0) o.weight = Math.round(w * 4) / 4
-          const sc = num(t.secs); if (sc && sc > 0) o.secs = Math.min(600, Math.round(sc))
-          return o
-        })
-        if (!targets.length) throw new Error(`No targets for "${ex.name}"`)
-        plan[ex.id] = { sessions: targets, ...(item.note ? { note: String(item.note).slice(0, 200) } : {}) }
-        names.push(ex.name)
-      }
+      const units: Row[] = []
+      args.units.forEach((u: Row, i: number) => {
+        if (!Array.isArray(u.exercises) || !u.exercises.length) throw new Error(`Unit ${i + 1} has no exercises`)
+        const name = String(u.name ?? '').trim().slice(0, 60) || `Aufwärmen ${i + 1}`
+        const ids: string[] = []
+        for (const item of u.exercises.slice(0, 20) as Row[]) {
+          const ex = findOne(all, item.exercise, 'exercise')
+          const t: Row = { sets: clampInt(item.sets, 2, 1, 10) }
+          const r = num(item.reps); if (r && r > 0) t.reps = Math.min(100, Math.round(r))
+          const w = num(item.weight); if (w !== null && w >= 0) t.weight = Math.round(w * 4) / 4
+          const sc = num(item.secs); if (sc && sc > 0) t.secs = Math.min(600, Math.round(sc))
+          if (item.note) t.note = String(item.note).slice(0, 200)
+          if (!plan[ex.id]) plan[ex.id] = { sessions: Array(n).fill(null) }
+          plan[ex.id].sessions[i] = t
+          if (!ids.includes(ex.id)) ids.push(ex.id)
+        }
+        units.push({ name, exercises: ids })
+      })
+      const validDays = clampInt(args.valid_days, Math.min(28, n * 3), 1, 28)
       const [profile, last] = await Promise.all([
         sb.from('profiles').select('week_status').eq('id', ctx.userId).maybeSingle(),
         sb.from('workouts').select('date,start_time,domain').neq('domain', 'mobility').order('date', { ascending: false }).limit(1),
@@ -984,28 +998,31 @@ const writeTools: Tool[] = [
       const lw = last.data?.[0]
       const lastTs = lw ? Number(lw.start_time ?? lw.date) : 0
       const prev: Row = ws.comeback ?? {}
-      const keepRunning = prev.status === 'active'
       const pauseModes = ['sick', 'vacation', 'travel']
-      const reason = keepRunning && prev.reason ? prev.reason
-        : pauseModes.includes(ws.mode) ? ws.mode
-        : (ws.lastPause && pauseModes.includes(ws.lastPause.mode) ? ws.lastPause.mode : 'break')
+      const recent = (Array.isArray(ws.absences) ? ws.absences : []).filter((a: Row) => a && pauseModes.includes(a.mode)).pop()
+      const reason = pauseModes.includes(ws.mode) ? ws.mode
+        : recent ? recent.mode
+        : (ws.lastPause && pauseModes.includes(ws.lastPause.mode) ? ws.lastPause.mode : (prev.reason ?? 'break'))
+      const now = Date.now()
       ws.comeback = {
-        key: keepRunning ? prev.key : lastTs,
+        key: lastTs,
         status: 'active',
-        startedAt: keepRunning ? prev.startedAt : Date.now(),
-        sessions,
-        gapDays: keepRunning ? prev.gapDays : (lastTs ? Math.floor((Date.now() - lastTs) / DAY) : 0),
+        startedAt: now,
+        sessions: n,
+        gapDays: lastTs ? Math.floor((now - lastTs) / DAY) : 0,
         reason,
         source: 'claude',
+        expiresAt: now + validDays * DAY,
+        units,
         plan,
       }
-      const { error } = await sb.from('profiles').update({ week_status: ws, updated_at: Date.now() }).eq('id', ctx.userId)
+      const { error } = await sb.from('profiles').update({ week_status: ws, updated_at: now }).eq('id', ctx.userId)
       if (error) throw new Error(error.message)
       return {
         saved: true,
-        sessions,
-        exercises: names,
-        note: 'Comeback mode is on in the app after its next sync (reopen the app or pull to refresh). Exercises not listed get the app\'s automatic reduction.',
+        units: units.map((u) => u.name),
+        valid_until: isoDate(now + validDays * DAY),
+        note: 'The warm-up shows up on the app start page after its next sync (reopen the app or pull to refresh). It is removed automatically after the last unit or on valid_until.',
       }
     },
   },
@@ -1137,7 +1154,7 @@ const INSTRUCTIONS =
   'body weight, supplements and nutrition. Call get_overview first. The user usually writes German; ' +
   "answer in the user's language. Weights are in the unit from get_overview. If week_mode is sick or " +
   'vacation, absences show a recent break, or the last workout was long ago, recommend easing back in with ' +
-  'lighter sessions; set_comeback_plan saves comeback targets per existing exercise into the app. ' +
+  'lighter sessions; set_comeback_plan saves a temporary warm-up (one unit or a short plan) into the app. ' +
   'You can also create and change exercises, workout templates, training programs and supplements, ' +
   'and set which muscles an exercise trains (list_muscles, set_exercise_muscles). ' +
   'Nothing can be deleted. Before writing, tell the user exactly what you will create or change and ' +
