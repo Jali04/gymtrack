@@ -12,6 +12,13 @@ Grundlage: `CLAUDE.md`, `docs/best-practices/09-accessibility.md`, `08-performan
 - Mobile first, getestet bei 390×844. Touch-Ziele ≥ 44 px.
 - Bestehende Muster wiederverwenden (`openModal`/`closeModal`, `showConfirm`, `showChoice`, `showToast`, Karten-/Chip-Stile), keine neuen UI-Bibliotheken.
 
+## Designsystem
+- Farben nur über CSS-Variablen aus `css/styles.css` (`--bg`, `--surface2`, `--accent`, `--accent2`, `--text`, `--muted`, `--border` …), nie rohe Hex-Werte; es gibt ein dunkles (Standard) und ein helles Theme, beide prüfen.
+- Schriften: Bebas Neue (Überschriften), DM Sans (Fließtext), Orbitron (Zahlen/Stats).
+- Stil: abgerundete Karten, dunkle Flächen, sparsame Rahmen, Bottom-Navigation, Modals als Bottom-Sheets.
+- Primäre Aktionen in der unteren Bildschirmhälfte (Daumenzone), Animationen dezent und ≤ 300 ms.
+- Für jede neue Ansicht Leer-, Lade- und Fehlerzustand mitdenken.
+
 ## Technische Regeln
 - Nutzertexte nur über `esc()` ins HTML, Handler-Argumente über `jsArg()`; sonst `textContent`.
 - Alle sichtbaren Texte DE und EN (`t()` aus `js/i18n.js` oder `lang === 'en'`).

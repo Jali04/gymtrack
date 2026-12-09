@@ -77,3 +77,5 @@ Bei Änderungen in diesen Bereichen den passenden Agent aus `.claude/agents/` al
 | Versionen, Service Worker, Deploy, CI, Prod-Schritte | `release-manager` |
 | Struktur, große Dateien, Refactorings | `architect` |
 | Native Apps, App Stores | `mobile-release` |
+| Trainingsinhalte, Muskeln, Progression, Coach-Tipps | `personal-trainer` |
+| Ernährung, Kalorien/Makros, Supplements | `nutritionist` |
