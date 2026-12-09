@@ -1265,6 +1265,10 @@ async function finishWorkout() {
   const emptyCount = cw.exercises.filter(e => !hasEntries(e)).length;
   if (emptyCount > 0 && !await showConfirm(`${emptyCount} ${t('finishEmptyWarn')}`, { danger: false, confirmText: t('done') })) return;
   cw.exercises = cw.exercises.filter(hasEntries);
+  // Jeder Eintrag hält fest, in welchem Typ er geloggt wurde. So bleibt seine
+  // Bedeutung stabil, auch wenn der Typ der Übung später (oder auf einem
+  // anderen Gerät) geändert wird. Rein additiv, nur an diesem neuen Training.
+  cw.exercises.forEach(e => { if (!e.exType) e.exType = getEntryType(e); });
   cw.endTime   = Date.now();
 
   const summary = _buildWorkoutSummary(cw);

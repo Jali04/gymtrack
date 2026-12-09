@@ -312,14 +312,27 @@ async function saveExercise() {
       // legacy category so muscles that were only known through it carry over.
       setArchivedEx(editingExId, true);
       newId = uid();
-      db.exercises.push({ id: newId, name, category: ex.category || legacyCategoryForType(type), notes });
+      const cat = legacyCategoryMatches(ex.category, type, domain) ? ex.category : legacyCategoryForType(type, domain);
+      db.exercises.push({ id: newId, name, category: cat, notes });
       _setExFlags(newId, { type, domain });
       if (typeof setBodyweightEx === 'function') setBodyweightEx(newId, bodyweight);
     } else {
       // Must run before the type changes — 'convert' reads the old type off it.
       if (decision) applyTrackingDecision(decision, matchExerciseEntry(editingExId), oldType, type);
-      // `category` bleibt unangetastet: es ist Altbestand, aus dem die App
-      // ggf. noch Muskeln liest.
+      // `category` ist Altbestand. Es wird nur angepasst, wenn eine alte
+      // App-Version daraus sonst einen anderen Typ oder eine andere Abteilung
+      // herleiten würde (sonst liefen beide Versionen gegeneinander). Muskeln,
+      // die bisher nur über die alte Kategorie kamen, werden vorher an der
+      // Übung festgehalten, damit nichts von der Karte fällt.
+      if (!legacyCategoryMatches(ex.category, type, domain)) {
+        const own = (db.exerciseFlags || {})[editingExId] || {};
+        if (!own.muscles && typeof getExerciseMuscles === 'function') {
+          const specific = (typeof getExerciseSpecificMuscles === 'function') ? getExerciseSpecificMuscles(ex) : {};
+          const eff = Object.assign({}, getExerciseMuscles(ex), specific);
+          if (Object.keys(eff).length) _setExFlags(editingExId, { muscles: eff });
+        }
+        ex.category = legacyCategoryForType(type, domain);
+      }
       ex.name = name; ex.notes = notes;
       ex.updated_at = Date.now();
       _setExFlags(editingExId, { type, domain });
@@ -329,7 +342,7 @@ async function saveExercise() {
   } else {
     newId = uid();
     const domain = _domainForSavedExercise(type, window._newExDomain || DOMAIN_GYM);
-    db.exercises.push({ id: newId, name, category: legacyCategoryForType(type), notes });
+    db.exercises.push({ id: newId, name, category: legacyCategoryForType(type, domain), notes });
     _setExFlags(newId, { type, domain });
     if (typeof setBodyweightEx === 'function') setBodyweightEx(newId, bodyweight);
   }
