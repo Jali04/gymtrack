@@ -47,4 +47,4 @@ JSDoc-Kommentare + `// @ts-check` am Dateianfang lassen VS Code Fehler zeigen, o
 - `README.md` im Repo-Root fehlt: was die App ist, wie man sie lokal startet, wie man deployed, Links zu diesen Leitfäden.
 - `docs/architecture.md`: Datenfluss (localStorage ↔ sync.js ↔ Supabase ↔ MCP), Datenmodell, wo welche Einstellung liegt.
 - Entscheidungen festhalten als kurze **ADRs** (`docs/adr/0001-claude-connector-statt-eigener-ki.md`): Kontext, Entscheidung, Konsequenzen. Spart später die Frage „warum haben wir das so gemacht?".
-- `AGENTS.md` aktuell halten, damit KI-Agents die Regeln kennen.
+- `CLAUDE.md` (Regeln) und `AGENTS.md` + `.claude/agents/` (spezialisierte Agents) aktuell halten.

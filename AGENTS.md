@@ -1,65 +1,45 @@
-# AGENTS.md · Regeln für KI-Agents (Claude Code, Codex, …)
+# AGENTS.md · Spezialisierte Agents für DSCPLN
 
-DSCPLN ist eine Trainings-/Mobility-Tracking-PWA: vanilla HTML/CSS/JS ohne Build-Step, gehostet auf GitHub Pages (`main` = live unter https://jali04.github.io/gymtrack/), Backend Supabase (Auth, Postgres mit RLS, Edge Functions). Die App speichert **Gesundheitsdaten** echter Nutzer. Sorgfalt vor Geschwindigkeit.
+Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigsten Software-Engineering-Bereiche abdecken. Jeder Agent ist als Claude-Code-Subagent unter [`.claude/agents/`](.claude/agents/) definiert und kann direkt genutzt werden.
 
-Der Projektinhaber schreibt Deutsch. Antworten, UI-Texte (über `js/i18n.js`, DE und EN) und Doku auf Deutsch, Code-Kommentare dürfen Englisch sein.
+**Verbindliche Regeln für alle Agents (und jede andere KI im Repo) stehen in [`CLAUDE.md`](CLAUDE.md).** Hintergrund und Empfehlungen: [`docs/best-practices/`](docs/best-practices/README.md).
 
-Ausführliche Best Practices: [`docs/best-practices/`](docs/best-practices/README.md), Release-Checkliste: [`00-release-checkliste.md`](docs/best-practices/00-release-checkliste.md).
+## Das Team
 
-## Aufbau
+| Agent | Bereich | Wann einsetzen | Darf ändern? |
+|---|---|---|---|
+| [`security-reviewer`](.claude/agents/security-reviewer.md) | Security | Auth, RLS, XSS/Escaping, Secrets, Edge Functions, MCP/OAuth | nein, nur Befunde |
+| [`privacy-officer`](.claude/agents/privacy-officer.md) | Datenschutz/DSGVO | neue Daten, Drittanbieter, Export/Löschung, Datenschutztexte | nein, nur Befunde |
+| [`database-engineer`](.claude/agents/database-engineer.md) | Datenbank & Sync | Schema, Migrationen, RLS-Policies, `sync.js`, localStorage-Format | ja |
+| [`frontend-ux`](.claude/agents/frontend-ux.md) | UI, UX, Accessibility | neue Screens, Modals, Formulare, i18n | ja |
+| [`qa-engineer`](.claude/agents/qa-engineer.md) | Testing & QA | vor jedem PR, nach jedem Bugfix | ja (Tests) |
+| [`release-manager`](.claude/agents/release-manager.md) | Release & DevOps | Versionsbump, Merge-Check, Deploys, Rollback, CI | nein, nur Prüfung/Plan |
+| [`architect`](.claude/agents/architect.md) | Architektur & Code-Qualität | größere Features, Refactorings, „wo gehört das hin?“ | nein, nur Plan |
+| [`mobile-release`](.claude/agents/mobile-release.md) | Native Apps & Stores | Capacitor/React Native, App Store, Google Play | nein, nur Plan |
 
-| Pfad | Inhalt |
-|---|---|
-| `index.html` | gesamte App-Shell, alle Seiten und Modals, lädt alle Skripte in fester Reihenfolge |
-| `css/styles.css` | alle Styles |
-| `js/*.js` | Feature-Module als globale Funktionen (keine ES-Module). Reihenfolge der `<script>`-Tags = Abhängigkeiten |
-| `js/db.js` | lokales Datenmodell in `localStorage` (`gymdb`) |
-| `js/sync.js` | Sync localStorage ↔ Supabase (`SYNC_MAPPINGS`, `updated_at`-basiert) |
-| `js/muscleData.js` | geteilte Muskeldaten, auch von `supabase/functions/mcp/muscles.ts` importiert (beide synchron halten) |
-| `sw.js` | Service Worker, Precache-Liste `ASSETS_TO_CACHE` |
-| `oauth/consent/` | OAuth-Consent-Seite für den Claude-Connector |
-| `supabase/functions/mcp/` | MCP-Server (Claude-Connector), siehe dessen README |
-| `supabase/migrations/` | DB-Migrationen; `supabase/schema.sql` = Grundschema |
+## Typische Abläufe
 
-## Arbeitsablauf
+**Neues Feature**
+1. `architect`: wo gehört der Code hin, wie schneiden wir die PRs?
+2. Umsetzung (Hauptsession, bei UI mit `frontend-ux`, bei Daten mit `database-engineer`).
+3. `qa-engineer`: Tests bei 390×844.
+4. `security-reviewer` und, wenn neue Daten dazukommen, `privacy-officer`.
+5. `release-manager`: Version, PR-Text, Prod-Schritte.
 
-1. **Immer von frischem `origin/main` starten.** Lokale Ordner können weit hinterherhängen.
-2. Ein Branch pro Aufgabe, PR nach `main`, Branch nach dem Merge löschen. Nie direkt auf `main` pushen.
-3. Jeder PR, der App-Dateien ändert, **bumpt die Version** (eine Minor-Stufe, z. B. 5.44 → 5.45):
-   - `CACHE_VERSION` in `sw.js`
-   - `CURRENT_VERSION` in `js/app.js`
-   - **alle** `?v=`-Query-Strings in `index.html`
-   - neue JS-/CSS-Dateien zusätzlich in `ASSETS_TO_CACHE` in `sw.js` eintragen
-4. Alles pushen, bevor ein PR als fertig gemeldet wird (der Inhaber merged schnell).
-5. PR-Beschreibung: was, warum, wie getestet, und **welche Prod-Schritte nötig sind** (Migration, Function-Deploy, Dashboard-Einstellung).
+**Bugfix**
+`qa-engineer` reproduziert mit einem Test (rot auf `main`), Fix, Test grün, `release-manager` prüft den Bump.
 
-## Testen
+**Datenbankänderung**
+`database-engineer` schreibt Migration und testet lokal gegen Postgres, `security-reviewer` prüft RLS, `release-manager` plant die Prod-Reihenfolge. Prod nur mit OK des Inhabers.
 
-- Kein Build nötig. Lokal `index.html` per `file://` oder kleinem HTTP-Server öffnen und mit Playwright bei **390×844** (Handy) prüfen.
-- Keine Konsolenfehler, Kernfluss funktioniert: Workout starten → Satz eintragen → beenden → Historie.
-- Edge Functions: `deno check` / `deno lint` (Deno lässt sich per `npm i --prefix /tmp/x deno` installieren).
+**Vor einem öffentlichen Release**
+Alle Reviewer einmal über den Stand laufen lassen und gegen [`00-release-checkliste.md`](docs/best-practices/00-release-checkliste.md) abgleichen.
 
-## Harte Regeln
+## Nutzung
 
-- **Produktion nur mit ausdrücklichem OK des Inhabers anfassen:** keine Migration, kein Function-Deploy, keine Auth-/Dashboard-Änderung, kein SQL gegen Prod ohne Zustimmung im Chat. Das gilt für jede einzelne Aktion.
-- **Nutzerdaten nie zerstören.** `localStorage`-Schema und Supabase-Daten nur additiv ändern; alte Datenformate weiter lesen können (Beispiel: `normalizeMuscleMap` übersetzt Legacy-IDs beim Lesen, ohne gespeicherte Daten umzuschreiben). Neue Felder dürfen fehlen.
-- **Nutzertexte nie unescaped in `innerHTML`.** Namen, Notizen, Kategorien, Lebensmittel und alles, was über MCP von Claude kommt, escapen oder `textContent` nutzen.
-- **Neue Tabelle = RLS an + Policies** in derselben Migration.
-- **Keine Secrets ins Repo.** Nur URL und Anon-Key in `js/config.js` sind erlaubt.
-- **Keine neuen Drittanbieter-Skripte, Tracker oder Analytics** ohne Rücksprache (Datenschutz).
-- MCP-Tools legen an und ändern, **löschen aber nie**.
-- Keine KI-Kosten für Inhaber oder Nutzer: kein eingebauter KI-Coach mit API-Key; Nutzer verbinden ihr eigenes Claude über den MCP-Connector.
+- **Claude Code:** Agents werden automatisch anhand ihrer Beschreibung vorgeschlagen oder gezielt aufgerufen, z. B. „Lass den security-reviewer über den Diff schauen“.
+- **Andere Tools (Codex, Cursor …):** die Datei des jeweiligen Agents als Rollenanweisung verwenden; die Regeln in `CLAUDE.md` gelten genauso.
 
-## UX-Leitlinien
+## Pflege
 
-- Möglichst wenig Scrollen, primäre Aktionen immer erreichbar (sticky Modal-Footer `.modal-sticky-footer`, schwebender „+ Übung"-Button, sticky Workout-Header, Helfer in `js/ux.js`).
-- Mobile first, Touch-Ziele mindestens 44 px.
-
-## Bekannte Stolperfallen
-
-- `.page.active`-Animation darf kein bleibendes `transform` hinterlassen (`animation-fill-mode: backwards`), sonst brechen `position: fixed`-Kinder.
-- Zusätzliche Felder in `weekStatus` (z. B. `lastPause`, `comeback`, `absences`) müssen `setWeekMode` und den Wochenwechsel überleben.
-- Supplements: Zusatzfelder kommen in den `weekdays`-jsonb-Blob (keine Migration nötig).
-- `js/muscleData.js` hat absichtlich kein `import`/`export` (wird als `<script>` geladen und von Deno importiert).
-- Edge Function `mcp` ist in Prod ein kleiner Stub, der den Handler von jsDelivr auf einen **festen Commit-Hash** gepinnt importiert. Nach Änderungen am MCP-Code: mergen, Hash pinnen, Redeploy nur mit OK.
-- Die Edge Function `mcp` läuft ohne Gateway-JWT-Prüfung (`--no-verify-jwt`), weil sie das Token selbst prüft und `401` mit `WWW-Authenticate` liefern muss.
+Neue Agents als `.claude/agents/<name>.md` mit Frontmatter (`name`, `description`, optional `tools`) anlegen und hier in die Tabelle eintragen. Wenn sich Regeln ändern, zuerst `CLAUDE.md` anpassen; die Agents verweisen darauf statt Regeln zu duplizieren.
