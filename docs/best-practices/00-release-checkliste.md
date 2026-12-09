@@ -10,7 +10,7 @@ Stand: Dezember 2026 (v5.48). Abhaken per PR, wenn erledigt.
 - [x] Stored-XSS schließen: `esc()`-Helfer, alle Nutzertexte in `innerHTML` escapen ([01](01-security.md#-1-stored-xss-durch-innerhtml-mit-nutzertexten))
 - [x] `subscription_tier` gegen Selbständerung schützen ([01](01-security.md))
 - [x] `handle_new_user()` mit `set search_path = ''` ([01](01-security.md))
-- [ ] Supabase Security Advisor ohne offene Warnungen
+- [ ] Supabase Security Advisor ohne offene Warnungen · 0028/0029 behoben (PR #67), offen nur noch Leaked-Password-Schutz (braucht Supabase Pro)
 - [ ] RLS mit zwei Testaccounts geprüft (A sieht/ändert nichts von B)
 - [ ] `ai-proxy`-Function und `GEMINI_API_KEY` gelöscht
 - [ ] Auth-Härtung: Leaked-Password-Schutz, Mindestlänge, CAPTCHA, eigener SMTP, Redirect-URLs exakt
