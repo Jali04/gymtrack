@@ -83,10 +83,11 @@ function getComebackState() {
     const sessions = Number(cb.sessions) || 0;
     const lastActivity = Math.max(cb.startedAt, _cbLastWorkoutTime());
     const expired = (Date.now() - lastActivity) > COMEBACK_EXPIRE_DAYS * _DAY_MS;
-    if (done >= sessions) {
-      cb.status = 'done';
+    if (done >= sessions || expired) {
+      // Comeback vorbei: der vorübergehende Plan wird entfernt, das Trainingslog bleibt.
+      _cbFinish(cb);
       if (typeof save === 'function') save();
-    } else if (!expired) {
+    } else {
       const plan = comebackPlan(cb.gapDays, cb.reason);
       return {
         kind: 'active', session: done + 1, sessions,
@@ -99,6 +100,12 @@ function getComebackState() {
   if (!det) return null;
   if (cb && Number(cb.key) === det.key && cb.status !== 'active') return null; // für diese Pause schon entschieden
   return { kind: 'offer', gapDays: det.gapDays, reason: det.reason, key: det.key, plan: comebackPlan(det.gapDays, det.reason) };
+}
+
+function _cbFinish(cb) {
+  cb.status = 'done';
+  cb.endedAt = Date.now();
+  if (cb.plan) { delete cb.plan; cb.hadClaudePlan = true; }
 }
 
 function startComeback() {
@@ -122,7 +129,7 @@ function dismissComeback() {
   if (st.kind === 'offer') {
     ws.comeback = { key: st.key, status: 'dismissed', startedAt: Date.now(), sessions: 0, gapDays: st.gapDays, reason: st.reason };
   } else if (st.kind === 'active') {
-    ws.comeback.status = 'done';
+    _cbFinish(ws.comeback);
   }
   save();
   renderComebackBanner();
@@ -245,6 +252,55 @@ function askClaudeComeback() {
   askClaude(_cbClaudePrompt(st));
 }
 
+/* ---- „Willkommen zurück“: einmal pro Pause von selbst anbieten ---- */
+
+// Nur anbieten, wenn man wieder da ist (kein Krank/Urlaub/Unterwegs mehr aktiv).
+function _cbShouldPrompt(st) {
+  if (!st || st.kind !== 'offer') return false;
+  const mode = typeof effectiveWeekMode === 'function' ? effectiveWeekMode() : ((db.weekStatus && db.weekStatus.mode) || 'normal');
+  if (COMEBACK_PAUSE_MODES.includes(mode)) return false;
+  return Number(_cbWs().comebackPrompted) !== Number(st.key);
+}
+
+let _cbPromptTimer = null;
+function maybePromptComeback(delay, tries) {
+  clearTimeout(_cbPromptTimer);
+  tries = tries || 0;
+  _cbPromptTimer = setTimeout(() => {
+    const st = getComebackState();
+    if (!_cbShouldPrompt(st) || db.currentWorkout) return;
+    // Nicht über Splash oder andere offene Fenster legen: später nochmal versuchen.
+    const splash = document.getElementById('splashScreen');
+    const busy = (typeof _splashDismissed !== 'undefined' && !_splashDismissed) ||
+      (splash && splash.style.display !== 'none' && splash.offsetParent !== null) ||
+      document.querySelector('.modal-overlay.open');
+    if (busy) { if (tries < 20) maybePromptComeback(3000, tries + 1); return; }
+    _cbWs().comebackPrompted = st.key;
+    save();
+    renderComebackPrompt(st);
+    if (typeof openModal === 'function') openModal('comebackModal');
+  }, delay == null ? 1500 : delay);
+}
+
+function renderComebackPrompt(st) {
+  const host = document.getElementById('comebackPromptBody');
+  if (!host) return;
+  const en = _cbEn();
+  const n = st.plan.weight.length;
+  const from = _cbPct(st.plan.weight[0]), to = _cbPct(st.plan.weight[n - 1]);
+  const title = document.getElementById('comebackModalTitle');
+  if (title) title.textContent = en ? 'Welcome back' : 'Willkommen zurück';
+  host.innerHTML = `
+    <div class="comeback-text" style="margin:0 0 14px;font-size:14px;">${en
+      ? `${st.gapDays} days without training (${_cbReasonLabel(st.reason)}). Ease back in with <b>${n} warm-up sessions</b>: weights from ~${from} up to ~${to} of your pre-break numbers, fewer sets. The plan is temporary and disappears after these sessions.`
+      : `${st.gapDays} Tage ohne Training (${_cbReasonLabel(st.reason)}). Steig mit <b>${n} Aufwärm-Einheiten</b> wieder ein: Gewichte von ~${from} bis ~${to} deiner Werte vor der Pause, weniger Sätze. Der Plan ist vorübergehend und verschwindet nach diesen Einheiten.`}</div>
+    <button class="btn btn-primary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');startComeback()">🌱 ${en ? 'Start warm-up plan' : 'Aufwärmplan starten'}</button>
+    <button class="btn btn-secondary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');askClaudeComeback()">✳️ ${en ? 'Plan per exercise with Claude ↗' : 'Plan pro Übung mit Claude ↗'}</button>
+    <button class="comeback-end" style="display:block;margin:4px auto 0;" onclick="closeModal('comebackModal');dismissComeback()">${en ? 'No thanks, train normally' : 'Nein danke, normal trainieren'}</button>`;
+}
+
+window.maybePromptComeback = maybePromptComeback;
+
 /* ---- UI ---- */
 
 function _cbReasonLabel(reason) {
@@ -268,6 +324,7 @@ function renderComebackBanner() {
   if (!st) { host.innerHTML = ''; return; }
 
   if (st.kind === 'offer') {
+    if (_cbShouldPrompt(st)) maybePromptComeback();
     const n = st.plan.weight.length;
     const from = _cbPct(st.plan.weight[0]), to = _cbPct(st.plan.weight[n - 1]);
     host.innerHTML = `<div class="comeback-card">
