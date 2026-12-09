@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.47';
+const CACHE_VERSION = 'v5.48';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -19,6 +19,14 @@ const ASSETS_TO_CACHE = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './css/styles.css',
+  './css/fonts.css',
+  './fonts/bebas-neue-latin-400-normal.woff2',
+  './fonts/dm-sans-latin-300-normal.woff2',
+  './fonts/dm-sans-latin-400-normal.woff2',
+  './fonts/dm-sans-latin-500-normal.woff2',
+  './fonts/dm-sans-latin-600-normal.woff2',
+  './fonts/orbitron-latin-400-normal.woff2',
+  './fonts/orbitron-latin-500-normal.woff2',
   './js/config.js',
   './js/auth.js',
   './js/sync.js',
@@ -57,7 +65,7 @@ const ASSETS_TO_CACHE = [
   './js/app.js',
   './js/claudeConnect.js',
   './js/coach.js',
-  'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=Orbitron:wght@300;400;500&display=swap',
+  './js/guide.js',
   'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6',
   'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'

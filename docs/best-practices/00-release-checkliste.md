@@ -2,14 +2,14 @@
 
 Priorisiert. **P0 = vor dem Launch Pflicht**, P1 = in den ersten Wochen danach, P2 = mittelfristig. Details stehen jeweils im verlinkten Leitfaden.
 
-Stand: Dezember 2026 (v5.44). Abhaken per PR, wenn erledigt.
+Stand: Dezember 2026 (v5.48). Abhaken per PR, wenn erledigt.
 
 ## P0 · Blocker vor dem Launch
 
 ### Sicherheit
-- [ ] Stored-XSS schließen: `esc()`-Helfer, alle Nutzertexte in `innerHTML` escapen ([01](01-security.md#-1-stored-xss-durch-innerhtml-mit-nutzertexten))
-- [ ] `subscription_tier` gegen Selbständerung schützen ([01](01-security.md))
-- [ ] `handle_new_user()` mit `set search_path = ''` ([01](01-security.md))
+- [x] Stored-XSS schließen: `esc()`-Helfer, alle Nutzertexte in `innerHTML` escapen ([01](01-security.md#-1-stored-xss-durch-innerhtml-mit-nutzertexten))
+- [x] `subscription_tier` gegen Selbständerung schützen ([01](01-security.md))
+- [x] `handle_new_user()` mit `set search_path = ''` ([01](01-security.md))
 - [ ] Supabase Security Advisor ohne offene Warnungen
 - [ ] RLS mit zwei Testaccounts geprüft (A sieht/ändert nichts von B)
 - [ ] `ai-proxy`-Function und `GEMINI_API_KEY` gelöscht
@@ -21,17 +21,17 @@ Stand: Dezember 2026 (v5.44). Abhaken per PR, wenn erledigt.
 - [ ] Impressum ([11](11-rechtliches.md))
 - [ ] Ausdrückliche Einwilligung für Gesundheitsdaten beim Aktivieren des Cloud-Syncs, gespeichert mit Datum/Version
 - [ ] „Konto und alle Daten löschen" in der App + Web-Lösch-URL
-- [ ] Google Fonts lokal hosten
+- [x] Google Fonts lokal hosten
 - [ ] Supabase-DPA abgeschlossen, Region geprüft
-- [ ] Hinweis „kein medizinischer Rat" bei Comeback/Krankheit/Coach
-- [ ] Repo-Lizenz bewusst entschieden (`LICENSE` oder „proprietär")
+- [x] Hinweis „kein medizinischer Rat" bei Comeback/Krankheit/Coach
+- [x] Repo-Lizenz bewusst entschieden (`LICENSE` oder „proprietär")
 
 ### Betrieb
 - [ ] Prod- und Dev-Supabase-Projekt getrennt, Config umgebungsabhängig, DEV-Badge ([03](03-umgebungen-prod-dev.md))
 - [ ] Prod auf Supabase Pro (keine Pausierung, tägliche Backups) ([06](06-datenbank-migrationen-backups.md))
 - [ ] Ein Backup testweise zurückgespielt
 - [ ] Prod-Schema == Migrationen im Repo (`supabase db diff` leer)
-- [ ] Branch Protection auf `main` + minimale CI (Syntax, Versions-Check, Deno-Check) ([04](04-git-workflow-ci-tests.md))
+- [ ] Branch Protection auf `main` + minimale CI (Syntax, Versions-Check, Deno-Check) · CI ist da (`.github/workflows/ci.yml`), Branch Protection fehlt noch ([04](04-git-workflow-ci-tests.md))
 - [ ] Frontend-Fehler-Monitoring (Sentry EU oder eigene Tabelle) ([07](07-monitoring-logging-incidents.md))
 - [ ] Uptime-Monitor für Frontend, Auth, MCP
 - [ ] Support-E-Mail-Adresse eingerichtet und in App/Impressum
@@ -44,13 +44,13 @@ Stand: Dezember 2026 (v5.44). Abhaken per PR, wenn erledigt.
 - [ ] Update-Banner statt sofortigem `skipWaiting()` ([05](05-releases-versionierung.md))
 - [ ] `CHANGELOG.md`, Git-Tags pro Release, Versions-Bump-Skript
 - [ ] Offsite-Backup (verschlüsselter `pg_dump` per Action)
-- [ ] `QuotaExceededError` abfangen, `navigator.storage.persist()` ([08](08-performance-offline.md))
+- [x] `QuotaExceededError` abfangen, `navigator.storage.persist()` ([08](08-performance-offline.md))
 - [ ] Accessibility-Basics: `aria-label` an Icon-Buttons, Modal-Fokus, Kontrast, reduced motion ([09](09-accessibility.md))
 - [ ] Lighthouse-Messung, `defer` für Skripte, Lazy-Loading von Scanner/Konfetti
 - [ ] `SECURITY.md` + `security.txt`
 - [ ] Open-Source-Lizenzen-Seite in der App, Open-Food-Facts-Quellenangabe
 - [ ] VVT und kurze DSFA angelegt (privat)
-- [ ] Root-`README.md`
+- [x] Root-`README.md`
 
 ## P2 · Mittelfristig
 - [ ] localStorage → IndexedDB, Fotos als Blob / privater Storage-Bucket
