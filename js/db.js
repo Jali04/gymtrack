@@ -47,13 +47,27 @@ function getExType(ex) {
   return legacyCategoryType(ex.category);
 }
 
-/* Das Pflichtfeld `exercises.category` (Supabase) bekommt bei neuen Übungen
-   einen Wert, mit dem alte App-Versionen (Service Worker) den richtigen Typ
-   herleiten können. Die neue App liest das Feld nur noch für den Altbestand. */
-function legacyCategoryForType(type) {
+/* Das Pflichtfeld `exercises.category` (Supabase) bekommt einen Wert, aus dem
+   alte App-Versionen (Service Worker) Typ und Abteilung möglichst gleich
+   herleiten. Haltezeit und Zeit kennen sie ohne eigene Kategorie nicht; dort
+   stimmt wenigstens die Abteilung. Die neue App liest das Feld nur noch für
+   den Altbestand. */
+function legacyCategoryForType(type, domain) {
   if (type === 'cardio')  return 'Cardio';
   if (type === 'stretch') return 'Dehnen';
+  if (domain === DOMAIN_MOBILITY) return 'Mobility';
   return '';
+}
+
+// Würde eine alte App-Version aus dieser Kategorie denselben Typ und dieselbe
+// Abteilung herleiten?
+function legacyCategoryMatches(category, type, domain) {
+  const legacyType = legacyCategoryType(category);
+  const legacyDomain = (LEGACY_MOBILITY_CATEGORIES.includes(category) || legacyType === 'stretch') ? DOMAIN_MOBILITY : DOMAIN_GYM;
+  // Haltezeit/Zeit kann eine alte Version ohne passende eigene Kategorie
+  // ohnehin nur als Kraft lesen; dafür lohnt kein Umbenennen.
+  const typeOk = legacyType === type || ((type === 'isometric' || type === 'time') && legacyType === 'strength');
+  return typeOk && legacyDomain === domain;
 }
 
 /* =============================================

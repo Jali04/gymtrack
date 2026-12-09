@@ -466,7 +466,7 @@ function _legacyImportType(category, importedCats) {
 function _adoptImportedExercise(ex, imported) {
   if (!ex || ex.id == null || db.exercises.find(e => e.id === ex.id)) return;
   const { type, muscles, ...rest } = ex;   // share codes carry these inline
-  if (rest.category == null) rest.category = legacyCategoryForType(type);
+  if (rest.category == null) rest.category = legacyCategoryForType(type, rest.domain);
   db.exercises.push(rest);
 
   const src   = imported && imported.exerciseFlags && imported.exerciseFlags[ex.id];
