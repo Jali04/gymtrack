@@ -82,7 +82,9 @@ function getComebackState() {
     const done = (db.workouts || []).filter(w => _cbIsGym(w) && _cbWoTime(w) >= cb.startedAt).length;
     const sessions = Number(cb.sessions) || 0;
     const lastActivity = Math.max(cb.startedAt, _cbLastWorkoutTime());
-    const expired = (Date.now() - lastActivity) > COMEBACK_EXPIRE_DAYS * _DAY_MS;
+    // Ablauf: von Claude gesetzte Gültigkeit, sonst 21 Tage ohne Training.
+    const expired = cb.expiresAt ? Date.now() > Number(cb.expiresAt)
+      : (Date.now() - lastActivity) > COMEBACK_EXPIRE_DAYS * _DAY_MS;
     if (done >= sessions || expired) {
       // Comeback vorbei: der vorübergehende Plan wird entfernt, das Trainingslog bleibt.
       _cbFinish(cb);
@@ -105,7 +107,7 @@ function getComebackState() {
 function _cbFinish(cb) {
   cb.status = 'done';
   cb.endedAt = Date.now();
-  if (cb.plan) { delete cb.plan; cb.hadClaudePlan = true; }
+  if (cb.plan || cb.units) { delete cb.plan; delete cb.units; cb.hadClaudePlan = true; }
 }
 
 function startComeback() {
@@ -206,8 +208,8 @@ function _cbClaudeTarget(we, st, type) {
   if (!plan || typeof plan !== 'object') return null;
   const p = plan[_cbPlanKey(we)];
   if (!p || !Array.isArray(p.sessions) || !p.sessions.length) return null;
-  const s = p.sessions[Math.min(st.session, p.sessions.length) - 1];
-  if (!s) return null;
+  const s = p.sessions[st.session - 1];
+  if (!s) return null; // Übung ist in dieser Einheit nicht geplant → normale Reduktion
   const n = Math.max(1, Math.min(10, Number(s.sets) || 1));
   const one = { type: 'N', done: false };
   const w = Number(s.weight);
@@ -218,11 +220,40 @@ function _cbClaudeTarget(we, st, type) {
   return {
     base, sets: Array.from({ length: n }, () => Object.assign({}, one)),
     weightPct: st.weightPct, setsPct: st.setsPct, session: st.session, sessions: st.sessions,
-    fromClaude: true, note: p.note || ''
+    fromClaude: true, note: s.note || p.note || ''
   };
 }
 
 function _cbEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+
+// Heutige Aufwärm-Einheit von Claude (falls Claude Einheiten angelegt hat).
+function comebackCurrentUnit(st) {
+  st = st || getComebackState();
+  if (!st || st.kind !== 'active') return null;
+  const units = st.cb && Array.isArray(st.cb.units) ? st.cb.units : null;
+  return units && units[st.session - 1] ? units[st.session - 1] : null;
+}
+
+// Startet die heutige Aufwärm-Einheit mit vorausgefüllten Zielen.
+function startComebackUnit() {
+  const st = getComebackState();
+  const unit = comebackCurrentUnit(st);
+  if (!unit) return;
+  if (db.currentWorkout) { if (typeof showToast === 'function') showToast(_cbEn() ? 'Finish your current workout first' : 'Beende zuerst dein laufendes Training'); return; }
+  const ids = (unit.exercises || []).filter(id => typeof getEx !== 'function' || getEx(id));
+  db.currentWorkout = {
+    id: uid(), date: Date.now(), startTime: Date.now(),
+    templateName: unit.name,
+    exercises: ids.map(exId => ({ exId, sets: [] }))
+  };
+  db.currentWorkout.exercises.forEach(we => {
+    const t = comebackTarget(we);
+    if (t && t.sets.length) we.sets = t.sets.map(x => Object.assign({}, x, { done: false }));
+  });
+  save();
+  if (typeof haptic === 'function') haptic('medium');
+  showPage('log', document.querySelector('.nav-btn[data-page="log"]'));
+}
 
 function hasClaudeComebackPlan() {
   const cb = db.weekStatus && db.weekStatus.comeback;
@@ -234,16 +265,15 @@ function _cbClaudePrompt(st) {
   const en = _cbEn();
   const gap = st.kind === 'offer' ? st.gapDays : (st.cb && st.cb.gapDays);
   const reason = st.kind === 'offer' ? st.reason : (st.cb && st.cb.reason);
-  const n = st.kind === 'offer' ? st.plan.weight.length : st.sessions;
   return en
-    ? `I'm coming back after ${gap} days without training (${_cbReasonLabel(reason)}). Plan my comeback in DSCPLN:\n` +
-      `1. Read get_overview, get_templates_and_programs (focus on my active program) and get_exercise_history for those exercises, to see what I lifted before the break.\n` +
-      `2. Suggest ${n} easier comeback sessions with targets per exercise (sets × reps × weight), starting clearly lighter and building up. Only use my existing exercises, do not create new ones.\n` +
-      `3. Show me the plan as a short table. After my OK, save it with set_comeback_plan, so the targets show up for each exercise in the app.`
-    : `Ich steige nach ${gap} Tagen ohne Training wieder ein (${_cbReasonLabel(reason)}). Plan mir den Wiedereinstieg in DSCPLN:\n` +
-      `1. Lies get_overview, get_templates_and_programs (vor allem meinen aktiven Plan) und get_exercise_history für diese Übungen, damit du siehst, was ich vor der Pause geschafft habe.\n` +
-      `2. Schlag ${n} leichtere Comeback-Einheiten mit Zielen pro Übung vor (Sätze × Wdh × Gewicht), klar leichter beginnend und dann steigernd. Nutze nur meine bestehenden Übungen, leg keine neuen an.\n` +
-      `3. Zeig mir den Plan als kurze Tabelle. Nach meinem OK speicherst du ihn mit set_comeback_plan, damit die Ziele in der App bei jeder Übung stehen.`;
+    ? `I'm coming back after ${gap} days without training (${_cbReasonLabel(reason)}). Set up my warm-up in DSCPLN:\n` +
+      `1. Read get_overview (incl. absences), get_templates_and_programs (focus on my active program) and get_exercise_history for those exercises, to see what I did before the break.\n` +
+      `2. Decide whether one warm-up unit is enough or a short plan of several units is better, and for how many days it should stay. Give easier targets per exercise (sets × reps × weight). Only use my existing exercises, do not create new exercises or templates.\n` +
+      `3. Show me the units briefly. After my OK, save them with set_comeback_plan (with valid_days). They are temporary and disappear automatically afterwards.`
+    : `Ich steige nach ${gap} Tagen ohne Training wieder ein (${_cbReasonLabel(reason)}). Leg mir den Wiedereinstieg in DSCPLN an:\n` +
+      `1. Lies get_overview (inkl. Abwesenheiten), get_templates_and_programs (vor allem meinen aktiven Plan) und get_exercise_history für diese Übungen, damit du siehst, was ich vor der Pause gemacht habe.\n` +
+      `2. Entscheide, ob eine Aufwärm-Einheit reicht oder ein kurzer Aufwärmplan mit mehreren Einheiten besser ist, und wie viele Tage er gelten soll. Gib pro Übung leichtere Ziele an (Sätze × Wdh × Gewicht). Nutze nur meine bestehenden Übungen, leg keine neuen Übungen oder Vorlagen an.\n` +
+      `3. Zeig mir die Einheiten kurz. Nach meinem OK speicherst du sie mit set_comeback_plan (mit valid_days). Sie sind vorübergehend und verschwinden danach automatisch.`;
 }
 
 function askClaudeComeback() {
@@ -292,10 +322,13 @@ function renderComebackPrompt(st) {
   if (title) title.textContent = en ? 'Welcome back' : 'Willkommen zurück';
   host.innerHTML = `
     <div class="comeback-text" style="margin:0 0 14px;font-size:14px;">${en
-      ? `${st.gapDays} days without training (${_cbReasonLabel(st.reason)}). Ease back in with <b>${n} warm-up sessions</b>: weights from ~${from} up to ~${to} of your pre-break numbers, fewer sets. The plan is temporary and disappears after these sessions.`
-      : `${st.gapDays} Tage ohne Training (${_cbReasonLabel(st.reason)}). Steig mit <b>${n} Aufwärm-Einheiten</b> wieder ein: Gewichte von ~${from} bis ~${to} deiner Werte vor der Pause, weniger Sätze. Der Plan ist vorübergehend und verschwindet nach diesen Einheiten.`}</div>
-    <button class="btn btn-primary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');startComeback()">🌱 ${en ? 'Start warm-up plan' : 'Aufwärmplan starten'}</button>
-    <button class="btn btn-secondary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');askClaudeComeback()">✳️ ${en ? 'Plan per exercise with Claude ↗' : 'Plan pro Übung mit Claude ↗'}</button>
+      ? `${st.gapDays} days without training (${_cbReasonLabel(st.reason)}). Don't jump straight back into full sessions — warm up first.`
+      : `${st.gapDays} Tage ohne Training (${_cbReasonLabel(st.reason)}). Steig nicht direkt voll ein, wärm dich erst auf.`}</div>
+    <button class="btn btn-primary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');askClaudeComeback()">✳️ ${en ? 'Warm-up with Claude ↗' : 'Wiedereinstieg mit Claude ↗'}</button>
+    <div class="comeback-text" style="margin:-2px 0 10px;font-size:12px;">${en
+      ? 'Claude looks at your plan and decides: one warm-up unit or a short warm-up plan. It shows up here and disappears automatically afterwards.'
+      : 'Claude schaut sich deinen Plan an und legt eine Aufwärm-Einheit oder einen kurzen Aufwärmplan an. Der erscheint hier und verschwindet danach automatisch.'}</div>
+    <button class="btn btn-secondary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');startComeback()">🌱 ${en ? 'Automatic warm-up (without Claude)' : 'Automatisch aufwärmen (ohne Claude)'}</button>
     <button class="comeback-end" style="display:block;margin:4px auto 0;" onclick="closeModal('comebackModal');dismissComeback()">${en ? 'No thanks, train normally' : 'Nein danke, normal trainieren'}</button>`;
 }
 
@@ -332,11 +365,26 @@ function renderComebackBanner() {
       <div class="comeback-text">${en
         ? `Don't jump straight back into full sessions. Suggestion: <b>${n} warm-up sessions</b> — weights start at ~${from} of your pre-break numbers and build up to ~${to}, with fewer sets.`
         : `Steig nicht direkt mit vollen Einheiten ein. Vorschlag: <b>${n} Aufwärm-Sessions</b> – Gewichte starten bei ~${from} deiner Werte von vor der Pause und steigen bis ~${to}, mit weniger Sätzen.`}</div>
+      <button class="btn btn-primary btn-sm" style="width:100%;margin:10px 0 0;" onclick="askClaudeComeback()">✳️ ${en ? 'Warm-up with Claude ↗' : 'Wiedereinstieg mit Claude ↗'}</button>
       <div class="comeback-actions">
-        <button class="btn btn-primary btn-sm" onclick="startComeback()">${en ? 'Start comeback' : 'Comeback starten'}</button>
+        <button class="btn btn-secondary btn-sm" onclick="startComeback()">🌱 ${en ? 'Automatic' : 'Automatisch'}</button>
         <button class="btn btn-secondary btn-sm" onclick="dismissComeback()">${en ? 'Train normally' : 'Normal trainieren'}</button>
       </div>
-      <button class="comeback-claude" onclick="askClaudeComeback()">✳️ ${en ? 'Plan per exercise with Claude ↗' : 'Aufwärmplan pro Übung mit Claude ↗'}</button>
+    </div>`;
+    return;
+  }
+
+  const unit = comebackCurrentUnit(st);
+  if (unit) {
+    const units = st.cb.units;
+    const until = st.cb.expiresAt ? new Date(Number(st.cb.expiresAt)).toLocaleDateString(en ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'short' }) : '';
+    const list = units.map((u, i) => `<div class="cb-unit${i === st.session - 1 ? ' now' : ''}${i < st.session - 1 ? ' done' : ''}">${i < st.session - 1 ? '✓' : i + 1}. ${_cbEsc(u.name)} <span>${(u.exercises || []).length} ${en ? ((u.exercises || []).length === 1 ? 'exercise' : 'exercises') : ((u.exercises || []).length === 1 ? 'Übung' : 'Übungen')}</span></div>`).join('');
+    host.innerHTML = `<div class="comeback-card active">
+      <div class="comeback-title">✳️ ${units.length > 1 ? (en ? 'Warm-up plan from Claude' : 'Aufwärmplan von Claude') : (en ? 'Warm-up from Claude' : 'Aufwärm-Einheit von Claude')}${until ? ` <span class="comeback-reason">${en ? 'until' : 'bis'} ${until}</span>` : ''}</div>
+      ${units.length > 1 ? `<div class="cb-units">${list}</div>` : ''}
+      <button class="btn btn-primary btn-sm" style="width:100%;margin:10px 0 0;" onclick="startComebackUnit()">▶ ${_cbEsc(unit.name)}</button>
+      <div class="comeback-text" style="font-size:11.5px;">${en ? 'Temporary: disappears automatically after the last unit.' : 'Vorübergehend: verschwindet nach der letzten Einheit automatisch.'}</div>
+      <button class="comeback-end" onclick="dismissComeback()">${en ? 'End warm-up early' : 'Aufwärmen vorzeitig beenden'}</button>
     </div>`;
     return;
   }
@@ -349,7 +397,7 @@ function renderComebackBanner() {
       : (en
       ? `Today ~${_cbPct(st.weightPct)} weight and ~${_cbPct(st.setsPct)} of your sets. Targets show up for each exercise.`
       : `Heute ~${_cbPct(st.weightPct)} Gewicht und ~${_cbPct(st.setsPct)} der Sätze. Die Ziele stehen bei jeder Übung.`)}</div>
-    ${hasClaudeComebackPlan() ? '' : `<button class="comeback-claude" onclick="askClaudeComeback()">✳️ ${en ? 'Targets per exercise from Claude ↗' : 'Ziele pro Übung von Claude ↗'}</button>`}
+    ${hasClaudeComebackPlan() ? '' : `<button class="comeback-claude" onclick="askClaudeComeback()">✳️ ${en ? 'Warm-up with Claude instead ↗' : 'Lieber Wiedereinstieg mit Claude ↗'}</button>`}
     <button class="comeback-end" onclick="dismissComeback()">${en ? 'End comeback early' : 'Comeback vorzeitig beenden'}</button>
   </div>`;
 }
@@ -368,3 +416,4 @@ window.startComeback = startComeback;
 window.dismissComeback = dismissComeback;
 window.renderComebackBanner = renderComebackBanner;
 window.askClaudeComeback = askClaudeComeback;
+window.startComebackUnit = startComebackUnit;
