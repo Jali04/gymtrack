@@ -15,6 +15,9 @@ import { createClient, SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import {
   CATALOG, GROUPS, customMuscles, describeMuscles, exerciseMuscles, parseMuscleInput,
 } from './muscles.ts'
+import {
+  domainForNew, EX_TYPES, exDomain, exRegion, exType, isExType, legacyCategoryForType,
+} from './exerciseTypes.ts'
 
 const SUPABASE_URL = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '')
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -93,6 +96,8 @@ function e1rm(weight: number | null, reps: number | null) {
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
+type ExTypeName = typeof EX_TYPES[number]
+type ExLikeRow = { id: string; name: string; category?: string }
 type ExMap = Record<string, { name: string; category: string; domain?: string }>
 
 async function loadExerciseMap(sb: SupabaseClient): Promise<ExMap> {
@@ -103,12 +108,17 @@ async function loadExerciseMap(sb: SupabaseClient): Promise<ExMap> {
   return map
 }
 
-// Per-exercise muscle overrides and the settings (category assignments, own
-// muscles) live on the profile row, synced by the app as exercise_flags/settings.
+// Per-exercise flags (type, department, muscles), the settings (own muscles,
+// legacy category muscles) and the legacy category types live on the profile
+// row, synced by the app as exercise_flags/settings/custom_categories.
 async function loadProfileMaps(sb: SupabaseClient) {
-  const { data, error } = await sb.from('profiles').select('exercise_flags,settings').maybeSingle()
+  const { data, error } = await sb.from('profiles').select('exercise_flags,settings,custom_categories').maybeSingle()
   if (error) throw new Error(error.message)
-  return { flags: (data?.exercise_flags ?? {}) as Row, settings: (data?.settings ?? {}) as Row }
+  return {
+    flags: (data?.exercise_flags ?? {}) as Row,
+    settings: (data?.settings ?? {}) as Row,
+    customCategories: (data?.custom_categories ?? {}) as Row,
+  }
 }
 
 function exerciseName(e: Row, exMap: ExMap) {
@@ -357,7 +367,9 @@ const readTools: Tool[] = [
   {
     name: 'list_exercises',
     title: 'Übungen',
-    description: "All exercises in the user's library with category and domain (gym or mobility).",
+    description:
+      "All exercises in the user's library with type (strength, cardio, stretch, isometric, time), " +
+      'domain (gym or mobility), body region and muscles.',
     inputSchema: {
       type: 'object',
       properties: { domain: { type: 'string', enum: ['gym', 'mobility'] } },
@@ -367,7 +379,13 @@ const readTools: Tool[] = [
       const [exMap, maps] = await Promise.all([loadExerciseMap(sb), loadProfileMaps(sb)])
       const list = Object.entries(exMap)
         .map(([id, e]) => {
-          const out: Row = { id, name: e.name, category: e.category, domain: e.domain ?? 'gym' }
+          const ex = { id, name: e.name, category: e.category }
+          const out: Row = {
+            id, name: e.name,
+            type: exType(ex, maps.flags, maps.customCategories),
+            domain: exDomain(ex, maps.flags, maps.customCategories),
+            region: exRegion(ex, maps.flags, maps.settings, maps.customCategories),
+          }
           if (out.domain === 'gym') {
             const m = exerciseMuscles({ id, name: e.name, category: e.category }, maps.flags, maps.settings)
             const d = describeMuscles(m.selection, m.custom)
@@ -564,8 +582,6 @@ const readTools: Tool[] = [
 // its next sync: new rows are pulled in, newer rows win over older local ones.
 // ---------------------------------------------------------------------------
 
-const MOBILITY_CATEGORIES = ['Dehnen', 'Mobility', 'Stretching']
-const STD_CATEGORIES = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen']
 const DAY_INDEX: Record<string, number> = {
   sunday: 0, sun: 0, sonntag: 0, so: 0,
   monday: 1, mon: 1, montag: 1, mo: 1,
@@ -589,10 +605,6 @@ function cleanName(v: unknown, what: string) {
   if (!s) throw new Error(`${what} is required`)
   if (s.length > MAX_NAME) throw new Error(`${what} is too long (max ${MAX_NAME} characters)`)
   return s
-}
-
-function exDomain(category: string) {
-  return MOBILITY_CATEGORIES.includes(category) ? 'mobility' : 'gym'
 }
 
 async function loadRows(sb: SupabaseClient, table: string, cols: string) {
@@ -625,34 +637,56 @@ async function updateRow(sb: SupabaseClient, table: string, id: string, patch: R
   if (!data?.length) throw new Error('Nothing was updated (row not found).')
 }
 
+function parseType(v: unknown): ExTypeName {
+  if (v === undefined || v === null || v === '') return 'strength'
+  if (!isExType(v)) throw new Error(`type must be one of ${EX_TYPES.join(', ')}`)
+  return v
+}
+
+/* Creates one exercise in the shape the app expects: the row (category only
+   filled for older app versions) plus type, department and muscles in
+   profiles.exercise_flags. Muscles are validated before anything is written. */
+async function createExerciseRow(
+  sb: SupabaseClient, ctx: Ctx, name: string, input: Row, settings: Row | null,
+) {
+  const type = parseType(input.type)
+  const domain = domainForNew(type, input.domain)
+  const muscles = input.muscles !== undefined ? parseMuscleInput(input.muscles, customMuscles(settings)) : null
+  const row = {
+    id: newId(), name, category: legacyCategoryForType(type, domain),
+    notes: input.notes ? String(input.notes).slice(0, 500) : null, domain, updated_at: Date.now(),
+  }
+  await insertRow(sb, 'exercises', row, ctx)
+  await writeExerciseFlags(sb, ctx, row.id, { type, domain, ...(muscles ? { muscles } : {}) })
+  return { row, type, domain, muscles }
+}
+
 // Resolves exercise references for a template. Unknown names are created only
-// when a category is given, so typos do not silently create new exercises.
+// when given as an object with a type, so typos do not silently create exercises.
 async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
   if (!Array.isArray(list) || !list.length) throw new Error('exercises must be a non-empty list')
   if (list.length > 30) throw new Error('A template can have at most 30 exercises')
-  const rows = await loadRows(sb, 'exercises', 'id,name,category,domain')
+  const [rows, maps] = await Promise.all([loadRows(sb, 'exercises', 'id,name,category,domain'), loadProfileMaps(sb)])
   const known: Row[] = [
     ...Object.entries(DEFAULT_EXERCISES)
       .filter(([id]) => !rows.some((r) => r.id === id))
-      .map(([id, e]) => ({ id, name: e.name, category: e.category, domain: exDomain(e.category) })),
+      .map(([id, e]) => ({ id, name: e.name, category: e.category })),
     ...rows,
-  ]
+  ].map((r) => ({ ...r, domain: exDomain(r as ExLikeRow, maps.flags, maps.customCategories) }))
   const ids: string[] = []
   const created: string[] = []
   const unknown: string[] = []
   for (const item of list as unknown[]) {
-    const ref = typeof item === 'string' ? item : (item as Row)?.name ?? (item as Row)?.id
-    const category = typeof item === 'object' && item ? (item as Row).category : undefined
+    const obj = typeof item === 'object' && item ? (item as Row) : null
+    const ref = typeof item === 'string' ? item : obj?.name ?? obj?.id
     const q = String(ref ?? '').trim().toLowerCase()
     if (!q) continue
     const hit = known.find((r) => String(r.id).toLowerCase() === q) ??
       known.find((r) => String(r.name).trim().toLowerCase() === q)
     if (hit) { ids.push(hit.id); continue }
-    if (!category) { unknown.push(String(ref)); continue }
+    if (!obj || obj.type === undefined) { unknown.push(String(ref)); continue }
     const name = cleanName(ref, 'exercise name')
-    const cat = cleanName(category, 'category')
-    const row = { id: newId(), name, category: cat, notes: null, domain: exDomain(cat), updated_at: Date.now() }
-    await insertRow(sb, 'exercises', row, ctx)
+    const { row } = await createExerciseRow(sb, ctx, name, obj, maps.settings)
     known.push(row)
     ids.push(row.id)
     created.push(name)
@@ -660,7 +694,7 @@ async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
   if (unknown.length) {
     throw new Error(
       `Unknown exercises: ${unknown.join(', ')}. Use exact names from list_exercises, or pass ` +
-        `{ "name": ..., "category": ... } to create a new one (categories: ${STD_CATEGORIES.join(', ')}).`,
+        `{ "name": ..., "type": ... } to create a new one (types: ${EX_TYPES.join(', ')}).`,
     )
   }
   const domains = new Set(ids.map((id) => known.find((r) => r.id === id)?.domain ?? 'gym'))
@@ -729,15 +763,15 @@ function suppFields(args: Row, current: Row = {}) {
   return { patch, meta }
 }
 
-// Writes one exercise's muscle assignment into profiles.exercise_flags. Other
+// Merges a patch into one exercise's entry in profiles.exercise_flags. Other
 // exercises' flags and every other flag of this exercise stay as they are.
 // updated_at is bumped so the app pulls the change on its next sync.
-async function writeExerciseMuscles(sb: SupabaseClient, ctx: Ctx, exId: string, muscles: Row) {
+async function writeExerciseFlags(sb: SupabaseClient, ctx: Ctx, exId: string, patch: Row) {
   const { data, error } = await sb.from('profiles').select('exercise_flags').eq('id', ctx.userId).maybeSingle()
   if (error) throw new Error(error.message)
   if (!data) throw new Error('No profile yet. Open the app once while signed in, then try again.')
   const flags: Row = { ...(data.exercise_flags ?? {}) }
-  flags[exId] = { ...(flags[exId] ?? {}), muscles }
+  flags[exId] = { ...(flags[exId] ?? {}), ...patch }
   const { error: upErr } = await sb.from('profiles').update({ exercise_flags: flags, updated_at: Date.now() }).eq('id', ctx.userId)
   if (upErr) throw new Error(upErr.message)
 }
@@ -750,38 +784,62 @@ const MUSCLES_PARAM = {
   additionalProperties: { type: 'string', enum: ['primary', 'secondary'] },
 }
 
+// A missing exercise inside a template list: created with this type and muscles.
+const NEW_EXERCISE_ITEM = {
+  type: 'object',
+  properties: {
+    name: { type: 'string', maxLength: MAX_NAME },
+    type: { type: 'string', enum: [...EX_TYPES] },
+    domain: { type: 'string', enum: ['gym', 'mobility'] },
+    muscles: MUSCLES_PARAM,
+  },
+  required: ['name'],
+}
+
 const writeTools: Tool[] = [
   {
     name: 'create_exercise',
     title: 'Übung anlegen',
     description:
-      "Adds a new exercise to the user's library. If an exercise with the same name already exists, it is returned instead of creating a duplicate.",
+      "Adds a new exercise to the user's library. An exercise has a type (decides the set fields) and muscles " +
+      '(decide where it is listed and what it counts for); there are no categories. ' +
+      'If an exercise with the same name already exists, it is returned instead of creating a duplicate.',
     annotations: WRITE_CREATE,
     inputSchema: {
       type: 'object',
       properties: {
         name: { type: 'string', maxLength: MAX_NAME },
-        category: { type: 'string', description: `One of ${STD_CATEGORIES.join(', ')} or a custom category.` },
+        type: {
+          type: 'string', enum: [...EX_TYPES], default: 'strength',
+          description: 'strength = weight × reps, cardio = km & time, stretch = minutes, isometric = load & hold seconds, time = duration only.',
+        },
+        domain: {
+          type: 'string', enum: ['gym', 'mobility'],
+          description: 'Department. stretch is always mobility; isometric/time may be either; default gym.',
+        },
         notes: { type: 'string', maxLength: 500 },
         muscles: { ...MUSCLES_PARAM, description: MUSCLES_PARAM.description + ' Optional: without it the app recognises the muscles from the name.' },
       },
-      required: ['name', 'category'],
+      required: ['name'],
       additionalProperties: false,
     },
     async run(sb, args, ctx) {
       const name = cleanName(args.name, 'name')
-      const category = cleanName(args.category, 'category')
-      const rows = await loadRows(sb, 'exercises', 'id,name,category')
+      const [rows, maps] = await Promise.all([loadRows(sb, 'exercises', 'id,name,category'), loadProfileMaps(sb)])
       const all = [...rows, ...Object.entries(DEFAULT_EXERCISES).map(([id, e]) => ({ id, ...e }))]
       const existing = all.find((r) => String(r.name).trim().toLowerCase() === name.toLowerCase())
-      if (existing) return { created: false, message: 'Exercise already exists', exercise: { id: existing.id, name: existing.name, category: existing.category } }
-      // Check the muscles before anything is written, so a typo creates nothing.
-      const settings = args.muscles !== undefined ? (await loadProfileMaps(sb)).settings : null
-      const muscles = args.muscles !== undefined ? parseMuscleInput(args.muscles, customMuscles(settings)) : null
-      const row = { id: newId(), name, category, notes: args.notes ? String(args.notes).slice(0, 500) : null, domain: exDomain(category), updated_at: Date.now() }
-      await insertRow(sb, 'exercises', row, ctx)
-      if (muscles) await writeExerciseMuscles(sb, ctx, row.id, muscles)
-      return { created: true, exercise: { id: row.id, name, category, domain: row.domain, ...(muscles ? { muscles: describeMuscles(muscles, customMuscles(settings)) } : {}) } }
+      if (existing) {
+        const ex = { id: existing.id, name: existing.name, category: existing.category }
+        return {
+          created: false, message: 'Exercise already exists',
+          exercise: { id: ex.id, name: ex.name, type: exType(ex, maps.flags, maps.customCategories), domain: exDomain(ex, maps.flags, maps.customCategories) },
+        }
+      }
+      const { row, type, domain, muscles } = await createExerciseRow(sb, ctx, name, args, maps.settings)
+      return {
+        created: true,
+        exercise: { id: row.id, name, type, domain, ...(muscles ? { muscles: describeMuscles(muscles, customMuscles(maps.settings)) } : {}) },
+      }
     },
   },
   {
@@ -808,7 +866,7 @@ const writeTools: Tool[] = [
       const custom = customMuscles(settings)
       const muscles = parseMuscleInput(args.muscles, custom)
       const before = exerciseMuscles({ id: ex.id, name: ex.name, category: ex.category }, flags, settings)
-      await writeExerciseMuscles(sb, ctx, ex.id, muscles)
+      await writeExerciseFlags(sb, ctx, ex.id, { muscles })
       return {
         updated: true,
         exercise: { id: ex.id, name: ex.name },
@@ -823,7 +881,7 @@ const writeTools: Tool[] = [
     title: 'Vorlage anlegen',
     description:
       'Creates a new workout template (a single training day). exercises is a list of exercise names from list_exercises; ' +
-      'to create a missing exercise on the fly pass { "name": ..., "category": ... }. Fails if a template with that name exists (use update_template).',
+      'to create a missing exercise on the fly pass { "name": ..., "type": ..., "muscles": {...} }. Fails if a template with that name exists (use update_template).',
     annotations: WRITE_CREATE,
     inputSchema: {
       type: 'object',
@@ -835,7 +893,7 @@ const writeTools: Tool[] = [
           items: {
             anyOf: [
               { type: 'string' },
-              { type: 'object', properties: { name: { type: 'string' }, category: { type: 'string' } }, required: ['name'] },
+              NEW_EXERCISE_ITEM,
             ],
           },
         },
@@ -874,7 +932,7 @@ const writeTools: Tool[] = [
           items: {
             anyOf: [
               { type: 'string' },
-              { type: 'object', properties: { name: { type: 'string' }, category: { type: 'string' } }, required: ['name'] },
+              NEW_EXERCISE_ITEM,
             ],
           },
         },
