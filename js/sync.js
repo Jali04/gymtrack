@@ -456,10 +456,16 @@ const LOCAL_DB_KEYS = {
   meal_plans: 'mealPlans'
 };
 
+// Cloud data is health data (Art. 9 GDPR): nothing is read from or written to
+// Supabase until the signed-in user has given explicit consent (js/auth.js).
+function _syncConsentOk() {
+  return typeof hasHealthConsent !== 'function' || hasHealthConsent(window.currentSession && window.currentSession.user);
+}
+
 async function syncAll() {
-  if (!window.supabaseClient || !window.currentSession) return;
+  if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
   const user = window.currentSession.user;
-  console.log('[Sync] Starting full sync cycle for user:', user.email);
+  console.log('[Sync] Starting full sync cycle');
 
   // 1. Sync User Profile (Active Program + Week Status)
   await syncUserProfile(user.id);
@@ -658,7 +664,7 @@ async function syncNutritionGoals(userId) {
 }
 
 async function syncNutritionGoalsUpdate() {
-  if (!window.supabaseClient || !window.currentSession) return;
+  if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
   const userId = window.currentSession.user.id;
   const now = Date.now();
 
@@ -827,7 +833,7 @@ async function syncAiChats(userId) {
 
 // Background Sync Trigger for individual saves
 async function syncTableItem(tableName, item) {
-  if (!window.supabaseClient || !window.currentSession) return;
+  if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
   const mapping = SYNC_MAPPINGS[tableName];
   if (!mapping) return;
 
@@ -844,7 +850,7 @@ async function syncTableItem(tableName, item) {
 
 // Background Sync Trigger for user profile updates
 async function syncProfileUpdate() {
-  if (!window.supabaseClient || !window.currentSession) return;
+  if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
   const userId = window.currentSession.user.id;
   const now = Date.now();
 
@@ -875,7 +881,7 @@ async function syncProfileUpdate() {
 
 // Background Sync Trigger for user deletions
 async function syncDeleteTableItem(tableName, id) {
-  if (!window.supabaseClient || !window.currentSession) return;
+  if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
   console.log(`[Sync Background] Deleting item from ${tableName}:`, id);
 
   window.supabaseClient
@@ -913,7 +919,7 @@ function initChangeDetection() {
 }
 
 function detectAndSyncChanges() {
-  if (!window.supabaseClient || !window.currentSession) return;
+  if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
   if (!window._lastSyncedDb) {
     initChangeDetection();
     return;
