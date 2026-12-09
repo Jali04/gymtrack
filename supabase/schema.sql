@@ -306,3 +306,11 @@ $$;
 create trigger protect_subscription_tier
   before insert or update on public.profiles
   for each row execute function public.protect_subscription_tier();
+
+-- =============================================
+-- TRIGGER-FUNKTIONEN NICHT PER RPC AUFRUFBAR
+-- (siehe migrations/20261209200000_revoke_function_execute.sql)
+-- =============================================
+
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.protect_subscription_tier() from public, anon, authenticated;
