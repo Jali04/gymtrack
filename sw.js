@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.39';
+const CACHE_VERSION = 'v5.40';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -49,6 +49,7 @@ const ASSETS_TO_CACHE = [
   './js/supplements.js',
   './js/achievements.js',
   './js/comeback.js',
+  './js/absences.js',
   './js/nutrition.js',
   './js/tools.js',
   './js/ux.js',

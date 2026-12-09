@@ -114,12 +114,22 @@ function renderCalendar() {
       dots = `<div class="cal-dot-row">${[...types].slice(0, 3).map(tp => `<div class="cal-dot ${tp}"></div>`).join('')}</div>`;
     }
 
-    html += `<div class="cal-day${isToday ? ' today' : ''}${hasW ? ' has-workout' : ''}" onclick="${hasW ? `openCalDay(${calYear},${calMonth},${day})` : ''}">
-      <span>${day}</span>
+    const iso = typeof absenceIso === 'function' ? absenceIso(new Date(calYear, calMonth, day)) : '';
+    const ab  = iso && typeof absenceOnDay === 'function' ? absenceOnDay(iso) : null;
+    let abAttr = '', abMark = '';
+    if (ab) {
+      const info = absenceModeInfo(ab.mode);
+      abAttr = ` absence ab-${ab.mode}" style="--ab-color:${info.color};--ab-bg:${info.bg};--ab-border:${info.border};`;
+      abMark = `<span class="cal-ab-emoji" title="${info.label}">${info.emoji}</span>`;
+    }
+
+    html += `<div class="cal-day${isToday ? ' today' : ''}${hasW ? ' has-workout' : ''}${abAttr}" onclick="openCalDay(${calYear},${calMonth},${day})">
+      ${abMark}<span>${day}</span>
       ${dots}
     </div>`;
   }
   grid.innerHTML = html;
+  _renderCalAbsenceLegend();
   renderMonthlyRecap();
 }
 
@@ -224,12 +234,14 @@ function openCalDay(year, month, day) {
   document.getElementById('calDayTitle').textContent = dateStr;
 
   const content = document.getElementById('calDayContent');
+  const abHtml = _calDayAbsenceHtml(year, month, day);
   if (workouts.length === 0) {
-    content.innerHTML = `<div class="empty-state" style="padding:30px 0;"><div class="empty-icon">😴</div><div class="empty-text">${t('calRestDay')}</div></div>`;
+    const ab = typeof absenceOnDay === 'function' ? absenceOnDay(absenceIso(new Date(year, month, day))) : null;
+    content.innerHTML = abHtml + (ab ? '' : `<div class="empty-state" style="padding:20px 0;"><div class="empty-icon">😴</div><div class="empty-text">${t('calRestDay')}</div></div>`);
     openModal('calDayModal'); return;
   }
 
-  content.innerHTML = workouts.map(w => {
+  content.innerHTML = abHtml + workouts.map(w => {
     const startTime = formatTime(w.startTime || w.date);
     const totalSets = w.exercises.reduce((a, e) => a + e.sets.length, 0);
     const endTs     = w.endTime || (w.startTime + totalSets * 45000 + 300000);
@@ -278,3 +290,41 @@ function openCalDay(year, month, day) {
 
   openModal('calDayModal');
 }
+
+/* ---- Abwesenheiten im Kalender ---- */
+
+function openCalDayIso(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  openCalDay(y, m - 1, d);
+}
+
+function _calDayAbsenceHtml(year, month, day) {
+  if (typeof absenceOnDay !== 'function') return '';
+  const en = lang === 'en';
+  const iso = absenceIso(new Date(year, month, day));
+  const ab = absenceOnDay(iso);
+  if (ab) {
+    const info = absenceModeInfo(ab.mode);
+    return `<div class="cal-ab-card" style="background:${info.bg};border-color:${info.border};">
+      <span style="font-size:20px;">${info.emoji}</span>
+      <div style="flex:1;min-width:0;"><div style="font-weight:700;color:${info.color};">${info.label}</div>
+        <div style="color:var(--muted);font-size:12px;">${absenceRangeLabel(ab)}</div></div>
+      <button class="cal-ab-del" onclick="deleteAbsence('${ab.id}','${iso}')">${en ? 'Remove' : 'Entfernen'}</button>
+    </div>`;
+  }
+  return `<button class="btn btn-secondary btn-sm cal-ab-add" onclick="openAbsenceEditor('${iso}')">＋ ${en ? 'Add absence (sick, vacation …)' : 'Abwesenheit eintragen (krank, Urlaub …)'}</button>`;
+}
+
+function _renderCalAbsenceLegend() {
+  const host = document.getElementById('calAbsenceLegend');
+  if (!host || typeof absencesInMonth !== 'function') return;
+  const en = lang === 'en';
+  const list = absencesInMonth(calYear, calMonth);
+  const items = list.map(a => {
+    const info = absenceModeInfo(a.mode);
+    return `<div class="cal-ab-item" style="border-color:${info.border};background:${info.bg};" onclick="openCalDayIso('${a.from}')">${info.emoji} <b style="color:${info.color};">${info.label}</b> <span>${absenceRangeLabel(a)}</span></div>`;
+  }).join('');
+  host.innerHTML = `${items}<button class="cal-ab-new" onclick="openAbsenceEditor()">＋ ${en ? 'Add absence' : 'Abwesenheit eintragen'}</button>`;
+}
+
+window.openCalDayIso = openCalDayIso;
