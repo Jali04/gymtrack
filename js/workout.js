@@ -575,7 +575,7 @@ function _renderInlineSetEditor(e, i, type) {
   let lastLine = '';
   if (cbt) {
     const en = lang === 'en';
-    lastLine = `<div class="il-last il-comeback"><span class="il-last-txt">${en ? 'Before break' : 'Vor der Pause'}: ${_lastPerfShort(cbt.base.sets.filter(s => s.type !== 'W'), type)}<br><b>🌱 ${en ? 'Comeback target' : 'Comeback-Ziel'}: ${_lastPerfShort(cbt.sets.filter(s => s.type !== 'W'), type)}</b></span>
+    lastLine = `<div class="il-last il-comeback"><span class="il-last-txt">${en ? 'Before break' : 'Vor der Pause'}: ${_lastPerfShort(cbt.base.sets.filter(s => s.type !== 'W'), type)}<br><b>${cbt.fromClaude ? '✳️' : '🌱'} ${en ? 'Comeback target' : 'Comeback-Ziel'}: ${_lastPerfShort(cbt.sets.filter(s => s.type !== 'W'), type)}</b>${cbt.note ? `<br><span style="font-size:11px;">${_cbEsc(cbt.note)}</span>` : ''}</span>
       <button class="il-apply" onclick="applyLastPerformance(${i})">${t('applyLast')}</button></div>`;
   } else if (lp && lp.sets && lp.sets.length) {
     lastLine = `<div class="il-last"><span class="il-last-txt">${_lastPerfLabel(lp)}: ${_lastPerfShort(lp.sets, type)}</span>

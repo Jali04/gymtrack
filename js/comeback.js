@@ -58,6 +58,11 @@ function _cbDetect() {
   const ws = _cbWs();
   let reason = null;
   if (COMEBACK_PAUSE_MODES.includes(ws.mode)) reason = ws.mode;
+  else if (typeof pauseAbsencesSince === 'function' && pauseAbsencesSince(last).length) {
+    // Im Kalender eingetragene Pause (auch rückwirkend): die längste zählt als Grund.
+    const list = pauseAbsencesSince(last).slice().sort((a, b) => _abDays(b) - _abDays(a));
+    reason = list[0].mode;
+  }
   else if (ws.lastPause && Number(ws.lastPause.at) > last && COMEBACK_PAUSE_MODES.includes(ws.lastPause.mode)) reason = ws.lastPause.mode;
   const minGap = reason ? COMEBACK_MIN_GAP_PAUSED : COMEBACK_MIN_GAP_PLAIN;
   if (gapDays < minGap) return null;
@@ -162,6 +167,8 @@ function comebackTarget(we) {
   if (!st || !we) return null;
   const type = getEntryType(we);
   if (type !== 'strength' && type !== 'isometric') return null;
+  const own = _cbClaudeTarget(we, st, type);
+  if (own) return own;
   const base = comebackBaseline(we, st.cb.startedAt);
   if (!base) return null;
   const warm = base.sets.filter(s => s.type === 'W');
@@ -180,6 +187,62 @@ function comebackTarget(we) {
     sets: warm.map(scale).concat(work.slice(0, keep).map(scale)),
     weightPct: st.weightPct, setsPct: st.setsPct, session: st.session, sessions: st.sessions
   };
+}
+
+// Plan von Claude (über den Connector gespeichert): pro Übung und Session
+// feste Ziele. Schlüssel ist die Übungs-ID bzw. "custom:<Name>".
+function _cbPlanKey(we) {
+  return we.isCustom ? 'custom:' + String(we.customName || '').trim().toLowerCase() : we.exId;
+}
+function _cbClaudeTarget(we, st, type) {
+  const plan = st.cb && st.cb.plan;
+  if (!plan || typeof plan !== 'object') return null;
+  const p = plan[_cbPlanKey(we)];
+  if (!p || !Array.isArray(p.sessions) || !p.sessions.length) return null;
+  const s = p.sessions[Math.min(st.session, p.sessions.length) - 1];
+  if (!s) return null;
+  const n = Math.max(1, Math.min(10, Number(s.sets) || 1));
+  const one = { type: 'N', done: false };
+  const w = Number(s.weight);
+  if (Number.isFinite(w) && w >= 0) one.weight = w;
+  if (type === 'isometric') { if (Number(s.secs) > 0) one.secs = Number(s.secs); }
+  else if (Number(s.reps) > 0) one.reps = Number(s.reps);
+  const base = comebackBaseline(we, st.cb.startedAt) || { sets: [] };
+  return {
+    base, sets: Array.from({ length: n }, () => Object.assign({}, one)),
+    weightPct: st.weightPct, setsPct: st.setsPct, session: st.session, sessions: st.sessions,
+    fromClaude: true, note: p.note || ''
+  };
+}
+
+function _cbEsc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+
+function hasClaudeComebackPlan() {
+  const cb = db.weekStatus && db.weekStatus.comeback;
+  return !!(cb && cb.status === 'active' && cb.plan && Object.keys(cb.plan).length);
+}
+
+// Prompt für Claude: Comeback-Ziele pro Übung aus den bestehenden Plänen/Vorlagen.
+function _cbClaudePrompt(st) {
+  const en = _cbEn();
+  const gap = st.kind === 'offer' ? st.gapDays : (st.cb && st.cb.gapDays);
+  const reason = st.kind === 'offer' ? st.reason : (st.cb && st.cb.reason);
+  const n = st.kind === 'offer' ? st.plan.weight.length : st.sessions;
+  return en
+    ? `I'm coming back after ${gap} days without training (${_cbReasonLabel(reason)}). Plan my comeback in DSCPLN:\n` +
+      `1. Read get_overview, get_templates_and_programs (focus on my active program) and get_exercise_history for those exercises, to see what I lifted before the break.\n` +
+      `2. Suggest ${n} easier comeback sessions with targets per exercise (sets × reps × weight), starting clearly lighter and building up. Only use my existing exercises, do not create new ones.\n` +
+      `3. Show me the plan as a short table. After my OK, save it with set_comeback_plan, so the targets show up for each exercise in the app.`
+    : `Ich steige nach ${gap} Tagen ohne Training wieder ein (${_cbReasonLabel(reason)}). Plan mir den Wiedereinstieg in DSCPLN:\n` +
+      `1. Lies get_overview, get_templates_and_programs (vor allem meinen aktiven Plan) und get_exercise_history für diese Übungen, damit du siehst, was ich vor der Pause geschafft habe.\n` +
+      `2. Schlag ${n} leichtere Comeback-Einheiten mit Zielen pro Übung vor (Sätze × Wdh × Gewicht), klar leichter beginnend und dann steigernd. Nutze nur meine bestehenden Übungen, leg keine neuen an.\n` +
+      `3. Zeig mir den Plan als kurze Tabelle. Nach meinem OK speicherst du ihn mit set_comeback_plan, damit die Ziele in der App bei jeder Übung stehen.`;
+}
+
+function askClaudeComeback() {
+  const st = getComebackState();
+  if (!st || typeof askClaude !== 'function') return;
+  askClaude(_cbClaudePrompt(st));
 }
 
 /* ---- UI ---- */
@@ -216,15 +279,20 @@ function renderComebackBanner() {
         <button class="btn btn-primary btn-sm" onclick="startComeback()">${en ? 'Start comeback' : 'Comeback starten'}</button>
         <button class="btn btn-secondary btn-sm" onclick="dismissComeback()">${en ? 'Train normally' : 'Normal trainieren'}</button>
       </div>
+      <button class="comeback-claude" onclick="askClaudeComeback()">✳️ ${en ? 'Plan per exercise with Claude ↗' : 'Aufwärmplan pro Übung mit Claude ↗'}</button>
     </div>`;
     return;
   }
 
   host.innerHTML = `<div class="comeback-card active">
-    <div class="comeback-title">🌱 ${en ? 'Comeback' : 'Comeback'} · ${en ? 'Session' : 'Session'} ${st.session}/${st.sessions}</div>
-    <div class="comeback-text">${en
+    <div class="comeback-title">🌱 ${en ? 'Comeback' : 'Comeback'} · ${en ? 'Session' : 'Session'} ${st.session}/${st.sessions}${hasClaudeComebackPlan() ? ` <span class="comeback-reason">✳️ ${en ? 'plan by Claude' : 'Plan von Claude'}</span>` : ''}</div>
+    <div class="comeback-text">${hasClaudeComebackPlan()
+      ? (en ? 'Claude set targets for each exercise. Exercises without a target use ~' + _cbPct(st.weightPct) + ' of your weight.'
+            : 'Claude hat Ziele pro Übung gesetzt. Übungen ohne Ziel nutzen ~' + _cbPct(st.weightPct) + ' deines Gewichts.')
+      : (en
       ? `Today ~${_cbPct(st.weightPct)} weight and ~${_cbPct(st.setsPct)} of your sets. Targets show up for each exercise.`
-      : `Heute ~${_cbPct(st.weightPct)} Gewicht und ~${_cbPct(st.setsPct)} der Sätze. Die Ziele stehen bei jeder Übung.`}</div>
+      : `Heute ~${_cbPct(st.weightPct)} Gewicht und ~${_cbPct(st.setsPct)} der Sätze. Die Ziele stehen bei jeder Übung.`)}</div>
+    ${hasClaudeComebackPlan() ? '' : `<button class="comeback-claude" onclick="askClaudeComeback()">✳️ ${en ? 'Targets per exercise from Claude ↗' : 'Ziele pro Übung von Claude ↗'}</button>`}
     <button class="comeback-end" onclick="dismissComeback()">${en ? 'End comeback early' : 'Comeback vorzeitig beenden'}</button>
   </div>`;
 }
@@ -242,3 +310,4 @@ function renderComebackWorkoutSlot() {
 window.startComeback = startComeback;
 window.dismissComeback = dismissComeback;
 window.renderComebackBanner = renderComebackBanner;
+window.askClaudeComeback = askClaudeComeback;
