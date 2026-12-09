@@ -166,6 +166,63 @@ function recentAbsences(ws: Row | null | undefined) {
   return out.length ? out : undefined
 }
 
+// Exercises that make sense for a comeback: those in the active program's
+// templates and those from the user's most recent gym workouts. For each, the
+// last logged working sets (before any comeback started) are returned.
+async function comebackBasis(sb: SupabaseClient) {
+  const [profile, prog, tpl, wos, exMap] = await Promise.all([
+    sb.from('profiles').select('active_program_id').maybeSingle(),
+    sb.from('programs').select('id,name,schedule'),
+    sb.from('templates').select('id,name,exercise_ids'),
+    sb.from('workouts').select('date,start_time,template_name,domain,exercises').neq('domain', 'mobility').order('date', { ascending: false }).limit(12),
+    loadExerciseMap(sb),
+  ])
+  for (const r of [profile, prog, tpl, wos]) if (r.error) throw new Error(r.error.message)
+  const active = (prog.data ?? []).find((x: Row) => x.id === profile.data?.active_program_id)
+  const tplById: Record<string, Row> = Object.fromEntries((tpl.data ?? []).map((t: Row) => [t.id, t]))
+  const programDays: Row[] = []
+  const inProgram = new Set<string>()
+  if (active) {
+    for (const [day, v] of Object.entries(active.schedule ?? {})) {
+      const t = typeof v === 'string' ? tplById[v] : null
+      if (!t) continue
+      const ids = Array.isArray(t.exercise_ids) ? t.exercise_ids : []
+      ids.forEach((id: string) => inProgram.add(id))
+      programDays.push({ day, template: t.name, exercises: ids.map((id: string) => exMap[id]?.name ?? id) })
+    }
+  }
+  const recent = new Set<string>()
+  const last: Record<string, Row> = {}
+  const recentWorkouts = (wos.data ?? []).slice(0, 8)
+  for (const w of wos.data ?? []) {
+    for (const e of Array.isArray(w.exercises) ? w.exercises : []) {
+      if (e.isCustom || !e.exId) continue
+      if (recentWorkouts.includes(w)) recent.add(e.exId)
+      if (!last[e.exId]) {
+        const sets = compactSets(e.sets).filter((x) => x.type !== 'warmup')
+        if (sets.length) last[e.exId] = { date: isoDate(w.date ?? w.start_time), sets }
+      }
+    }
+  }
+  const allowed = new Set<string>([...inProgram, ...recent])
+  const exercises = [...allowed].map((id) => ({
+    exercise: exMap[id]?.name ?? id,
+    id,
+    in_active_program: inProgram.has(id),
+    trained_recently: recent.has(id),
+    last_before_break: last[id] ?? null,
+  }))
+  return {
+    allowed,
+    result: {
+      active_program: active ? { name: active.name, days: programDays } : null,
+      recent_workouts: recentWorkouts.map((w: Row) => ({ date: isoDate(w.date ?? w.start_time), template: w.template_name ?? null })),
+      exercises,
+      rule: 'Only these exercises can be used in set_comeback_plan. Prefer the active program; mirror its days with easier targets.',
+    },
+  }
+}
+
 type Ctx = { userId: string }
 type Tool = {
   name: string
@@ -207,7 +264,7 @@ const readTools: Tool[] = [
         today: isoDate(Date.now()),
         units: { weight: s.unit ?? 'kg' },
         week_mode: p.week_status?.mode ?? 'normal',
-        active_program: active ? { name: active.name, schedule: active.schedule } : null,
+        active_program: active ? { name: active.name, schedule: active.schedule, note: 'Template ids; names via get_templates_and_programs' } : null,
         last_workout: lw
           ? { date: isoDate(lwDate), template: lw.template_name, domain: lw.domain, days_ago: Math.floor((Date.now() - lwDate!) / DAY) }
           : null,
@@ -350,6 +407,18 @@ const readTools: Tool[] = [
           .map((m) => ({ id: m.id, name: m.name, latin: m.latin, group: groupName(m.group) })),
         own: custom.filter((m) => hit(m.id, m.name)).map((m) => ({ id: m.id, name: m.name, group: groupName(m.group) })),
       }
+    },
+  },
+  {
+    name: 'get_comeback_basis',
+    title: 'Grundlage für den Wiedereinstieg',
+    description:
+      "Call this before set_comeback_plan. Returns the user's active program (days, templates, exercises), their most recent gym workouts, " +
+      'and for each relevant exercise the last working sets before the break. Only exercises listed here can be used for the warm-up.',
+    annotations: READ_ONLY,
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(sb) {
+      return (await comebackBasis(sb)).result
     },
   },
   {
@@ -913,8 +982,8 @@ const writeTools: Tool[] = [
       'or a short plan of several units is better (1 to 6 units), and for how many days it stays (valid_days). ' +
       'Each unit lists exercises with easier targets (sets × reps × weight). The app shows the units on the start page, starts them with one tap ' +
       'and fills in the targets; after the last unit or after valid_days the warm-up is removed automatically (the training log stays). ' +
-      "Build the units from the user's existing templates/active program (get_templates_and_programs) and history (get_exercise_history); " +
-      'only use existing exercises, never create exercises or templates for this. Replaces an earlier warm-up. Show it to the user and get their OK first.',
+      'Call get_comeback_basis first: build the units from the active program and the most recent workouts listed there, based on the last sets ' +
+      'before the break. Other exercises are refused; never create exercises or templates for this. Replaces an earlier warm-up. Show it to the user and get their OK first.',
     annotations: WRITE_UPDATE,
     inputSchema: {
       type: 'object',
@@ -966,6 +1035,8 @@ const writeTools: Tool[] = [
       if (args.units.length > 6) throw new Error('At most 6 units')
       const rows = await loadRows(sb, 'exercises', 'id,name,category')
       const all = [...rows, ...Object.entries(DEFAULT_EXERCISES).filter(([id]) => !rows.some((r) => r.id === id)).map(([id, e]) => ({ id, ...e }))]
+      // Only exercises from the active program or the most recent workouts, never old leftovers.
+      const { allowed } = await comebackBasis(sb)
       const n = args.units.length
       const plan: Row = {}
       const units: Row[] = []
@@ -975,6 +1046,10 @@ const writeTools: Tool[] = [
         const ids: string[] = []
         for (const item of u.exercises.slice(0, 20) as Row[]) {
           const ex = findOne(all, item.exercise, 'exercise')
+          if (allowed.size && !allowed.has(ex.id)) {
+            const names = [...allowed].map((id) => all.find((r) => r.id === id)?.name ?? id).join(', ')
+            throw new Error(`"${ex.name}" is neither in the active program nor in the recent workouts. Use one of: ${names}`)
+          }
           const t: Row = { sets: clampInt(item.sets, 2, 1, 10) }
           const r = num(item.reps); if (r && r > 0) t.reps = Math.min(100, Math.round(r))
           const w = num(item.weight); if (w !== null && w >= 0) t.weight = Math.round(w * 4) / 4
