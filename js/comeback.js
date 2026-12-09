@@ -206,6 +206,9 @@ function comebackTarget(we) {
   if (type !== 'strength' && type !== 'isometric') return null;
   const own = _cbClaudeTarget(we, st, type);
   if (own) return own;
+  // Wiedereinstieg mit Claude: nur Claudes Ziele, keine automatische Reduktion.
+  // (Die automatische Variante läuft nur noch für alte, bereits gestartete Comebacks aus.)
+  if (st.cb && (st.cb.units || st.cb.source === 'claude')) return null;
   const base = comebackBaseline(we, st.cb.startedAt);
   if (!base) return null;
   const warm = base.sets.filter(s => s.type === 'W');
@@ -356,7 +359,6 @@ function renderComebackPrompt(st) {
     <div class="comeback-text" style="margin:-2px 0 10px;font-size:12px;">${en
       ? 'Claude looks at your plan and decides: one warm-up unit or a short warm-up plan. It shows up here and disappears automatically afterwards.'
       : 'Claude schaut sich deinen Plan an und legt eine Aufwärm-Einheit oder einen kurzen Aufwärmplan an. Der erscheint hier und verschwindet danach automatisch.'}</div>
-    <button class="btn btn-secondary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');startComeback()">🌱 ${en ? 'Automatic warm-up (without Claude)' : 'Automatisch aufwärmen (ohne Claude)'}</button>
     <button class="comeback-end" style="display:block;margin:4px auto 0;" onclick="closeModal('comebackModal');dismissComeback()">${en ? 'No thanks, train normally' : 'Nein danke, normal trainieren'}</button>`;
 }
 
@@ -386,18 +388,13 @@ function renderComebackBanner() {
 
   if (st.kind === 'offer') {
     if (_cbShouldPrompt(st)) maybePromptComeback();
-    const n = st.plan.weight.length;
-    const from = _cbPct(st.plan.weight[0]), to = _cbPct(st.plan.weight[n - 1]);
     host.innerHTML = `<div class="comeback-card">
-      <div class="comeback-title">🌱 ${en ? `Comeback after ${st.gapDays} days` : `Comeback nach ${st.gapDays} Tagen`} <span class="comeback-reason">${_cbReasonLabel(st.reason)}</span></div>
+      <div class="comeback-title">🌱 ${en ? `Back after ${st.gapDays} days` : `Wiedereinstieg nach ${st.gapDays} Tagen`} <span class="comeback-reason">${_cbReasonLabel(st.reason)}</span></div>
       <div class="comeback-text">${en
-        ? `Don't jump straight back into full sessions. Suggestion: <b>${n} warm-up sessions</b> — weights start at ~${from} of your pre-break numbers and build up to ~${to}, with fewer sets.`
-        : `Steig nicht direkt mit vollen Einheiten ein. Vorschlag: <b>${n} Aufwärm-Sessions</b> – Gewichte starten bei ~${from} deiner Werte von vor der Pause und steigen bis ~${to}, mit weniger Sätzen.`}</div>
+        ? `Don't jump straight back into full sessions. Claude looks at your plan and sets up a temporary warm-up unit or a short warm-up plan.`
+        : `Steig nicht direkt voll ein. Claude schaut sich deinen Plan an und legt eine vorübergehende Aufwärm-Einheit oder einen kurzen Aufwärmplan an.`}</div>
       <button class="btn btn-primary btn-sm" style="width:100%;margin:10px 0 0;" onclick="askClaudeComeback()">✳️ ${en ? 'Warm-up with Claude ↗' : 'Wiedereinstieg mit Claude ↗'}</button>
-      <div class="comeback-actions">
-        <button class="btn btn-secondary btn-sm" onclick="startComeback()">🌱 ${en ? 'Automatic' : 'Automatisch'}</button>
-        <button class="btn btn-secondary btn-sm" onclick="dismissComeback()">${en ? 'Train normally' : 'Normal trainieren'}</button>
-      </div>
+      <button class="comeback-end" style="display:block;margin:6px auto 0;" onclick="dismissComeback()">${en ? 'No thanks, train normally' : 'Nein danke, normal trainieren'}</button>
     </div>`;
     return;
   }
