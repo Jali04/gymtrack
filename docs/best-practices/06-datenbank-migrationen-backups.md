@@ -1,0 +1,60 @@
+# 06 · Datenbank: Migrationen & Backups
+
+> Ziel: Die Datenbank lässt sich jederzeit aus dem Repo exakt neu aufbauen, und kein Nutzer verliert je Trainingsdaten.
+
+## Ist-Zustand
+
+- `supabase/schema.sql` (Grundschema) plus 5 Dateien in `supabase/migrations/`.
+- Unklar, ob Prod exakt diesem Stand entspricht (Änderungen per Dashboard?). Laut Notizen stecken manche Felder bewusst in JSON-Blobs (`weekdays`, `week_status`, `exercise_flags`), um Migrationen zu sparen.
+- Backups: hängt vom Supabase-Plan ab. **Free-Projekte haben keine herunterladbaren täglichen Backups und werden nach einer Woche Inaktivität pausiert.** Für echte Nutzer ist das nicht tragbar.
+
+## Migrationen
+
+### Werkzeug: Supabase CLI
+```sh
+supabase link --project-ref <ref>
+supabase db pull            # einmalig: aktuellen Prod-Stand als Migration holen (Abgleich!)
+supabase migration new add_consent_columns
+supabase db push            # gegen Dev, dann gegen Prod
+supabase db diff            # Drift zwischen Repo und DB erkennen
+```
+
+### Regeln
+1. **Jede Schemaänderung ist eine Migration im Repo.** Kein Klicken im Table Editor in Prod.
+2. **Dateinamen mit Zeitstempel** (`YYYYMMDDHHMMSS_name.sql`), wie die CLI sie erzeugt. Die bisherigen Namen (`20260601_…`) sind okay, neue im CLI-Format anlegen.
+3. **Additiv & abwärtskompatibel (Expand → Migrate → Contract):**
+   - *Expand:* neue Spalte/Tabelle nullable bzw. mit Default hinzufügen.
+   - *Migrate:* App-Version ausliefern, die beides lesen kann; Daten umschreiben.
+   - *Contract:* alte Spalte erst entfernen, wenn keine alte App-Version mehr im Umlauf ist (Wochen, bei nativen Apps Monate).
+4. **Neue Tabelle = `enable row level security` + Policies in derselben Migration.**
+5. **Idempotent schreiben**, wo möglich (`if not exists`), damit ein zweiter Lauf nicht crasht.
+6. `schema.sql` nicht parallel pflegen: entweder als generierten Snapshot (`supabase db dump --schema public`) oder komplett durch Migrationen ersetzen. Zwei Wahrheiten driften auseinander.
+
+### JSON-Blobs vs. Spalten
+JSON-Felder sind bequem, aber: keine Validierung, keine Indizes, Konflikte beim Sync überschreiben den ganzen Blob. Faustregel: Daten, nach denen du filterst, die wachsen (Listen) oder die von zwei Geräten parallel geändert werden, gehören in eigene Spalten/Tabellen. Einstellungen und kleine Zustände dürfen JSON bleiben. Ein `jsonb`-Check-Constraint oder eine Schema-Version im Blob (`{"v":2,…}`) hilft beim späteren Umbau.
+
+### localStorage ist auch eine Datenbank
+Lokal gespeicherte Daten (`gymdb`) haben ein Schema ohne Migrationssystem. Empfehlung: `db.schemaVersion` einführen und beim Laden eine Kette `migrateV1toV2`, `migrateV2toV3` … laufen lassen, statt überall `|| []`-Defaults zu streuen. So, wie es `normalizeMuscleMap` schon für Muskel-IDs macht.
+
+## Backups
+
+### Stufen
+| Stufe | Was | Kosten |
+|---|---|---|
+| 1 | Nutzer-Export (JSON) in der App ✅ | 0 |
+| 2 | Supabase Pro: tägliche Backups, 7 Tage | im Pro-Plan |
+| 3 | PITR (Point-in-Time-Recovery) | Add-on |
+| 4 | Eigenes Offsite-Backup: nächtlicher `pg_dump` per GitHub Action in ein privates, verschlüsseltes Ziel | ~0 |
+
+Für den Launch mindestens Stufe 2 + 4. Das Offsite-Backup mit `age`/`gpg` verschlüsseln (Gesundheitsdaten!), Aufbewahrung begrenzen (z. B. 30 Tage) und in der Datenschutzerklärung erwähnen.
+
+### Backups testen
+Ein Backup, das nie zurückgespielt wurde, ist kein Backup. Einmal pro Quartal: Dump in ein frisches Projekt (oder lokal `supabase start`) einspielen und prüfen, dass Login + Daten da sind. Dauer notieren, das ist deine realistische Wiederherstellungszeit.
+
+### Logische Wiederherstellung einzelner Nutzer
+Häufigster echter Fall: „Ich habe aus Versehen alles gelöscht." Da RLS-Tabellen `updated_at` haben, aber gelöschte Zeilen weg sind, überlegen: **Soft Delete** (`deleted_at`) für Workouts. Das hilft auch beim Sync (Löschungen sauber auf andere Geräte übertragen).
+
+## Performance der DB
+- Indizes auf `(user_id, …)` für alle großen Tabellen (teilweise vorhanden: `*_user_domain_idx`). Supabase Performance Advisor prüfen.
+- In RLS-Policies `(select auth.uid())` statt `auth.uid()` schreiben; dann wird die Funktion einmal pro Query statt pro Zeile ausgewertet (offizielle Supabase-Empfehlung).
+- `progress_pics.data_url` (Base64 in der DB) bläht DB und Backups auf. Langfristig in Storage verschieben.
