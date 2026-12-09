@@ -156,6 +156,16 @@ function summarizeWorkout(w: Row, exMap: ExMap) {
 // Tools (all read-only)
 // ---------------------------------------------------------------------------
 
+// Absences (sick, vacation, travel, deload) the user entered in the app calendar.
+function recentAbsences(ws: Row | null | undefined) {
+  const list = Array.isArray(ws?.absences) ? ws!.absences : []
+  const since = isoDate(Date.now() - 120 * DAY)!
+  const out = list
+    .filter((a: Row) => a && typeof a.from === 'string' && (a.to ?? '9999-12-31') >= since)
+    .map((a: Row) => ({ mode: a.mode, from: a.from, to: a.to ?? 'ongoing' }))
+  return out.length ? out : undefined
+}
+
 type Ctx = { userId: string }
 type Tool = {
   name: string
@@ -206,6 +216,10 @@ const readTools: Tool[] = [
           ? { date: isoDate(lastWeight.data[0].date), weight: num(lastWeight.data[0].weight), body_fat: num(lastWeight.data[0].bf) }
           : null,
         weekly_goal: s.weeklyGoal ?? undefined,
+        absences: recentAbsences(p.week_status),
+        comeback: p.week_status?.comeback?.status === 'active'
+          ? { active: true, sessions: p.week_status.comeback.sessions, started: isoDate(p.week_status.comeback.startedAt), has_plan: !!p.week_status.comeback.plan }
+          : undefined,
       }
     },
   },
@@ -892,6 +906,110 @@ const writeTools: Tool[] = [
     },
   },
   {
+    name: 'set_comeback_plan',
+    title: 'Comeback-Plan setzen',
+    description:
+      'After a break (illness, vacation, long pause): saves easier comeback targets per exercise and switches the app into comeback mode. ' +
+      'In the app each listed exercise then shows the target of the current comeback session (sets × reps × weight) instead of the generic reduction. ' +
+      'Use the exercises of the user\'s existing templates/active program (get_templates_and_programs) and their history (get_exercise_history); never create exercises for this. ' +
+      'Replaces an earlier comeback plan. Show the plan to the user and get their OK first.',
+    annotations: WRITE_UPDATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sessions: { type: 'integer', minimum: 1, maximum: 6, description: 'Number of comeback sessions, usually 2 to 4.' },
+        exercises: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 40,
+          items: {
+            type: 'object',
+            properties: {
+              exercise: { type: 'string', description: 'Exercise id or exact name from list_exercises.' },
+              targets: {
+                type: 'array',
+                minItems: 1,
+                maxItems: 6,
+                description: 'One entry per comeback session, in order.',
+                items: {
+                  type: 'object',
+                  properties: {
+                    sets: { type: 'integer', minimum: 1, maximum: 10 },
+                    reps: { type: 'integer', minimum: 1, maximum: 100 },
+                    weight: { type: 'number', minimum: 0, description: "In the user's weight unit (see get_overview). 0 for bodyweight." },
+                    secs: { type: 'integer', minimum: 1, maximum: 600, description: 'Hold time for isometric exercises instead of reps.' },
+                  },
+                  required: ['sets'],
+                  additionalProperties: false,
+                },
+              },
+              note: { type: 'string', maxLength: 200, description: 'Short cue shown under the target, e.g. "stop 3 reps before failure".' },
+            },
+            required: ['exercise', 'targets'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['sessions', 'exercises'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const sessions = clampInt(args.sessions, 3, 1, 6)
+      if (!Array.isArray(args.exercises) || !args.exercises.length) throw new Error('exercises must be a non-empty list')
+      const rows = await loadRows(sb, 'exercises', 'id,name,category')
+      const all = [...rows, ...Object.entries(DEFAULT_EXERCISES).filter(([id]) => !rows.some((r) => r.id === id)).map(([id, e]) => ({ id, ...e }))]
+      const plan: Row = {}
+      const names: string[] = []
+      for (const item of args.exercises as Row[]) {
+        const ex = findOne(all, item.exercise, 'exercise')
+        const targets = (Array.isArray(item.targets) ? item.targets : []).slice(0, sessions).map((t: Row) => {
+          const o: Row = { sets: clampInt(t.sets, 2, 1, 10) }
+          const r = num(t.reps); if (r && r > 0) o.reps = Math.min(100, Math.round(r))
+          const w = num(t.weight); if (w !== null && w >= 0) o.weight = Math.round(w * 4) / 4
+          const sc = num(t.secs); if (sc && sc > 0) o.secs = Math.min(600, Math.round(sc))
+          return o
+        })
+        if (!targets.length) throw new Error(`No targets for "${ex.name}"`)
+        plan[ex.id] = { sessions: targets, ...(item.note ? { note: String(item.note).slice(0, 200) } : {}) }
+        names.push(ex.name)
+      }
+      const [profile, last] = await Promise.all([
+        sb.from('profiles').select('week_status').eq('id', ctx.userId).maybeSingle(),
+        sb.from('workouts').select('date,start_time,domain').neq('domain', 'mobility').order('date', { ascending: false }).limit(1),
+      ])
+      if (profile.error) throw new Error(profile.error.message)
+      if (last.error) throw new Error(last.error.message)
+      if (!profile.data) throw new Error('No profile yet. Open the app once while signed in, then try again.')
+      const ws: Row = { ...(profile.data.week_status ?? { weekKey: 0, mode: 'normal' }) }
+      const lw = last.data?.[0]
+      const lastTs = lw ? Number(lw.start_time ?? lw.date) : 0
+      const prev: Row = ws.comeback ?? {}
+      const keepRunning = prev.status === 'active'
+      const pauseModes = ['sick', 'vacation', 'travel']
+      const reason = keepRunning && prev.reason ? prev.reason
+        : pauseModes.includes(ws.mode) ? ws.mode
+        : (ws.lastPause && pauseModes.includes(ws.lastPause.mode) ? ws.lastPause.mode : 'break')
+      ws.comeback = {
+        key: keepRunning ? prev.key : lastTs,
+        status: 'active',
+        startedAt: keepRunning ? prev.startedAt : Date.now(),
+        sessions,
+        gapDays: keepRunning ? prev.gapDays : (lastTs ? Math.floor((Date.now() - lastTs) / DAY) : 0),
+        reason,
+        source: 'claude',
+        plan,
+      }
+      const { error } = await sb.from('profiles').update({ week_status: ws, updated_at: Date.now() }).eq('id', ctx.userId)
+      if (error) throw new Error(error.message)
+      return {
+        saved: true,
+        sessions,
+        exercises: names,
+        note: 'Comeback mode is on in the app after its next sync (reopen the app or pull to refresh). Exercises not listed get the app\'s automatic reduction.',
+      }
+    },
+  },
+  {
     name: 'create_supplement',
     title: 'Supplement anlegen',
     description: "Adds a supplement to the user's stack. Fails if one with the same name exists (use update_supplement).",
@@ -1018,7 +1136,8 @@ const INSTRUCTIONS =
   "DSCPLN is a gym and mobility tracking app. These tools read the signed-in user's own training log, " +
   'body weight, supplements and nutrition. Call get_overview first. The user usually writes German; ' +
   "answer in the user's language. Weights are in the unit from get_overview. If week_mode is sick or " +
-  'vacation, or the last workout was long ago, recommend easing back in with lighter sessions. ' +
+  'vacation, absences show a recent break, or the last workout was long ago, recommend easing back in with ' +
+  'lighter sessions; set_comeback_plan saves comeback targets per existing exercise into the app. ' +
   'You can also create and change exercises, workout templates, training programs and supplements, ' +
   'and set which muscles an exercise trains (list_muscles, set_exercise_muscles). ' +
   'Nothing can be deleted. Before writing, tell the user exactly what you will create or change and ' +
