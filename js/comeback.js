@@ -359,7 +359,10 @@ function renderComebackPrompt(st) {
     <div class="comeback-text" style="margin:-2px 0 10px;font-size:12px;">${en
       ? 'Claude looks at your plan and decides: one warm-up unit or a short warm-up plan. It shows up here and disappears automatically afterwards.'
       : 'Claude schaut sich deinen Plan an und legt eine Aufwärm-Einheit oder einen kurzen Aufwärmplan an. Der erscheint hier und verschwindet danach automatisch.'}</div>
-    <button class="comeback-end" style="display:block;margin:4px auto 0;" onclick="closeModal('comebackModal');dismissComeback()">${en ? 'No thanks, train normally' : 'Nein danke, normal trainieren'}</button>`;
+    <button class="comeback-end" style="display:block;margin:4px auto 0;" onclick="closeModal('comebackModal');dismissComeback()">${en ? 'No thanks, train normally' : 'Nein danke, normal trainieren'}</button>
+    <div class="medical-note" style="text-align:center;margin-top:12px;">${en
+      ? 'Not medical advice. After an illness, injury or if you have symptoms, check with a doctor before training again.'
+      : 'Kein medizinischer Rat. Nach Krankheit, Verletzung oder bei Beschwerden vor dem Training ärztlich abklären.'}</div>`;
 }
 
 window.maybePromptComeback = maybePromptComeback;
