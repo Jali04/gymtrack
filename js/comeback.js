@@ -185,7 +185,7 @@ function comebackBaseline(we, startedAt) {
   if (!we) return null;
   const type = getEntryType(we);
   const match = e => (we.isCustom
-    ? (e.isCustom && e.customName === we.customName && e.customCategory === we.customCategory)
+    ? (e.isCustom && e.customName === we.customName)
     : (!e.isCustom && e.exId === we.exId)) && getEntryType(e) === type;
   const src = (db.workouts || [])
     .filter(w => _cbWoTime(w) < startedAt && w.exercises && w.exercises.some(match))

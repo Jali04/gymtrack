@@ -530,8 +530,9 @@ function renderMilestones() {
       const diffW     = +(last.w - first.w).toFixed(1);
       const diffTime  = last.d - first.d;
       const diffWeeks = Math.max(1, Math.round(diffTime / (1000 * 60 * 60 * 24 * 7)));
-      const ex        = x.isCustom ? { name: x.name, category: '' } : getEx(x.id);
-      if (ex && ex.category !== 'Cardio' && ex.category !== 'Dehnen') {
+      const ex        = x.isCustom ? { name: x.name } : getEx(x.id);
+      const exType    = x.isCustom ? 'strength' : getExType(ex);
+      if (ex && exType !== 'cardio' && exType !== 'stretch') {
         milestones.push({
           time: last.d,
           html: `<div class="card" style="padding:12px;display:flex;align-items:center;gap:12px;margin-bottom:0;">

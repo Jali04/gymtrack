@@ -6,14 +6,14 @@
      2. Wo werde ich wirklich stärker?        (Kraftentwicklung)
 
    Die Zuordnung Übung -> Muskel passiert ohne Zutun des Nutzers: erst eine
-   ausdrückliche Übersteuerung, sonst Schlagwörter im Übungsnamen, sonst die
-   Kategorie. Sekundäre Muskeln zählen anteilig mit (Bankdrücken trifft eben
+   ausdrückliche Zuordnung an der Übung, sonst Schlagwörter im Übungsnamen,
+   sonst der Altbestand (frühere Kategorie, bis v5.46). Sekundäre Muskeln zählen anteilig mit (Bankdrücken trifft eben
    auch den Trizeps) — sonst wäre die Karte unehrlich.
    ============================================= */
 
 /* Die 16 Muskelgruppen. Feste Liste: Karte, Wochenvolumen und Kraftentwicklung
-   rechnen alle damit. Kategorien (Brust, Beine, eigene …) sind davon getrennt:
-   sie sortieren Übungen und bestimmen den Typ, sind aber keine Muskelgruppen. */
+   rechnen alle damit. Für Listen werden sie zu Körperregionen zusammengefasst
+   (EX_GROUPS in js/exerciseTypes.js). */
 const MUSCLES = DSCPLN_MUSCLE_DATA.groups;   // Daten: js/muscleData.js
 const MUSCLE_IDS = MUSCLES.map(m => m.id);
 
@@ -38,7 +38,7 @@ function muscleLabel(id) {
    ALTE ZUORDNUNGEN (bis v5.37: 12 Gruppen)
 
    Gespeicherte Zuordnungen werden nie umgeschrieben, sondern beim Lesen
-   übersetzt. Erst wenn der Nutzer eine Übung oder Kategorie selbst wieder
+   übersetzt. Erst wenn der Nutzer eine Übung selbst wieder
    speichert, landen die neuen Ids im Speicher.
    --------------------------------------------- */
 const LEGACY_MUSCLE_MAP = DSCPLN_MUSCLE_DATA.legacy;
@@ -80,7 +80,7 @@ function normalizeMuscleMap(map, hint) {
   return out;
 }
 
-// Nur die Einzelmuskeln einer Übung (aus ihrer eigenen oder der Kategorie-Zuordnung).
+// Nur die Einzelmuskeln einer Übung (aus ihrer eigenen oder der alten Kategorie-Zuordnung).
 function getExerciseSpecificMuscles(ex) {
   if (!ex) return {};
   const pick = sel => Object.fromEntries(Object.entries(sel).filter(([id]) => !MUSCLE_IDS.includes(id)));
@@ -118,43 +118,28 @@ function _matchMuscleKeywords(text) {
   return null;
 }
 
-// Wenn weder Name noch Kategoriename etwas hergeben: grobe Zuordnung der
-// Standard-Kategorie. Cardio und Dehnen zahlen bewusst nicht ein.
+/* ALTBESTAND (bis v5.46): Übungen hatten eine Kategorie. Sie wird nur noch
+   gelesen, nie geschrieben:
+     - db.settings.categoryMuscles: Muskeln, die der Nutzer einer Kategorie
+       zugeordnet hatte (z.B. eigene Kategorie "Trizeps")
+     - categoryDefaults: grobe Muskeln der früheren Standard-Kategorien
+   So zählen alte Übungen weiter dort, wo sie vorher gezählt haben. */
 const CATEGORY_MUSCLES = DSCPLN_MUSCLE_DATA.categoryDefaults;
 
-/* Vom Nutzer gesetzte Zuordnung einer (eigenen) Kategorie.
-   Liegt in db.settings und wandert damit über profiles.settings in die Cloud. */
 function getCategoryMuscles(category) {
+  if (!category) return null;
   const map = (db.settings && db.settings.categoryMuscles) || {};
   const m = normalizeMuscleMap(map[category]);
   return Object.keys(m).length ? m : null;
 }
 
-function setCategoryMuscles(category, muscles) {
-  if (!db.settings) db.settings = {};
-  if (!db.settings.categoryMuscles) db.settings.categoryMuscles = {};
-  if (muscles && Object.keys(muscles).length) {
-    db.settings.categoryMuscles[category] = muscles;
-  } else {
-    delete db.settings.categoryMuscles[category];
-  }
-  save();
-}
-
-// Eine umbenannte Kategorie darf ihre Zuordnung nicht verlieren.
-function renameCategoryMuscles(oldName, newName) {
-  const map = db.settings && db.settings.categoryMuscles;
-  if (!map || !map[oldName] || oldName === newName) return;
-  map[newName] = map[oldName];
-  delete map[oldName];
-}
-
-// Was die App ohne Zutun des Nutzers vermutet: Name, dann Kategoriename
-// (fängt eigene Kategorien wie "Trizeps" oder "Rear Delts"), dann Standard-Kategorie.
+// Was die App ohne Zutun des Nutzers vermutet: Name, dann alter Kategoriename
+// (fängt frühere eigene Kategorien wie "Trizeps" oder "Rear Delts"), dann
+// frühere Standard-Kategorie.
 function guessExerciseMuscles(ex) {
   if (!ex) return {};
   return _matchMuscleKeywords(ex.name)
-      || _matchMuscleKeywords(ex.category)
+      || (ex.category ? _matchMuscleKeywords(ex.category) : null)
       || CATEGORY_MUSCLES[ex.category]
       || {};
 }
@@ -163,8 +148,8 @@ function guessExerciseMuscles(ex) {
 
    Rangfolge: Ausdrückliches schlägt Geratenes.
      1. Zuordnung an dieser Übung          (der Nutzer meinte genau sie)
-     2. Zuordnung ihrer Kategorie          (der Nutzer hat die Kategorie zugeordnet)
-     3. Erkennung aus Name / Kategoriename / Standard-Kategorie */
+     2. Zuordnung ihrer alten Kategorie    (Altbestand, nur gelesen)
+     3. Erkennung aus Name / altem Kategorienamen / früherer Standard-Kategorie */
 function getExerciseMuscles(ex) {
   if (!ex) return {};
   const guess = guessExerciseMuscles(ex);
@@ -242,7 +227,7 @@ function getUnmappedExercises() {
     .filter(ex => !(typeof isArchivedEx === 'function' && isArchivedEx(ex.id)))
     .filter(ex => typeof getExerciseDomain !== 'function' || getExerciseDomain(ex) === DOMAIN_GYM)
     .filter(ex => {
-      const type = (typeof getCatType === 'function') ? getCatType(ex.category) : 'strength';
+      const type = (typeof getExType === 'function') ? getExType(ex) : 'strength';
       if (type === 'cardio' || type === 'stretch') return false;
       return Object.keys(getExerciseMuscles(ex)).length === 0;
     });
@@ -367,8 +352,6 @@ window.MUSCLE_IDS               = MUSCLE_IDS;
 window.muscleLabel              = muscleLabel;
 window.getExerciseMuscles       = getExerciseMuscles;
 window.getCategoryMuscles       = getCategoryMuscles;
-window.setCategoryMuscles       = setCategoryMuscles;
-window.renameCategoryMuscles    = renameCategoryMuscles;
 window.getUnmappedExercises     = getUnmappedExercises;
 window.setExerciseMuscles       = setExerciseMuscles;
 window.getMuscleFrequency       = getMuscleFrequency;
@@ -624,7 +607,7 @@ function renderMuscleMap() {
           : `${unmapped.length} ${unmapped.length > 1 ? 'Übungen zählen' : 'Übung zählt'} auf dieser Karte nicht mit — noch keiner Muskelgruppe zugeordnet.`}
         <div style="color:var(--muted);margin-top:3px;font-size:11.5px;">${esc(unmapped.slice(0, 4).map(e => e.name).join(', '))}${unmapped.length > 4 ? ' …' : ''}</div>
       </div>
-      <button class="close-btn insight-row-btn" onclick="openCategoryManager()">${en ? 'Assign' : 'Zuordnen'}</button>
+      <button class="close-btn insight-row-btn" onclick="openEditExercise(${jsArg(unmapped[0].id)})">${en ? 'Assign' : 'Zuordnen'}</button>
     </div>` : '';
 
   host.innerHTML = unmappedHtml + `
@@ -653,7 +636,7 @@ window.getMuscleMapMode  = getMuscleMapMode;
 window.setMuscleMapMode  = setMuscleMapMode;
 
 /* =============================================
-   MUSKEL-AUSWAHL (Kategorie-Editor und Übungs-Editor)
+   MUSKEL-AUSWAHL (Übungs-Editor)
 
    Zwei Ebenen in einem Bedienelement:
      - die 16 Gruppen als Umschalter (aus -> primär -> sekundär -> aus)

@@ -243,7 +243,7 @@ const TOUR_STEPS = {
         page: 'progress',
         target: '.cal-grid',
         title: 'Step 1 of 2: Workout Calendar',
-        text: 'Review past workout days. Dot indicators represent logged training categories (Strength, Cardio, Stretch).',
+        text: 'Review past workout days. Dot indicators represent logged training types (Strength, Cardio, Stretch).',
         onEnter: () => { if (typeof switchProgressSubTab === 'function') switchProgressSubTab('calendar-stats'); }
       },
       {
@@ -359,12 +359,12 @@ const GUIDE_CONTENT = {
         a: 'Beim Eintragen deiner Sätze kannst du den Typ umschalten:<br><strong>N (Normal)</strong>: Dein regulärer Arbeitssatz.<br><strong>W (Warmup)</strong>: Ein Aufwärmsatz, der in Statistiken gesondert markiert wird.<br><strong>D (Drop Set)</strong>: Ein Reduktionssatz, bei dem du das Gewicht sofort verringerst.'
       },
       {
-        q: 'Kann ich eine Übung nachträglich einer anderen Kategorie zuordnen?',
-        a: 'Ja. Tippe im <strong>GymLab</strong> auf die Übung und wähle eine andere Kategorie. Ändert sich dabei der Typ (z.B. von Kraft auf Zeit), fragt DSCPLN, was mit dem bereits aufgezeichneten Tracking passieren soll:<br><strong>Tracking behalten</strong>: Alte Einträge bleiben in ihrer alten Einheit gespeichert und werden weiter korrekt angezeigt.<br><strong>Verlauf umrechnen</strong>: Übertragbare Werte (Sekunden, Minuten) werden in die neue Einheit umgerechnet.<br><strong>Neu anfangen</strong>: Die Übung wird neu angelegt, die alte samt Verlauf wandert ins Archiv.'
+        q: 'Wie werden meine Übungen sortiert?',
+        a: 'Nach den Muskeln, die sie trainieren: Brust, Rücken, Beine, Schultern, Arme und Core, dazu Cardio und Mobility. Jede Übung landet bei der Region ihres Hauptmuskels. Die Muskeln legst du im <strong>GymLab</strong> beim Bearbeiten der Übung fest; lässt du das Feld leer, erkennt DSCPLN sie aus dem Namen. Kategorien gibt es nicht mehr.'
       },
       {
-        q: 'Wie ändere ich den Typ einer Kategorie oder lösche sie?',
-        a: 'Im <strong>GymLab → Übungen</strong> öffnest du oben "🗂 Kategorien". Dort kannst du eigene Kategorien umbenennen, zusammenführen oder löschen (die Übungen ziehen dann in eine andere Kategorie um) und für jede Kategorie – auch für die Standard-Kategorien – den Typ neu festlegen. Bei jedem Typwechsel wird gefragt, was mit dem bestehenden Tracking passieren soll.'
+        q: 'Kann ich den Typ einer Übung nachträglich ändern?',
+        a: 'Ja. Tippe im <strong>GymLab</strong> auf die Übung und wähle einen anderen Typ (Kraft, Cardio, Dehnen, Isometrie, Zeit). Hast du sie schon trainiert, fragt DSCPLN, was mit dem bereits aufgezeichneten Tracking passieren soll:<br><strong>Tracking behalten</strong>: Alte Einträge bleiben in ihrer alten Einheit gespeichert und werden weiter korrekt angezeigt.<br><strong>Verlauf umrechnen</strong>: Übertragbare Werte (Sekunden, Minuten) werden in die neue Einheit umgerechnet.<br><strong>Neu anfangen</strong>: Die Übung wird neu angelegt, die alte samt Verlauf wandert ins Archiv.'
       },
       {
         q: 'Wie funktioniert der Pausentimer?',
@@ -391,12 +391,12 @@ const GUIDE_CONTENT = {
         a: 'When logging sets, tap the type button to toggle:<br><strong>N (Normal)</strong>: Your standard working set.<br><strong>W (Warmup)</strong>: A warmup set, tracked separately in stats.<br><strong>D (Drop Set)</strong>: A drop set, where you drop weight and immediately perform reps.'
       },
       {
-        q: 'Can I move an exercise to another category later on?',
-        a: 'Yes. Tap the exercise in the <strong>GymLab</strong> and pick another category. If that changes its type (e.g. strength → time), DSCPLN asks what should happen to the tracking you already logged:<br><strong>Keep tracking</strong>: old entries stay stored in their original unit and keep being shown correctly.<br><strong>Convert history</strong>: values that carry over (seconds, minutes) are converted to the new unit.<br><strong>Start fresh</strong>: the exercise is created anew, the old one is archived with its full history.'
+        q: 'How are my exercises sorted?',
+        a: 'By the muscles they train: chest, back, legs, shoulders, arms and core, plus cardio and mobility. Each exercise sits with the region of its main muscle. You set the muscles in the <strong>GymLab</strong> when editing an exercise; leave the field empty and DSCPLN recognises them from the name. There are no categories any more.'
       },
       {
-        q: 'How do I change a category type or delete a category?',
-        a: 'In <strong>GymLab → Exercises</strong>, open "🗂 Categories" at the top. There you can rename, merge or delete your own categories (their exercises move to another one) and set the type of any category — the standard ones included. Every type change asks what should happen to the existing tracking.'
+        q: 'Can I change an exercise\'s type later on?',
+        a: 'Yes. Tap the exercise in the <strong>GymLab</strong> and pick another type (strength, cardio, stretching, isometric, time). If you have already trained it, DSCPLN asks what should happen to the tracking you already logged:<br><strong>Keep tracking</strong>: old entries stay stored in their original unit and keep being shown correctly.<br><strong>Convert history</strong>: values that carry over (seconds, minutes) are converted to the new unit.<br><strong>Start fresh</strong>: the exercise is created anew, the old one is archived with its full history.'
       },
       {
         q: 'How does the rest timer countdown work?',

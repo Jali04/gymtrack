@@ -2,16 +2,72 @@
    GYMTRACK — Data Layer
    ============================================= */
 
-const CAT_TYPE = {
+/* =============================================
+   ÜBUNGSTYP
+
+   Der Typ entscheidet, welche Felder ein Satz hat (kg × Wdh, km, Minuten,
+   Haltezeit, reine Dauer). Er gehört der Übung selbst und liegt in
+   db.exerciseFlags[id].type — wie die Muskelzuordnung, also ohne eigene
+   Tabellenspalte und ohne Migration.
+
+   Bis v5.46 hing der Typ an einer "Kategorie" der Übung. Diese Daten werden
+   nie umgeschrieben: Trägt eine Übung noch keinen eigenen Typ, wird er beim
+   LESEN aus ihrer alten Kategorie übersetzt (legacyCategoryType). Sobald der
+   Nutzer die Übung speichert, steht der Typ fest an ihr.
+   ============================================= */
+const EX_TYPES = ['strength', 'cardio', 'stretch', 'isometric', 'time'];
+
+// Altbestand: Typ der früheren Standard-Kategorien. Nur zum Lesen.
+const LEGACY_CAT_TYPE = {
   Brust: 'strength', Rücken: 'strength', Schultern: 'strength',
   Arme: 'strength', Beine: 'strength', Core: 'strength',
   Cardio: 'cardio', Dehnen: 'stretch'
 };
-function getCatType(category) {
-  if (db.customCategories && db.customCategories[category]) {
-    return db.customCategories[category];
-  }
-  return CAT_TYPE[category] || 'strength';
+// Altbestand: frühere Kategorien, die zur Mobility-Abteilung gehörten.
+const LEGACY_MOBILITY_CATEGORIES = ['Dehnen', 'Mobility', 'Stretching'];
+
+/* Übersetzt eine alte Kategorie in ihren Typ. db.customCategories ist die
+   alte Typ-Tabelle eigener Kategorien; sie wird nur noch gelesen und
+   unverändert weiter synchronisiert (alte App-Versionen brauchen sie). */
+function legacyCategoryType(category) {
+  const own = db.customCategories && db.customCategories[category];
+  if (own && EX_TYPES.includes(own)) return own;
+  return LEGACY_CAT_TYPE[category] || 'strength';
+}
+
+function _exFlags(ex) {
+  return (ex && ex.id && db.exerciseFlags) ? db.exerciseFlags[ex.id] : null;
+}
+
+// Der Typ einer Übung: ihr eigener, sonst aus dem Altbestand übersetzt.
+function getExType(ex) {
+  if (!ex) return 'strength';
+  const f = _exFlags(ex);
+  if (f && EX_TYPES.includes(f.type)) return f.type;
+  return legacyCategoryType(ex.category);
+}
+
+/* Das Pflichtfeld `exercises.category` (Supabase) bekommt einen Wert, aus dem
+   alte App-Versionen (Service Worker) Typ und Abteilung möglichst gleich
+   herleiten. Haltezeit und Zeit kennen sie ohne eigene Kategorie nicht; dort
+   stimmt wenigstens die Abteilung. Die neue App liest das Feld nur noch für
+   den Altbestand. */
+function legacyCategoryForType(type, domain) {
+  if (type === 'cardio')  return 'Cardio';
+  if (type === 'stretch') return 'Dehnen';
+  if (domain === DOMAIN_MOBILITY) return 'Mobility';
+  return '';
+}
+
+// Würde eine alte App-Version aus dieser Kategorie denselben Typ und dieselbe
+// Abteilung herleiten?
+function legacyCategoryMatches(category, type, domain) {
+  const legacyType = legacyCategoryType(category);
+  const legacyDomain = (LEGACY_MOBILITY_CATEGORIES.includes(category) || legacyType === 'stretch') ? DOMAIN_MOBILITY : DOMAIN_GYM;
+  // Haltezeit/Zeit kann eine alte Version ohne passende eigene Kategorie
+  // ohnehin nur als Kraft lesen; dafür lohnt kein Umbenennen.
+  const typeOk = legacyType === type || ((type === 'isometric' || type === 'time') && legacyType === 'strength');
+  return typeOk && legacyDomain === domain;
 }
 
 /* =============================================
@@ -25,21 +81,19 @@ const DOMAIN_GYM      = 'gym';
 const DOMAIN_MOBILITY = 'mobility';
 const DOMAIN_MIXED    = 'mixed';   // nur für Vorlagen/Workouts
 
-// Kategorien, die inhaltlich zur Mobility-Abteilung gehören.
-const MOBILITY_CATEGORIES = ['Dehnen', 'Mobility', 'Stretching'];
+/* Die Abteilung einer Übung. Seit v5.47 steht sie in exerciseFlags[id].domain
+   (gesetzt beim Speichern im Übungsformular). Fehlt sie, wird sie aus dem
+   Altbestand hergeleitet, nie aus dem gespeicherten `ex.domain` gelesen —
+   das ist nur die denormalisierte Kopie für SQL-Abfragen; save() hält sie
+   über refreshExerciseDomains() nach.
 
-/* Die Abteilung einer Übung wird IMMER aus ihrer Kategorie hergeleitet, nie aus
-   einem gespeicherten Feld gelesen. Sonst bliebe eine Übung, die der Nutzer von
-   "Brust" nach "Dehnen" umkategorisiert, für immer in der Gym-Abteilung hängen.
-   `ex.domain` ist nur die denormalisierte Kopie für SQL-Abfragen; save() hält
-   sie über refreshExerciseDomains() nach.
-
-   Eine eigene Kategorie vom Typ 'stretch' zählt ebenfalls als Mobility — so
-   kann der Nutzer die Abteilung um eigene Kategorien erweitern. */
+   Dehnen gehört immer zu Mobility. */
 function getExerciseDomain(ex) {
   if (!ex) return DOMAIN_GYM;
-  if (MOBILITY_CATEGORIES.includes(ex.category)) return DOMAIN_MOBILITY;
-  if (getCatType(ex.category) === 'stretch') return DOMAIN_MOBILITY;
+  const f = _exFlags(ex);
+  if (getExType(ex) === 'stretch') return DOMAIN_MOBILITY;
+  if (f && (f.domain === DOMAIN_GYM || f.domain === DOMAIN_MOBILITY)) return f.domain;
+  if (LEGACY_MOBILITY_CATEGORIES.includes(ex.category)) return DOMAIN_MOBILITY;
   return DOMAIN_GYM;
 }
 
@@ -174,7 +228,7 @@ function workoutMatchesDomain(workout, domain) {
 }
 
 const TYPE_COLORS = { 'N': 'var(--text)', 'W': '#f5a623', 'D': '#d0021b' };
-function getCatClass(type) {
+function getTypeClass(type) {
   return type === 'cardio' ? 'cat-cardio'
        : type === 'stretch' ? 'cat-stretch'
        : type === 'isometric' ? 'cat-isometric'
@@ -686,7 +740,7 @@ const MIGRATIONS = {
 
     (data.exercises || []).forEach(ex => {
       if (ex && !ex.domain) {
-        ex.domain = MOBILITY_CATEGORIES.includes(ex.category) ? DOMAIN_MOBILITY : DOMAIN_GYM;
+        ex.domain = LEGACY_MOBILITY_CATEGORIES.includes(ex.category) ? DOMAIN_MOBILITY : DOMAIN_GYM;
         changed = true;
       }
     });
@@ -888,47 +942,29 @@ function getEx(id) {
 }
 
 /* =============================================
-   EDITING CATEGORIES & EXERCISES WITHOUT LOSING TRACKING
+   CHANGING AN EXERCISE'S TYPE WITHOUT LOSING TRACKING
 
    A set only means something together with the type it was logged in: 82.5 is
    kilos for a strength exercise, seconds for a hold, kilometres for cardio.
-   The type is derived from the exercise's category, so re-categorising an
-   exercise — or giving a category a new type — would silently re-read every
-   set that was ever logged for it.
+   Giving an exercise a new type would silently re-read every set that was ever
+   logged for it.
 
    Fix: whenever such a change touches data that already exists, the old
    entries get stamped with `exType`, the type they were actually logged in.
-   Everything that renders history asks getEntryType() instead of the category,
+   Everything that renders history asks getEntryType() instead of the exercise,
    so the past keeps its units while new sessions use the new type.
+   Free-training entries (isCustom) carry their type in `exType` from the start;
+   older ones only have a `customCategory`, translated on read.
    ============================================= */
-const STD_CATEGORIES = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen'];
 // Types whose sets are pure durations — only those convert into each other
 // without inventing numbers that were never measured.
 const DURATION_TYPES = ['time', 'isometric', 'stretch'];
 
 function getEntryType(we) {
   if (!we) return 'strength';
-  if (we.exType) return we.exType;
-  if (we.isCustom) return getCatType(we.customCategory);
-  const ex = getEx(we.exId);
-  return ex ? getCatType(ex.category) : 'strength';
-}
-
-function isStdCategory(cat) { return STD_CATEGORIES.includes(cat); }
-
-// Standard categories first (in their fixed order), then custom ones A→Z.
-// A standard category that only carries a type override must not show twice.
-function getAllCategories() {
-  const custom = db.customCategories ? Object.keys(db.customCategories) : [];
-  return STD_CATEGORIES.concat(custom.filter(c => !isStdCategory(c)).sort((a, b) => a.localeCompare(b)));
-}
-
-// A category's type lives in customCategories for custom AND standard ones;
-// a standard category put back on its native type drops the override again.
-function setCategoryType(cat, type) {
-  if (!db.customCategories) db.customCategories = {};
-  if (isStdCategory(cat) && CAT_TYPE[cat] === type) delete db.customCategories[cat];
-  else db.customCategories[cat] = type;
+  if (we.exType && EX_TYPES.includes(we.exType)) return we.exType;
+  if (we.isCustom) return legacyCategoryType(we.customCategory);
+  return getExType(getEx(we.exId));
 }
 
 /* ---- Logged entries ---- */
@@ -1021,13 +1057,9 @@ function convertEntrySets(match, to) {
   return n;
 }
 
-// Matchers for the two things that can be re-typed.
+// Matcher for the entries of one exercise.
 function matchExerciseEntry(exId) {
   return e => !e.isCustom && e.exId === exId;
-}
-function matchCategoryEntry(cat) {
-  const ids = (db.exercises || []).filter(x => x.category === cat).map(x => x.id);
-  return e => e.isCustom ? e.customCategory === cat : ids.includes(e.exId);
 }
 
 /* ---- Archiving ----
@@ -1045,37 +1077,6 @@ function setArchivedEx(exId, on) {
 }
 function activeExercises() {
   return (db.exercises || []).filter(e => !isArchivedEx(e.id));
-}
-
-/* ---- Category edits (data only — the UI lives in categories.js) ---- */
-function renameCategory(oldName, newName) {
-  if (!oldName || !newName || oldName === newName) return 0;
-  let n = 0;
-  (db.exercises || []).forEach(e => { if (e.category === oldName) { e.category = newName; n++; } });
-  _allWorkoutsIncludingCurrent().forEach(w => {
-    (w.exercises || []).forEach(e => { if (e.isCustom && e.customCategory === oldName) e.customCategory = newName; });
-  });
-  if (db.customCategories && db.customCategories[oldName] != null) {
-    const type = db.customCategories[oldName];
-    delete db.customCategories[oldName];
-    setCategoryType(newName, type);
-  }
-  return n;
-}
-
-// Moves every exercise of `cat` to `targetCat`, then drops the category.
-// An empty category can be dropped without a target.
-function deleteCategory(cat, targetCat) {
-  if (!cat) return 0;
-  let n = 0;
-  if (targetCat && targetCat !== cat) {
-    (db.exercises || []).forEach(e => { if (e.category === cat) { e.category = targetCat; n++; } });
-    _allWorkoutsIncludingCurrent().forEach(w => {
-      (w.exercises || []).forEach(e => { if (e.isCustom && e.customCategory === cat) e.customCategory = targetCat; });
-    });
-  }
-  if (db.customCategories) delete db.customCategories[cat];
-  return n;
 }
 
 /* =============================================

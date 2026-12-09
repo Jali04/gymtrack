@@ -315,8 +315,8 @@ function exportWorkoutsCsv() {
     return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   const header = de
-    ? ['Datum', 'Uhrzeit', 'Übung', 'Kategorie', 'Satz', 'Typ', 'kg', 'Wdh', 'RPE', 'km', 'Zeit', 'Minuten', 'Haltezeit (s)']
-    : ['Date', 'Time', 'Exercise', 'Category', 'Set', 'Type', 'kg', 'Reps', 'RPE', 'km', 'Time', 'Minutes', 'Hold (s)'];
+    ? ['Datum', 'Uhrzeit', 'Übung', 'Gruppe', 'Satz', 'Typ', 'kg', 'Wdh', 'RPE', 'km', 'Zeit', 'Minuten', 'Haltezeit (s)']
+    : ['Date', 'Time', 'Exercise', 'Group', 'Set', 'Type', 'kg', 'Reps', 'RPE', 'km', 'Time', 'Minutes', 'Hold (s)'];
   const rows = [header.join(';')];
   const fmtDate = ts => { const d = new Date(ts); return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`; };
   const fmtTime = ts => { const d = new Date(ts); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
@@ -327,7 +327,7 @@ function exportWorkoutsCsv() {
     (w.exercises || []).forEach(e => {
       const exObj = e.isCustom ? null : getEx(e.exId);
       const exName = e.isCustom ? e.customName : (exObj ? exObj.name : e.exId);
-      const cat = e.isCustom ? e.customCategory : (exObj ? exObj.category : '');
+      const cat = entryBadgeLabel(e);
       (e.sets || []).forEach((s, i) => {
         rows.push([
           fmtDate(ts), fmtTime(ts), esc(exName), esc(cat), i + 1,
@@ -447,39 +447,51 @@ function openImportModal() {
   openModal('importModal');
 }
 
-function _registerCustomCategory(category) {
-  if (!category) return;
-  const standardCategories = ['Brust', 'Rücken', 'Schultern', 'Arme', 'Beine', 'Core', 'Cardio', 'Dehnen'];
-  if (!standardCategories.includes(category)) {
-    if (!db.customCategories) db.customCategories = {};
-    if (!db.customCategories[category]) {
-      let type = 'strength';
-      const catLower = category.toLowerCase();
-      if (catLower.includes('cardio') || catLower.includes('lauf') || catLower.includes('ausdauer') || catLower.includes('run') || catLower.includes('hiit') || catLower.includes('ausd')) {
-        type = 'cardio';
-      } else if (catLower.includes('dehnen') || catLower.includes('stretch') || catLower.includes('yoga') || catLower.includes('flex')) {
-        type = 'stretch';
-      } else if (catLower.includes('zeit') || catLower.includes('stopp') || catLower.includes('timer')) {
-        type = 'time';
-      }
-      db.customCategories[category] = type;
-    }
-  }
+/* Typ einer importierten Übung aus einem alten Backup/Code, der nur eine
+   Kategorie kennt: Typ-Tabelle des Imports, dann die eigene, dann eine
+   Schätzung aus dem Kategorienamen. */
+function _legacyImportType(category, importedCats) {
+  if (importedCats && EX_TYPES.includes(importedCats[category])) return importedCats[category];
+  if (LEGACY_CAT_TYPE[category] || (db.customCategories && db.customCategories[category])) return legacyCategoryType(category);
+  const c = String(category || '').toLowerCase();
+  if (/cardio|lauf|ausdauer|run|hiit|ausd/.test(c)) return 'cardio';
+  if (/dehnen|stretch|yoga|flex/.test(c)) return 'stretch';
+  if (/zeit|stopp|timer/.test(c)) return 'time';
+  return 'strength';
+}
+
+/* Übernimmt eine importierte Übung, falls es sie noch nicht gibt. Bestehende
+   Übungen und ihre Daten werden nie angefasst. Typ, Abteilung und Muskeln
+   landen wie bei jeder Übung in exerciseFlags. */
+function _adoptImportedExercise(ex, imported) {
+  if (!ex || ex.id == null || db.exercises.find(e => e.id === ex.id)) return;
+  const { type, muscles, ...rest } = ex;   // share codes carry these inline
+  if (rest.category == null) rest.category = legacyCategoryForType(type, rest.domain);
+  db.exercises.push(rest);
+
+  const src   = imported && imported.exerciseFlags && imported.exerciseFlags[ex.id];
+  const patch = Object.assign({}, src || {});
+  if (EX_TYPES.includes(type)) patch.type = type;
+  if (!EX_TYPES.includes(patch.type)) patch.type = _legacyImportType(ex.category, imported && imported.customCategories);
+  if (!patch.domain && (rest.domain === DOMAIN_GYM || rest.domain === DOMAIN_MOBILITY)) patch.domain = rest.domain;
+  if (muscles && typeof muscles === 'object' && !patch.muscles) patch.muscles = muscles;
+  if (!db.exerciseFlags) db.exerciseFlags = {};
+  db.exerciseFlags[ex.id] = Object.assign({}, db.exerciseFlags[ex.id], patch);
 }
 
 function _mergeImportedDb(imported) {
-  // Merge customCategories if present in the imported backup
-  if (imported.customCategories) {
+  // Alte Backups: die Typ-Tabelle ihrer Kategorien wird nur ergänzt (nie
+  // überschrieben), damit ihre frei eingetragenen Workout-Einträge ihren Typ behalten.
+  if (imported.customCategories && typeof imported.customCategories === 'object') {
     if (!db.customCategories) db.customCategories = {};
-    Object.assign(db.customCategories, imported.customCategories);
+    Object.entries(imported.customCategories).forEach(([k, v]) => {
+      if (db.customCategories[k] == null && EX_TYPES.includes(v)) db.customCategories[k] = v;
+    });
   }
 
   // Template-share format: {v:'t', t:{...}, e:[...]}
   if (imported.v === 't' && imported.t && imported.e) {
-    imported.e.forEach(ex => {
-      _registerCustomCategory(ex.category);
-      if (!db.exercises.find(e => e.id === ex.id)) db.exercises.push(ex);
-    });
+    imported.e.forEach(ex => _adoptImportedExercise(ex, imported));
     if (imported.t.id !== undefined && imported.t.id !== null) {
       imported.t.id = String(imported.t.id);
     }
@@ -491,10 +503,7 @@ function _mergeImportedDb(imported) {
   }
   // Program-share format: {v:'p', p:{...}, t:[...], e:[...]}
   if (imported.v === 'p' && imported.p && imported.t && imported.e) {
-    imported.e.forEach(ex => {
-      _registerCustomCategory(ex.category);
-      if (!db.exercises.find(e => e.id === ex.id)) db.exercises.push(ex);
-    });
+    imported.e.forEach(ex => _adoptImportedExercise(ex, imported));
     imported.t.forEach(tmpl => {
       if (tmpl.id !== undefined && tmpl.id !== null) {
         tmpl.id = String(tmpl.id);
@@ -520,10 +529,7 @@ function _mergeImportedDb(imported) {
     return;
   }
   if (!imported.exercises || !imported.workouts) throw new Error('invalid');
-  imported.exercises.forEach(ex => {
-    _registerCustomCategory(ex.category);
-    if (!db.exercises.find(e => e.id === ex.id)) db.exercises.push(ex);
-  });
+  imported.exercises.forEach(ex => _adoptImportedExercise(ex, imported));
   imported.workouts.forEach(w  => { if (!db.workouts.find(x  => x.id === w.id))  db.workouts.push(w); });
   if (imported.templates) {
     imported.templates.forEach(tmpl => { if (!db.templates.find(x => x.id === tmpl.id)) db.templates.push(tmpl); });
@@ -596,13 +602,26 @@ async function importFromFile(event) {
 }
 
 /* ---- Template Share ---- */
+// Was eine geteilte Übung mitnimmt: Typ, Abteilung und Muskeln (category nur
+// noch für alte App-Versionen, die den Code importieren).
+function _shareExercise(ex) {
+  const flags = (db.exerciseFlags || {})[ex.id] || {};
+  return {
+    id: ex.id, name: ex.name, category: ex.category || '',
+    type: getExType(ex), domain: getExerciseDomain(ex),
+    ...(flags.muscles ? { muscles: flags.muscles } : {}),
+    ...(ex.notes ? { notes: ex.notes } : {})
+  };
+}
+window._shareExercise = _shareExercise;
+
 async function openTemplateShare(tmplId) {
   const tmpl = db.templates.find(x => x.id === tmplId);
   if (!tmpl) return;
   const exercises = tmpl.exerciseIds
     .map(id => db.exercises.find(e => e.id === id))
     .filter(Boolean)
-    .map(({ id, name, category, notes }) => ({ id, name, category, ...(notes ? { notes } : {}) }));
+    .map(_shareExercise);
   const payload = { v: 't', t: { id: tmpl.id, name: tmpl.name, exerciseIds: tmpl.exerciseIds }, e: exercises };
   const code    = await compressPayload(payload);
   document.getElementById('tmplShareCode').value = code;
