@@ -78,16 +78,16 @@ function _renderTemplatesInto(listId, domain, searchQuery = '') {
     return `<div class="card" style="margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;gap:8px;">
         <div style="font-weight:700;font-size:17px;display:flex;flex-direction:column;gap:4px;word-break:break-word;">
-          ${tmpl.name}
+          ${esc(tmpl.name)}
           <div>${typeBadge}</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button class="close-btn" onclick="openTemplateShare('${tmpl.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;" title="${t('shareTmpl')}">🔗</button>
-          <button class="close-btn" onclick="openEditTemplate('${tmpl.id}')" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">${t('editTmpl')}</button>
+          <button class="close-btn" onclick="openTemplateShare(${jsArg(tmpl.id)})" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;" title="${t('shareTmpl')}">🔗</button>
+          <button class="close-btn" onclick="openEditTemplate(${jsArg(tmpl.id)})" style="width:auto;padding:4px 10px;border-radius:8px;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:600;">${t('editTmpl')}</button>
         </div>
       </div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">${tmpl.exerciseIds.length} ${t('tmplExercises')} · ${exNames}</div>
-      <button class="btn btn-primary" style="padding:10px;position:relative;overflow:hidden;" onclick="startWorkoutFromTemplate('${tmpl.id}')">${t('startWorkout')}</button>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">${tmpl.exerciseIds.length} ${t('tmplExercises')} · ${esc(exNames)}</div>
+      <button class="btn btn-primary" style="padding:10px;position:relative;overflow:hidden;" onclick="startWorkoutFromTemplate(${jsArg(tmpl.id)})">${t('startWorkout')}</button>
     </div>`;
   }).join('');
   initRipples();
@@ -146,8 +146,8 @@ function renderTmplExerciseList() {
     return `<div class="tmpl-ex-row">
       <span class="ex-order-num">${i + 1}</span>
       <div style="flex:1;min-width:0;">
-        <div style="font-size:14px;font-weight:500;">${getExName(exId)}</div>
-        <span class="cat-badge ${catClass}" style="font-size:10px;">${catLabel}</span>
+        <div style="font-size:14px;font-weight:500;">${esc(getExName(exId))}</div>
+        <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
         <button class="reorder-btn" onclick="moveTmplEx(${i}, -1)" ${isFirst ? 'disabled' : ''}>↑</button>
@@ -229,13 +229,13 @@ function _renderTmplExPickerList(query) {
       });
     }
     if (exs.length === 0) return '';
-    return `<div style="margin-bottom:8px;"><span class="cat-badge ${catClass}" style="font-size:11px;">${catLabel}</span></div>` +
+    return `<div style="margin-bottom:8px;"><span class="cat-badge ${catClass}" style="font-size:11px;">${esc(catLabel)}</span></div>` +
       exs.map(e => {
         const alreadyIn = tmplExercises.includes(e.id);
         const isPending = tmplPickerPending.includes(e.id);
         const isSelected = alreadyIn || isPending;
-        return `<div class="picker-item${isSelected ? ' selected' : ''}" id="pickerItem_${e.id}" onclick="toggleTmplPickerItem('${e.id}', ${alreadyIn})">
-          <div class="exercise-list-name" style="flex:1;">${e.name}</div>
+        return `<div class="picker-item${isSelected ? ' selected' : ''}" id="pickerItem_${e.id}" onclick="toggleTmplPickerItem(${jsArg(e.id)}, ${alreadyIn})">
+          <div class="exercise-list-name" style="flex:1;">${esc(e.name)}</div>
           <div class="picker-check" id="pickerCheck_${e.id}">${isSelected ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</div>
         </div>`;
       }).join('');

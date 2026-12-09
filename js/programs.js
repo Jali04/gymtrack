@@ -71,23 +71,23 @@ function renderPrograms(searchQuery = '') {
       if (!tplId) return '';
       const tpl = db.templates.find(x => String(x.id) === String(tplId));
       const dayName = t('weekDays')[d].substr(0, 2); // e.g. Mo, Di
-      return `<div style="font-size:12px;color:var(--muted);"><span style="display:inline-block;width:30px;font-weight:600;">${dayName}</span> ${tpl ? tpl.name : 'Unbekannt'}</div>`;
+      return `<div style="font-size:12px;color:var(--muted);"><span style="display:inline-block;width:30px;font-weight:600;">${dayName}</span> ${esc(tpl ? tpl.name : 'Unbekannt')}</div>`;
     }).filter(Boolean).join('');
     
     if (!summaries) summaries = `<div style="font-size:12px;color:var(--muted);">Keine Workouts geplant</div>`;
 
     list.innerHTML += `
-      <div class="card" style="margin-bottom:12px;${border};cursor:pointer;" onclick="openEditProgram('${p.id}')">
+      <div class="card" style="margin-bottom:12px;${border};cursor:pointer;" onclick="openEditProgram(${jsArg(p.id)})">
         <div style="font-weight:700;font-size:16px;display:flex;align-items:center;">
-          ${p.name}${tag}
+          ${esc(p.name)}${tag}
         </div>
         <div style="margin-top:8px;">${summaries}</div>
         <div style="display:flex;gap:8px;margin-top:12px;">
           ${isActive
              ? `<button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();quitProgram()">Programm beenden</button>`
-             : `<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();activateProgram('${p.id}')">Aktivieren</button>`
+             : `<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();activateProgram(${jsArg(p.id)})">Aktivieren</button>`
           }
-          <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openProgramShare('${p.id}')">📤 Teilen</button>
+          <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();openProgramShare(${jsArg(p.id)})">📤 Teilen</button>
         </div>
       </div>
     `;
@@ -137,7 +137,7 @@ function updateActiveProgramBanner() {
   let typeLabel = typeObj === 'training' ? 'TRAINING' : typeObj === 'rest' ? 'ACTIVE REST' : 'COUCH POTATO';
   const typeColors = { 'training': 'var(--accent)', 'rest': '#f5a623', 'couch': '#d0021b' };
   
-  document.getElementById('activeProgramNext').innerHTML = `Heute: <span style="color:${typeColors[typeObj]};font-weight:700;">${tplName} (${typeLabel})</span>`;
+  document.getElementById('activeProgramNext').innerHTML = `Heute: <span style="color:${typeColors[typeObj]};font-weight:700;">${esc(tplName)} (${typeLabel})</span>`;
   banner.style.display = 'block';
 }
 
@@ -204,7 +204,7 @@ function _buildProgramDayRows(schedule = {}) {
   
   let tmplOptions = `<option value="">-- Ruhetag --</option>`;
   db.templates.forEach(t => {
-    tmplOptions += `<option value="${t.id}">${t.name}</option>`;
+    tmplOptions += `<option value="${esc(t.id)}">${esc(t.name)}</option>`;
   });
   
   displayDays.forEach(d => {

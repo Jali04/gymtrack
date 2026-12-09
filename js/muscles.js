@@ -622,7 +622,7 @@ function renderMuscleMap() {
         ⚠️ ${en
           ? `${unmapped.length} exercise${unmapped.length > 1 ? 's are' : ' is'} not assigned to a muscle group and ${unmapped.length > 1 ? 'do' : 'does'} not count on this map.`
           : `${unmapped.length} ${unmapped.length > 1 ? 'Übungen zählen' : 'Übung zählt'} auf dieser Karte nicht mit — noch keiner Muskelgruppe zugeordnet.`}
-        <div style="color:var(--muted);margin-top:3px;font-size:11.5px;">${unmapped.slice(0, 4).map(e => e.name).join(', ')}${unmapped.length > 4 ? ' …' : ''}</div>
+        <div style="color:var(--muted);margin-top:3px;font-size:11.5px;">${esc(unmapped.slice(0, 4).map(e => e.name).join(', '))}${unmapped.length > 4 ? ' …' : ''}</div>
       </div>
       <button class="close-btn insight-row-btn" onclick="openCategoryManager()">${en ? 'Assign' : 'Zuordnen'}</button>
     </div>` : '';

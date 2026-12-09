@@ -235,10 +235,10 @@ function renderCalories() {
           sizeStr = item.grams ? `${item.grams}g` : '1 Portion';
         }
         foodLogHtml += `
-          <div class="food-log-item" onclick="openEditLoggedFood('${item.id}')">
+          <div class="food-log-item" onclick="openEditLoggedFood(${jsArg(item.id)})">
             <div>
-              <div class="food-log-title">${item.name}</div>
-              <div class="food-log-meta">${sizeStr} · ${foodMacrosStr}</div>
+              <div class="food-log-title">${esc(item.name)}</div>
+              <div class="food-log-meta">${esc(sizeStr)} · ${foodMacrosStr}</div>
             </div>
             <div class="food-log-macros">${Math.round(item.calories)} <span style="font-size:10px; font-weight:600; color:var(--muted);">kcal</span></div>
           </div>
@@ -576,7 +576,7 @@ function renderRecentFoodsInModal() {
     const payloadStr = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
     html += `
       <div class="recent-food-chip" onclick="selectRecentFood('${payloadStr}')" style="background:var(--surface2); border:1px solid var(--border); border-radius:18px; padding:6px 12px; font-size:12px; color:var(--text); cursor:pointer; font-weight:600; display:flex; align-items:center; gap:4px; transition:all 0.2s; white-space:nowrap;" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
-        <span>🕒</span> ${food.name}
+        <span>🕒</span> ${esc(food.name)}
       </div>
     `;
   });
@@ -732,7 +732,7 @@ function onFoodNameInput(val) {
     const itemStr = btoa(unescape(encodeURIComponent(JSON.stringify(item))));
     html += `
       <div class="autocomplete-suggestion" onclick="selectAutocompleteFood('${itemStr}')">
-        <div style="font-weight:600;">${item.name}</div>
+        <div style="font-weight:600;">${esc(item.name)}</div>
         <div style="font-size:11px; color:var(--muted); margin-top:2px;">${macrosStr} (${item.servingSize || 100}g)</div>
       </div>
     `;
@@ -785,7 +785,7 @@ async function searchOpenFoodFacts() {
       const macrosStr = `${item.calories} kcal · ${item.protein}P · ${item.carbs}C · ${item.fat}F`;
       const itemStr = btoa(unescape(encodeURIComponent(JSON.stringify(item))));
       return `<div class="autocomplete-suggestion" onclick="selectAutocompleteFood('${itemStr}')">
-        <div style="font-weight:600;">${item.name}</div>
+        <div style="font-weight:600;">${esc(item.name)}</div>
         <div style="font-size:11px; color:var(--muted); margin-top:2px;">${macrosStr} (100g) 🌐</div>
       </div>`;
     }).join('');
@@ -1550,17 +1550,17 @@ function renderFoodLibrary(searchQuery = '') {
         : (isDe ? '100g / 100ml' : '100g / 100ml');
 
       html += `
-        <div class="card food-lib-card" style="margin-bottom:10px; padding:12px; border-left:3px solid ${item.isCustom ? 'var(--accent2)' : 'var(--border)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:border-color 0.2s;" onclick="openNutritionFoodModalFromLibrary('${item.id}')" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='${item.isCustom ? 'var(--accent2)' : 'var(--border)'}'">
+        <div class="card food-lib-card" style="margin-bottom:10px; padding:12px; border-left:3px solid ${item.isCustom ? 'var(--accent2)' : 'var(--border)'}; display:flex; justify-content:space-between; align-items:center; cursor:pointer; transition:border-color 0.2s;" onclick="openNutritionFoodModalFromLibrary(${jsArg(item.id)})" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='${item.isCustom ? 'var(--accent2)' : 'var(--border)'}'">
           <div style="flex:1; min-width:0; padding-right:8px;">
-            <div style="font-weight:700; font-size:15px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.name}</div>
+            <div style="font-weight:700; font-size:15px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.name)}</div>
             <div style="font-size:12px; color:var(--muted); margin-top:2px;">
-              ${Math.round(item.calories)} kcal · ${item.protein}g P · ${item.carbs}g ${isDe ? 'K' : 'C'} · ${item.fat}g F <span style="color:var(--muted); opacity:0.8;">(${unitText})</span>
+              ${Math.round(item.calories)} kcal · ${item.protein}g P · ${item.carbs}g ${isDe ? 'K' : 'C'} · ${item.fat}g F <span style="color:var(--muted); opacity:0.8;">(${esc(unitText)})</span>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <button class="close-btn" onclick="openEditLibraryFood('${item.id}', event)" style="background:transparent; color:var(--accent); border:none; padding:8px; font-size:14px; display:flex; align-items:center; justify-content:center; border-radius:8px; width:36px; height:36px; min-width:36px;" title="${isDe ? 'Bearbeiten' : 'Edit'}">✏️</button>
+            <button class="close-btn" onclick="openEditLibraryFood(${jsArg(item.id)}, event)" style="background:transparent; color:var(--accent); border:none; padding:8px; font-size:14px; display:flex; align-items:center; justify-content:center; border-radius:8px; width:36px; height:36px; min-width:36px;" title="${isDe ? 'Bearbeiten' : 'Edit'}">✏️</button>
             ${item.isCustom ? `
-              <button class="close-btn" onclick="deleteLibraryFood('${item.id}', event)" style="background:transparent; color:var(--accent2); border:none; padding:8px; font-size:14px; display:flex; align-items:center; justify-content:center; border-radius:8px; width:36px; height:36px; min-width:36px;" title="${isDe ? 'Löschen' : 'Delete'}">🗑️</button>
+              <button class="close-btn" onclick="deleteLibraryFood(${jsArg(item.id)}, event)" style="background:transparent; color:var(--accent2); border:none; padding:8px; font-size:14px; display:flex; align-items:center; justify-content:center; border-radius:8px; width:36px; height:36px; min-width:36px;" title="${isDe ? 'Löschen' : 'Delete'}">🗑️</button>
             ` : `
               <span style="font-size:9px; color:var(--muted); background:var(--surface2); border:1px solid var(--border); padding:2px 6px; border-radius:4px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">${t('libFoodStandardBadge')}</span>
             `}
