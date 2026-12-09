@@ -49,7 +49,7 @@ Leg diese Liste ausgedruckt/als Notiz ab, im Ernstfall denkt man nicht klar.
    - Bug im Frontend → Rollback (siehe 05).
    - Leck/Missbrauch → betroffene Keys rotieren (Supabase: JWT-Secret/API-Keys), betroffene Function deaktivieren, OAuth-Clients widerrufen, ggf. Sessions aller Nutzer invalidieren.
 3. **Beheben**, Ursache finden, Test schreiben.
-4. **Datenschutz prüfen:** Sind personenbezogene Daten betroffen? Dann **innerhalb von 72 h Meldung an die Landesdatenschutzbehörde** (Art. 33 DSGVO), bei hohem Risiko Nutzer informieren (Art. 34). Auch dokumentieren, wenn du *nicht* meldest, und warum.
+4. **Datenschutz prüfen:** Sind personenbezogene Daten betroffen? Dann **innerhalb von 72 h Meldung an die Aufsichtsbehörde** (für dich in Österreich: Datenschutzbehörde, dsb.gv.at) (Art. 33 DSGVO), bei hohem Risiko Nutzer informieren (Art. 34). Auch dokumentieren, wenn du *nicht* meldest, und warum.
 5. **Kommunizieren:** kurze, ehrliche Nachricht an Nutzer (In-App-Banner / E-Mail / Statusseite).
 6. **Post-Mortem** (für dich): Was ist passiert, warum, was ändern wir. Ohne Schuldzuweisung.
 
