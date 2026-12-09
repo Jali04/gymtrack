@@ -290,3 +290,97 @@ async function triggerManualSync() {
     if (syncBtn) syncBtn.disabled = false;
   }
 }
+
+/* ---------------------------------------------
+   Konto löschen (DSGVO Art. 17, App-Store-Pflicht)
+   Die Edge Function `delete-account` prüft das Passwort und löscht den
+   Nutzer; alle Tabellen hängen per `on delete cascade` daran.
+   --------------------------------------------- */
+function openDeleteAccountModal() {
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  const set = (id, de, enTxt) => { const el = document.getElementById(id); if (el) el.textContent = en ? enTxt : de; };
+  set('deleteAccountTitle', 'KONTO LÖSCHEN', 'DELETE ACCOUNT');
+  set('deleteAccountText',
+    'Dein Konto und alle Daten in der Cloud (Trainings, Übungen, Vorlagen, Programme, Körperdaten, Fotos, Supplements, Ernährung) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Eine Verbindung mit Claude wird damit ebenfalls getrennt.',
+    'Your account and all cloud data (workouts, exercises, templates, programs, body data, photos, supplements, nutrition) will be deleted permanently. This cannot be undone. A connection to Claude is removed as well.');
+  set('deleteAccountExportHint', 'Tipp: Exportiere deine Daten vorher unter Einstellungen → Daten exportieren.',
+    'Tip: export your data first under Settings → Export data.');
+  set('deleteAccountPwLabel', 'Zur Bestätigung dein Passwort', 'Enter your password to confirm');
+  set('btnDeleteAccount', 'Endgültig löschen', 'Delete permanently');
+  const pw = document.getElementById('deleteAccountPassword');
+  if (pw) pw.value = '';
+  const msg = document.getElementById('deleteAccountMessage');
+  if (msg) msg.textContent = '';
+  openModal('deleteAccountModal');
+  if (pw) setTimeout(() => pw.focus(), 50);
+}
+
+async function handleDeleteAccount() {
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  const msg = document.getElementById('deleteAccountMessage');
+  const btn = document.getElementById('btnDeleteAccount');
+  const pwEl = document.getElementById('deleteAccountPassword');
+  const password = pwEl ? pwEl.value : '';
+  const say = (de, enTxt) => { if (msg) msg.textContent = en ? enTxt : de; };
+
+  if (!window.supabaseClient) { say('Keine Verbindung zum Server.', 'No connection to the server.'); return; }
+  if (!password) { say('Bitte gib dein Passwort ein.', 'Please enter your password.'); return; }
+  if (!navigator.onLine) { say('Du bist offline. Löschen geht nur mit Internet.', 'You are offline. Deleting needs an internet connection.'); return; }
+
+  const ok = await showConfirm(
+    en ? 'Really delete your account and all cloud data for good?' : 'Konto und alle Cloud-Daten wirklich endgültig löschen?',
+    { danger: true, confirmText: en ? 'Delete' : 'Löschen' });
+  if (!ok) return;
+
+  if (btn) btn.disabled = true;
+  say('Lösche Konto …', 'Deleting account …');
+  try {
+    const { data, error } = await window.supabaseClient.functions.invoke('delete-account', { body: { password } });
+    if (error) {
+      let code = '';
+      try { code = (await error.context.json()).error; } catch (e) { /* no JSON body */ }
+      if (code === 'wrong_password') say('Das Passwort stimmt nicht.', 'Wrong password.');
+      else say('Löschen fehlgeschlagen. Bitte später erneut versuchen.', 'Deleting failed. Please try again later.');
+      return;
+    }
+    if (!data || !data.deleted) { say('Löschen fehlgeschlagen. Bitte später erneut versuchen.', 'Deleting failed. Please try again later.'); return; }
+  } catch (e) {
+    console.error('[Delete account]', e && e.message);
+    say('Löschen fehlgeschlagen. Bitte später erneut versuchen.', 'Deleting failed. Please try again later.');
+    return;
+  } finally {
+    if (btn) btn.disabled = false;
+    if (pwEl) pwEl.value = '';
+  }
+
+  // The account is gone on the server. Drop the local session without
+  // another server call (the session no longer exists there).
+  try { await window.supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) { /* already invalid */ }
+  window._syncedUserId = null;
+  closeModal('deleteAccountModal');
+  closeModal('authModal');
+
+  const wipeHere = await showConfirm(
+    en ? 'Your account was deleted. Also delete the data stored on this device? Otherwise the app keeps working offline with it.'
+       : 'Dein Konto wurde gelöscht. Sollen auch die Daten auf diesem Gerät gelöscht werden? Sonst nutzt du die App offline damit weiter.',
+    { danger: true, confirmText: en ? 'Delete on this device' : 'Auf diesem Gerät löschen', title: en ? 'Account deleted' : 'Konto gelöscht' });
+  if (wipeHere) await wipeLocalData();
+  else showToast(en ? 'Account deleted.' : 'Konto gelöscht.');
+}
+
+// Removes every DSCPLN key from this device, keeps only language and theme.
+async function wipeLocalData() {
+  // A pending debounced note save would write the old data back on pagehide.
+  try { if (_noteSaveTimer != null) { clearTimeout(_noteSaveTimer); _noteSaveTimer = null; } } catch (e) { /* not defined */ }
+  const keep = { gymLang: localStorage.getItem('gymLang'), gymtrack_theme: localStorage.getItem('gymtrack_theme') };
+  localStorage.clear();
+  Object.entries(keep).forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); });
+  try { sessionStorage.clear(); } catch (e) { /* ignore */ }
+  try {
+    await new Promise(resolve => {
+      const req = indexedDB.deleteDatabase('dscpln_media');
+      req.onsuccess = req.onerror = req.onblocked = () => resolve();
+    });
+  } catch (e) { /* no IndexedDB */ }
+  location.reload();
+}
