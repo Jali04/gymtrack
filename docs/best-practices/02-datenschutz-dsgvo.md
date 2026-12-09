@@ -30,7 +30,7 @@ Muss in der App und auf der Website erreichbar sein (max. 2 Klicks, auch ohne Lo
 - **Auftragsverarbeiter / Empfänger:** Supabase (Hosting/DB/Auth), GitHub Pages (Hosting, IP-Logs), jsDelivr/unpkg (CDN), Google Fonts (solange eingebunden), Open Food Facts (Barcode-Suche), Mail-Anbieter, später ggf. Sentry o. ä.
 - **Drittlandübermittlung:** GitHub (USA), CDNs, Supabase je nach Region. EU-US Data Privacy Framework nennen, wo zertifiziert.
 - Claude-Connector: Daten gehen nur an Anthropic, wenn der Nutzer selbst verbindet; dann gilt Anthropics Datenschutz für das Konto des Nutzers.
-- Speicherdauer, Löschung, Betroffenenrechte, Beschwerderecht bei der Aufsichtsbehörde.
+- Speicherdauer, Löschung, Betroffenenrechte, Beschwerderecht bei der Aufsichtsbehörde (für dich als österreichischen Verantwortlichen: Datenschutzbehörde, dsb.gv.at).
 
 ### 🔴 Konto- und Datenlöschung in der App
 Es gibt aktuell keinen „Konto löschen"-Button. Das ist DSGVO-Pflicht (Art. 17) **und** Pflicht für App Store (Guideline 5.1.1(v)) und Google Play (Löschlink auch im Web).
@@ -77,4 +77,4 @@ Bei einem Leak muss innerhalb von **72 Stunden** die Aufsichtsbehörde informier
 | Widerruf der Einwilligung | Sync ausschalten + Cloud-Daten löschen-Option (❌ fehlt) |
 
 ## Kinder und Jugendliche
-Mindestalter festlegen (in Deutschland gilt für die Einwilligung die Grenze von 16 Jahren nach Art. 8 DSGVO, Deutschland hat sie nicht abgesenkt). Im Signup „Ich bin mindestens 16 Jahre alt" und in den Store-Angaben passend einstufen.
+Mindestalter festlegen. Die Einwilligungsgrenze nach Art. 8 DSGVO liegt in Österreich bei 14 Jahren (§ 4 DSG), in Deutschland bei 16. Wegen der Gesundheitsdaten und künftiger Abos ist **ab 18** (so war es in der früheren Planung vorgesehen) die einfachste und sicherste Wahl. Im Signup „Ich bin mindestens 18 Jahre alt" und in den Store-Angaben passend einstufen.

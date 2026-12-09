@@ -25,5 +25,8 @@ Grundlage: `CLAUDE.md`, `docs/best-practices/05-releases-versionierung.md`, `03-
 ## Rollback
 `git revert` des Merge-Commits per PR, Version trotzdem **hochzählen** (sonst behalten Clients den kaputten Cache). Function: Stub auf vorherigen Commit pinnen. Migrationen sind nicht automatisch umkehrbar, deshalb additiv arbeiten.
 
+## Alarme & Schalter (Vorschläge)
+Uptime-Monitor für Frontend, Auth und MCP; Warnung bei DB-Größe nahe dem Plan-Limit und bei steigender Fehlerrate der Edge Functions. Riskante Features hinter einem Feature-Flag ausrollen.
+
 ## Infrastruktur-Vorschläge (nicht eigenmächtig umsetzen)
 Branch Protection für `main`, GitHub Actions (Syntax, Versions-Check, deno check, Playwright-Smoke), Dependabot, getrenntes Dev-Supabase-Projekt, eigene Domain.
