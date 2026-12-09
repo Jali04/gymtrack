@@ -46,7 +46,7 @@ Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passier
 
 - Prod-Änderungen (Migration, Function-Deploy, Auth-Setting) nur, nachdem sie in Dev liefen, und mit Notiz im PR/Changelog.
 - Kein SQL-Editor-Gebastel in Prod. Ausnahme: Notfall, danach sofort als Migration nachziehen.
-- Claude-/Agent-Sessions arbeiten standardmäßig gegen Dev. Prod-Zugriff nur mit deinem expliziten OK (das gilt heute schon, siehe AGENTS.md).
+- Claude-/Agent-Sessions arbeiten standardmäßig gegen Dev. Prod-Zugriff nur mit deinem expliziten OK (das gilt heute schon, siehe CLAUDE.md).
 - Daten aus Prod nie nach Dev kopieren (Gesundheitsdaten!). Für Tests Seed-Daten generieren (`supabase/seed.sql`).
 
 ## Eigene Domain
