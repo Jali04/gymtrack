@@ -652,6 +652,10 @@ async function createExerciseRow(
   const type = parseType(input.type)
   const domain = domainForNew(type, input.domain)
   const muscles = input.muscles !== undefined ? parseMuscleInput(input.muscles, customMuscles(settings)) : null
+  // The flags live on the profile: without one, nothing is written at all.
+  const { data: prof, error: profErr } = await sb.from('profiles').select('id').eq('id', ctx.userId).maybeSingle()
+  if (profErr) throw new Error(profErr.message)
+  if (!prof) throw new Error('No profile yet. Open the app once while signed in, then try again.')
   const row = {
     id: newId(), name, category: legacyCategoryForType(type, domain),
     notes: input.notes ? String(input.notes).slice(0, 500) : null, domain, updated_at: Date.now(),
@@ -673,8 +677,8 @@ async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
       .map(([id, e]) => ({ id, name: e.name, category: e.category })),
     ...rows,
   ].map((r) => ({ ...r, domain: exDomain(r as ExLikeRow, maps.flags, maps.customCategories) }))
-  const ids: string[] = []
-  const created: string[] = []
+  // First pass: resolve and validate everything, so a bad entry creates nothing.
+  const plan: ({ id: string } | { name: string; input: Row })[] = []
   const unknown: string[] = []
   for (const item of list as unknown[]) {
     const obj = typeof item === 'object' && item ? (item as Row) : null
@@ -683,19 +687,28 @@ async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
     if (!q) continue
     const hit = known.find((r) => String(r.id).toLowerCase() === q) ??
       known.find((r) => String(r.name).trim().toLowerCase() === q)
-    if (hit) { ids.push(hit.id); continue }
+    if (hit) { plan.push({ id: hit.id }); continue }
     if (!obj || obj.type === undefined) { unknown.push(String(ref)); continue }
     const name = cleanName(ref, 'exercise name')
-    const { row } = await createExerciseRow(sb, ctx, name, obj, maps.settings)
-    known.push(row)
-    ids.push(row.id)
-    created.push(name)
+    parseType(obj.type)
+    if (obj.muscles !== undefined) parseMuscleInput(obj.muscles, customMuscles(maps.settings))
+    if (plan.some((p) => 'name' in p && p.name.toLowerCase() === name.toLowerCase())) continue
+    plan.push({ name, input: obj })
   }
   if (unknown.length) {
     throw new Error(
       `Unknown exercises: ${unknown.join(', ')}. Use exact names from list_exercises, or pass ` +
         `{ "name": ..., "type": ... } to create a new one (types: ${EX_TYPES.join(', ')}).`,
     )
+  }
+  const ids: string[] = []
+  const created: string[] = []
+  for (const p of plan) {
+    if ('id' in p) { ids.push(p.id); continue }
+    const { row } = await createExerciseRow(sb, ctx, p.name, p.input, maps.settings)
+    known.push(row)
+    ids.push(row.id)
+    created.push(p.name)
   }
   const domains = new Set(ids.map((id) => known.find((r) => r.id === id)?.domain ?? 'gym'))
   const domain = domains.size > 1 ? 'mixed' : ([...domains][0] ?? 'gym')
