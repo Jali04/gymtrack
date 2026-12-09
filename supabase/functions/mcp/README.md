@@ -15,10 +15,13 @@ to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
   it after the last unit or when it expires). They are annotated as not
   read-only, so Claude asks before using them. Rows are written in the shape
   of `js/sync.js` with `updated_at = now`; the app adopts them on its next sync.
-  Muscle assignments go into `profiles.exercise_flags[<id>].muscles`, the same
-  place the app stores them. The muscle list itself comes from `js/muscleData.js`,
+  Type, department and muscles of an exercise go into
+  `profiles.exercise_flags[<id>]` (`type`, `domain`, `muscles`), the same place
+  the app stores them; there are no categories since app v5.47. Old category
+  data is only translated on read (`exerciseTypes.ts`, mirrors `js/db.js` and
+  `js/exerciseTypes.js`). The muscle list itself comes from `js/muscleData.js`,
   which the app and this function share (see `muscles.ts`).
-  Unknown exercise names are only created when a category is given, and
+  Unknown exercise names are only created when given as an object with a type, and
   duplicate names are refused.
 - Every request uses the user's own OAuth access token, so Row Level Security
   limits all queries to that user's rows. No service role key is used.
