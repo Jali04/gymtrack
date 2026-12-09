@@ -32,8 +32,8 @@ function _coWeekMode() {
   const mode = (db.weekStatus && db.weekStatus.mode) || 'normal';
   const en = _coEn();
   const m = {
-    sick: en ? ['🤒', '<strong>Get well soon.</strong> No training while you are sick. Rest, drink plenty and sleep. When you are back, the app will plan easier comeback sessions for you.']
-             : ['🤒', '<strong>Gute Besserung.</strong> Trainier nicht, solange du krank bist. Ruh dich aus, trink viel und schlaf genug. Danach plant die App dir leichtere Einheiten für den Wiedereinstieg.'],
+    sick: en ? ['🤒', '<strong>Get well soon.</strong> No training while you are sick. Rest, drink plenty and sleep. When you are back, Claude can set up a warm-up for you.']
+             : ['🤒', '<strong>Gute Besserung.</strong> Trainier nicht, solange du krank bist. Ruh dich aus, trink viel und schlaf genug. Danach legt dir Claude über „Wiedereinstieg mit Claude“ eine Aufwärm-Einheit an.'],
     deload: en ? ['😴', '<strong>Deload week:</strong> cut volume and intensity by 30 to 40 %. Tendons, joints and nerves recover, and you come back stronger.']
                : ['😴', '<strong>Deload-Woche:</strong> Fahr Volumen und Intensität um 30 bis 40 % runter. Sehnen, Gelenke und Nervensystem erholen sich, danach bist du stärker.'],
     vacation: en ? ['🏖️', '<strong>Enjoy your holiday.</strong> Walks, swimming or a little stretching keep you moving without stress.']
@@ -51,8 +51,8 @@ function _coComeback() {
   if (!st || st.kind !== 'active') return null;
   const en = _coEn();
   return _coItem(90, 'tip', '🔁', en
-    ? `<strong>Comeback session ${st.session} of ${st.sessions}.</strong> Weights are reduced on purpose. Focus on clean technique, the strength comes back quickly.`
-    : `<strong>Wiedereinstieg, Einheit ${st.session} von ${st.sessions}.</strong> Die Gewichte sind bewusst reduziert. Konzentrier dich auf saubere Technik, die Kraft kommt schnell zurück.`);
+    ? `<strong>Comeback session ${st.session} of ${st.sessions}.</strong> Weights are lighter on purpose. Focus on clean technique, the strength comes back quickly.`
+    : `<strong>Wiedereinstieg, Einheit ${st.session} von ${st.sessions}.</strong> Die Gewichte sind bewusst leichter. Konzentrier dich auf saubere Technik, die Kraft kommt schnell zurück.`);
 }
 
 function _coLastGymWorkout() {
@@ -69,8 +69,8 @@ function _coInactivity(mode) {
   const en = _coEn();
   if (days >= 14) {
     return _coItem(85, 'warn', '⏳', en
-      ? `Your last workout was <strong>${days} days</strong> ago. Start with an easier session: the comeback plan lowers the weights for your first sessions.`
-      : `Dein letztes Training ist <strong>${days} Tage</strong> her. Steig mit einer leichteren Einheit ein: Der Wiedereinstiegs-Plan senkt die Gewichte für die ersten Einheiten.`);
+      ? `Your last workout was <strong>${days} days</strong> ago. Start with an easier session: tap “Warm-up with Claude” on the start page.`
+      : `Dein letztes Training ist <strong>${days} Tage</strong> her. Steig mit einer leichteren Einheit ein: Tipp auf der Startseite auf „Wiedereinstieg mit Claude“.`);
   }
   return _coItem(80, 'tip', '🏋️', en
     ? `Your last workout was <strong>${days} days</strong> ago. A short session today keeps your rhythm going.`
