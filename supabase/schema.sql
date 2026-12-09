@@ -27,6 +27,9 @@ create table public.profiles (
 
 alter table public.profiles enable row level security;
 
+-- subscription_tier darf nur Server-Code (Service Role) ändern, siehe
+-- migrations/20261209120000_protect_subscription_tier.sql.
+
 create policy "Users can manage their own profile" on public.profiles
   for all to authenticated
   using (auth.uid() = id)
@@ -263,14 +266,43 @@ create index if not exists workouts_user_domain_idx  on public.workouts  (user_i
 -- =============================================
 
 create or replace function public.handle_new_user()
-returns trigger as $$
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
 begin
   insert into public.profiles (id, subscription_tier)
   values (new.id, 'free');
   return new;
 end;
-$$ language plpgsql security definer;
+$$;
 
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
+
+-- =============================================
+-- ABO-STUFE SCHÜTZEN (siehe migrations/20261209120000_protect_subscription_tier.sql)
+-- =============================================
+
+create or replace function public.protect_subscription_tier()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user in ('anon', 'authenticated') then
+    if tg_op = 'INSERT' then
+      new.subscription_tier := 'free';
+    else
+      new.subscription_tier := old.subscription_tier;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger protect_subscription_tier
+  before insert or update on public.profiles
+  for each row execute function public.protect_subscription_tier();
