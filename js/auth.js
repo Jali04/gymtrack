@@ -5,6 +5,13 @@
 window.supabaseClient = null;
 window.currentSession = null;
 
+// Did this page load come from an email link (sign-up confirmation or password
+// reset)? Read before supabase-js consumes and clears the URL.
+const _authArrivedViaEmailLink = /(?:^|[#&?])(access_token|code|token_hash)=|type=(recovery|signup|magiclink|invite|email_change)/
+  .test((location.hash || '') + '&' + (location.search || ''));
+// The account whose data this device last merged with the cloud.
+const LAST_ACCOUNT_KEY = 'dscpln_last_account';
+
 function initSupabase() {
   if (SUPABASE_CONFIG.url && SUPABASE_CONFIG.url !== 'YOUR_SUPABASE_URL' &&
       SUPABASE_CONFIG.anonKey && SUPABASE_CONFIG.anonKey !== 'YOUR_SUPABASE_ANON_KEY') {
@@ -40,21 +47,29 @@ function setupAuthListeners() {
     updateAuthModalUI(user);
 
     // The user opened the reset link from the email: the client is now signed
-    // in with a short-lived recovery session. Ask for the new password first,
-    // independent of the health-data consent (that only gates the sync).
-    if (event === 'PASSWORD_RECOVERY') openPasswordModal('recovery');
+    // in with a short-lived recovery session. Only ask for the new password
+    // here. Consent prompt and sync wait until it is saved (afterPasswordRecovery):
+    // a reset link can belong to someone else's account (login CSRF), and the
+    // consent modal must not cover the password form.
+    if (event === 'PASSWORD_RECOVERY') {
+      openPasswordModal('recovery');
+      return;
+    }
+
+    // A session that already existed on this device before this update counts
+    // as the device's account (no extra question for existing users).
+    if (event === 'INITIAL_SESSION' && user && !_authArrivedViaEmailLink && !localStorage.getItem(LAST_ACCOUNT_KEY)) {
+      localStorage.setItem(LAST_ACCOUNT_KEY, user.id);
+    }
 
     // Existing accounts without a recorded health-data consent are asked once
     // per page load; until then sync.js neither reads nor writes cloud data.
     if (user && !hasHealthConsent(user)) {
-      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'PASSWORD_RECOVERY') promptHealthConsent();
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') promptHealthConsent();
       return;
     }
 
-    if (event === 'PASSWORD_RECOVERY') {
-      // Supabase emits PASSWORD_RECOVERY instead of SIGNED_IN for the reset link.
-      await runPostSignInSync(user);
-    } else if (event === 'SIGNED_IN') {
+    if (event === 'SIGNED_IN') {
       // signInWithPassword() is also used to verify the current password when
       // changing it; that must not show a "signed in" toast.
       if (!window._authReauthInProgress) {
@@ -69,14 +84,48 @@ function setupAuthListeners() {
   });
 }
 
+function _deviceHasLocalData() {
+  return !!((db.workouts && db.workouts.length) || (db.exercises && db.exercises.length > 10) ||
+            (db.measurements && db.measurements.length) || (db.templates && db.templates.length) ||
+            (db.supplements && db.supplements.length) || (db.nutritionLogs && db.nutritionLogs.length));
+}
+
+// Called after the new password from a reset link was saved.
+async function afterPasswordRecovery() {
+  const user = window.currentSession?.user;
+  if (!user) return;
+  if (!hasHealthConsent(user)) { promptHealthConsent(true); return; }
+  await runPostSignInSync(user);
+}
+
 // Runs once per real sign-in: safety backup before the first merge, then a full sync.
 async function runPostSignInSync(user) {
+  if (!user) return;
+  const interactive = !!window._interactiveLogin;
+  window._interactiveLogin = false;
+  // Login CSRF guard: an email link (sign-up confirmation, password reset) can
+  // sign this browser into an account the user does not own. Before this
+  // device's data is merged into an account it was not merged with before,
+  // and the user did not type the credentials here, show the account and ask.
+  if (window._syncedUserId !== user.id && !interactive && _deviceHasLocalData() &&
+      localStorage.getItem(LAST_ACCOUNT_KEY) !== user.id) {
+    const de = (typeof lang === 'undefined' || lang !== 'en');
+    const email = user.email || '?';
+    const ok = typeof showConfirm === 'function' && await showConfirm(de
+      ? `Du bist jetzt als ${email} angemeldet. Die Daten auf diesem Gerät mit diesem Konto zusammenführen? Nur bestätigen, wenn das dein Konto ist.`
+      : `You are now signed in as ${email}. Merge the data on this device with this account? Only confirm if this is your account.`,
+      { confirmText: de ? 'Ja, mein Konto' : 'Yes, my account' });
+    if (!ok) {
+      try { await window.supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) { /* stays local anyway */ }
+      showToast(de ? 'Abgemeldet. Deine Daten bleiben auf diesem Gerät.' : 'Signed out. Your data stays on this device.');
+      return;
+    }
+  }
   // E2: before the very first merge, take a safety backup and let the user
   // know local + cloud data will be merged (last-write-wins per item).
   try {
     const firstMerge = !localStorage.getItem('dscpln_merge_warned');
-    const hasLocalData = (db.workouts && db.workouts.length) || (db.exercises && db.exercises.length > 10) ||
-                         (db.measurements && db.measurements.length) || (db.templates && db.templates.length);
+    const hasLocalData = _deviceHasLocalData();
     if (firstMerge && hasLocalData) {
       if (typeof maybeAutoBackup === 'function') await maybeAutoBackup(true);
       showToast(lang === 'de'
@@ -93,6 +142,7 @@ async function runPostSignInSync(user) {
   // redundant re-sync loses no data.
   if (typeof syncAll === 'function' && window._syncedUserId !== user?.id) {
     window._syncedUserId = user?.id;
+    try { localStorage.setItem(LAST_ACCOUNT_KEY, user.id); } catch (e) { /* storage full */ }
     try {
       await syncAll();
     } catch (e) {
@@ -221,8 +271,9 @@ async function handleLoginSubmit(e) {
   showAuthMessage(isDe ? 'Melde an...' : 'Logging in...', 'var(--accent)');
 
   try {
+    window._interactiveLogin = true; // the user typed these credentials here
     const { error } = await window.supabaseClient.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    if (error) { window._interactiveLogin = false; throw error; }
     
     closeModal('authModal');
     // Session state trigger handles the rest
@@ -260,6 +311,7 @@ async function handleRegisterSubmit(e) {
   showAuthMessage(isDe ? 'Erstelle Konto...' : 'Creating account...', 'var(--accent)');
 
   try {
+    window._interactiveLogin = true; // typed here; only matters if sign-up returns a session
     const { data, error } = await window.supabaseClient.auth.signUp({ 
       email, 
       password,
@@ -268,7 +320,8 @@ async function handleRegisterSubmit(e) {
         data: healthConsentMetadata()
       }
     });
-    if (error) throw error;
+    if (error) { window._interactiveLogin = false; throw error; }
+    if (!data.session) window._interactiveLogin = false;
 
     // Check if user is auto-confirmed or needs email confirmation
     if (data.session) {
@@ -515,14 +568,17 @@ async function acceptHealthConsent() {
     const { data, error } = await window.supabaseClient.auth.updateUser({ data: healthConsentMetadata() });
     if (error) throw error;
     if (data && data.user && window.currentSession) window.currentSession.user = data.user;
-    closeModal('healthConsentModal');
-    if (typeof syncAll === 'function') {
-      window._syncedUserId = data && data.user ? data.user.id : null;
-      await syncAll();
-    }
   } catch (e) {
     console.error('[Consent] update failed:', e && e.message);
     if (msg) msg.textContent = (typeof lang !== 'undefined' && lang === 'en') ? 'Could not save. Please try again.' : 'Speichern fehlgeschlagen. Bitte erneut versuchen.';
+    return;
+  }
+  closeModal('healthConsentModal');
+  // Same path as a normal sign-in: pre-merge backup + account check, then sync.
+  const user = window.currentSession?.user;
+  if (user) {
+    window._syncedUserId = null;
+    await runPostSignInSync(user);
   }
 }
 
@@ -537,7 +593,8 @@ async function declineHealthConsent() {
     : 'Without consent nothing will sync. Do you want to delete your account and your cloud data now? Data on this device stays.',
     { danger: true, confirmText: de ? 'Konto löschen' : 'Delete account' });
   if (wantsDelete) { openDeleteAccountModal(); return; }
-  try { await window.supabaseClient.auth.signOut(); } catch (e) { /* stays local anyway */ }
+  // Only this device: declining here must not sign out the user's other devices.
+  try { await window.supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) { /* stays local anyway */ }
   if (typeof showToast === 'function') showToast(_consentTexts().declined);
 }
 
@@ -694,4 +751,5 @@ async function handlePasswordSubmit() {
 
   closeModal('passwordModal');
   showToast(en ? 'Password changed.' : 'Passwort geändert.');
+  if (mode === 'recovery') await afterPasswordRecovery();
 }
