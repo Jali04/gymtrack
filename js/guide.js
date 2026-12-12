@@ -372,7 +372,7 @@ const GUIDE_CONTENT = {
       },
       {
         q: 'Wie sichere ich meine Daten?',
-        a: 'Klicke oben rechts auf das Einstellungen-Zahnrad (Backup & Restore). Du kannst deine Daten als Datei sichern oder einen Export-Code kopieren. Da DSCPLN deine Daten komplett lokal speichert (offline-first), solltest du regelmäßig ein Backup machen!'
+        a: 'Mit Konto werden deine Daten laufend in die Cloud übertragen; ein neues Handy bekommt nach der Anmeldung alles. Zusätzlich legt die App wöchentlich eine Sicherung auf dem Gerät an. Unter Einstellungen (Zahnrad) kannst du jederzeit „Jetzt sichern“ tippen, z. B. vor einem Handywechsel, und deine Daten zusätzlich als Datei sichern. Ohne Konto liegen die Daten nur auf deinem Handy, dann ist die Datei besonders wichtig.'
       },
       {
         q: 'Sind meine Fortschritts-Fotos sicher?',
@@ -404,7 +404,7 @@ const GUIDE_CONTENT = {
       },
       {
         q: 'How do I backup my data?',
-        a: 'Tap the settings gear icon in the top header (Backup & Restore). You can download your data as a file or copy a code. Since DSCPLN stores all data locally (offline-first), we recommend regular backups!'
+        a: 'With an account your data is uploaded to the cloud continuously; a new phone gets everything after signing in. The app also keeps a weekly snapshot on the device. In Settings (gear icon) you can tap "Back up now" any time, e.g. before switching phones, and also save your data as a file. Without an account your data lives only on your phone, so the file matters even more.'
       },
       {
         q: 'Are my progress photos secure?',

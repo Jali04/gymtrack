@@ -10,7 +10,7 @@
 
 ## Was fehlt
 
-Es gibt **keine CI, keine automatischen Tests und keinen Branch-Schutz**. Da GitHub Pages `main` sofort ausliefert, ist jeder Merge ein Produktions-Deploy ohne Netz.
+~~Es gibt keine CI~~ **CI ist da** (PR #66): `.github/workflows/ci.yml` mit `node --check`, Versions-/Cache-Check (`tools/check-version.mjs`) und `deno check` + `deno lint`. **Weiter offen:** Branch-Schutz auf `main` und automatische E2E-Tests. Da GitHub Pages `main` sofort ausliefert, ist jeder Merge ein Produktions-Deploy.
 
 ## 1. Branch Protection für `main`
 

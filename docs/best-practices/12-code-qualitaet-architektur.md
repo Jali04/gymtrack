@@ -25,6 +25,7 @@ Pro Feature drei Schichten, auch wenn in einer Datei:
 Reine Logik in eigene Dateien wie `muscleData.js` auslagern, dann kann der MCP-Server sie mitbenutzen statt sie zu duplizieren (heute spiegelt `muscles.ts` JS-Logik von Hand → Drift-Gefahr).
 
 ### 4. Ein Rendering-Helfer gegen XSS
+> `esc()`/`jsArg()` gibt es seit PR #59 (`js/escape.js`); der Tagged-Template-Helfer unten ist der nächste optionale Schritt.
 Statt rohem `innerHTML` mit Template-Strings einen kleinen Tagged-Template-Helfer, der automatisch escaped:
 ```js
 const html = (strings, ...vals) =>
@@ -44,7 +45,7 @@ JSDoc-Kommentare + `// @ts-check` am Dateianfang lassen VS Code Fehler zeigen, o
 `js/i18n.js` existiert. Regel: Keine hart codierten deutschen/englischen Strings in neuen Features, immer über `t()`. Pluralformen und Zahlen-/Datumsformate mit `Intl` (`Intl.NumberFormat`, `Intl.DateTimeFormat`, `Intl.PluralRules`).
 
 ### 8. Dokumentation
-- `README.md` im Repo-Root fehlt: was die App ist, wie man sie lokal startet, wie man deployed, Links zu diesen Leitfäden.
+- ✅ `README.md` im Repo-Root *(erledigt in PR #66)*.
 - `docs/architecture.md`: Datenfluss (localStorage ↔ sync.js ↔ Supabase ↔ MCP), Datenmodell, wo welche Einstellung liegt.
 - Entscheidungen festhalten als kurze **ADRs** (`docs/adr/0001-claude-connector-statt-eigener-ki.md`): Kontext, Entscheidung, Konsequenzen. Spart später die Frage „warum haben wir das so gemacht?".
 - `CLAUDE.md` (Regeln) und `AGENTS.md` + `.claude/agents/` (spezialisierte Agents) aktuell halten.

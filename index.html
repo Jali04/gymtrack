@@ -1207,13 +1207,16 @@
       <textarea id="exportText" readonly
         style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;"></textarea>
 
-      <!-- Auto-Backup (E3) -->
-      <div class="settings-row-item" id="autoBackupRow" style="margin-bottom:12px;">
-        <div class="settings-row-info">
-          <div class="settings-row-label" id="lblAutoBackup">Automatisches Backup</div>
-          <div class="settings-row-desc" id="autoBackupStatus">Noch kein Auto-Backup</div>
+      <!-- Backup (E3): local snapshot + cloud status, "Jetzt sichern" any time -->
+      <div id="autoBackupRow" style="margin-bottom:12px;">
+        <div class="settings-row-label" id="lblAutoBackup">Sicherung auf diesem Gerät</div>
+        <div class="settings-row-desc" id="autoBackupStatus">Noch keine Sicherung auf diesem Gerät</div>
+        <div class="settings-row-desc" id="cloudSyncStatus" style="margin-top:4px;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+          <button class="btn btn-primary" id="btnCreateBackup" onclick="createManualBackup()">💾 Jetzt sichern</button>
+          <button class="btn btn-secondary" id="btnRestoreAutoBackup" onclick="restoreAutoBackup()" style="color:var(--accent);">Wiederherstellen</button>
         </div>
-        <button class="btn btn-secondary btn-sm" id="btnRestoreAutoBackup" onclick="restoreAutoBackup()" style="color:var(--accent);">Wiederherstellen</button>
+        <div class="settings-row-desc" id="lblBackupHint" style="margin-top:8px;">Handywechsel: Mit Konto bekommt das neue Handy nach der Anmeldung automatisch alle Daten. Zur Sicherheit vorher „Jetzt sichern“ tippen und zusätzlich „Als Datei sichern“.</div>
       </div>
 
       <!-- Export section -->
@@ -1246,6 +1249,11 @@
         <summary id="lblCopyrightTitle">© Über &amp; Rechtliches</summary>
         <div style="text-align: center; font-size: 11px; color: var(--muted); line-height: 1.4; padding: 10px 8px 0;" id="lblCopyrightText">Diese App, ihr Design, der Quellcode sowie alle Inhalte sind geistiges Eigentum des Urhebers. Jede unbefugte Vervielfältigung, Verbreitung, Modifikation oder das Kopieren (auch auszugsweise) ist strengstens untersagt. Alle Rechte vorbehalten.</div>
       </details>
+      <nav class="legal-links" aria-label="Rechtliches">
+        <a href="legal/impressum.html" target="_blank" rel="noopener" id="lnkImpressum">Impressum</a>
+        <a href="legal/datenschutz.html" target="_blank" rel="noopener" id="lnkPrivacy">Datenschutz</a>
+        <a href="legal/konto-loeschen.html" target="_blank" rel="noopener" id="lnkDeleteInfo">Konto löschen</a>
+      </nav>
     </div>
   </div>
 
@@ -1675,6 +1683,15 @@
           <label class="form-label">Passwort wiederholen</label>
           <input type="password" id="registerPasswordConfirm" class="form-input" placeholder="••••••••" required minlength="6" autocomplete="new-password">
         </div>
+        <label class="consent-check">
+          <input type="checkbox" id="registerAge18" required>
+          <span id="lblRegisterAge18">Ich bin mindestens 18 Jahre alt.</span>
+        </label>
+        <label class="consent-check">
+          <input type="checkbox" id="registerHealthConsent" required>
+          <span><span id="lblRegisterHealthConsent">Ich willige ausdrücklich ein, dass DSCPLN meine Gesundheitsdaten (Trainings, Körpergewicht und Maße, Fortschrittsfotos, Ernährung, Supplements, Krankheits- und Abwesenheitszeiten) bei Supabase auf Servern in der EU (Irland) speichert, um sie zwischen meinen Geräten zu synchronisieren. Ich kann die Einwilligung jederzeit per E-Mail oder durch Löschen meines Kontos widerrufen.</span>
+          <a href="legal/datenschutz.html" target="_blank" rel="noopener" id="lnkRegisterPrivacy">Datenschutzerklärung</a></span>
+        </label>
         <button type="submit" class="btn btn-primary" style="margin-top:8px;">Konto erstellen</button>
       </form>
 
@@ -1687,12 +1704,34 @@
           <button class="btn btn-primary" onclick="triggerManualSync()" id="btnAuthManualSync">Jetzt syncen</button>
           <button class="btn btn-danger" onclick="handleLogout()" style="margin:0;">Abmelden</button>
         </div>
+        <button type="button" class="btn btn-secondary" id="btnGiveHealthConsent" onclick="closeModal('authModal');promptHealthConsent(true)" style="display:none;">Einwilligung erteilen</button>
         <button type="button" class="btn btn-secondary" onclick="openPasswordModal('change')" id="btnOpenChangePassword" style="margin:0;">Passwort ändern</button>
         <button type="button" class="account-delete-link" onclick="openDeleteAccountModal()" id="btnOpenDeleteAccount">Konto und alle Daten löschen</button>
       </div>
 
       <!-- Error / Success Messages -->
       <div id="authMessage" style="display:none; margin-top:14px; padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.4; text-align:center;"></div>
+    </div>
+  </div>
+
+  <!-- Health data consent for existing accounts (js/auth.js promptHealthConsent) -->
+  <div class="modal-overlay" id="healthConsentModal">
+    <div class="modal" style="max-width: 400px; padding: 24px;">
+      
+      <div class="modal-title" id="healthConsentTitle" style="margin-bottom:10px;">Einwilligung für den Cloud-Sync</div>
+      <p class="account-delete-text" id="healthConsentIntro">Damit deine Daten weiter synchronisiert werden, brauchen wir deine ausdrückliche Einwilligung. Bis dahin bleibt alles nur auf diesem Gerät.</p>
+      <label class="consent-check">
+        <input type="checkbox" id="consentAge18">
+        <span id="lblConsentAge18">Ich bin mindestens 18 Jahre alt.</span>
+      </label>
+      <label class="consent-check">
+        <input type="checkbox" id="consentHealth">
+        <span><span id="lblConsentHealth">Ich willige ausdrücklich ein, dass DSCPLN meine Gesundheitsdaten (Trainings, Körpergewicht und Maße, Fortschrittsfotos, Ernährung, Supplements, Krankheits- und Abwesenheitszeiten) bei Supabase auf Servern in der EU (Irland) speichert, um sie zwischen meinen Geräten zu synchronisieren. Ich kann die Einwilligung jederzeit per E-Mail oder durch Löschen meines Kontos widerrufen.</span>
+        <a href="legal/datenschutz.html" target="_blank" rel="noopener" id="lnkConsentPrivacy">Datenschutzerklärung</a></span>
+      </label>
+      <div id="healthConsentMsg" role="alert" style="color:var(--accent2); font-size:13px; min-height:18px; margin:6px 0;"></div>
+      <button class="btn btn-primary" id="btnHealthConsentAccept" onclick="acceptHealthConsent()" style="width:100%;">Einwilligen und synchronisieren</button>
+      <button type="button" class="account-delete-link" id="btnHealthConsentDecline" onclick="declineHealthConsent()">Nicht einwilligen</button>
     </div>
   </div>
 

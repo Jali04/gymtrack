@@ -2,7 +2,7 @@
 
 Priorisiert. **P0 = vor dem Launch Pflicht**, P1 = in den ersten Wochen danach, P2 = mittelfristig. Details stehen jeweils im verlinkten Leitfaden.
 
-Stand: Dezember 2026 (v5.48). Abhaken per PR, wenn erledigt.
+Stand: Dezember 2026 (v5.49). Abhaken per PR, wenn erledigt.
 
 ## P0 · Blocker vor dem Launch
 
@@ -10,17 +10,17 @@ Stand: Dezember 2026 (v5.48). Abhaken per PR, wenn erledigt.
 - [x] Stored-XSS schließen: `esc()`-Helfer, alle Nutzertexte in `innerHTML` escapen ([01](01-security.md#-1-stored-xss-durch-innerhtml-mit-nutzertexten))
 - [x] `subscription_tier` gegen Selbständerung schützen ([01](01-security.md))
 - [x] `handle_new_user()` mit `set search_path = ''` ([01](01-security.md))
-- [ ] Supabase Security Advisor ohne offene Warnungen
+- [ ] Supabase Security Advisor ohne offene Warnungen · 0028/0029 behoben (PR #67), offen nur noch Leaked-Password-Schutz (braucht Supabase Pro)
 - [ ] RLS mit zwei Testaccounts geprüft (A sieht/ändert nichts von B)
 - [ ] `ai-proxy`-Function und `GEMINI_API_KEY` gelöscht
 - [ ] Auth-Härtung: Leaked-Password-Schutz, Mindestlänge, CAPTCHA, eigener SMTP, Redirect-URLs exakt
 - [ ] GitHub Secret Scanning + Push Protection an
 
 ### Datenschutz & Recht
-- [ ] Datenschutzerklärung (in App + Web, ohne Login erreichbar) ([02](02-datenschutz-dsgvo.md))
-- [ ] Impressum ([11](11-rechtliches.md))
-- [ ] Ausdrückliche Einwilligung für Gesundheitsdaten beim Aktivieren des Cloud-Syncs, gespeichert mit Datum/Version
-- [ ] „Konto und alle Daten löschen" in der App + Web-Lösch-URL
+- [ ] Datenschutzerklärung (in App + Web, ohne Login erreichbar) ([02](02-datenschutz-dsgvo.md)) · Entwurf in `legal/datenschutz.html`, Platzhalter offen
+- [ ] Impressum ([11](11-rechtliches.md)) · Entwurf in `legal/impressum.html`, Name/Anschrift/E-Mail offen
+- [x] Ausdrückliche Einwilligung für Gesundheitsdaten beim Aktivieren des Cloud-Syncs, gespeichert mit Datum/Version (Auth-Metadaten, `HEALTH_CONSENT_VERSION` in `js/auth.js`, inkl. Bestätigung 18+)
+- [x] „Konto und alle Daten löschen" in der App + Web-Lösch-URL (`legal/konto-loeschen.html`)
 - [x] Google Fonts lokal hosten
 - [ ] Supabase-DPA abgeschlossen, Region geprüft
 - [x] Hinweis „kein medizinischer Rat" bei Comeback/Krankheit/Coach
