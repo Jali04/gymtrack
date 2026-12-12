@@ -143,21 +143,42 @@ function flashWorkoutComplete() {
   flash.addEventListener('animationend', () => flash.remove());
 }
 
-/* ---- Auto-backup status (E3) ---- */
+/* ---- Backup status (E3) ----
+   Two different things, shown separately so the date is never misread:
+   - local snapshot on THIS device (automatic weekly / every 5th workout, or "Jetzt sichern")
+   - cloud sync (live data, what a new phone receives after signing in) */
 function _refreshAutoBackupUI() {
   const statusEl = document.getElementById('autoBackupStatus');
+  const cloudEl = document.getElementById('cloudSyncStatus');
   const btn = document.getElementById('btnRestoreAutoBackup');
   if (!statusEl) return;
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  const loc = en ? 'en-GB' : 'de-DE';
+  const fmt = ts => new Date(ts).toLocaleString(loc, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const meta = (typeof getAutoBackupMeta === 'function') ? getAutoBackupMeta() : null;
   if (meta && meta.ts) {
-    const loc = (typeof lang !== 'undefined' && lang === 'en') ? 'en-GB' : 'de-DE';
-    const when = new Date(meta.ts).toLocaleString(loc, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const prefix = (typeof lang !== 'undefined' && lang === 'en') ? 'Last auto-backup: ' : 'Letztes Auto-Backup: ';
-    statusEl.textContent = prefix + when;
-    if (btn) btn.disabled = false;
+    const how = meta.manual ? (en ? 'manual' : 'manuell') : (en ? 'automatic' : 'automatisch');
+    const n = Number(meta.workouts) || 0;
+    const cnt = en ? `${n} workout${n === 1 ? '' : 's'}` : `${n} Training${n === 1 ? '' : 's'}`;
+    statusEl.textContent = (en ? 'Last snapshot: ' : 'Letzte Sicherung: ') + `${fmt(meta.ts)} (${how}, ${cnt})`;
+    if (btn) { btn.disabled = false; btn.style.opacity = ''; }
   } else {
-    statusEl.textContent = (typeof lang !== 'undefined' && lang === 'en') ? 'No auto-backup yet' : 'Noch kein Auto-Backup';
+    statusEl.textContent = en ? 'No snapshot on this device yet' : 'Noch keine Sicherung auf diesem Gerät';
     if (btn) { btn.disabled = true; btn.style.opacity = '0.5'; }
+  }
+  if (cloudEl) {
+    const signedIn = !!(window.supabaseClient && window.currentSession);
+    const last = Number(localStorage.getItem('dscpln_last_cloud_sync') || 0);
+    if (!signedIn) {
+      cloudEl.textContent = en
+        ? 'Cloud: not connected. Without an account your data lives only on this phone.'
+        : 'Cloud: nicht verbunden. Ohne Konto liegen deine Daten nur auf diesem Handy.';
+    } else if (last) {
+      cloudEl.textContent = (en ? 'Cloud: last full sync ' : 'Cloud: zuletzt vollständig abgeglichen ') + fmt(last)
+        + (en ? '. Changes are uploaded continuously.' : '. Änderungen werden laufend hochgeladen.');
+    } else {
+      cloudEl.textContent = en ? 'Cloud: connected. Changes are uploaded continuously.' : 'Cloud: verbunden. Änderungen werden laufend hochgeladen.';
+    }
   }
 }
 

@@ -472,6 +472,7 @@ async function syncAll() {
   await syncNutritionGoals(user.id);
 
   // 2. Sync regular DB tables
+  const failed = [];
   for (const table in SYNC_MAPPINGS) {
     try {
       if (table === 'ai_chats') {
@@ -480,8 +481,14 @@ async function syncAll() {
         await syncTable(table, user.id);
       }
     } catch (e) {
+      failed.push(table);
       console.error(`[Sync] Error syncing table ${table}:`, e);
     }
+  }
+  // Remember when this device last completed a full cloud sync, so the
+  // settings can show it honestly next to the local snapshot.
+  if (!failed.length) {
+    try { localStorage.setItem('dscpln_last_cloud_sync', String(Date.now())); } catch (e) {}
   }
 
   // Workouts pulled from the cloud can arrive without a template name (older
@@ -511,6 +518,8 @@ async function syncAll() {
   if (typeof initUI === 'function') {
     initUI();
   }
+  if (typeof _refreshAutoBackupUI === 'function') _refreshAutoBackupUI();
+  return { failed };
 }
 
 /* Laufende Session aus der Cloud übernehmen.
