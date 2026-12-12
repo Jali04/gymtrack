@@ -233,7 +233,8 @@ function _coNutrition() {
 function _coWeighIn() {
   const m = db.measurements || [];
   if (!m.length) return null;
-  const last = Math.max(...m.map(x => Number(x.date) || 0));
+  // date is an ISO string (progress.js) or ms (older synced rows)
+  const last = Math.max(...m.map(x => new Date(x.date).getTime() || 0));
   const days = Math.floor((Date.now() - last) / _COACH_DAY);
   if (days < 14) return null;
   const en = _coEn();
