@@ -169,7 +169,12 @@ function _refreshAutoBackupUI() {
   if (cloudEl) {
     const signedIn = !!(window.supabaseClient && window.currentSession);
     const last = Number(localStorage.getItem('dscpln_last_cloud_sync') || 0);
-    if (!signedIn) {
+    const consentOk = !signedIn || typeof hasHealthConsent !== 'function' || hasHealthConsent(window.currentSession.user);
+    if (!consentOk) {
+      cloudEl.textContent = en
+        ? 'Cloud: paused, your consent for health data is missing. Your data stays on this phone only.'
+        : 'Cloud: pausiert, deine Einwilligung für Gesundheitsdaten fehlt. Deine Daten bleiben nur auf diesem Handy.';
+    } else if (!signedIn) {
       cloudEl.textContent = en
         ? 'Cloud: not connected. Without an account your data lives only on this phone.'
         : 'Cloud: nicht verbunden. Ohne Konto liegen deine Daten nur auf diesem Handy.';
