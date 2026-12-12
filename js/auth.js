@@ -39,6 +39,13 @@ function setupAuthListeners() {
     updateSettingsAccountButton(user);
     updateAuthModalUI(user);
 
+    // Existing accounts without a recorded health-data consent are asked once
+    // per page load; until then sync.js neither reads nor writes cloud data.
+    if (user && !hasHealthConsent(user)) {
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') promptHealthConsent();
+      return;
+    }
+
     if (event === 'SIGNED_IN') {
       showToast(lang === 'de' ? 'Erfolgreich angemeldet!' : 'Successfully signed in!');
       // E2: before the very first merge, take a safety backup and let the user
@@ -112,6 +119,14 @@ function updateAuthModalUI(user) {
 
     const emailDisplay = document.getElementById('authLoggedInEmail');
     if (emailDisplay) emailDisplay.textContent = user.email;
+    // Without health-data consent nothing syncs: say so instead of claiming it does.
+    const consentOk = hasHealthConsent(user);
+    const statusEl = document.getElementById('authLoggedInSyncStatus');
+    if (statusEl) statusEl.textContent = consentOk
+      ? (isDe ? 'Konto ist verbunden. Deine Daten werden automatisch mit der Cloud synchronisiert.' : 'Account connected. Your data syncs to the cloud automatically.')
+      : (isDe ? 'Sync pausiert: Deine Einwilligung für Gesundheitsdaten fehlt. Deine Daten bleiben nur auf diesem Gerät.' : 'Sync paused: your consent for health data is missing. Your data stays on this device only.');
+    const giveBtn = document.getElementById('btnGiveHealthConsent');
+    if (giveBtn) { giveBtn.style.display = consentOk ? 'none' : ''; giveBtn.textContent = isDe ? 'Einwilligung erteilen' : 'Give consent'; }
   } else {
     if (loggedInPanel) loggedInPanel.style.display = 'none';
     if (tabSwitcher) tabSwitcher.style.display = 'flex';
@@ -122,6 +137,7 @@ function updateAuthModalUI(user) {
 }
 
 function openAuthModal() {
+  renderConsentTexts();
   openModal('authModal');
   const msgEl = document.getElementById('authMessage');
   if (msgEl) msgEl.style.display = 'none';
@@ -208,6 +224,15 @@ async function handleRegisterSubmit(e) {
     return;
   }
 
+  const ageOk = document.getElementById('registerAge18')?.checked;
+  const consentOk = document.getElementById('registerHealthConsent')?.checked;
+  if (!ageOk || !consentOk) {
+    showAuthMessage(isDe
+      ? 'Bitte bestätige, dass du mindestens 18 bist, und willige in die Speicherung deiner Gesundheitsdaten ein.'
+      : 'Please confirm that you are at least 18 and consent to storing your health data.', 'var(--accent2)');
+    return;
+  }
+
   showAuthMessage(isDe ? 'Erstelle Konto...' : 'Creating account...', 'var(--accent)');
 
   try {
@@ -215,7 +240,8 @@ async function handleRegisterSubmit(e) {
       email, 
       password,
       options: {
-        emailRedirectTo: window.location.origin + window.location.pathname
+        emailRedirectTo: window.location.origin + window.location.pathname,
+        data: healthConsentMetadata()
       }
     });
     if (error) throw error;
@@ -383,4 +409,121 @@ async function wipeLocalData() {
     });
   } catch (e) { /* no IndexedDB */ }
   location.reload();
+}
+
+/* =============================================
+   Einwilligung Gesundheitsdaten (Art. 9 Abs. 2 lit. a DSGVO) + Mindestalter 18
+   Stored in the auth user's metadata (no schema change):
+     consent_health_version, consent_health_at, age_confirmed_18
+   Raise HEALTH_CONSENT_VERSION when the consent text changes materially;
+   every account is then asked again before the next sync.
+   ============================================= */
+const HEALTH_CONSENT_VERSION = '2026-12-09';
+const HEALTH_CONSENT_TEXT_DE = 'Ich willige ausdrücklich ein, dass DSCPLN meine Gesundheitsdaten (Trainings, Körpergewicht und Maße, Fortschrittsfotos, Ernährung, Supplements, Krankheits- und Abwesenheitszeiten) bei Supabase auf Servern in der EU (Irland) speichert, um sie zwischen meinen Geräten zu synchronisieren. Ich kann die Einwilligung jederzeit per E-Mail oder durch Löschen meines Kontos widerrufen.';
+const HEALTH_CONSENT_TEXT_EN = 'I explicitly consent to DSCPLN storing my health data (workouts, body weight and measurements, progress photos, nutrition, supplements, illness and absence periods) with Supabase on servers in the EU (Ireland) to sync it between my devices. I can withdraw this consent at any time by email or by deleting my account.';
+
+function hasHealthConsent(user) {
+  const m = user && user.user_metadata;
+  return !!(m && m.consent_health_version === HEALTH_CONSENT_VERSION && m.age_confirmed_18 === true);
+}
+
+function healthConsentMetadata() {
+  return {
+    consent_health_version: HEALTH_CONSENT_VERSION,
+    consent_health_at: new Date().toISOString(),
+    age_confirmed_18: true
+  };
+}
+
+function _consentTexts() {
+  const de = (typeof lang === 'undefined' || lang !== 'en');
+  return de ? {
+    age: 'Ich bin mindestens 18 Jahre alt.',
+    health: HEALTH_CONSENT_TEXT_DE,
+    privacy: 'Datenschutzerklärung',
+    title: 'Einwilligung für den Cloud-Sync',
+    intro: 'Damit deine Daten weiter synchronisiert werden, brauchen wir deine ausdrückliche Einwilligung. Bis dahin bleibt alles nur auf diesem Gerät.',
+    accept: 'Einwilligen und synchronisieren',
+    decline: 'Nicht einwilligen',
+    declined: 'Abgemeldet. Deine Daten bleiben auf diesem Gerät.',
+    missing: 'Bitte beide Punkte bestätigen.'
+  } : {
+    age: 'I am at least 18 years old.',
+    health: HEALTH_CONSENT_TEXT_EN,
+    privacy: 'Privacy policy',
+    title: 'Consent for cloud sync',
+    intro: 'To keep syncing your data we need your explicit consent. Until then everything stays on this device only.',
+    accept: 'Consent and sync',
+    decline: 'Do not consent',
+    declined: 'Signed out. Your data stays on this device.',
+    missing: 'Please confirm both points.'
+  };
+}
+
+// Fills the (static, German) consent labels in the register form and the
+// consent modal in the current language.
+function renderConsentTexts() {
+  const tx = _consentTexts();
+  const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  set('lblRegisterAge18', tx.age);
+  set('lblRegisterHealthConsent', tx.health);
+  set('lnkRegisterPrivacy', tx.privacy);
+  set('healthConsentTitle', tx.title);
+  set('healthConsentIntro', tx.intro);
+  set('lblConsentAge18', tx.age);
+  set('lblConsentHealth', tx.health);
+  set('lnkConsentPrivacy', tx.privacy);
+  set('btnHealthConsentAccept', tx.accept);
+  set('btnHealthConsentDecline', tx.decline);
+}
+
+let _healthConsentPrompted = false;
+function promptHealthConsent(force) {
+  if (_healthConsentPrompted && !force) return;
+  _healthConsentPrompted = true;
+  renderConsentTexts();
+  const a = document.getElementById('consentAge18');
+  const h = document.getElementById('consentHealth');
+  if (a) a.checked = false;
+  if (h) h.checked = false;
+  const msg = document.getElementById('healthConsentMsg');
+  if (msg) msg.textContent = '';
+  if (typeof openModal === 'function') openModal('healthConsentModal');
+}
+
+async function acceptHealthConsent() {
+  const tx = _consentTexts();
+  const msg = document.getElementById('healthConsentMsg');
+  if (!document.getElementById('consentAge18')?.checked || !document.getElementById('consentHealth')?.checked) {
+    if (msg) msg.textContent = tx.missing;
+    return;
+  }
+  try {
+    const { data, error } = await window.supabaseClient.auth.updateUser({ data: healthConsentMetadata() });
+    if (error) throw error;
+    if (data && data.user && window.currentSession) window.currentSession.user = data.user;
+    closeModal('healthConsentModal');
+    if (typeof syncAll === 'function') {
+      window._syncedUserId = data && data.user ? data.user.id : null;
+      await syncAll();
+    }
+  } catch (e) {
+    console.error('[Consent] update failed:', e && e.message);
+    if (msg) msg.textContent = (typeof lang !== 'undefined' && lang === 'en') ? 'Could not save. Please try again.' : 'Speichern fehlgeschlagen. Bitte erneut versuchen.';
+  }
+}
+
+// Declining stops all cloud sync. Data that an existing account already has
+// in the cloud has no legal basis without consent, so offer deleting it
+// right away; otherwise sign out (local data on this device stays).
+async function declineHealthConsent() {
+  closeModal('healthConsentModal');
+  const de = (typeof lang === 'undefined' || lang !== 'en');
+  const wantsDelete = typeof showConfirm === 'function' && await showConfirm(de
+    ? 'Ohne Einwilligung wird nichts mehr synchronisiert. Möchtest du dein Konto und die Daten in der Cloud jetzt löschen? Die Daten auf diesem Gerät bleiben erhalten.'
+    : 'Without consent nothing will sync. Do you want to delete your account and your cloud data now? Data on this device stays.',
+    { danger: true, confirmText: de ? 'Konto löschen' : 'Delete account' });
+  if (wantsDelete) { openDeleteAccountModal(); return; }
+  try { await window.supabaseClient.auth.signOut(); } catch (e) { /* stays local anyway */ }
+  if (typeof showToast === 'function') showToast(_consentTexts().declined);
 }

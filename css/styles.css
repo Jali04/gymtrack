@@ -4343,3 +4343,10 @@ body.mode-frame-deload   { --mode-frame: rgba(167,139,250,0.55); --mode-frame-gl
 
 /* Medical disclaimer (release checklist P0) */
 .medical-note { margin-top: 6px; font-size: 11px; line-height: 1.4; color: var(--muted); }
+/* Consent checkboxes (register form, health consent modal) */
+.consent-check { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; line-height: 1.45; color: var(--muted); text-align: left; cursor: pointer; min-height: 44px; }
+.consent-check input { width: 22px; height: 22px; flex-shrink: 0; margin: 0; accent-color: var(--accent); }
+.consent-check a { color: var(--accent); }
+/* Legal links in settings: always reachable, max. 2 taps */
+.legal-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 12px; }
+.legal-links a { color: var(--muted); padding: 12px 2px; }
