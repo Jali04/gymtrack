@@ -329,7 +329,7 @@ function getWeightForDate(ts) {
 /* Die beiden Eckpunkte der Transformation: ältestes und neuestes Foto.
    Genau das schaut man sich tatsächlich an. */
 function getTransformationPair() {
-  const pics = (db.progressPics || []).filter(p => p.dataUrl).slice().sort((a, b) => a.date - b.date);
+  const pics = (db.progressPics || []).filter(p => p.dataUrl).slice().sort((a, b) => new Date(a.date) - new Date(b.date)); // date: ISO string or ms
   if (pics.length < 2) return null;
   const first = pics[0], last = pics[pics.length - 1];
   const wFirst = getWeightForDate(first.date);

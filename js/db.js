@@ -568,6 +568,8 @@ async function createManualBackup() {
       partial: en ? '⚠️ Device saved, cloud incomplete' : '⚠️ Gerät gesichert, Cloud unvollständig',
       consent: en ? '⚠️ Device only, cloud consent missing' : '⚠️ Nur Gerät, Cloud-Einwilligung fehlt'
     };
+    // The device snapshot failed (e.g. storage full) but the cloud is complete.
+    if (!localOk && cloud === 'ok') msg.ok = en ? '⚠️ Cloud only, device backup failed' : '⚠️ Nur Cloud gesichert, Gerät fehlgeschlagen';
     if (cloud && msg[cloud]) {
       if (typeof showToast === 'function') showToast(msg[cloud]);
       if (cloud === 'consent' && typeof promptHealthConsent === 'function') promptHealthConsent(true);

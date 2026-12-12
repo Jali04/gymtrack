@@ -208,7 +208,7 @@ function renderAchievements() {
       const isUnlocked  = hasAchievement(def.id);
       const unlockEntry = isUnlocked ? db.achievements.find(a => a.id === def.id) : null;
       const dateLine    = unlockEntry
-        ? `<div style="font-size:10px;color:var(--accent);margin-top:3px;">${new Date(unlockEntry.date).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'})}</div>`
+        ? `<div style="font-size:10px;color:var(--accent);margin-top:3px;">${new Date(unlockEntry.date || unlockEntry.unlockedAt).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'})}</div>`
         : '';
       const lockedStyle  = isUnlocked ? '' : 'opacity:0.35;filter:grayscale(100%);';
       const borderStyle  = isUnlocked ? 'border-color:var(--accent);box-shadow:0 0 14px rgba(200,241,53,0.18);' : '';
