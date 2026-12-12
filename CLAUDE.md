@@ -24,7 +24,7 @@ DSCPLN ist eine Trainings-/Mobility-Tracking-PWA: vanilla HTML/CSS/JS **ohne Bui
 
 ### Arbeitsablauf
 - Ein Branch pro Aufgabe, PR nach `main`, Branch nach dem Merge löschen. Alles pushen, bevor ein PR als fertig gemeldet wird (Jali merged schnell).
-- PR-Beschreibung: **Was & warum · Wie getestet · Prod-Schritte** (Migration, Function-Deploy, Dashboard). Keine Prod-Schritte → „Keine“.
+- PR-Beschreibung: **Was & warum · Wie getestet (inkl. Agent-Reviews, siehe unten) · Prod-Schritte** (Migration, Function-Deploy, Dashboard). Keine Prod-Schritte → „Keine“.
 - Kleine, fokussierte PRs. Sicherheits-/Datenänderungen in eigene PRs.
 
 ### Versionsbump (jeder PR, der App-Dateien ändert)
@@ -63,9 +63,16 @@ Reine Doku-/SQL-/Function-PRs brauchen keinen Bump.
 - `js/muscleData.js` ist absichtlich ohne `import`/`export` (App lädt es als `<script>`, Deno importiert es); `supabase/functions/mcp/muscles.ts` spiegelt die JS-Logik, beides synchron halten.
 - Schreib-Tools: Eingaben validieren (Länge, Typ, Bereich), Fehler ohne interne Details, nie Gesundheitsdaten loggen.
 
-## Wann welcher Agent
+## Agent-Reviews (Pflicht)
 
-Bei Änderungen in diesen Bereichen den passenden Agent aus `.claude/agents/` als Review dazunehmen (Übersicht in [`AGENTS.md`](AGENTS.md)):
+**Ablauf:** Eine Session mit vollem Kontext setzt die Aufgabe um (kein Aufteilen jeder Aufgabe auf Agents im Voraus; das kostet Kontext und Tokens und führt zu widersprüchlichen Änderungen). **Bevor der PR als fertig gemeldet wird**, prüfen die passenden Agents aus `.claude/agents/` den fertigen Diff:
+
+1. Für jeden Bereich, den der Diff berührt (Tabelle unten), den Agent starten. Mehrere Bereiche = mehrere Agents, gern parallel. `qa-engineer` bei jedem PR mit App-Code, `release-manager` bei jedem PR mit Prod-Schritten oder Versionsbump.
+2. Befunde beheben oder begründet ablehnen.
+3. In der PR-Beschreibung unter **Wie getestet** je Agent eine Zeile: Agent · Urteil · was geändert/abgelehnt wurde.
+4. Reine Doku-PRs ohne Regel-, Datenschutz- oder Rechtstext-Bezug brauchen kein Review; das im PR so vermerken.
+
+Diese Regel ist eine ausdrückliche Anweisung des Inhabers, Agents zu verwenden. Für Fachfragen (Training, Ernährung, Architektur) kann der passende Agent auch **vor** der Umsetzung befragt werden.
 
 | Änderung betrifft | Agent |
 |---|---|
