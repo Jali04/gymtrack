@@ -474,6 +474,15 @@ async function wipeLocalData() {
       req.onsuccess = req.onerror = req.onblocked = () => resolve();
     });
   } catch (e) { /* no IndexedDB */ }
+  // Cached responses (e.g. food lookups from older app versions) go too. Only
+  // when online: the reload must be able to fetch the app files again (the
+  // service worker then caches what it loads).
+  try {
+    if (typeof caches !== 'undefined' && navigator.onLine) {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => k.startsWith('dscpln-')).map(k => caches.delete(k)));
+    }
+  } catch (e) { /* no Cache Storage */ }
   location.reload();
 }
 

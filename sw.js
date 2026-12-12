@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.54';
+const CACHE_VERSION = 'v5.55';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -121,13 +121,15 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   
   // Do not intercept or cache the service worker file itself, browser extensions, non-http URLs,
-  // external APIs (Supabase) or the OAuth consent page (must always be fresh for Claude sign-in)
+  // external APIs (Supabase, Open Food Facts) or the OAuth consent page (must always be fresh for Claude sign-in)
   if (
     url.pathname.endsWith('sw.js') || 
     !event.request.url.startsWith('http') ||
     url.hostname.includes('supabase.co') ||
     url.pathname.includes('/oauth/') ||
-    url.hostname.includes('googleapis.com')
+    // Food search / barcode lookups are personal (nutrition) and differ only in
+    // the query string, which ignoreSearch below would collapse. Never cache.
+    url.hostname.endsWith('openfoodfacts.org')
   ) {
     return;
   }
