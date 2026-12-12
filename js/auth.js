@@ -138,6 +138,8 @@ function updateAuthModalUI(user) {
     if (emailDisplay) emailDisplay.textContent = user.email;
     const changePwBtn = document.getElementById('btnOpenChangePassword');
     if (changePwBtn) changePwBtn.textContent = isDe ? 'Passwort ändern' : 'Change password';
+    const syncNowBtn = document.getElementById('btnAuthManualSync');
+    if (syncNowBtn) syncNowBtn.textContent = isDe ? '💾 Jetzt sichern' : '💾 Back up now';
     // Without health-data consent nothing syncs: say so instead of claiming it does.
     const consentOk = hasHealthConsent(user);
     const statusEl = document.getElementById('authLoggedInSyncStatus');
@@ -314,26 +316,15 @@ function showAuthMessage(text, color) {
   msgEl.style.display = 'block';
 }
 
+// "Jetzt sichern" in the account panel = the same single action as in the
+// settings (local snapshot + full cloud sync), so there is only one button
+// concept. Kept under the old name for any cached HTML still calling it.
 async function triggerManualSync() {
   const syncBtn = document.getElementById('btnAuthManualSync');
-  const statusText = document.getElementById('authLoggedInSyncStatus');
-  const isDe = (lang === 'de');
-
   if (syncBtn) syncBtn.disabled = true;
-  if (statusText) statusText.textContent = isDe ? 'Synchronisiere...' : 'Syncing data...';
-
   try {
-    if (typeof syncAll === 'function') {
-      await syncAll();
-      showToast(isDe ? 'Synchronisierung abgeschlossen!' : 'Sync completed successfully!');
-      if (statusText) statusText.textContent = isDe ? 'Synchronisierung erfolgreich abgeschlossen.' : 'Sync completed successfully.';
-    } else {
-      throw new Error('Sync module not loaded');
-    }
-  } catch (e) {
-    console.error('[Manual Sync Failed]', e);
-    showToast(isDe ? 'Sync fehlgeschlagen' : 'Sync failed');
-    if (statusText) statusText.textContent = isDe ? `Synchronisierung fehlgeschlagen: ${e.message}` : `Sync failed: ${e.message}`;
+    if (typeof createManualBackup === 'function') await createManualBackup();
+    else if (typeof syncAll === 'function') await syncAll();
   } finally {
     if (syncBtn) syncBtn.disabled = false;
   }
