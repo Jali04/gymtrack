@@ -1063,7 +1063,7 @@ function renderMealPlans() {
     planEditorHtml = `
       <div class="card" style="background:var(--surface); border:1px solid var(--border); padding:16px;">
         <div style="font-weight:700; font-size:15px; margin-bottom:12px;">${lang === 'de' ? 'Ernährungsplan bearbeiten' : 'Edit Meal Plan'}</div>
-        <textarea id="mealPlanTextarea" class="form-input" style="width:100%; height:250px; resize:none; line-height:1.5; font-family:'DM Sans', sans-serif; font-size:13.5px; margin-bottom:12px; padding:12px; background:var(--surface2); border:1px solid var(--border); border-radius:12px; color:var(--text);" placeholder="${lang === 'de' ? 'Schreibe deinen Plan hier...' : 'Write your plan here...'}">${mealPlanText}</textarea>
+        <textarea id="mealPlanTextarea" class="form-input" style="width:100%; height:250px; resize:none; line-height:1.5; font-family:'DM Sans', sans-serif; font-size:13.5px; margin-bottom:12px; padding:12px; background:var(--surface2); border:1px solid var(--border); border-radius:12px; color:var(--text);" placeholder="${lang === 'de' ? 'Schreibe deinen Plan hier...' : 'Write your plan here...'}">${esc(mealPlanText)}</textarea>
         <div style="display:flex; gap:10px;">
           <button class="btn btn-secondary" onclick="cancelEditMealPlan()" style="margin:0; flex:1;">Abbrechen</button>
           <button class="btn btn-primary" onclick="saveMealPlan()" style="margin:0; flex:1;">Speichern</button>

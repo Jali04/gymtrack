@@ -17,6 +17,9 @@
     .consent-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
     .consent-text { font-size: 14px; line-height: 1.5; color: var(--muted); margin-bottom: 14px; }
     .consent-list { font-size: 14px; line-height: 1.6; margin: 0 0 16px 18px; padding: 0; }
+    .consent-target { font-size: 13px; line-height: 1.5; margin: -6px 0 14px; color: var(--muted); }
+    .consent-target strong { color: var(--text); word-break: break-all; }
+    .consent-warn { font-size: 13px; line-height: 1.5; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--accent2); color: var(--text); }
     .consent-err { color: var(--accent2); font-size: 13px; margin-top: 10px; min-height: 18px; }
     .consent-user { font-size: 12.5px; color: var(--muted); margin-top: 12px; text-align: center; }
     .consent-user button { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
@@ -40,6 +43,8 @@
 
       <div id="stateConsent" hidden>
         <div class="consent-title"><span id="clientName">Claude</span> möchte auf dein DSCPLN-Konto zugreifen</div>
+        <div class="consent-target">Zugang geht an: <strong id="redirectHost">…</strong></div>
+        <div class="consent-warn" id="redirectWarn" hidden>⚠️ Achtung: Diese Anfrage kommt nicht von claude.ai. Erlaube den Zugriff nur, wenn du diese Verbindung selbst gestartet hast und der Adresse vertraust.</div>
         <div class="consent-text">Damit kann <span class="js-client">Claude</span> folgende Daten <strong>lesen</strong>:</div>
         <ul class="consent-list">
           <li>Trainings, Übungen, Vorlagen und Pläne</li>
@@ -99,6 +104,13 @@
       $('clientName').textContent = name;
       document.querySelectorAll('.js-client').forEach((el) => { el.textContent = name; });
       $('userEmail').textContent = (data.user && data.user.email) || '';
+      // The client name is chosen by whoever registered the client (dynamic
+      // registration is open). Show where the access really goes.
+      let host = '';
+      try { host = new URL(data.redirect_uri).hostname; } catch (e) { host = ''; }
+      $('redirectHost').textContent = host || 'unbekannt';
+      const trusted = /^(claude\.ai|claude\.com)$/.test(host) || /\.(claude\.ai|claude\.com)$/.test(host);
+      $('redirectWarn').hidden = trusted;
       show('stateConsent');
     }
 
