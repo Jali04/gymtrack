@@ -28,6 +28,19 @@ function _mergeDomain(incomingDomain, localDomain) {
 }
 
 // Mapping definition: local camelCase -> Supabase snake_case
+// Local dates come in two shapes: epoch ms (numbers) and ISO strings
+// (body weight entries and achievements store `date: new Date().toISOString()`).
+// The cloud columns are bigint ms. Translate on the way out, never rewrite the
+// local data. Returns null when nothing usable is there.
+function _toMs(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  const n = Number(v);
+  if (Number.isFinite(n)) return n;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+
 const SYNC_MAPPINGS = {
   exercises: {
     toDb: item => ({
@@ -155,17 +168,23 @@ const SYNC_MAPPINGS = {
     getTimestamp: item => Number(item.updated_at || Date.now())
   },
   measurements: {
-    toDb: item => ({
-      id: item.id,
-      date: Number(item.date),
-      weight: Number(item.weight),
-      bf: item.bf ? Number(item.bf) : null,
-      note: item.note || null,
-      updated_at: Number(item.updated_at || item.date || Date.now())
-    }),
+    toDb: item => {
+      const date = _toMs(item.date);
+      return {
+        id: item.id,
+        date,
+        weight: Number(item.weight),
+        bf: item.bf ? Number(item.bf) : null,
+        note: item.note || null,
+        updated_at: _toMs(item.updated_at) || date || Date.now()
+      };
+    },
+    // Rows the cloud would reject (not-null columns) stay local instead of
+    // failing the whole table upload.
+    isUploadable: row => row.date != null && Number.isFinite(row.weight),
     toLocal: dbItem => ({
       id: dbItem.id,
-      date: Number(dbItem.date),
+      date: new Date(Number(dbItem.date)).toISOString(), // same shape the app writes
       weight: Number(dbItem.weight),
       bf: dbItem.bf ? Number(dbItem.bf) : null,
       note: dbItem.note,
@@ -173,112 +192,29 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || item.date || Date.now())
-  },
-  progress_pics: {
-    toDb: item => ({
-      id: item.id,
-      date: Number(item.date),
-      data_url: item.dataUrl,
-      note: item.note || null,
-      updated_at: Number(item.updated_at || item.date || Date.now())
-    }),
-    toLocal: dbItem => ({
-      id: dbItem.id,
-      date: Number(dbItem.date),
-      dataUrl: dbItem.data_url,
-      note: dbItem.note,
-      updated_at: Number(dbItem.updated_at)
-    }),
-    getLocalId: item => item.id,
-    getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || item.date || Date.now())
-  },
-  supplements: {
-    toDb: item => ({
-      id: item.id,
-      name: item.name,
-      form: item.form || null,
-      time: item.timeOfDay || item.time || null,
-      dosage: item.dosage || null,
-      unit: item.dosageUnit || item.unit || null,
-      frequency: item.frequency || null,
-      weekdays: {
-        days: item.frequencyDays || null,
-        lastRefillTakenCount: item.lastRefillTakenCount || 0,
-        createdAt: item.createdAt || Date.now(),
-        frequencyValue: item.frequencyValue || null,
-        color: item.color || null,
-        notes: item.notes || null,
-        scoopSize: item.scoopSize || null,
-        // Pausen-Zeiträume liegen im JSON-Feld: keine DB-Migration nötig.
-        pausePeriods: Array.isArray(item.pausePeriods) ? item.pausePeriods : []
-      },
-      supply: item.supplySize ? Number(item.supplySize) : null,
-      active: item.active !== false,
-      updated_at: Number(item.updated_at || Date.now())
-    }),
-    toLocal: dbItem => {
-      const weekdaysObj = dbItem.weekdays && typeof dbItem.weekdays === 'object' && !Array.isArray(dbItem.weekdays) ? dbItem.weekdays : null;
-      return {
-        id: dbItem.id,
-        name: dbItem.name,
-        form: dbItem.form,
-        timeOfDay: dbItem.time || null,
-        dosage: dbItem.dosage,
-        dosageUnit: dbItem.unit || null,
-        frequency: dbItem.frequency,
-        frequencyValue: weekdaysObj ? (weekdaysObj.frequencyValue || null) : null,
-        frequencyDays: weekdaysObj ? (weekdaysObj.days || []) : (dbItem.weekdays || []),
-        lastRefillTakenCount: weekdaysObj ? (weekdaysObj.lastRefillTakenCount || 0) : 0,
-        createdAt: weekdaysObj && weekdaysObj.createdAt ? Number(weekdaysObj.createdAt) : Number(dbItem.updated_at),
-        supplySize: dbItem.supply ? Number(dbItem.supply) : null,
-        active: dbItem.active,
-        color: weekdaysObj ? (weekdaysObj.color || null) : null,
-        notes: weekdaysObj ? (weekdaysObj.notes || null) : null,
-        scoopSize: weekdaysObj ? (weekdaysObj.scoopSize || null) : null,
-        pausePeriods: weekdaysObj && Array.isArray(weekdaysObj.pausePeriods) ? weekdaysObj.pausePeriods : [],
-        updated_at: Number(dbItem.updated_at)
-      };
-    },
-    getLocalId: item => item.id,
-    getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
-  },
-  supplement_log: {
-    toDb: item => ({
-      id: item.id,
-      supp_id: item.supId,
-      date: item.date,
-      taken: item.taken !== false,
-      updated_at: Number(item.updated_at || Date.now())
-    }),
-    toLocal: dbItem => ({
-      id: dbItem.id,
-      supId: dbItem.supp_id,
-      date: dbItem.date,
-      taken: dbItem.taken,
-      updated_at: Number(dbItem.updated_at)
-    }),
-    getLocalId: item => item.id,
-    getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => _toMs(item.updated_at) || _toMs(item.date) || 0
   },
   achievements: {
-    toDb: item => ({
-      id: item.id,
-      unlocked_at: Number(item.unlockedAt),
-      updated_at: Number(item.updated_at || item.unlockedAt || Date.now())
-    }),
+    toDb: item => {
+      const unlocked = _toMs(item.unlockedAt) || _toMs(item.date);
+      return {
+        id: item.id,
+        unlocked_at: unlocked,
+        updated_at: _toMs(item.updated_at) || unlocked || Date.now()
+      };
+    },
+    isUploadable: row => row.unlocked_at != null,
     toLocal: dbItem => ({
       id: dbItem.id,
+      date: new Date(Number(dbItem.unlocked_at)).toISOString(), // what achievements.js reads
       unlockedAt: Number(dbItem.unlocked_at),
       updated_at: Number(dbItem.updated_at)
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || item.unlockedAt || Date.now())
+    getTimestamp: item => _toMs(item.updated_at) || _toMs(item.unlockedAt) || _toMs(item.date) || 0
   },
+
   ai_chats: {
     toDb: item => ({
       id: item.id,
@@ -765,9 +701,13 @@ async function syncTable(table, userId) {
   else localStorage.setItem('gymdb', JSON.stringify(db));
 
   // Push updates to remote in background
-  if (upsertQueue.length > 0) {
-    console.log(`[Sync] Pushing ${upsertQueue.length} records to ${table}`);
-    const rows = upsertQueue.map(row => ({ ...row, user_id: userId }));
+  const uploadable = mapping.isUploadable ? upsertQueue.filter(mapping.isUploadable) : upsertQueue;
+  if (uploadable.length < upsertQueue.length) {
+    console.warn(`[Sync] ${upsertQueue.length - uploadable.length} ${table} record(s) kept local only (missing required fields)`);
+  }
+  if (uploadable.length > 0) {
+    console.log(`[Sync] Pushing ${uploadable.length} records to ${table}`);
+    const rows = uploadable.map(row => ({ ...row, user_id: userId }));
     const { error: upsertError } = await safeUpsert(table, rows);
 
     if (upsertError) throw upsertError;
@@ -847,6 +787,7 @@ async function syncTableItem(tableName, item) {
   if (!mapping) return;
 
   const dbItem = mapping.toDb(item);
+  if (mapping.isUploadable && !mapping.isUploadable(dbItem)) return;
   dbItem.user_id = window.currentSession.user.id;
 
   console.log(`[Sync Background] Upserting item into ${tableName}:`, dbItem.id);
