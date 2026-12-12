@@ -293,7 +293,15 @@ function copyExport() {
 async function exportAsFile() {
   // Ensure photo dataUrls are hydrated back into db so the backup includes them.
   if (typeof _ensurePhotosReady === 'function') await _ensurePhotosReady();
-  const json = JSON.stringify(db);
+  // Chats of the former in-app AI coach live outside db (and still sync to
+  // the cloud), so add them for a complete export (Art. 15/20 GDPR). Import
+  // ignores this key.
+  const exportObj = Object.assign({}, db);
+  try {
+    const chats = JSON.parse(localStorage.getItem('gym_ai_chats') || 'null');
+    if (chats && (Array.isArray(chats) ? chats.length : Object.keys(chats).length)) exportObj.aiCoachChats = chats;
+  } catch (e) { /* unreadable: leave out */ }
+  const json = JSON.stringify(exportObj);
   const date = new Date().toISOString().split('T')[0];
   try {
     if (typeof CompressionStream !== 'undefined') {

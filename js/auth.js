@@ -474,6 +474,14 @@ async function wipeLocalData() {
       req.onsuccess = req.onerror = req.onblocked = () => resolve();
     });
   } catch (e) { /* no IndexedDB */ }
+  // Cached responses (e.g. food lookups from older app versions) go too; the
+  // service worker refills the app shell on reload.
+  try {
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => k.startsWith('dscpln-')).map(k => caches.delete(k)));
+    }
+  } catch (e) { /* no Cache Storage */ }
   location.reload();
 }
 
