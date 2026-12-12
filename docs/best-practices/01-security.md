@@ -97,6 +97,7 @@ Schrittweise vorgehen: erst mit `Content-Security-Policy-Report-Only` testen (nu
 - **Redirect-URLs** auf exakt die eigenen Domains beschränken (keine Wildcards).
 - **Eigener SMTP-Server** (z. B. Resend, Postmark): der eingebaute Supabase-Mailer ist stark limitiert und nicht für Produktion gedacht.
 - Optional später: **MFA (TOTP)** anbieten.
+- **Passwort-Reset** (seit PR #71): Die Reset-Seite muss exakt in den Redirect-URLs stehen. Die Antwort auf „Passwort vergessen“ darf nicht verraten, ob eine E-Mail registriert ist. Reset-Links sind kurzlebig und einmalig (Supabase-Standard nicht verlängern). Ohne eigenen SMTP kommen Reset-Mails wegen des Supabase-Limits (wenige Mails pro Stunde) eventuell nicht an. Nach einem Wechsel auf die eigene Domain alle URLs nachziehen.
 
 ### 🟡 7. MCP-/OAuth-Connector
 
@@ -108,7 +109,7 @@ Schrittweise vorgehen: erst mit `Content-Security-Policy-Report-Only` testen (nu
 
 ### 🟡 8. Altlasten entfernen
 
-- [ ] Edge Function `ai-proxy` und Secret `GEMINI_API_KEY` löschen (werden nicht mehr genutzt). Jede ungenutzte, erreichbare Funktion ist Angriffsfläche. *(Stand 2026-12-09: `ai-proxy` noch aktiv.)*
+- [x] Edge Function `ai-proxy` und Secret `GEMINI_API_KEY` gelöscht (Jali, 2026-12-12).
 - Tabelle `ai_chats`: wird sie noch gebraucht? Wenn nicht, Daten exportieren/löschen und Sync-Mapping entfernen (Datensparsamkeit).
 
 ## Secrets: Regeln

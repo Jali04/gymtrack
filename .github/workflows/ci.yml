@@ -22,6 +22,8 @@ jobs:
         run: for f in js/*.js sw.js; do node --check "$f" || exit 1; done
       - name: Version an allen Stellen gleich, Assets im Service-Worker-Cache
         run: node tools/check-version.mjs
+      - name: Sync-Tabellen vollständig (keine Tabelle still aus dem Sync gefallen)
+        run: node tools/check-sync.mjs
 
   edge-functions:
     name: Edge Functions (deno check + lint)
