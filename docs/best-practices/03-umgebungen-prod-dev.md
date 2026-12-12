@@ -9,7 +9,7 @@
 - GitHub Pages deployt `main` direkt auf https://jali04.github.io/gymtrack/.
 - Edge Function `mcp` wird von Hand deployed, Stub gepinnt auf einen Commit.
 
-Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passiert in Prod.
+Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passiert in Prod. Stand 2026-12-12 gibt es weiterhin kein Dev-Projekt. Auch die Einwilligungsabfrage, der Passwort-Reset und der Sync-Fix aus PR #73 konnten deshalb nur lokal ohne echtes Supabase getestet werden; ein Dev-Projekt hätte den Sync-Ausfall aus PR #72 vor dem Release gezeigt.
 
 ## Zielbild
 

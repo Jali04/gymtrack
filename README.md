@@ -20,6 +20,7 @@ Kein Build nötig. `index.html` direkt im Browser öffnen oder einen statischen 
 ```sh
 for f in js/*.js sw.js; do node --check "$f"; done
 node tools/check-version.mjs          # Version überall gleich, Assets im SW-Cache
+node tools/check-sync.mjs             # keine Tabelle still aus dem Sync gefallen
 deno check supabase/functions/*/index.ts && deno lint supabase/functions
 ```
 
