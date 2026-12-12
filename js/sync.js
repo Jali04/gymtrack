@@ -182,6 +182,7 @@ const SYNC_MAPPINGS = {
     // Rows the cloud would reject (not-null columns) stay local instead of
     // failing the whole table upload.
     isUploadable: row => row.date != null && Number.isFinite(row.weight),
+    sortNewestFirst: true,
     toLocal: dbItem => ({
       id: dbItem.id,
       date: new Date(Number(dbItem.date)).toISOString(), // same shape the app writes
@@ -193,6 +194,79 @@ const SYNC_MAPPINGS = {
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
     getTimestamp: item => _toMs(item.updated_at) || _toMs(item.date) || 0
+  },
+  // progress_pics: deliberately not synced for now. Photos have never reached
+  // the cloud (the old mapping turned the ISO date into null); uploading body
+  // photos for the first time needs the owner's decision (privacy).
+  supplements: {
+    toDb: item => ({
+      id: item.id,
+      name: item.name,
+      form: item.form || null,
+      time: item.timeOfDay || item.time || null,
+      dosage: item.dosage || null,
+      unit: item.dosageUnit || item.unit || null,
+      frequency: item.frequency || null,
+      weekdays: {
+        days: item.frequencyDays || null,
+        lastRefillTakenCount: item.lastRefillTakenCount || 0,
+        createdAt: item.createdAt || Date.now(),
+        frequencyValue: item.frequencyValue || null,
+        color: item.color || null,
+        notes: item.notes || null,
+        scoopSize: item.scoopSize || null,
+        // Pausen-Zeiträume liegen im JSON-Feld: keine DB-Migration nötig.
+        pausePeriods: Array.isArray(item.pausePeriods) ? item.pausePeriods : []
+      },
+      supply: item.supplySize ? Number(item.supplySize) : null,
+      active: item.active !== false,
+      updated_at: Number(item.updated_at || Date.now())
+    }),
+    toLocal: dbItem => {
+      const weekdaysObj = dbItem.weekdays && typeof dbItem.weekdays === 'object' && !Array.isArray(dbItem.weekdays) ? dbItem.weekdays : null;
+      return {
+        id: dbItem.id,
+        name: dbItem.name,
+        form: dbItem.form,
+        timeOfDay: dbItem.time || null,
+        dosage: dbItem.dosage,
+        dosageUnit: dbItem.unit || null,
+        frequency: dbItem.frequency,
+        frequencyValue: weekdaysObj ? (weekdaysObj.frequencyValue || null) : null,
+        frequencyDays: weekdaysObj ? (weekdaysObj.days || []) : (dbItem.weekdays || []),
+        lastRefillTakenCount: weekdaysObj ? (weekdaysObj.lastRefillTakenCount || 0) : 0,
+        createdAt: weekdaysObj && weekdaysObj.createdAt ? Number(weekdaysObj.createdAt) : Number(dbItem.updated_at),
+        supplySize: dbItem.supply ? Number(dbItem.supply) : null,
+        active: dbItem.active,
+        color: weekdaysObj ? (weekdaysObj.color || null) : null,
+        notes: weekdaysObj ? (weekdaysObj.notes || null) : null,
+        scoopSize: weekdaysObj ? (weekdaysObj.scoopSize || null) : null,
+        pausePeriods: weekdaysObj && Array.isArray(weekdaysObj.pausePeriods) ? weekdaysObj.pausePeriods : [],
+        updated_at: Number(dbItem.updated_at)
+      };
+    },
+    getLocalId: item => item.id,
+    getDbId: dbItem => dbItem.id,
+    getTimestamp: item => Number(item.updated_at || Date.now())
+  },
+  supplement_log: {
+    toDb: item => ({
+      id: item.id,
+      supp_id: item.supId,
+      date: item.date,
+      taken: item.taken !== false,
+      updated_at: Number(item.updated_at || Date.now())
+    }),
+    toLocal: dbItem => ({
+      id: dbItem.id,
+      supId: dbItem.supp_id,
+      date: dbItem.date,
+      taken: dbItem.taken,
+      updated_at: Number(dbItem.updated_at)
+    }),
+    getLocalId: item => item.id,
+    getDbId: dbItem => dbItem.id,
+    getTimestamp: item => Number(item.updated_at || Date.now())
   },
   achievements: {
     toDb: item => {
@@ -692,6 +766,12 @@ async function syncTable(table, userId) {
       // Exists only remotely
       mergedArray.push(mapping.toLocal(remoteItem));
     }
+  }
+
+  // The app lists body weight and photos newest first (progress.js sorts on
+  // insert); remote-only rows would otherwise land at the end in DB order.
+  if (mapping.sortNewestFirst) {
+    mergedArray.sort((a, b) => (_toMs(b.date) || 0) - (_toMs(a.date) || 0));
   }
 
   // Update local DB memory
