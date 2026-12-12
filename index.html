@@ -1207,13 +1207,16 @@
       <textarea id="exportText" readonly
         style="position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;"></textarea>
 
-      <!-- Auto-Backup (E3) -->
-      <div class="settings-row-item" id="autoBackupRow" style="margin-bottom:12px;">
-        <div class="settings-row-info">
-          <div class="settings-row-label" id="lblAutoBackup">Automatisches Backup</div>
-          <div class="settings-row-desc" id="autoBackupStatus">Noch kein Auto-Backup</div>
+      <!-- Backup (E3): local snapshot + cloud status, "Jetzt sichern" any time -->
+      <div id="autoBackupRow" style="margin-bottom:12px;">
+        <div class="settings-row-label" id="lblAutoBackup">Sicherung auf diesem Gerät</div>
+        <div class="settings-row-desc" id="autoBackupStatus">Noch keine Sicherung auf diesem Gerät</div>
+        <div class="settings-row-desc" id="cloudSyncStatus" style="margin-top:4px;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+          <button class="btn btn-primary" id="btnCreateBackup" onclick="createManualBackup()">💾 Jetzt sichern</button>
+          <button class="btn btn-secondary" id="btnRestoreAutoBackup" onclick="restoreAutoBackup()" style="color:var(--accent);">Wiederherstellen</button>
         </div>
-        <button class="btn btn-secondary btn-sm" id="btnRestoreAutoBackup" onclick="restoreAutoBackup()" style="color:var(--accent);">Wiederherstellen</button>
+        <div class="settings-row-desc" id="lblBackupHint" style="margin-top:8px;">Handywechsel: Mit Konto bekommt das neue Handy nach der Anmeldung automatisch alle Daten. Zur Sicherheit vorher „Jetzt sichern“ tippen und zusätzlich „Als Datei sichern“.</div>
       </div>
 
       <!-- Export section -->

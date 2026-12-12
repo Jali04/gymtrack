@@ -271,7 +271,10 @@ function openSettingsHub() {
     set('lblSettingsRirDesc', 'Reps in Reserve instead of RPE (RIR = 10 − RPE)');
     set('lblSettingsUnit', 'Unit');
     set('lblSettingsUnitDesc', 'Show weights in kilograms or pounds');
-    set('lblAutoBackup', 'Automatic backup');
+    set('lblAutoBackup', 'Backup on this device');
+    set('btnCreateBackup', '💾 Back up now');
+    set('btnRestoreAutoBackup', 'Restore');
+    set('lblBackupHint', 'Switching phones: with an account, the new phone gets all your data automatically after signing in. To be safe, tap "Back up now" first and also "Save as file".');
   }
   if (typeof _refreshAutoBackupUI === 'function') _refreshAutoBackupUI();
   openModal('settingsHubModal');
