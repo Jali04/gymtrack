@@ -47,6 +47,7 @@ Umsetzung:
 5. Backups: In der Datenschutzerklärung sagen, dass Daten in Backups nach spätestens X Tagen (Backup-Aufbewahrung) verschwinden.
 
 ### 🟠 Einwilligung für Gesundheitsdaten
+> **Offen:** Der MCP-Connector prüft die Einwilligung noch nicht. Konten ohne Einwilligung können über Claude weiter Cloud-Daten lesen und schreiben. Fix: Token-Check in `supabase/functions/mcp` um `user_metadata.consent_health_version` erweitern (sonst `403` mit Hinweis), Zustimmungsseite `oauth/consent/` um die Übermittlung an Anthropic (USA) ergänzen. Braucht Function-Deploy mit OK.
 
 > **In Arbeit:** PR #68. Häkchen bei der Registrierung (inkl. 18+), Abfrage für bestehende Konten, ohne Einwilligung kein Sync. Gespeichert in den Auth-Metadaten statt in `profiles` (keine Schemaänderung); eine insert-only-Tabelle `consent_log` als stärkerer Nachweis ist offen.
 Beim Registrieren (bzw. beim ersten Aktivieren des Cloud-Syncs) eine eigene Checkbox, nicht vorausgewählt:
@@ -67,7 +68,7 @@ Zeitpunkt und Version der Einwilligung in `profiles` speichern (`consent_health_
 Eine einfache Tabelle (Markdown reicht, privat ablegen): Verarbeitung, Zweck, Datenkategorien, Empfänger, Löschfrist, Schutzmaßnahmen.
 
 ### 🟡 Datensparsamkeit
-- **Fortschrittsfotos** liegen als Base64 in `progress_pics.data_url`. Das sind die sensibelsten Daten der App. Optionen: nur lokal speichern (Standard), Cloud-Sync nur mit extra Opt-in, oder in einen **privaten Storage-Bucket** mit RLS und kurzen Signed-URLs.
+- **Fortschrittsfotos** sind die sensibelsten Daten der App. **Entscheidung Jali (2026-12-12): sie bleiben nur auf dem Gerät**, kein Cloud-Sync (in `tools/check-sync.mjs` als `NOT_SYNCED` vermerkt). Falls später gewünscht: eigenes Opt-in und ein **privater Storage-Bucket** mit RLS und kurzen Signed-URLs statt Base64 in der Tabelle.
 - `ai_chats`: wenn ungenutzt, entfernen.
 - In Logs (Edge Functions, Konsole) keine Trainings- oder Körperdaten schreiben, nur IDs und Fehlercodes.
 

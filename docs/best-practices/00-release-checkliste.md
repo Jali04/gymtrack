@@ -2,7 +2,7 @@
 
 Priorisiert. **P0 = vor dem Launch Pflicht**, P1 = in den ersten Wochen danach, P2 = mittelfristig. Details stehen jeweils im verlinkten Leitfaden.
 
-Stand: Dezember 2026 (v5.49). Abhaken per PR, wenn erledigt.
+Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 
 ## P0 · Blocker vor dem Launch
 
@@ -12,9 +12,12 @@ Stand: Dezember 2026 (v5.49). Abhaken per PR, wenn erledigt.
 - [x] `handle_new_user()` mit `set search_path = ''` ([01](01-security.md))
 - [ ] Supabase Security Advisor ohne offene Warnungen · 0028/0029 behoben (PR #67), offen nur noch Leaked-Password-Schutz (braucht Supabase Pro)
 - [ ] RLS mit zwei Testaccounts geprüft (A sieht/ändert nichts von B)
-- [ ] `ai-proxy`-Function und `GEMINI_API_KEY` gelöscht
+- [x] `ai-proxy`-Function und `GEMINI_API_KEY` gelöscht (Jali, 2026-12-12)
 - [ ] Auth-Härtung: Leaked-Password-Schutz, Mindestlänge, CAPTCHA, eigener SMTP, Redirect-URLs exakt
 - [ ] GitHub Secret Scanning + Push Protection an
+- [ ] MCP-Connector prüft die Einwilligung (ohne `consent_health_version` → `403`), OAuth-Zustimmungsseite nennt die Übermittlung von Gesundheitsdaten an Anthropic ([02](02-datenschutz-dsgvo.md))
+- [x] Passwort vergessen (Reset per E-Mail) und Passwort ändern (PR #71)
+- [ ] Passwort-Reset-Seite in den Supabase-Redirect-URLs eingetragen und mit echtem Postfach getestet
 
 ### Datenschutz & Recht
 - [ ] Datenschutzerklärung (in App + Web, ohne Login erreichbar) ([02](02-datenschutz-dsgvo.md)) · Entwurf in `legal/datenschutz.html`, Platzhalter offen
@@ -29,8 +32,10 @@ Stand: Dezember 2026 (v5.49). Abhaken per PR, wenn erledigt.
 ### Betrieb
 - [ ] Prod- und Dev-Supabase-Projekt getrennt, Config umgebungsabhängig, DEV-Badge ([03](03-umgebungen-prod-dev.md))
 - [ ] Prod auf Supabase Pro (keine Pausierung, tägliche Backups) ([06](06-datenbank-migrationen-backups.md))
-- [ ] Ein Backup testweise zurückgespielt
-- [ ] Prod-Schema == Migrationen im Repo (`supabase db diff` leer)
+- [x] Manuelles Backup in der App („Jetzt sichern“, Gerät + Cloud, ehrliche Anzeige) (PR #70/#72)
+- [ ] Ein Backup testweise zurückgespielt (App-Backup **und** Supabase-Backup)
+- [ ] Prod-Schema == Migrationen im Repo (`supabase db diff` leer) · Ernährungstabellen fehlten in `schema.sql`, am 2026-12-12 nachgetragen und mit Prod abgeglichen
+- [x] CI prüft, dass keine Tabelle still aus dem Sync fällt (`tools/check-sync.mjs`, Lehre aus PR #72)
 - [ ] Branch Protection auf `main` + minimale CI (Syntax, Versions-Check, Deno-Check) · CI ist da (`.github/workflows/ci.yml`), Branch Protection fehlt noch ([04](04-git-workflow-ci-tests.md))
 - [ ] Frontend-Fehler-Monitoring (Sentry EU oder eigene Tabelle) ([07](07-monitoring-logging-incidents.md))
 - [ ] Uptime-Monitor für Frontend, Auth, MCP
@@ -38,6 +43,8 @@ Stand: Dezember 2026 (v5.49). Abhaken per PR, wenn erledigt.
 - [ ] Eigene Domain (vor dem Launch, weil sie localStorage/SW-Origin ändert)
 
 ## P1 · Erste Wochen nach Launch
+- [ ] Round-Trip-Tests für jedes Sync-Mapping (`toDb` → `toLocal` ergibt dasselbe Objekt) in CI
+- [ ] `consent_log`-Tabelle (insert-only) als revisionssicherer Einwilligungsnachweis
 - [ ] CDN-Skripte ins Repo (`vendor/`) oder mit SRI ([01](01-security.md))
 - [ ] Content-Security-Policy per `<meta>`
 - [ ] E2E-Smoke-Test (Playwright) in CI, Sync-Tests für Konflikte/Löschungen
@@ -66,6 +73,7 @@ Stand: Dezember 2026 (v5.49). Abhaken per PR, wenn erledigt.
 
 ## Kurz vor jedem Release (wiederkehrend)
 - [ ] CI grün, Version an allen Stellen gleich, Changelog
+- [ ] Diff vollständig gelesen: keine unbeabsichtigt gelöschten Zeilen (besonders `js/sync.js`, `js/db.js`, Migrationen), Agent-Reviews laut `CLAUDE.md` gelaufen
 - [ ] Prod-Schritte (Migration, Function-Deploy, Dashboard-Einstellung) zuerst in Dev getestet
 - [ ] Nach dem Merge: Prod öffnen, harter Reload, Login → Workout → Sync prüfen
 - [ ] 30 Minuten Fehler-Monitoring beobachten

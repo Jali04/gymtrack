@@ -53,6 +53,13 @@ Leg diese Liste ausgedruckt/als Notiz ab, im Ernstfall denkt man nicht klar.
 5. **Kommunizieren:** kurze, ehrliche Nachricht an Nutzer (In-App-Banner / E-Mail / Statusseite).
 6. **Post-Mortem** (für dich): Was ist passiert, warum, was ändern wir. Ohne Schuldzuweisung.
 
+### Vorfall-Log
+Kurz festhalten, damit sich Fehler nicht wiederholen:
+
+| Datum | Was | Auswirkung | Entdeckt durch | Behoben | Vorbeugung |
+|---|---|---|---|---|---|
+| 2026-12 | PR #72 löschte versehentlich die Sync-Mappings für Supplements | v5.51–v5.52: Supplements und Einnahmen synchronisierten nicht, Claude-Supplements kamen nicht in der App an; keine Daten verloren | Code-Review | PR #73 (v5.52) | `tools/check-sync.mjs` in CI, Diff-Regel in 04 |
+
 ## 6. Support
 
 - Eine Support-Adresse (z. B. `support@<domain>`), in App, Store-Eintrag und Impressum.
