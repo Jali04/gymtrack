@@ -542,24 +542,35 @@ async function createManualBackup() {
   try {
     const localOk = await maybeAutoBackup(true, true);
     const signedIn = !!(window.supabaseClient && window.currentSession);
-    let cloud = null; // null = no account, true = synced, false = failed
+    // null = no account, 'ok', 'offline', 'partial' (some tables failed), 'consent' (no health-data consent)
+    let cloud = null;
     if (signedIn && typeof syncAll === 'function') {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) cloud = false;
+      const consentOk = typeof hasHealthConsent !== 'function' || hasHealthConsent(window.currentSession.user);
+      if (!consentOk) cloud = 'consent';
+      else if (typeof navigator !== 'undefined' && navigator.onLine === false) cloud = 'offline';
       else {
-        try { const r = await syncAll(); cloud = !(r && r.failed && r.failed.length); }
-        catch (e) { console.warn('[Backup] cloud sync failed:', e && e.message); cloud = false; }
+        try {
+          const r = await syncAll();
+          cloud = (r && Array.isArray(r.failed)) ? (r.failed.length ? 'partial' : 'ok') : 'offline';
+          if (cloud === 'partial') console.warn('[Backup] tables not synced:', r.failed.join(', '));
+        } catch (e) { console.warn('[Backup] cloud sync failed:', e && e.message); cloud = 'offline'; }
       }
     }
     if (typeof _refreshAutoBackupUI === 'function') _refreshAutoBackupUI();
 
-    if (!localOk && cloud !== true) {
+    if (!localOk && cloud !== 'ok') {
       if (typeof showToast === 'function') showToast(en ? '⚠️ Failed, please save a file' : '⚠️ Fehlgeschlagen, bitte Datei sichern');
       return;
     }
-    if (cloud === true) {
-      if (typeof showToast === 'function') showToast(en ? '✓ Saved on device + cloud' : '✓ Gerät + Cloud gesichert');
-    } else if (cloud === false) {
-      if (typeof showToast === 'function') showToast(en ? '⚠️ Device only, cloud unreachable' : '⚠️ Nur Gerät, Cloud nicht erreichbar');
+    const msg = {
+      ok:      en ? '✓ Saved on device + cloud' : '✓ Gerät + Cloud gesichert',
+      offline: en ? '⚠️ Device only, no connection' : '⚠️ Nur Gerät, keine Verbindung',
+      partial: en ? '⚠️ Device saved, cloud incomplete' : '⚠️ Gerät gesichert, Cloud unvollständig',
+      consent: en ? '⚠️ Device only, cloud consent missing' : '⚠️ Nur Gerät, Cloud-Einwilligung fehlt'
+    };
+    if (cloud && msg[cloud]) {
+      if (typeof showToast === 'function') showToast(msg[cloud]);
+      if (cloud === 'consent' && typeof promptHealthConsent === 'function') promptHealthConsent(true);
     } else {
       // No account: the snapshot dies with the phone. Offer a file right away.
       const wantFile = (typeof showConfirm === 'function')
