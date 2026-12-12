@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0a0a0a">
   <meta name="robots" content="noindex">
-  <title>DSCPLN · Zugriff erlauben</title>
+  <title>DSCPLN · Zugriff erlauben / Allow access</title>
   <link rel="icon" type="image/png" sizes="32x32" href="../../icons/icon-32.png">
   <link rel="stylesheet" href="../../css/fonts.css?v=5.48">
   <link rel="stylesheet" href="../../css/styles.css?v=5.39">
@@ -24,38 +24,56 @@
     .consent-user { font-size: 12.5px; color: var(--muted); margin-top: 12px; text-align: center; }
     .consent-user button { background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
     .form-group { margin-bottom: 12px; }
+    .consent-text a { color: var(--accent); }
     [hidden] { display: none !important; }
+    html[lang="de"] [data-lang="en"], html[lang="en"] [data-lang="de"] { display: none !important; }
   </style>
 </head>
 <body>
   <div class="consent-wrap">
     <div class="consent-logo">DSCPLN</div>
     <div class="card consent-card">
-      <div id="stateLoading" class="consent-text">Einen Moment …</div>
+      <div id="stateLoading" class="consent-text">…</div>
 
       <form id="stateLogin" hidden>
-        <div class="consent-title">Anmelden</div>
-        <div class="consent-text">Melde dich mit deinem DSCPLN-Konto an, um Claude den Zugriff auf deine Daten zu erlauben.</div>
+        <div class="consent-title"><span data-lang="de">Anmelden</span><span data-lang="en">Sign in</span></div>
+        <div class="consent-text"><span data-lang="de">Melde dich mit deinem DSCPLN-Konto an, um Claude den Zugriff auf deine Daten zu erlauben.</span><span data-lang="en">Sign in with your DSCPLN account to allow Claude to access your data.</span></div>
         <div class="form-group"><input class="form-input" type="email" id="email" placeholder="E-Mail" autocomplete="email" required></div>
         <div class="form-group"><input class="form-input" type="password" id="password" placeholder="Passwort" autocomplete="current-password" required></div>
-        <button class="btn btn-primary" type="submit" id="loginBtn">Anmelden</button>
+        <button class="btn btn-primary" type="submit" id="loginBtn"><span data-lang="de">Anmelden</span><span data-lang="en">Sign in</span></button>
       </form>
 
       <div id="stateConsent" hidden>
-        <div class="consent-title"><span id="clientName">Claude</span> möchte auf dein DSCPLN-Konto zugreifen</div>
-        <div class="consent-target">Zugang geht an: <strong id="redirectHost">…</strong></div>
-        <div class="consent-warn" id="redirectWarn" hidden>⚠️ Achtung: Diese Anfrage kommt nicht von claude.ai. Erlaube den Zugriff nur, wenn du diese Verbindung selbst gestartet hast und der Adresse vertraust.</div>
-        <div class="consent-text">Damit kann <span class="js-client">Claude</span> folgende Daten <strong>lesen</strong>:</div>
-        <ul class="consent-list">
-          <li>Trainings, Übungen, Vorlagen und Pläne</li>
-          <li>Körpergewicht</li>
-          <li>Supplements und Einnahmen</li>
-          <li>Ernährung und Ernährungsplan</li>
-        </ul>
-        <div class="consent-text">Außerdem kann <span class="js-client">Claude</span> auf deinen Wunsch <strong>Übungen, Vorlagen, Trainingspläne und Supplements anlegen und ändern</strong>. Löschen kann <span class="js-client">Claude</span> nichts. Du kannst den Zugriff jederzeit in der App unter „Claude fragen“ wieder entfernen.</div>
-        <button class="btn btn-primary" id="approveBtn">Erlauben</button>
-        <button class="btn btn-secondary" id="denyBtn">Ablehnen</button>
-        <div class="consent-user">Angemeldet als <span id="userEmail"></span> · <button id="switchBtn" type="button">anderes Konto</button></div>
+        <div class="consent-title"><span data-lang="de"><span class="js-client">Claude</span> möchte auf dein DSCPLN-Konto zugreifen</span><span data-lang="en"><span class="js-client">Claude</span> wants to access your DSCPLN account</span></div>
+        <div class="consent-target"><span data-lang="de">Zugang geht an:</span><span data-lang="en">Access goes to:</span> <strong id="redirectHost">…</strong></div>
+        <div class="consent-warn" id="redirectWarn" hidden><span data-lang="de">⚠️ Achtung: Diese Anfrage kommt nicht von claude.ai. Erlaube den Zugriff nur, wenn du diese Verbindung selbst gestartet hast und der Adresse vertraust.</span><span data-lang="en">⚠️ Warning: this request does not come from claude.ai. Only allow access if you started this connection yourself and trust this address.</span></div>
+        <div data-lang="de">
+          <div class="consent-text">Damit kann <span class="js-client">Claude</span> deine <strong>Gesundheitsdaten lesen</strong>:</div>
+          <ul class="consent-list">
+            <li>Trainings mit Sätzen und Notizen, Übungen, Vorlagen und Pläne</li>
+            <li>Körpergewicht, Körperfett und Maße samt Notizen</li>
+            <li>Krankheits-, Urlaubs- und Abwesenheitszeiten</li>
+            <li>Supplements und Einnahmen</li>
+            <li>Ernährung und Ernährungsplan</li>
+          </ul>
+          <div class="consent-text">Außerdem kann <span class="js-client">Claude</span> auf deinen Wunsch <strong>Übungen, Vorlagen, Trainingspläne, Supplements und einen Wiedereinstiegsplan anlegen und ändern</strong>. Löschen kann <span class="js-client">Claude</span> nichts.</div>
+          <div class="consent-text">Abgerufene Daten gehen an <strong>Anthropic PBC (USA)</strong>, den Anbieter von Claude, und werden dort nach deinem Vertrag mit Anthropic verarbeitet. Mit „Erlauben“ willigst du ausdrücklich in diese Übermittlung deiner Gesundheitsdaten ein (Art. 9 Abs. 2 lit. a DSGVO). Du kannst die Einwilligung jederzeit widerrufen, indem du die Verbindung in der App unter „Claude fragen“ → „Verbundene Apps“ oder in Claude trennst. Mehr in der <a href="../../legal/datenschutz.html#claude" target="_blank" rel="noopener">Datenschutzerklärung</a>.</div>
+        </div>
+        <div data-lang="en">
+          <div class="consent-text">This lets <span class="js-client">Claude</span> <strong>read your health data</strong>:</div>
+          <ul class="consent-list">
+            <li>Workouts with sets and notes, exercises, templates and programs</li>
+            <li>Body weight, body fat and measurements including notes</li>
+            <li>Illness, vacation and absence periods</li>
+            <li>Supplements and intake</li>
+            <li>Nutrition and nutrition plan</li>
+          </ul>
+          <div class="consent-text"><span class="js-client">Claude</span> can also, when you ask, <strong>create and change exercises, templates, programs, supplements and a comeback plan</strong>. <span class="js-client">Claude</span> cannot delete anything.</div>
+          <div class="consent-text">Data that is read goes to <strong>Anthropic PBC (USA)</strong>, the provider of Claude, and is processed there under your agreement with Anthropic. By tapping “Allow” you explicitly consent to this transfer of your health data (Art. 9(2)(a) GDPR). You can withdraw consent at any time by disconnecting in the app under “Ask Claude” → “Connected apps” or in Claude. More in the <a href="../../legal/datenschutz.html#claude" target="_blank" rel="noopener">privacy policy</a>.</div>
+        </div>
+        <button class="btn btn-primary" id="approveBtn"><span data-lang="de">Erlauben</span><span data-lang="en">Allow</span></button>
+        <button class="btn btn-secondary" id="denyBtn"><span data-lang="de">Ablehnen</span><span data-lang="en">Deny</span></button>
+        <div class="consent-user"><span data-lang="de">Angemeldet als</span><span data-lang="en">Signed in as</span> <span id="userEmail"></span> · <button id="switchBtn" type="button"><span data-lang="de">anderes Konto</span><span data-lang="en">other account</span></button></div>
       </div>
 
       <div id="stateDone" hidden>
@@ -72,6 +90,14 @@
   <script>
   (function () {
     const $ = (id) => document.getElementById(id);
+    // Language: the app's saved choice (same origin), else the browser language.
+    let en = false;
+    try { const saved = localStorage.getItem('gymLang'); en = saved ? saved === 'en' : !/^de\b/i.test(navigator.language || ''); } catch (e) { en = false; }
+    document.documentElement.lang = en ? 'en' : 'de';
+    const t = (de, enTxt) => (en ? enTxt : de);
+    $('stateLoading').textContent = t('Einen Moment …', 'One moment …');
+    $('email').placeholder = t('E-Mail', 'Email');
+    $('password').placeholder = t('Passwort', 'Password');
     const states = ['stateLoading', 'stateLogin', 'stateConsent', 'stateDone'];
     const show = (id) => states.forEach((s) => { $(s).hidden = s !== id; });
     const err = (msg) => { $('err').textContent = msg || ''; };
@@ -91,24 +117,23 @@
       const { data, error } = await sb.auth.oauth.getAuthorizationDetails(authorizationId);
       if (error) {
         show('stateLoading');
-        $('stateLoading').textContent = 'Diese Anfrage ist ungültig oder abgelaufen. Starte die Verbindung in Claude bitte neu.';
+        $('stateLoading').textContent = t('Diese Anfrage ist ungültig oder abgelaufen. Starte die Verbindung in Claude bitte neu.', 'This request is invalid or has expired. Please start the connection in Claude again.');
         return;
       }
       // Already approved earlier: Supabase answers with the redirect directly.
       if (data && data.redirect_url && !data.authorization_id) {
-        done('Schon verbunden', 'Du wirst zurück zu Claude geleitet …');
+        done(t('Schon verbunden', 'Already connected'), t('Du wirst zurück zu Claude geleitet …', 'Taking you back to Claude …'));
         location.assign(data.redirect_url);
         return;
       }
       const name = (data.client && data.client.name) || 'Claude';
-      $('clientName').textContent = name;
       document.querySelectorAll('.js-client').forEach((el) => { el.textContent = name; });
       $('userEmail').textContent = (data.user && data.user.email) || '';
       // The client name is chosen by whoever registered the client (dynamic
       // registration is open). Show where the access really goes.
       let host = '';
       try { host = new URL(data.redirect_uri).hostname; } catch (e) { host = ''; }
-      $('redirectHost').textContent = host || 'unbekannt';
+      $('redirectHost').textContent = host || t('unbekannt', 'unknown');
       const trusted = /^(claude\.ai|claude\.com)$/.test(host) || /\.(claude\.ai|claude\.com)$/.test(host);
       $('redirectWarn').hidden = trusted;
       show('stateConsent');
@@ -116,7 +141,7 @@
 
     async function start() {
       if (!authorizationId) {
-        $('stateLoading').textContent = 'Diese Seite öffnet sich automatisch, wenn du DSCPLN in Claude verbindest.';
+        $('stateLoading').textContent = t('Diese Seite öffnet sich automatisch, wenn du DSCPLN in Claude verbindest.', 'This page opens automatically when you connect DSCPLN in Claude.');
         return;
       }
       const { data: { session } } = await sb.auth.getSession();
@@ -129,7 +154,7 @@
       $('loginBtn').disabled = true;
       const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
       $('loginBtn').disabled = false;
-      if (error) { err('Anmeldung fehlgeschlagen: ' + error.message); return; }
+      if (error) { err(t('Anmeldung fehlgeschlagen: ', 'Sign-in failed: ') + error.message); return; }
       loadDetails();
     });
 
@@ -140,10 +165,10 @@
       const { data, error } = await fn.call(sb.auth.oauth, authorizationId, { skipBrowserRedirect: true });
       if (error || !data || !data.redirect_url) {
         $('approveBtn').disabled = $('denyBtn').disabled = false;
-        err('Das hat nicht geklappt: ' + (error ? error.message : 'keine Weiterleitung erhalten'));
+        err(t('Das hat nicht geklappt: ', 'That did not work: ') + (error ? error.message : t('keine Weiterleitung erhalten', 'no redirect received')));
         return;
       }
-      done(approve ? 'Verbunden' : 'Abgelehnt', approve ? 'Du wirst zurück zu Claude geleitet …' : 'Claude bekommt keinen Zugriff.');
+      done(approve ? t('Verbunden', 'Connected') : t('Abgelehnt', 'Denied'), approve ? t('Du wirst zurück zu Claude geleitet …', 'Taking you back to Claude …') : t('Claude bekommt keinen Zugriff.', 'Claude gets no access.'));
       location.assign(data.redirect_url);
     }
     $('approveBtn').addEventListener('click', () => decide(true));

@@ -393,8 +393,8 @@ function openDeleteAccountModal() {
   const set = (id, de, enTxt) => { const el = document.getElementById(id); if (el) el.textContent = en ? enTxt : de; };
   set('deleteAccountTitle', 'KONTO LÖSCHEN', 'DELETE ACCOUNT');
   set('deleteAccountText',
-    'Dein Konto und alle Daten in der Cloud (Trainings, Übungen, Vorlagen, Programme, Körperdaten, Fotos, Supplements, Ernährung) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Eine Verbindung mit Claude wird damit ebenfalls getrennt.',
-    'Your account and all cloud data (workouts, exercises, templates, programs, body data, photos, supplements, nutrition) will be deleted permanently. This cannot be undone. A connection to Claude is removed as well.');
+    'Dein Konto und alle Daten in der Cloud (Trainings, Übungen, Vorlagen, Programme, Körperdaten, Supplements, Ernährung) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Eine Verbindung mit Claude wird damit ebenfalls getrennt.',
+    'Your account and all cloud data (workouts, exercises, templates, programs, body data, supplements, nutrition) will be deleted permanently. This cannot be undone. A connection to Claude is removed as well.');
   set('deleteAccountExportHint', 'Tipp: Exportiere deine Daten vorher unter Einstellungen → Daten exportieren.',
     'Tip: export your data first under Settings → Export data.');
   set('deleteAccountPwLabel', 'Zur Bestätigung dein Passwort', 'Enter your password to confirm');
@@ -484,9 +484,11 @@ async function wipeLocalData() {
    Raise HEALTH_CONSENT_VERSION when the consent text changes materially;
    every account is then asked again before the next sync.
    ============================================= */
+// 2026-12-12: 'Fortschrittsfotos' removed from the text (photos are never
+// synced). The scope only got smaller, so the version stays and nobody is asked again.
 const HEALTH_CONSENT_VERSION = '2026-12-09';
-const HEALTH_CONSENT_TEXT_DE = 'Ich willige ausdrücklich ein, dass DSCPLN meine Gesundheitsdaten (Trainings, Körpergewicht und Maße, Fortschrittsfotos, Ernährung, Supplements, Krankheits- und Abwesenheitszeiten) bei Supabase auf Servern in der EU (Irland) speichert, um sie zwischen meinen Geräten zu synchronisieren. Ich kann die Einwilligung jederzeit per E-Mail oder durch Löschen meines Kontos widerrufen.';
-const HEALTH_CONSENT_TEXT_EN = 'I explicitly consent to DSCPLN storing my health data (workouts, body weight and measurements, progress photos, nutrition, supplements, illness and absence periods) with Supabase on servers in the EU (Ireland) to sync it between my devices. I can withdraw this consent at any time by email or by deleting my account.';
+const HEALTH_CONSENT_TEXT_DE = 'Ich willige ausdrücklich ein, dass DSCPLN meine Gesundheitsdaten (Trainings, Körpergewicht und Maße, Ernährung, Supplements, Krankheits- und Abwesenheitszeiten) bei Supabase auf Servern in der EU (Irland) speichert, um sie zwischen meinen Geräten zu synchronisieren. Ich kann die Einwilligung jederzeit per E-Mail oder durch Löschen meines Kontos widerrufen.';
+const HEALTH_CONSENT_TEXT_EN = 'I explicitly consent to DSCPLN storing my health data (workouts, body weight and measurements, nutrition, supplements, illness and absence periods) with Supabase on servers in the EU (Ireland) to sync it between my devices. I can withdraw this consent at any time by email or by deleting my account.';
 
 function hasHealthConsent(user) {
   const m = user && user.user_metadata;
