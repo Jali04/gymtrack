@@ -19,6 +19,10 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 | [`personal-trainer`](.claude/agents/personal-trainer.md) | Fachwissen Training | Übungen, Muskeln, Progression, Coach-Tipps, Comeback | nein, nur Befunde |
 | [`nutritionist`](.claude/agents/nutritionist.md) | Fachwissen Ernährung | Kalorien/Makros, Lebensmitteldaten, Supplements | nein, nur Befunde |
 
+## Grundprinzip
+
+**Eine Session setzt um, die Spezialisten prüfen.** Aufgaben werden nicht vorab auf alle Agents verteilt: wer umsetzt, braucht den vollen Kontext, und parallele Teil-Umsetzungen widersprechen sich leicht. Die passenden Agents prüfen den fertigen Diff, bevor der PR als fertig gilt, und ihr Ergebnis steht in der PR-Beschreibung. Das ist Pflicht, Details in [`CLAUDE.md`](CLAUDE.md#agent-reviews-pflicht).
+
 ## Typische Abläufe
 
 **Neues Feature**
@@ -39,7 +43,7 @@ Alle Reviewer einmal über den Stand laufen lassen und gegen [`00-release-checkl
 
 ## Nutzung
 
-- **Claude Code:** Agents werden automatisch anhand ihrer Beschreibung vorgeschlagen oder gezielt aufgerufen, z. B. „Lass den security-reviewer über den Diff schauen“.
+- **Claude Code:** Agents werden laut `CLAUDE.md` vor jedem PR verpflichtend aufgerufen, außerdem gezielt auf Zuruf, z. B. „Lass den security-reviewer über den Diff schauen“.
 - **Andere Tools (Codex, Cursor …):** die Datei des jeweiligen Agents als Rollenanweisung verwenden; die Regeln in `CLAUDE.md` gelten genauso.
 
 ## Herkunft: die frühere „Virtual Company“
