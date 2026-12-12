@@ -233,7 +233,23 @@ async function comebackBasis(sb: SupabaseClient) {
   }
 }
 
-type Ctx = { userId: string }
+// Tool calls run only with healthConsent === true (fail-closed; set by handler).
+type Ctx = { userId: string; healthConsent?: boolean }
+
+// Must match HEALTH_CONSENT_VERSION in js/auth.js. The app syncs nothing
+// without this consent; the connector must not hand the (older) cloud data
+// to Claude either (Art. 9 GDPR). Raise both together.
+export const HEALTH_CONSENT_VERSION = '2026-12-09'
+
+// deno-lint-ignore no-explicit-any
+export function hasHealthConsent(meta: any): boolean {
+  return !!(meta && meta.consent_health_version === HEALTH_CONSENT_VERSION && meta.age_confirmed_18 === true)
+}
+
+const NO_CONSENT_MESSAGE =
+  'No consent for storing health data yet. Ask the user to open the DSCPLN app, sign in and accept ' +
+  'the consent for cloud sync (Einwilligung), then try again. / Bitte zuerst in der DSCPLN-App der ' +
+  'Speicherung der Gesundheitsdaten zustimmen.'
 type Tool = {
   name: string
   title: string
@@ -1337,6 +1353,9 @@ export async function handleRpc(msg: any, sb: SupabaseClient, ctx: Ctx = { userI
     case 'tools/call': {
       const tool = tools.find((t) => t.name === params?.name)
       if (!tool) return fail(-32602, `Unknown tool: ${params?.name}`)
+      if (ctx.healthConsent !== true) {
+        return ok({ content: [{ type: 'text', text: `Error: ${NO_CONSENT_MESSAGE}` }], isError: true })
+      }
       try {
         const result = await tool.run(sb, params?.arguments ?? {}, ctx)
         return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result, isError: false })
@@ -1385,7 +1404,7 @@ export async function handler(req: Request): Promise<Response> {
   })
   const { data: userData, error: userError } = await sb.auth.getUser(token)
   if (userError || !userData?.user) return unauthorized('Invalid or expired access token')
-  const ctx: Ctx = { userId: userData.user.id }
+  const ctx: Ctx = { userId: userData.user.id, healthConsent: hasHealthConsent(userData.user.user_metadata) }
 
   let body: unknown
   try {
