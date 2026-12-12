@@ -57,7 +57,7 @@
             <li>Ernährung und Ernährungsplan</li>
           </ul>
           <div class="consent-text">Außerdem kann <span class="js-client">Claude</span> auf deinen Wunsch <strong>Übungen, Vorlagen, Trainingspläne, Supplements und einen Wiedereinstiegsplan anlegen und ändern</strong>. Löschen kann <span class="js-client">Claude</span> nichts.</div>
-          <div class="consent-text">Abgerufene Daten gehen an <strong>Anthropic PBC (USA)</strong>, den Anbieter von Claude, und werden dort nach deinem Vertrag mit Anthropic verarbeitet. Mit „Erlauben“ willigst du ausdrücklich in diese Übermittlung deiner Gesundheitsdaten ein (Art. 9 Abs. 2 lit. a DSGVO). Du kannst die Einwilligung jederzeit widerrufen, indem du die Verbindung in der App unter „Claude fragen“ → „Verbundene Apps“ oder in Claude trennst. Mehr in der <a href="../../legal/datenschutz.html#claude" target="_blank" rel="noopener">Datenschutzerklärung</a>.</div>
+          <div class="consent-text"><span class="js-anthropic">Abgerufene Daten gehen an <strong>Anthropic PBC (USA)</strong>, den Anbieter von Claude, und werden dort nach deinem Vertrag mit Anthropic verarbeitet.</span><span class="js-other" hidden>Abgerufene Daten gehen an den oben genannten Empfänger.</span> In den USA besteht möglicherweise kein dem EU-Recht gleichwertiges Datenschutzniveau. Mit „Erlauben“ willigst du ausdrücklich in diese Übermittlung deiner Gesundheitsdaten ein (Art. 9 Abs. 2 lit. a, Art. 49 Abs. 1 lit. a DSGVO). Bereits abgerufene Daten löscht du nur in Claude. Du kannst die Einwilligung jederzeit widerrufen, indem du die Verbindung in der App unter „Claude fragen“ → „Verbundene Apps“ oder in Claude trennst. Mehr in der <a href="../../legal/datenschutz.html#claude" target="_blank" rel="noopener">Datenschutzerklärung</a>.</div>
         </div>
         <div data-lang="en">
           <div class="consent-text">This lets <span class="js-client">Claude</span> <strong>read your health data</strong>:</div>
@@ -69,7 +69,7 @@
             <li>Nutrition and nutrition plan</li>
           </ul>
           <div class="consent-text"><span class="js-client">Claude</span> can also, when you ask, <strong>create and change exercises, templates, programs, supplements and a comeback plan</strong>. <span class="js-client">Claude</span> cannot delete anything.</div>
-          <div class="consent-text">Data that is read goes to <strong>Anthropic PBC (USA)</strong>, the provider of Claude, and is processed there under your agreement with Anthropic. By tapping “Allow” you explicitly consent to this transfer of your health data (Art. 9(2)(a) GDPR). You can withdraw consent at any time by disconnecting in the app under “Ask Claude” → “Connected apps” or in Claude. More in the <a href="../../legal/datenschutz.html#claude" target="_blank" rel="noopener">privacy policy</a>.</div>
+          <div class="consent-text"><span class="js-anthropic">Data that is read goes to <strong>Anthropic PBC (USA)</strong>, the provider of Claude, and is processed there under your agreement with Anthropic.</span><span class="js-other" hidden>Data that is read goes to the recipient named above.</span> The USA may not offer a level of data protection equivalent to EU law. By tapping “Allow” you explicitly consent to this transfer of your health data (Art. 9(2)(a), Art. 49(1)(a) GDPR). Data already retrieved can only be deleted in Claude. You can withdraw consent at any time by disconnecting in the app under “Ask Claude” → “Connected apps” or in Claude. More in the <a href="../../legal/datenschutz.html#claude" target="_blank" rel="noopener">privacy policy</a>.</div>
         </div>
         <button class="btn btn-primary" id="approveBtn"><span data-lang="de">Erlauben</span><span data-lang="en">Allow</span></button>
         <button class="btn btn-secondary" id="denyBtn"><span data-lang="de">Ablehnen</span><span data-lang="en">Deny</span></button>
@@ -136,6 +136,8 @@
       $('redirectHost').textContent = host || t('unbekannt', 'unknown');
       const trusted = /^(claude\.ai|claude\.com)$/.test(host) || /\.(claude\.ai|claude\.com)$/.test(host);
       $('redirectWarn').hidden = trusted;
+      document.querySelectorAll('.js-anthropic').forEach((el) => { el.hidden = !trusted; });
+      document.querySelectorAll('.js-other').forEach((el) => { el.hidden = trusted; });
       show('stateConsent');
     }
 

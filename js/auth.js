@@ -393,8 +393,8 @@ function openDeleteAccountModal() {
   const set = (id, de, enTxt) => { const el = document.getElementById(id); if (el) el.textContent = en ? enTxt : de; };
   set('deleteAccountTitle', 'KONTO LÖSCHEN', 'DELETE ACCOUNT');
   set('deleteAccountText',
-    'Dein Konto und alle Daten in der Cloud (Trainings, Übungen, Vorlagen, Programme, Körperdaten, Supplements, Ernährung) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Eine Verbindung mit Claude wird damit ebenfalls getrennt.',
-    'Your account and all cloud data (workouts, exercises, templates, programs, body data, supplements, nutrition) will be deleted permanently. This cannot be undone. A connection to Claude is removed as well.');
+    'Dein Konto und alle Daten in der Cloud (Trainings, Übungen, Vorlagen, Programme, Körperdaten, Supplements, Ernährung) werden endgültig gelöscht. Das lässt sich nicht rückgängig machen. Eine Verbindung mit Claude wird damit ebenfalls getrennt; was Claude schon abgerufen hat, löschst du nur in Claude.',
+    'Your account and all cloud data (workouts, exercises, templates, programs, body data, supplements, nutrition) will be deleted permanently. This cannot be undone. A connection to Claude is removed as well; data Claude already retrieved can only be deleted in Claude.');
   set('deleteAccountExportHint', 'Tipp: Exportiere deine Daten vorher unter Einstellungen → Daten exportieren.',
     'Tip: export your data first under Settings → Export data.');
   set('deleteAccountPwLabel', 'Zur Bestätigung dein Passwort', 'Enter your password to confirm');
