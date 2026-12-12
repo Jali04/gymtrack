@@ -39,42 +39,57 @@ function setupAuthListeners() {
     updateSettingsAccountButton(user);
     updateAuthModalUI(user);
 
-    if (event === 'SIGNED_IN') {
-      showToast(lang === 'de' ? 'Erfolgreich angemeldet!' : 'Successfully signed in!');
-      // E2: before the very first merge, take a safety backup and let the user
-      // know local + cloud data will be merged (last-write-wins per item).
-      try {
-        const firstMerge = !localStorage.getItem('dscpln_merge_warned');
-        const hasLocalData = (db.workouts && db.workouts.length) || (db.exercises && db.exercises.length > 10) ||
-                             (db.measurements && db.measurements.length) || (db.templates && db.templates.length);
-        if (firstMerge && hasLocalData) {
-          if (typeof maybeAutoBackup === 'function') await maybeAutoBackup(true);
-          showToast(lang === 'de'
-            ? 'Lokale und Cloud-Daten werden zusammengeführt (Backup erstellt).'
-            : 'Local and cloud data are being merged (backup created).');
-          localStorage.setItem('dscpln_merge_warned', '1');
-        }
-      } catch (e) { console.warn('[Sync] pre-merge backup failed:', e); }
-      // Trigger data migration & sync — but only ONCE per actual sign-in.
-      // Supabase re-emits SIGNED_IN on every tab refocus/token refresh; running
-      // the full syncAll() again there calls initUI() → renderActiveWorkout(),
-      // which rebuilds the DOM mid-typing (keyboard drops, input resets). Ongoing
-      // changes still push via the per-save background sync, so skipping the
-      // redundant re-sync loses no data.
-      if (typeof syncAll === 'function' && window._syncedUserId !== user?.id) {
-        window._syncedUserId = user?.id;
-        try {
-          await syncAll();
-        } catch (e) {
-          console.error('[Sync] Post-login sync failed:', e);
-        }
+    if (event === 'PASSWORD_RECOVERY') {
+      // The user opened the reset link from the email: the client is now signed
+      // in with a short-lived recovery session. Ask for the new password first,
+      // then sync like after a normal sign-in.
+      openPasswordModal('recovery');
+      await runPostSignInSync(user);
+    } else if (event === 'SIGNED_IN') {
+      // signInWithPassword() is also used to verify the current password when
+      // changing it; that must not show a "signed in" toast.
+      if (!window._authReauthInProgress) {
+        showToast(lang === 'de' ? 'Erfolgreich angemeldet!' : 'Successfully signed in!');
       }
+      await runPostSignInSync(user);
     } else if (event === 'SIGNED_OUT') {
       showToast(lang === 'de' ? 'Abgemeldet.' : 'Signed out.');
       // Allow the next real sign-in to run a full sync again.
       window._syncedUserId = null;
     }
   });
+}
+
+// Runs once per real sign-in: safety backup before the first merge, then a full sync.
+async function runPostSignInSync(user) {
+  // E2: before the very first merge, take a safety backup and let the user
+  // know local + cloud data will be merged (last-write-wins per item).
+  try {
+    const firstMerge = !localStorage.getItem('dscpln_merge_warned');
+    const hasLocalData = (db.workouts && db.workouts.length) || (db.exercises && db.exercises.length > 10) ||
+                         (db.measurements && db.measurements.length) || (db.templates && db.templates.length);
+    if (firstMerge && hasLocalData) {
+      if (typeof maybeAutoBackup === 'function') await maybeAutoBackup(true);
+      showToast(lang === 'de'
+        ? 'Lokale und Cloud-Daten werden zusammengeführt (Backup erstellt).'
+        : 'Local and cloud data are being merged (backup created).');
+      localStorage.setItem('dscpln_merge_warned', '1');
+    }
+  } catch (e) { console.warn('[Sync] pre-merge backup failed:', e); }
+  // Trigger data migration & sync — but only ONCE per actual sign-in.
+  // Supabase re-emits SIGNED_IN on every tab refocus/token refresh; running
+  // the full syncAll() again there calls initUI() → renderActiveWorkout(),
+  // which rebuilds the DOM mid-typing (keyboard drops, input resets). Ongoing
+  // changes still push via the per-save background sync, so skipping the
+  // redundant re-sync loses no data.
+  if (typeof syncAll === 'function' && window._syncedUserId !== user?.id) {
+    window._syncedUserId = user?.id;
+    try {
+      await syncAll();
+    } catch (e) {
+      console.error('[Sync] Post-login sync failed:', e);
+    }
+  }
 }
 
 function updateSettingsAccountButton(user) {
@@ -112,6 +127,8 @@ function updateAuthModalUI(user) {
 
     const emailDisplay = document.getElementById('authLoggedInEmail');
     if (emailDisplay) emailDisplay.textContent = user.email;
+    const changePwBtn = document.getElementById('btnOpenChangePassword');
+    if (changePwBtn) changePwBtn.textContent = isDe ? 'Passwort ändern' : 'Change password';
   } else {
     if (loggedInPanel) loggedInPanel.style.display = 'none';
     if (tabSwitcher) tabSwitcher.style.display = 'flex';
@@ -135,6 +152,9 @@ function switchAuthTab(tab) {
   const title = document.getElementById('authModalTitle');
 
   const isDe = (lang === 'de');
+
+  const forgotBtn = document.getElementById('btnForgotPassword');
+  if (forgotBtn) forgotBtn.textContent = isDe ? 'Passwort vergessen?' : 'Forgot password?';
 
   if (tab === 'login') {
     if (loginForm) loginForm.style.display = 'flex';
@@ -383,4 +403,159 @@ async function wipeLocalData() {
     });
   } catch (e) { /* no IndexedDB */ }
   location.reload();
+}
+
+/* ---------------------------------------------
+   Passwort ändern / vergessen
+   - 'change':   angemeldet, aktuelles Passwort wird per signInWithPassword
+                 geprüft, dann updateUser({ password }).
+   - 'forgot':   abgemeldet, resetPasswordForEmail() schickt einen Link.
+   - 'recovery': Nutzer kam über den Link aus der Mail (Event
+                 PASSWORD_RECOVERY), setzt nur das neue Passwort.
+   --------------------------------------------- */
+let _passwordMode = 'change';
+
+function openPasswordModal(mode) {
+  _passwordMode = mode;
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  const t = (de, enTxt) => en ? enTxt : de;
+  const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  const show = (id, on) => { const el = document.getElementById(id); if (el) el.style.display = on ? '' : 'none'; };
+
+  const titles = {
+    change: t('PASSWORT ÄNDERN', 'CHANGE PASSWORD'),
+    forgot: t('PASSWORT VERGESSEN', 'FORGOT PASSWORD'),
+    recovery: t('NEUES PASSWORT', 'NEW PASSWORD'),
+  };
+  const texts = {
+    change: t('Gib dein aktuelles Passwort und ein neues ein.', 'Enter your current password and a new one.'),
+    forgot: t('Wir schicken dir einen Link per E-Mail. Damit legst du ein neues Passwort fest. Deine Daten bleiben erhalten.',
+              'We will email you a link to set a new password. Your data stays as it is.'),
+    recovery: t('Lege jetzt ein neues Passwort für dein Konto fest.', 'Set a new password for your account now.'),
+  };
+  set('passwordModalTitle', titles[mode]);
+  set('passwordModalText', texts[mode]);
+  set('pwResetEmailLabel', t('E-Mail Adresse', 'Email address'));
+  set('pwCurrentLabel', t('Aktuelles Passwort', 'Current password'));
+  set('pwNewLabel', t('Neues Passwort (min. 6 Zeichen)', 'New password (min. 6 characters)'));
+  set('pwConfirmLabel', t('Neues Passwort wiederholen', 'Repeat new password'));
+  set('btnPasswordSubmit', mode === 'forgot' ? t('Link senden', 'Send link') : t('Passwort speichern', 'Save password'));
+  const closeBtn = document.getElementById('passwordModalClose');
+  if (closeBtn) closeBtn.setAttribute('aria-label', t('Schließen', 'Close'));
+
+  show('pwGroupEmail', mode === 'forgot');
+  show('pwGroupCurrent', mode === 'change');
+  show('pwGroupNew', mode !== 'forgot');
+  show('pwGroupConfirm', mode !== 'forgot');
+
+  // `required` only on visible fields, otherwise the hidden ones block submit.
+  const req = { pwResetEmail: mode === 'forgot', pwCurrent: mode === 'change', pwNew: mode !== 'forgot', pwConfirm: mode !== 'forgot' };
+  Object.entries(req).forEach(([id, on]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.required = on;
+    if (id !== 'pwResetEmail') el.value = '';
+  });
+  if (mode === 'forgot') {
+    const emailEl = document.getElementById('pwResetEmail');
+    const loginEmail = document.getElementById('loginEmail');
+    if (emailEl && loginEmail && loginEmail.value.trim()) emailEl.value = loginEmail.value.trim();
+  }
+
+  const msg = document.getElementById('passwordMessage');
+  if (msg) { msg.textContent = ''; msg.classList.remove('ok'); }
+  const btn = document.getElementById('btnPasswordSubmit');
+  if (btn) btn.disabled = false;
+
+  openModal('passwordModal');
+  const first = document.getElementById(mode === 'forgot' ? 'pwResetEmail' : mode === 'change' ? 'pwCurrent' : 'pwNew');
+  if (first) setTimeout(() => first.focus(), 50);
+}
+
+// Maps Supabase Auth errors to short texts without internal details.
+function passwordErrorText(error, en) {
+  const code = (error && (error.code || '')) || '';
+  const status = error && error.status;
+  if (code === 'same_password') return en ? 'The new password must be different from the old one.' : 'Das neue Passwort muss sich vom alten unterscheiden.';
+  if (code === 'weak_password') return en ? 'This password is too weak or appeared in a data leak. Please choose another one.' : 'Dieses Passwort ist zu schwach oder tauchte in einem Datenleck auf. Bitte wähle ein anderes.';
+  if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || status === 429)
+    return en ? 'Too many attempts. Please wait a few minutes and try again.' : 'Zu viele Versuche. Bitte warte ein paar Minuten und versuche es erneut.';
+  if (code === 'reauthentication_needed' || code === 'session_not_found' || status === 401)
+    return en ? 'Your session has expired. Please sign in again.' : 'Deine Sitzung ist abgelaufen. Bitte melde dich neu an.';
+  return en ? 'That did not work. Please try again later.' : 'Das hat nicht geklappt. Bitte versuche es später erneut.';
+}
+
+async function handlePasswordSubmit() {
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  const msg = document.getElementById('passwordMessage');
+  const btn = document.getElementById('btnPasswordSubmit');
+  const say = (de, enTxt, ok) => { if (!msg) return; msg.textContent = en ? enTxt : de; msg.classList.toggle('ok', !!ok); };
+  const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  const mode = _passwordMode;
+
+  if (!window.supabaseClient) { say('Keine Verbindung zum Server.', 'No connection to the server.'); return; }
+  if (!navigator.onLine) { say('Du bist offline. Das geht nur mit Internet.', 'You are offline. This needs an internet connection.'); return; }
+
+  if (mode === 'forgot') {
+    const email = val('pwResetEmail').trim();
+    if (!email) { say('Bitte gib deine E-Mail-Adresse ein.', 'Please enter your email address.'); return; }
+    if (btn) btn.disabled = true;
+    say('Sende Link …', 'Sending link …', true);
+    try {
+      const { error } = await window.supabaseClient.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname,
+      });
+      if (error) { say(passwordErrorText(error, false), passwordErrorText(error, true)); return; }
+      // Same answer whether or not an account exists (no account probing).
+      say('Falls ein Konto mit dieser Adresse existiert, ist jetzt eine E-Mail unterwegs. Öffne den Link darin auf diesem Gerät. Schau auch im Spam-Ordner nach.',
+          'If an account with this address exists, an email is on its way. Open the link in it on this device. Check your spam folder too.', true);
+    } catch (e) {
+      console.error('[Password reset]', e && e.message);
+      say('Das hat nicht geklappt. Bitte versuche es später erneut.', 'That did not work. Please try again later.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+    return;
+  }
+
+  const current = val('pwCurrent');
+  const pw = val('pwNew');
+  const pw2 = val('pwConfirm');
+  if (mode === 'change' && !current) { say('Bitte gib dein aktuelles Passwort ein.', 'Please enter your current password.'); return; }
+  if (pw.length < 6) { say('Das neue Passwort braucht mindestens 6 Zeichen.', 'The new password needs at least 6 characters.'); return; }
+  if (pw !== pw2) { say('Die neuen Passwörter stimmen nicht überein.', 'The new passwords do not match.'); return; }
+  if (mode === 'change' && pw === current) { say('Das neue Passwort muss sich vom alten unterscheiden.', 'The new password must be different from the old one.'); return; }
+
+  if (btn) btn.disabled = true;
+  say('Speichere …', 'Saving …', true);
+  try {
+    if (mode === 'change') {
+      const email = window.currentSession?.user?.email;
+      if (!email) { say('Deine Sitzung ist abgelaufen. Bitte melde dich neu an.', 'Your session has expired. Please sign in again.'); return; }
+      window._authReauthInProgress = true;
+      let reauthError;
+      try {
+        ({ error: reauthError } = await window.supabaseClient.auth.signInWithPassword({ email, password: current }));
+      } finally {
+        window._authReauthInProgress = false;
+      }
+      if (reauthError) {
+        if (reauthError.code === 'invalid_credentials' || reauthError.status === 400) say('Das aktuelle Passwort stimmt nicht.', 'The current password is wrong.');
+        else say(passwordErrorText(reauthError, false), passwordErrorText(reauthError, true));
+        return;
+      }
+    }
+    const { error } = await window.supabaseClient.auth.updateUser({ password: pw });
+    if (error) { say(passwordErrorText(error, false), passwordErrorText(error, true)); return; }
+  } catch (e) {
+    console.error('[Password change]', e && e.message);
+    say('Das hat nicht geklappt. Bitte versuche es später erneut.', 'That did not work. Please try again later.');
+    return;
+  } finally {
+    if (btn) btn.disabled = false;
+    ['pwCurrent', 'pwNew', 'pwConfirm'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  }
+
+  closeModal('passwordModal');
+  showToast(en ? 'Password changed.' : 'Passwort geändert.');
 }
