@@ -66,6 +66,7 @@ Faustregel: **Jeder Bugfix bekommt einen Test, der den Bug vorher gezeigt hätte
 - [ ] Keine Nutzertexte unescaped in innerHTML
 - [ ] Datenmodell geändert? → Migration + alter localStorage-Stand bleibt lesbar
 - [ ] Prod-Schritte nötig (Migration, Function-Deploy)? → unten auflisten
+- [ ] Diff auf unbeabsichtigte Löschungen geprüft (große Minus-Blöcke begründet)
 ```
 
 ## 5. Commits
@@ -74,5 +75,13 @@ Faustregel: **Jeder Bugfix bekommt einen Test, der den Bug vorher gezeigt hätte
 - Squash-Merge für Feature-PRs hält die Historie lesbar.
 
 ## 6. Code-Review
+
+### Lehre aus PR #72 (Dezember 2026)
+Beim Umbau von „Sichern“ wurden in `js/sync.js` nebenbei die Mappings für `supplements` und `supplement_log` gelöscht. Die Commit-Nachricht erwähnte das nicht, CI war grün, und zwei Releases lang synchronisierten Supplements nicht mehr. Gefunden hat es erst ein Code-Review (behoben in PR #73). Daraus:
+- **`tools/check-sync.mjs` läuft in CI.** Jede Tabelle in `LOCAL_DB_KEYS` braucht ein Mapping, oder sie steht mit Begründung in `NOT_SYNCED`. Wer eine Tabelle bewusst aus dem Sync nimmt, muss das dort eintragen, sichtbar im Review.
+- **Diff vor dem Merge lesen**, besonders gelöschte Zeilen. „Ganze Datei neu schreiben“ ist die häufigste Ursache solcher Verluste; lieber gezielte Änderungen.
+- Bei Sync, Auth, RLS, MCP und Datenformaten die Agent-Reviews aus `CLAUDE.md` laufen lassen (`database-engineer`, `security-reviewer`, `qa-engineer`).
+- Mittelfristig: Round-Trip-Tests je Mapping (siehe Checkliste P1).
+
 
 Solo ohne Reviewer: vor dem Merge den Diff einmal selbst auf GitHub lesen (man sieht dort Dinge, die im Editor untergehen), oder `/code-review` bzw. `security-review` mit Claude Code laufen lassen, besonders bei Auth, Sync, RLS und MCP.

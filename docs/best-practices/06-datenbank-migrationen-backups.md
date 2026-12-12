@@ -4,8 +4,8 @@
 
 ## Ist-Zustand
 
-- `supabase/schema.sql` (Grundschema) plus 5 Dateien in `supabase/migrations/`.
-- Unklar, ob Prod exakt diesem Stand entspricht (Änderungen per Dashboard?). Laut Notizen stecken manche Felder bewusst in JSON-Blobs (`weekdays`, `week_status`, `exercise_flags`), um Migrationen zu sparen.
+- `supabase/schema.sql` (Grundschema) plus Dateien in `supabase/migrations/`.
+- Unklar, ob Prod exakt diesem Stand entspricht (Änderungen per Dashboard?). Am 2026-12-12 fiel auf, dass `nutrition_goals`, `nutrition_logs` und `food_library` nur in Migrationen standen, nicht in `schema.sql`; nachgetragen und Spalten mit Prod abgeglichen. `tools/check-sync.mjs` prüft seitdem, dass jede synchronisierte Tabelle in `schema.sql` steht. Ein vollständiger Abgleich (`supabase db diff`) fehlt weiter. Laut Notizen stecken manche Felder bewusst in JSON-Blobs (`weekdays`, `week_status`, `exercise_flags`), um Migrationen zu sparen.
 - Backups: hängt vom Supabase-Plan ab. **Free-Projekte haben keine herunterladbaren täglichen Backups und werden nach einer Woche Inaktivität pausiert.** Für echte Nutzer ist das nicht tragbar.
 
 ## Migrationen
@@ -41,7 +41,7 @@ Lokal gespeicherte Daten (`gymdb`) haben ein Schema ohne Migrationssystem. Empfe
 ### Stufen
 | Stufe | Was | Kosten |
 |---|---|---|
-| 1 | Nutzer-Export (JSON) in der App ✅ | 0 |
+| 1 | Nutzer-Export (JSON) in der App ✅, „Jetzt sichern“ (Gerät-Schnappschuss + Cloud) ✅ PR #70/#72 | 0 |
 | 2 | Supabase Pro: tägliche Backups, 7 Tage | im Pro-Plan |
 | 3 | PITR (Point-in-Time-Recovery) | Add-on |
 | 4 | Eigenes Offsite-Backup: nächtlicher `pg_dump` per GitHub Action in ein privates, verschlüsseltes Ziel | ~0 |
@@ -49,6 +49,8 @@ Lokal gespeicherte Daten (`gymdb`) haben ein Schema ohne Migrationssystem. Empfe
 Für den Launch mindestens Stufe 2 + 4. Das Offsite-Backup mit `age`/`gpg` verschlüsseln (Gesundheitsdaten!), Aufbewahrung begrenzen (z. B. 30 Tage) und in der Datenschutzerklärung erwähnen.
 
 ### Backups testen
+Auch das In-App-Backup gehört dazu: einmal einen Schnappschuss auf einem frischen Browserprofil einspielen und prüfen, dass Trainings, Supplements, Ernährung und Einstellungen vollständig zurückkommen. Fortschrittsfotos sind nur lokal (nicht in der Cloud), die Nutzer müssen das wissen.
+
 Ein Backup, das nie zurückgespielt wurde, ist kein Backup. Einmal pro Quartal: Dump in ein frisches Projekt (oder lokal `supabase start`) einspielen und prüfen, dass Login + Daten da sind. Dauer notieren, das ist deine realistische Wiederherstellungszeit.
 
 ### Logische Wiederherstellung einzelner Nutzer
