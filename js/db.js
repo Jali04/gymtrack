@@ -503,21 +503,77 @@ function getAutoBackupMeta() {
 }
 
 // force = true bypasses the weekly interval (used after every 5th workout).
-async function maybeAutoBackup(force) {
+// manual = true marks a snapshot the user triggered via "Jetzt sichern".
+// Returns true when a snapshot was written, false otherwise.
+async function maybeAutoBackup(force, manual) {
   try {
     const meta = getAutoBackupMeta();
     const now  = Date.now();
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const due  = !!force || !meta || !meta.ts || (now - meta.ts) > weekMs;
-    if (!due) return;
+    if (!due) return false;
     if (typeof _ensurePhotosReady === 'function') await _ensurePhotosReady();
     const json = JSON.stringify(db); // full, self-contained (photos hydrated in memory)
-    await _backupSave({ id: 'auto', ts: now, workoutCount: (db.workouts || []).length, size: json.length, json });
-    localStorage.setItem(_AUTOBACKUP_META_KEY, JSON.stringify({ ts: now, workouts: (db.workouts || []).length, size: json.length }));
-    console.log('[Backup] Auto-backup stored', new Date(now).toISOString());
+    await _backupSave({ id: 'auto', ts: now, workoutCount: (db.workouts || []).length, size: json.length, json, manual: !!manual });
+    localStorage.setItem(_AUTOBACKUP_META_KEY, JSON.stringify({ ts: now, workouts: (db.workouts || []).length, size: json.length, manual: !!manual }));
+    console.log('[Backup] Local snapshot stored', new Date(now).toISOString());
     if (typeof _refreshAutoBackupUI === 'function') _refreshAutoBackupUI();
+    return true;
   } catch (e) {
     console.warn('[Backup] auto-backup failed:', e && e.message);
+    return false;
+  }
+}
+
+/* "Jetzt sichern": jederzeit, z. B. kurz vor einem Handywechsel.
+   1. Schnappschuss auf diesem Gerät (IndexedDB, wie das Auto-Backup).
+   2. Mit Konto: vollständiger Abgleich mit der Cloud, damit ein neues Handy
+      nach der Anmeldung wirklich alles bekommt.
+   3. Ohne Konto: Hinweis, dass der Schnappschuss nur auf diesem Gerät liegt,
+      und Angebot, eine Datei zu sichern. */
+let _manualBackupRunning = false;
+async function createManualBackup() {
+  if (_manualBackupRunning) return;
+  _manualBackupRunning = true;
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  const btn = document.getElementById('btnCreateBackup');
+  const btnText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = en ? 'Saving…' : 'Sichere…'; }
+  try {
+    const localOk = await maybeAutoBackup(true, true);
+    const signedIn = !!(window.supabaseClient && window.currentSession);
+    let cloud = null; // null = no account, true = synced, false = failed
+    if (signedIn && typeof syncAll === 'function') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) cloud = false;
+      else {
+        try { const r = await syncAll(); cloud = !(r && r.failed && r.failed.length); }
+        catch (e) { console.warn('[Backup] cloud sync failed:', e && e.message); cloud = false; }
+      }
+    }
+    if (typeof _refreshAutoBackupUI === 'function') _refreshAutoBackupUI();
+
+    if (!localOk && cloud !== true) {
+      if (typeof showToast === 'function') showToast(en ? '⚠️ Failed, please save a file' : '⚠️ Fehlgeschlagen, bitte Datei sichern');
+      return;
+    }
+    if (cloud === true) {
+      if (typeof showToast === 'function') showToast(en ? '✓ Saved on device + cloud' : '✓ Gerät + Cloud gesichert');
+    } else if (cloud === false) {
+      if (typeof showToast === 'function') showToast(en ? '⚠️ Device only, cloud unreachable' : '⚠️ Nur Gerät, Cloud nicht erreichbar');
+    } else {
+      // No account: the snapshot dies with the phone. Offer a file right away.
+      const wantFile = (typeof showConfirm === 'function')
+        ? await showConfirm(en
+            ? 'Saved on this device. Without an account this backup stays on this phone only. Save a file as well (e.g. before switching phones)?'
+            : 'Auf diesem Gerät gesichert. Ohne Konto bleibt diese Sicherung nur auf diesem Handy. Zusätzlich als Datei sichern (z. B. vor einem Handywechsel)?',
+            { confirmText: en ? 'Save file' : 'Datei sichern' })
+        : false;
+      if (wantFile && typeof exportAsFile === 'function') await exportAsFile();
+      else if (typeof showToast === 'function') showToast(en ? '✓ Saved on this device' : '✓ Auf dem Gerät gesichert');
+    }
+  } finally {
+    _manualBackupRunning = false;
+    if (btn) { btn.disabled = false; btn.textContent = btnText; }
   }
 }
 
@@ -525,12 +581,12 @@ async function restoreAutoBackup() {
   let rec;
   try { rec = await _backupGet('auto'); } catch (e) { rec = null; }
   if (!rec || !rec.json) {
-    if (typeof showToast === 'function') showToast('Kein Auto-Backup vorhanden.');
+    if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'No backup on this device.':'Keine Sicherung auf diesem Gerät.');
     return;
   }
   const when = new Date(rec.ts).toLocaleString(typeof lang !== 'undefined' && lang === 'en' ? 'en-GB' : 'de-DE');
   const proceed = (typeof showConfirm === 'function')
-    ? await showConfirm(`Auto-Backup (${when}) wiederherstellen? Deine aktuellen lokalen Daten werden ersetzt.`,
+    ? await showConfirm((typeof lang!=='undefined'&&lang==='en') ? `Restore the backup from ${when}? Your current data on this device will be replaced.` : `Sicherung vom ${when} wiederherstellen? Deine aktuellen Daten auf diesem Gerät werden ersetzt.`,
         { confirmText: (typeof t === 'function' ? (t('restore') || 'Wiederherstellen') : 'Wiederherstellen') })
     : window.confirm('Restore backup from ' + when + '?');
   if (!proceed) return;
