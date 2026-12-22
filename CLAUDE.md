@@ -19,10 +19,10 @@ React Native statt Capacitor hat Jali am 2026-12-22 entschieden ([Hintergrund](d
 ## 🚫 Niemals
 
 1. **Produktion ohne ausdrückliches OK von Jali ändern.** Das betrifft: SQL/Migrationen gegen das Prod-Projekt (`delftllxvzpkbdarqdpd`), Edge-Function-Deploys, Auth-/Dashboard-Einstellungen, Secrets, Store-Uploads und Store-Veröffentlichungen. Jede Aktion einzeln bestätigen lassen; ein OK gilt nur für das, was benannt wurde. Lesen (Advisors, Logs, `select`) ist erlaubt.
-2. **Nutzerdaten zerstören oder umschreiben.** Kein Löschen, kein Massen-Update, kein Umbau gespeicherter Formate in `localStorage` oder Supabase. Alte Formate werden beim **Lesen** übersetzt (Vorbild: `normalizeMuscleMap`), nie in den Daten.
+2. **Nutzerdaten zerstören oder umschreiben.** Kein Löschen, kein Massen-Update, kein Umbau gespeicherter Formate in Supabase, `localStorage` oder im lokalen Speicher der nativen App. Alte Formate werden beim **Lesen** übersetzt (Vorbild: `normalizeMuscleMap`), nie in den Daten.
 3. **Nutzertexte unescaped ins HTML.** Alles, was von Nutzern, Claude (MCP) oder externen APIs (Open Food Facts) kommt, geht durch `esc()`; Werte in Inline-Handlern durch `jsArg()` (beide in `js/escape.js`). Lieber `textContent` verwenden.
 4. **Secrets committen.** Erlaubt sind nur Supabase-URL und Anon-/Publishable-Key (Web: `js/config.js`). Service-Role-Key, DB-Passwort, Signing-Keys, Apple-/Google-Zertifikate und -Profile: nie ins Repo, nie in Logs.
-5. **Neue Tracker, Analytics, Werbe-SDKs oder Drittanbieter-Skripte** ohne Rücksprache einbauen (Datenschutz, Gesundheitsdaten).
+5. **Neue Tracker, Analytics, Werbe-SDKs, Drittanbieter-Skripte oder -Dienste, die Daten erhalten** (auch Crash-Reporting, Push, Expo-Clouddienste) ohne Rücksprache einbauen (Datenschutz, Gesundheitsdaten).
 6. **KI-Kosten verursachen.** Kein eingebauter KI-Coach mit API-Key, kein Gemini. Nutzer verbinden ihr eigenes Claude über den MCP-Connector (`supabase/functions/mcp`).
 7. **Löschfunktionen im MCP-Connector.** Der Connector legt an und ändert, er löscht nie. Konto-Löschung nur über `delete-account` mit Passwort; OAuth-Tokens (Claim `client_id`) dürfen dort nie durch.
 8. **Direkt auf `main` pushen**, Force-Push auf fremde Branches, Tests abschalten, um grün zu werden.
@@ -36,13 +36,15 @@ React Native statt Capacitor hat Jali am 2026-12-22 entschieden ([Hintergrund](d
 - Kleine, fokussierte PRs. Sicherheits-/Datenänderungen in eigene PRs.
 
 ### Versionsbump Web-App (jeder PR, der Dateien der Web-App ändert)
+Web-Dateien sind alle in `ASSETS_TO_CACHE`: `index.html`, `sw.js`, `manifest.webmanifest`, `js/`, `css/`, `fonts/`, `icons/`, `legal/`.
+
 Eine Minor-Stufe hoch (z. B. 5.46 → 5.47), an **allen** Stellen:
 - `CACHE_VERSION` in `sw.js`
 - `CURRENT_VERSION` in `js/app.js`
 - **alle** `?v=`-Query-Strings in `index.html`
 - neue JS-/CSS-Dateien zusätzlich in `ASSETS_TO_CACHE` (`sw.js`) und als `<script>` in `index.html` an der richtigen Stelle (Reihenfolge = Abhängigkeiten; `js/escape.js` zuerst)
 
-Reine Doku-/SQL-/Function-PRs und PRs, die nur `mobile/` ändern, brauchen keinen Web-Bump.
+Reine Doku-/SQL-/Function-PRs und PRs, die nur `mobile/`, `tools/` oder `.github/` ändern, brauchen keinen Web-Bump.
 
 ### Datenmodell
 - Änderungen **additiv**: neue Felder optional, alte bleiben lesbar. Alte App-Versionen laufen weiter und syncen gegen dieselbe DB: die Web-App tagelang (Service Worker), native Versionen monatelang.
@@ -63,13 +65,13 @@ Reine Doku-/SQL-/Function-PRs und PRs, die nur `mobile/` ändern, brauchen keine
 
 ### UX
 - Mobile first, wenig Scrollen, primäre Aktionen immer erreichbar (Web: sticky Modal-Footer `.modal-sticky-footer`, schwebender „+ Übung“-Button, sticky Workout-Header, Helfer in `js/ux.js`).
-- Touch-Ziele ≥ 44 px, Icon-Buttons mit `aria-label`, Information nie nur über Farbe.
+- Touch-Ziele ≥ 44 px, Icon-Buttons mit Beschriftung für Screenreader (Web `aria-label`, nativ `accessibilityLabel`), Information nie nur über Farbe.
 - Web: `.page.active`-Animation darf kein bleibendes `transform` hinterlassen (`animation-fill-mode: backwards`), sonst brechen `position: fixed`-Kinder.
 
 ### Edge Functions & MCP
 - `mcp` läuft ohne Gateway-JWT (`--no-verify-jwt`), weil es das Token selbst prüft und `401` mit `WWW-Authenticate` liefern muss. Alle anderen Functions **mit** JWT-Prüfung.
 - `mcp` ist in Prod ein Stub, der den Handler per jsDelivr auf einen **festen Commit-Hash** importiert. Nach Änderungen: mergen, Hash pinnen, Redeploy nur mit OK.
-- `js/muscleData.js` ist absichtlich ohne `import`/`export` (App lädt es als `<script>`, Deno importiert es); `supabase/functions/mcp/muscles.ts` spiegelt die JS-Logik, beides synchron halten.
+- `js/muscleData.js` ist absichtlich ohne `import`/`export` (Web-App lädt es als `<script>`, Deno importiert es); `supabase/functions/mcp/muscles.ts` spiegelt die JS-Logik, beides synchron halten.
 - Schreib-Tools: Eingaben validieren (Länge, Typ, Bereich), Fehler ohne interne Details, nie Gesundheitsdaten loggen.
 
 ## Native App (`mobile/`)
@@ -79,38 +81,44 @@ Die native App ist **keine 1:1-Kopie**. Bevor ein Bereich (z. B. Training, Histo
 
 1. Die passenden Agents sehen sich die **alte Version** dieses Bereichs an: Was ist doppelt, überladen, umständlich oder unnötig? Das gilt für Funktionen, Bedienung, Technik und Fachinhalte. Üblich sind `frontend-ux` und `architect`, bei Trainingsinhalten `personal-trainer`, bei Ernährung `nutritionist`, bei Datenflüssen `database-engineer`.
 2. Die Session fasst das zu **einer kurzen Vorschlagsliste** zusammen: Vorschlag, Nutzen, Empfehlung, in einfacher Sprache und ohne Doppeltes.
-3. **Jali entscheidet.** Funktionen weglassen oder die Bedienung deutlich ändern erst nach seiner Antwort. Bis dahin an dem weiterarbeiten, was nicht davon abhängt.
+3. **Jali entscheidet.** Funktionen weglassen oder die Bedienung deutlich ändern erst nach Jalis Antwort. Bis dahin an dem weiterarbeiten, was nicht davon abhängt.
 4. Umsetzen, danach die Agent-Reviews vor dem PR (unten). Was später noch als bessere Lösung auffällt, Jali sagen.
 
 Weglassen heißt: nicht anzeigen. Gespeicherte Daten des Bereichs bleiben unangetastet.
 
 ### Dev und Prod getrennt
 - Es gibt zwei Apps: **„DSCPLN Dev“** (eigenes Icon, eigene App-ID, eigenes Supabase-Dev-Projekt mit Testdaten) und die **Store-App** (Prod). Beide lassen sich nebeneinander installieren.
-- **Dev-Builds sprechen nie mit Prod.** Sie müssen die Prod-Projekt-ID im Code ablehnen, nicht nur anders konfiguriert sein. Solange es kein Dev-Projekt gibt, laufen sie nur lokal.
-- Das Dev-Projekt anzulegen braucht Jalis OK. Nie Prod-Daten nach Dev kopieren.
-- Weg jeder Änderung: Branch und automatische Tests → Jali probiert die Dev-App → TestFlight → Store mit gestaffeltem Rollout, Stopp bei Problemen. Datenbankänderungen erst in Dev, dann mit OK in Prod.
+- **Dev-Builds sprechen nie mit Prod.** Der Code lehnt die Prod-Projekt-ID ab; anders konfiguriert zu sein reicht nicht. Fehlt die Konfiguration oder ist sie unbekannt, gibt es keinen Netzwerkzugriff. Prod bekommt nur ein ausdrücklich als Store-App gebauter Build.
+- **Solange es kein Dev-Projekt gibt,** läuft die Dev-App ohne Cloud, nur mit Daten auf dem Gerät. Anmeldung und Abgleich werden mit Attrappen getestet, nie ersatzweise gegen Prod. Dasselbe gilt für CI und Simulator.
+- Das Dev-Projekt anzulegen braucht Jalis OK. Nie echte Nutzerdaten in Dev, Testdaten, Screenshots, Logs oder CI-Artefakten (das Repo ist öffentlich), auch nicht Jalis eigene.
+- Weg jeder Änderung: Branch und automatische Tests → Jali probiert die Dev-App → TestFlight → Store (Updates gestaffelt, Stopp bei Problemen). Ein TestFlight-Build der Store-App nutzt **Prod mit echten Daten** und wird deshalb wie ein Prod-Release freigegeben.
+- Datenbankänderungen erst in Dev, dann mit OK in Prod. Solange es kein Dev-Projekt gibt: lokal gegen Postgres 16 testen und das im PR vermerken. Bevor ein nativer Build Prod nutzt, muss das Dev-Projekt stehen.
 
 ### Daten
-- Kein Cloud-Zugriff vor der Einwilligung für Gesundheitsdaten.
-- In der ersten Ausbaustufe liest die App Übungen, Vorlagen, Programme, Workouts und Profil und **legt nur eigene neue Workouts an**. Sie löscht nichts und schreibt `profiles` nicht: Das Profil wird als ganze Zeile überschrieben, ein unvollständiger Stand würde Daten der Web-App vernichten. Mehr Schreibrechte nur in einem eigenen PR mit Review durch `database-engineer`.
+- **Einwilligung:** Vor der ausdrücklichen Einwilligung werden keine App-Daten aus der Cloud gelesen oder dorthin geschrieben. Anmelden, Einwilligung prüfen und Konto löschen gehen auch ohne. Text, Version und Felder sind dieselben wie im Web (`js/auth.js`); eine neuere Einwilligung nie mit einer älteren überschreiben.
+- In der ersten Ausbaustufe liest die App Übungen, Vorlagen, Programme, Workouts und Profil und **legt nur eigene neue Workouts an**. Sie ändert und löscht keine Trainingsdaten und schreibt `profiles` gar nicht, auch keine einzelnen Spalten: Die Web-App übernimmt das Profil als Ganzes, der jüngste `updated_at` gewinnt, ein Teil-Update kann also ungesendete Änderungen verdrängen. Mehr Schreibrechte nur in einem eigenen PR mit Review durch `database-engineer`.
+- Ein erneuter Upload darf nichts überschreiben (`ignoreDuplicates`) und in der Web-App Gelöschtes nicht zurückholen: nur Workouts mit Status „ausstehend“ senden.
+- Lokale Daten sind **je Konto getrennt** und werden nie unter einem anderen Konto angezeigt oder hochgeladen. Vor dem Abmelden auf nicht hochgeladene Workouts hinweisen.
+- **Konto löschen** ist die einzige Löschfunktion und muss vor dem ersten Store-Release drin sein: nur über `delete-account` mit Passwort. Die App meldet sich direkt bei Supabase Auth an, nicht über den OAuth-Server des Connectors. Danach auch lokale Daten, Tokens und geplante Mitteilungen entfernen.
 - Beide Apps nutzen dieselben Tabellen. Unbekannte Felder in JSON-Blobs beim Schreiben erhalten.
-- Login-Tokens gehören in den sicheren Speicher des Geräts (Keychain/Keystore), nicht in unverschlüsselten Speicher. Keine Gesundheitsdaten in Logs oder in Mitteilungen auf dem Sperrbildschirm.
+- Login-Tokens gehören in den sicheren Speicher des Geräts (Keychain/Keystore), nie in Klartext, auch nicht als Notlösung. Keine Gesundheitsdaten in Logs. Mitteilungen nur lokal und neutral („Pause vorbei“).
 
 ### Technik und Tests
 - TypeScript strikt. Echte native Bedienelemente und Gesten, keine WebView-Oberfläche.
-- `esc()`/`jsArg()` betreffen die Web-App. In React Native Nutzertexte in `<Text>` rendern; falls doch HTML, eine WebView oder Links aus Nutzerdaten vorkommen, gilt Verbot 3 genauso.
-- Vor dem PR: Typprüfung, Lint und Tests aus `mobile/package.json`, dazu Build und Kernfluss im iPhone-Simulator über GitHub Actions (macOS-Runner; Jali hat keinen Mac, der Container kann nicht für iOS bauen). Playwright gegen einen Web-Export ersetzt den Simulator nicht.
+- `esc()`/`jsArg()` betreffen die Web-App. In React Native Nutzertexte nur in `<Text>` rendern, kein HTML und keine WebView mit Nutzerinhalten. Links aus Nutzer-, Claude- oder API-Daten nur mit `https:` öffnen. Eingehende Deep Links gegen eine feste Liste prüfen; ein Link allein löst nie eine Aktion oder Anmeldung aus.
+- Logik wird in TypeScript neu geschrieben, nicht aus `js/` importiert. Was in beiden Apps gleich sein muss (Einwilligungstext und -version, Standardübungen und Übungstypen, Zeilenformat der Tabellen), per Test absichern. Wer die Web-Quelle ändert, zieht `mobile/` nach.
+- Vor dem PR in `mobile/`: `npm run typecheck` und `npm test` (und Lint, sobald eingerichtet), dazu Build und Kernfluss im iPhone-Simulator über GitHub Actions (macOS-Runner; Jali hat keinen Mac, der Container kann nicht für iOS bauen). Playwright gegen einen Web-Export ersetzt den Simulator nicht. Der erste PR mit `mobile/` bringt den eigenen CI-Job mit; `ci.yml` prüft nur Web-App und Functions.
 - Im PR getrennt angeben: im Simulator getestet, auf echtem iPhone getestet, nicht getestet.
 - Eigene Version nach SemVer mit steigender Build-Nummer, unabhängig von der Web-Version.
 
 ### Entscheidet nur Jali
-Endgültige App-ID/Bundle-ID (nach dem ersten Store-Upload nicht mehr änderbar), alles, was Geld kostet, jeder TestFlight- oder Store-Upload sowie Updates an den Stores vorbei (Over-the-Air).
+Endgültige App-ID/Bundle-ID (nach dem ersten Store-Upload nicht mehr änderbar), Entwicklerkonto privat oder als Organisation, ob lokale Daten in iCloud-/Google-Backups landen dürfen, alles, was Geld kostet, jeder TestFlight- oder Store-Upload sowie Updates an den Stores vorbei (Over-the-Air).
 
 ## Agent-Reviews (Pflicht)
 
 **Ablauf:** Eine Session mit vollem Kontext setzt die Aufgabe um (kein Aufteilen jeder Aufgabe auf Agents im Voraus; das kostet Kontext und Tokens und führt zu widersprüchlichen Änderungen). **Bevor der PR als fertig gemeldet wird**, prüfen die passenden Agents aus `.claude/agents/` den fertigen Diff:
 
-1. Für jeden Bereich, den der Diff berührt (Tabelle unten), den Agent starten. Mehrere Bereiche = mehrere Agents, gern parallel. `qa-engineer` bei jedem PR mit App-Code (Web oder `mobile/`), `release-manager` bei jedem PR mit Prod-Schritten, Versionsbump oder Store-/TestFlight-Build.
+1. Für jeden Bereich, den der Diff berührt (Tabelle unten), den Agent starten. Mehrere Bereiche = mehrere Agents, gern parallel. `qa-engineer` bei jedem PR mit App-Code (Web oder `mobile/`), `release-manager` bei jedem PR mit Prod-Schritten, Versionsbump, CI-Änderungen oder Store-/TestFlight-Build.
 2. Befunde beheben oder begründet ablehnen.
 3. In der PR-Beschreibung unter **Wie getestet** je Agent eine Zeile: Agent · Urteil · was geändert/abgelehnt wurde.
 4. Reine Doku-PRs ohne Regel-, Datenschutz- oder Rechtstext-Bezug brauchen kein Review; das im PR so vermerken.

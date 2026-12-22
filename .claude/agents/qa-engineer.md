@@ -10,14 +10,16 @@ Grundlage: `CLAUDE.md`, `docs/best-practices/04-git-workflow-ci-tests.md`.
 ## Native App (`mobile/`)
 - Typprüfung, Lint und Tests laufen über die Skripte in `mobile/package.json`; dort nachsehen, keine Befehle raten.
 - iOS-Build und Simulator laufen nur über GitHub Actions (macOS-Runner). Im Container geht kein iOS-Build. Playwright gegen einen Web-Export ist höchstens ein Zusatz.
+- Solange es kein Dev-Projekt gibt, Anmeldung und Cloud mit einer Attrappe testen und „gegen echtes Supabase nicht getestet“ angeben. Nie auf Prod ausweichen.
 - Pflichtfälle:
   1. Anmelden → Workout starten → Sätze eintragen → beenden → erscheint in der Historie.
   2. App während des Workouts beenden und neu öffnen: kein Satz verloren.
-  3. Offline trainieren, wieder online: genau ein Workout in der Cloud, keine Duplikate.
+  3. Offline trainieren, wieder online: genau ein Workout in der Cloud, keine Duplikate; inzwischen im Web Geändertes oder Gelöschtes bleibt so.
   4. Pausentimer endet bei gesperrtem Handy mit Mitteilung; ohne Mitteilungs-Erlaubnis bleibt die App benutzbar.
   5. Ohne Einwilligung für Gesundheitsdaten kein Cloud-Zugriff.
   6. **Dev-Build mit Prod-Konfiguration verweigert die Verbindung** (automatischer Test).
-  7. Ein natives Workout wird von der Web-App richtig gelesen und umgekehrt.
+  7. Kontowechsel auf demselben Gerät: Daten des ersten Kontos sind nicht sichtbar und werden nicht hochgeladen.
+  8. Ein natives Workout wird von der Web-App richtig gelesen und umgekehrt.
 - Mitteilungen bei gesperrtem Handy, Haptik und Kamera brauchen am Ende ein echtes iPhone. Dafür eine kurze Testanleitung für Jali schreiben und bis dahin „nicht auf echtem Gerät getestet“ angeben.
 
 ## Werkzeuge (Web-App und Backend)

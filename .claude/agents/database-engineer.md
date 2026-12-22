@@ -16,10 +16,12 @@ Grundlage: `CLAUDE.md`, `docs/best-practices/06-datenbank-migrationen-backups.md
 - Daten, nach denen gefiltert wird, die wachsen oder von mehreren Geräten parallel geändert werden, gehören in eigene Spalten/Tabellen statt JSON.
 
 ## Native App (`mobile/`)
-- Erste Ausbaustufe: lesen (Übungen, Vorlagen, Programme, Workouts, Profil) und **nur selbst erzeugte Workouts einfügen**. Kein Löschen, kein Schreiben von `profiles` (ganze Zeile, letzter Stand gewinnt). Jede Erweiterung einzeln prüfen.
-- Einfügen ist wiederholbar: ID entsteht auf dem Gerät, ein erneuter Versuch nach Netzabbruch erzeugt kein Duplikat.
-- Das geschriebene Format muss die Web-App ohne Änderung lesen können. Mit einem Hin-und-Rück-Test gegen die Mappings in `js/sync.js` belegen.
-- Lokale Daten werden bei App-Updates migriert, nie verworfen. Nicht hochgeladene Workouts überstehen Abmelden, Update und Absturz.
+- Schreibrechte der aktuellen Ausbaustufe stehen in `CLAUDE.md` („Native App“, Daten). Jede Erweiterung einzeln prüfen; `nutrition_goals` wird wie `profiles` als Ganzes übernommen, und die Web-App verwirft unbekannte Felder in Supplement-`weekdays` (erst `js/sync.js` anpassen).
+- Einfügen ist wiederholbar: ID entsteht auf dem Gerät, Upsert mit `onConflict: 'id,user_id', ignoreDuplicates: true`. Jedes Workout trägt lokal „ausstehend“ oder „hochgeladen“; nur ausstehende senden. Fehlt ein hochgeladenes in der Cloud, wurde es gelöscht und wird nicht erneut gesendet.
+- Vollständig lesen: seitenweise und stabil sortiert. Lokale Kopien erst entfernen, wenn der ganze Abruf fehlerfrei war, ausstehende nie.
+- Lokale Daten und ausstehende Uploads sind an die `user_id` gebunden. Ohne Konto erfasste Workouts erst nach Rückfrage zuordnen.
+- Das geschriebene Format muss die Web-App ohne Änderung lesen können. Ein Hin-und-Rück-Test der Mappings genügt nicht, weil `exercises` ungeprüft durchläuft: je Übungstyp ein Beispiel durch die Lesefunktionen der Web-App schicken. Pflicht: Gewicht in kg, `exType` je Eintrag, `sets` immer ein Array.
+- Lokale Daten überstehen App-Updates: alte Formate beim Lesen übersetzen, nie verwerfen. Nicht hochgeladene Workouts überstehen Abmelden, Update und Absturz.
 - Kein Cloud-Zugriff ohne Einwilligung; Dev-Builds nie gegen Prod.
 - Vor dem Nachbau eines Bereichs: doppelte oder ungenutzte Felder und umständliche Datenwege nennen. Vereinfachen heißt anders lesen, nicht gespeicherte Daten umschreiben.
 

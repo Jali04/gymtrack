@@ -20,9 +20,9 @@
 
 ## React Native: was zu beachten ist
 
-- **Dev und Prod:** „DSCPLN Dev“ und Store-App haben eigene App-IDs und Icons und sind nebeneinander installierbar. Dev-Builds lehnen das Prod-Projekt im Code ab. Das Dev-Projekt gibt es noch nicht (siehe [03](03-umgebungen-prod-dev.md)); bis dahin laufen Dev-Builds nur lokal.
+- **Dev und Prod:** „DSCPLN Dev“ und Store-App haben eigene App-IDs und Icons und sind nebeneinander installierbar. Dev-Builds lehnen das Prod-Projekt im Code ab. Das Dev-Projekt gibt es noch nicht (siehe [03](03-umgebungen-prod-dev.md)); bis dahin läuft die Dev-App ohne Cloud, nur mit Daten auf dem Gerät.
 - **Daten:** Der `localStorage` der Web-App ist in der nativen App nicht vorhanden, Daten kommen über den Cloud-Sync. Wer die Web-App ohne Konto nutzt, braucht Konto oder Import. Fortschrittsfotos liegen nur auf dem Gerät und brauchen einen eigenen Weg.
-- **Schreiben:** Am Anfang legt die native App nur eigene neue Workouts an. `profiles` wird als ganze Zeile überschrieben und deshalb nicht angefasst.
+- **Schreiben:** Am Anfang legt die native App nur eigene neue Workouts an. Genaue Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile).
 - **Links:** Auth-Mails und die OAuth-Zustimmung öffnen die Web-App, danach meldet man sich in der App an. Deep Links später, dann Supabase-Redirect-URLs ergänzen (Prod-Schritt).
 - **Pausentimer:** Im Hintergrund läuft kein Timer weiter. Endzeit speichern und eine lokale Mitteilung vorplanen.
 - **Updates:** Normalerweise über Store-Releases. Over-the-Air-Updates wären technisch möglich, umgehen aber die Teststufen; nur mit OK von Jali und nur im Rahmen der Apple-/Google-Regeln.
@@ -30,23 +30,24 @@
 
 ## Bauen und testen ohne Mac
 
-- Jali hat ein iPhone und einen Windows-PC. iOS-Builds und Simulator-Tests laufen über GitHub Actions mit macOS-Runnern.
-- **Aufs eigene iPhone:** entweder Apple Developer Program (kostenpflichtig, dann TestFlight) oder eine kostenlose Apple-ID mit dem Windows-Programm eines Drittanbieters; dann [läuft die App nach 7 Tagen ab](https://developer.apple.com/support/compare-memberships). Was es wird, entscheidet Jali.
-- **Weg einer Änderung:** Branch und automatische Tests → Dev-App bei Jali → TestFlight → Store mit gestaffeltem Rollout.
+- Jali hat ein iPhone und einen Windows-PC. iOS-Builds und Simulator-Tests laufen über GitHub Actions mit macOS-Runnern ([für öffentliche Repos kostenlos](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)). Runner und Xcode-Version fest angeben: Apple nimmt [nur Uploads ab Xcode 26](https://developer.apple.com/news/upcoming-requirements/?id=04282026a) an, die [Expo-SDK-Version](https://docs.expo.dev/versions/latest/) kann mehr verlangen.
+- **Aufs eigene iPhone:** entweder Apple Developer Program (kostenpflichtig, dann TestFlight) oder eine kostenlose Apple-ID mit dem Windows-Programm eines Drittanbieters; dann [läuft die App nach 7 Tagen ab](https://developer.apple.com/support/compare-memberships), höchstens 3 Apps je Gerät. TestFlight-Builds [laufen nach 90 Tagen ab](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/), externe Tester lösen eine Prüfung durch Apple aus. Was es wird, entscheidet Jali.
+- **Weg einer Änderung:** Branch und automatische Tests → Dev-App bei Jali → TestFlight → Store. Den gestaffelten Rollout gibt es bei Apple [nur für Updates](https://developer.apple.com/help/app-store-connect/update-your-app/release-a-version-update-in-phases/), nicht für die erste Version.
 
 ## Apple App Store
 
 - **Apple Developer Program:** 99 USD/Jahr. Als Privatperson erscheint dein **voller Name** als Anbieter.
+- **Kontotyp vorab klären (privat oder Organisation):** Apple erwartet in stark regulierten Bereichen und bei sensiblen Daten eine juristische Person ([5.1.1(ix)](https://developer.apple.com/app-store/review/guidelines/)), Google verlangt für [bestimmte Health-Apps](https://support.google.com/googleplay/android-developer/answer/13634885?hl=en) ein Organisationskonto. Ob das einen Trainings-Tracker trifft, ist offen. Entscheidet Jali.
 - **EU-Händlerstatus (DSA):** Für den Vertrieb in der EU musst du angeben, ob du „Trader" bist. Wer gewerblich handelt (z. B. Abos verkauft), muss **Adresse, Telefon und E-Mail öffentlich** im Store anzeigen. Rechtzeitig überlegen (Geschäftsadresse/Postfach-Service).
 - **Pflichten für die Review:**
   - Konto-Löschung in der App (5.1.1(v)).
   - Datenschutzerklärungs-URL im Store und in der App.
-  - **App Privacy „Nutrition Label"**: alle erhobenen Daten (Gesundheit & Fitness, Kontaktinfo E-Mail, Fotos, Diagnosedaten bei Sentry) wahrheitsgemäß angeben.
+  - **App Privacy „Nutrition Label"**: alle erhobenen Daten (nach heutigem Stand Gesundheit, Fitness, E-Mail, Nutzer-ID; Fotos nur, falls sie je das Gerät verlassen; Diagnosedaten nur mit Crash-Dienst) wahrheitsgemäß angeben.
   - **Privacy Manifest** (`PrivacyInfo.xcprivacy`) inkl. der verwendeten „Required Reason APIs" (z. B. UserDefaults), auch für eingebundene Pakete.
   - Demo-Account für die Reviewer, falls Login nötig ist.
-  - HealthKit: Daten nicht für Werbung nutzen, nicht in iCloud ablegen, klare Begründungstexte (`NSHealthShareUsageDescription`).
-  - Medizinische Aussagen vermeiden („Comeback-Plan" ist Trainingsplanung, keine Therapie) → kein Medizinprodukt.
-- **Login mit Drittanbietern:** Wenn du je „Mit Google anmelden" anbietest, musst du auch „Mit Apple anmelden" anbieten (4.8). E-Mail/Passwort allein ist okay.
+  - Persönliche Gesundheitsdaten nicht in iCloud ablegen (5.1.3). HealthKit-Daten nicht für Werbung nutzen, klare Begründungstexte (`NSHealthShareUsageDescription`).
+  - Medizinische Aussagen vermeiden („Comeback-Plan" ist Trainingsplanung, keine Therapie) → kein Medizinprodukt. Den [Medizinprodukt-Status](https://developer.apple.com/help/app-store-connect/manage-app-information/declare-regulated-medical-device-status/) in App Store Connect angeben (Pflicht bei Kategorie Health & Fitness).
+- **Login mit Drittanbietern:** Wenn du je „Mit Google anmelden" anbietest, musst du zusätzlich einen datensparsamen Login nach 4.8 anbieten; „Mit Apple anmelden" ist der einfachste Weg. E-Mail/Passwort allein ist okay.
 - **Bezahlung:** Digitale Inhalte/Abos in iOS-Apps grundsätzlich über In-App-Purchase (in der EU unter dem DMA inzwischen mit Alternativen, aber kompliziert). Für den Anfang: kostenlos, Abo später.
 
 ## Google Play
@@ -61,12 +62,12 @@
 
 ## Store-Präsenz
 - Name prüfen (Markenrecht: DPMA/EUIPO-Suche nach „DSCPLN"), Domain sichern.
-- Screenshots (6,7"/6,5" iPhone, Android), kurze und lange Beschreibung DE/EN, Altersfreigabe-Fragebogen, Support-URL, Marketing-URL.
+- Screenshots ([aktuelle Größen](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) für iPhone, dazu Android), kurze und lange Beschreibung DE/EN, Altersfreigabe-Fragebogen, Support-URL, Marketing-URL.
 - Ehrliche Beschreibung des Claude-Connectors: optional, benötigt eigenes Claude-Konto.
 
 ## Reihenfolge
-1. Herzstück für das iPhone: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung.
-2. Supabase-Dev-Projekt (nach OK), Test auf Jalis iPhone.
+1. Herzstück für das iPhone: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung. Auch hier zuerst die alte Version prüfen. Anmeldung und Abgleich zunächst nur gegen Attrappen.
+2. Supabase-Dev-Projekt (nach OK), Anmeldung und Abgleich echt testen, Test auf Jalis iPhone.
 3. Wenn es gefällt: weitere Bereiche, jeweils mit Prüfung der alten Version und Jalis Entscheidung.
 4. Rechtliches und Store-Unterlagen (Datenschutz, Impressum, Kontolöschung, Privacy Label), endgültige App-ID.
 5. TestFlight, danach App Store.

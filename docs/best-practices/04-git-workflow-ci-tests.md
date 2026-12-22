@@ -2,6 +2,8 @@
 
 > Ziel: `main` ist immer auslieferbar. Jede Änderung wurde automatisch geprüft, bevor sie live geht.
 
+> Dieser Leitfaden beschreibt Web-App und Backend. Für `mobile/` gelten die Tests in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), ohne Web-Versionsbump.
+
 ## Was schon gut ist
 
 - Ein Branch pro Aufgabe, PR nach `main`, Branch nach Merge löschen.
@@ -61,7 +63,7 @@ Faustregel: **Jeder Bugfix bekommt einen Test, der den Bug vorher gezeigt hätte
 - [ ] Mobile Viewport
 
 ## Checkliste
-- [ ] Version gebumpt (sw.js, app.js, index.html ?v=)
+- [ ] Web-Dateien geändert? → Version gebumpt (sw.js, app.js, index.html ?v=)
 - [ ] Neue JS-Datei in sw.js ASSETS_TO_CACHE
 - [ ] Keine Nutzertexte unescaped in innerHTML
 - [ ] Datenmodell geändert? → Migration + alter localStorage-Stand bleibt lesbar
