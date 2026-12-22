@@ -41,7 +41,11 @@ export default function IntervalsScreen() {
     setMode('custom');
     updatePrefs({ intervals: next });
   };
+  const logged = useRef(false);
   const save = (rounds: number) => {
+    // Doppeltipp, während das Blatt zugeht.
+    if (logged.current) return;
+    logged.current = true;
     workoutActions.addIntervals(intervalSet(mode, plan, rounds), index == null ? null : Number(index));
     router.back();
   };

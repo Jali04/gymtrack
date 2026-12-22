@@ -136,19 +136,22 @@ it('leere Felder übernehmen die Werte vom letzten Mal, aber keine alten', () =>
 });
 
 it('Löschen trifft genau einen Satz und lässt sich zurücknehmen', () => {
-  const { sets, addSet, updateSet, removeSet, restoreSet } = withHistory();
+  const { app, sets, addSet, updateSet, removeSet, restoreSet } = withHistory();
   addSet(0, 'strength');
   updateSet(0, 0, { weight: 111 });
   const [first, second] = sets();
+  const entryKey = app.getState().current!.exercises[0].key;
   expect(first.key).not.toBe(second.key);
   removeSet(0, 0);
   expect(sets()).toEqual([second]);
-  restoreSet(0, 0, first);
+  restoreSet(entryKey, 0, first);
+  expect(sets()).toEqual([first, second]);
+  restoreSet('gelöschte Übung', 0, first);
   expect(sets()).toEqual([first, second]);
 });
 
 it('geänderte Werte verlieren den Rekord, geleerte den Haken', () => {
-  const { sets, updateSet, checkSet } = withHistory();
+  const { sets, updateSet, checkSet, settleSet } = withHistory();
   updateSet(0, 0, { weight: 825 });
   checkSet(0, 0);
   expect(sets()[0].pr).toBe(true);
@@ -158,6 +161,8 @@ it('geänderte Werte verlieren den Rekord, geleerte den Haken', () => {
   expect(sets()[0]).not.toHaveProperty('pr');
   expect(sets()[0].done).toBe(true);
   updateSet(0, 0, { reps: null });
+  expect(sets()[0].done).toBe(true); // noch beim Tippen
+  settleSet(0, 0);
   expect(sets()[0].done).toBe(false);
 });
 
@@ -431,4 +436,17 @@ it('Zeit im Satz: es läuft nur eine, und Abhaken trägt sie ein', () => {
   const entries = app.getState().current!.exercises;
   expect(entries[0].hiitSets).toEqual([{ mode: 'tabata', rounds: 8 }]);
   expect(entries[2]).toMatchObject({ isCustom: true, exType: 'cardio', sets: [], hiitSets: [{ rounds: 4 }] });
+});
+
+it('Fehltipp und vergessene Zeit haken nichts ab', () => {
+  const app = boot();
+  app.workoutActions.start({ id: 'x', date: 1, startTime: Date.now(), exercises: [{ exId: 'e10', sets: [] }] });
+  for (const ms of [100, 2 * 3_600_000]) {
+    const begin = Date.now();
+    app.workoutActions.startHold(0, 0);
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(begin + ms);
+    expect(app.workoutActions.checkSet(0, 0)).toEqual({ kind: 'empty', reason: 'holdUnclear' });
+    clock.mockRestore();
+    expect(app.getState().current!.exercises[0].sets[0].done).toBe(false);
+  }
 });

@@ -6,7 +6,7 @@ import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import type { Library, Workout, WorkoutSet } from '../core/types';
-import { ghostSet, isEmpty, lastTime, setHasData } from '../core/workout';
+import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
 import { restSecFor, useApp, workoutActions } from '../state/store';
@@ -50,13 +50,13 @@ export function ExerciseCard({
     inputRegistry.close();
     workoutActions.removeSet(index, k);
     if ([set.weight, set.reps, set.km, set.time, set.minutes, set.secs].some((v) => !isEmpty(v))) {
-      onMessage(t('setDeleted'), { label: t('undo'), onPress: () => workoutActions.restoreSet(index, k, set) });
+      onMessage(t('setDeleted'), { label: t('undo'), onPress: () => workoutActions.restoreSet(entry.key, k, set) });
     }
   };
 
   const remove = () => {
     const drop = () => workoutActions.removeExercise(index);
-    if (entry.sets.some(setHasData)) confirm(t('removeExercise'), t('removeExerciseBody'), t('remove'), drop, true);
+    if (entryHasData(entry)) confirm(t('removeExercise'), t('removeExerciseBody'), t('remove'), drop, true);
     else drop();
   };
 

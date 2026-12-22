@@ -11,7 +11,7 @@ import { notificationsAllowed } from '../../lib/rest-notification';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import {
-  adoptGuestWorkouts, guestWorkouts, langOf, ownRestSecOf, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
+  adoptGuestWorkouts, langOf, ownRestSecOf, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
 } from '../../state/store';
 import { confirm, menu } from '../../ui/dialogs';
 import { DevBadge } from '../../ui/DevBadge';
@@ -89,7 +89,7 @@ function Account() {
   const sync = useApp((s) => s.sync);
   const lastSync = useApp((s) => s.lastSync);
   const pending = useApp((s) => s.localWorkouts.length);
-  const waiting = guestWorkouts().length;
+  const waiting = useApp((s) => s.guestWaiting);
 
   if (guest) {
     return (
