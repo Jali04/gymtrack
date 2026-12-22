@@ -55,13 +55,23 @@ jobs:
       - run: npm run typecheck
       - run: npm test -- --ci
 
-  ios:
-    name: iPhone (Build + Ablauf im Simulator)
+  # GitHub hat oft keinen Mac frei und bricht wartende Jobs nach etwa 15 Minuten ab.
+  # Dann stellt sich der nächste Versuch neu an. Ein echter Fehler wird nicht wiederholt.
+  ios1:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 1
     needs: check
     if: needs.check.outputs.build == 'true'
     runs-on: macos-26
     timeout-minutes: 75
-    steps:
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: &ios-outputs
+      started: ${{ steps.start.outputs.started }}
+      ok: ${{ steps.finish.outputs.ok }}
+    steps: &ios-steps
+      - id: start
+        working-directory: .
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -128,3 +138,64 @@ jobs:
           path: mobile/shots
           if-no-files-found: ignore
           retention-days: 14
+      - id: finish
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
+
+  ios2:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 2
+    needs: [check, ios1]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios1.result != 'skipped' && needs.ios1.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios3:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 3
+    needs: [check, ios2]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios2.result != 'skipped' && needs.ios2.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios4:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 4
+    needs: [check, ios3]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios3.result != 'skipped' && needs.ios3.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios5:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 5
+    needs: [check, ios4]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios4.result != 'skipped' && needs.ios4.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios-result:
+    name: iPhone-Ergebnis
+    needs: [check, ios1, ios2, ios3, ios4, ios5]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - working-directory: .
+        env:
+          OK: ${{ contains(needs.*.outputs.ok, 'true') }}
+          STARTED: ${{ contains(needs.*.outputs.started, 'true') }}
+        run: |
+          [ "$STARTED" = true ] || echo "::error::GitHub hatte keinen Mac frei."
+          [ "$OK" = true ]
