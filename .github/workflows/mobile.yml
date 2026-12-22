@@ -104,6 +104,7 @@ jobs:
           overwrite: true
       - name: Simulator starten (Deutsch)
         run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           UDID=$(xcrun simctl create DSCPLN 'iPhone 17')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
@@ -128,10 +129,11 @@ jobs:
           mkdir -p shots && cd shots
           /tmp/maestro/bin/maestro --device "$UDID" test --debug-output debug ../e2e/workout.yaml
       - name: Datenbank ist von der iCloud-Sicherung ausgenommen
+        if: ${{ !cancelled() && env.UDID != '' }}
         run: |
           DATA=$(xcrun simctl get_app_container "$UDID" app.dscpln.dev data)
           ls -l "$DATA/Documents/SQLite"
-          xattr "$DATA/Documents/SQLite" | tee /dev/stderr | grep -qi backup
+          xattr -l "$DATA/Documents/SQLite" | tee /dev/stderr | grep -qi backup
       - uses: actions/upload-artifact@v4
         if: always()
         with:

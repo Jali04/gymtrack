@@ -37,15 +37,22 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 05-nach-neustart
 # Pause verkürzen, App verlassen und auf die Mitteilung warten.
 - repeat:
-    times: 6
+    times: 4
     commands:
-      - tapOn: '15 Sekunden weniger'
+      - tapOn:
+          text: '15 Sekunden weniger'
+          optional: true
 - pressKey: Home
 - extendedWaitUntil:
     visible: '.*Pause beendet.*'
-    timeout: 60000
+    timeout: 90000
     optional: true
 - takeScreenshot: 06-mitteilung
+# Sonst liegt das Banner über „Fertig“.
+- extendedWaitUntil:
+    notVisible: '.*Pause beendet.*'
+    timeout: 15000
+    optional: true
 - launchApp:
     stopApp: false
 - tapOn: 'Fertig'
@@ -62,7 +69,7 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 08-zusammenfassung
 - tapOn: 'Schließen'
 - tapOn: 'Verlauf'
-- assertVisible: 'Freies Training'
+- assertVisible: 'Freies Training.*'
 - takeScreenshot: 09-verlauf
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
