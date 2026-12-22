@@ -14,7 +14,7 @@ import { menu } from '../ui/dialogs';
 import { Icon, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { useNow } from '../ui/useNow';
-import { ACCESSORY_ID, inputRegistry } from './input-registry';
+import { inputRegistry, type Measurable } from './input-registry';
 
 export interface RowSettings {
   unit: Unit;
@@ -165,6 +165,7 @@ function Field({
   const [draft, setDraft] = useState<string | null>(null);
   const running = !!set.holdAt && (def.key === 'secs' || def.key === 'minutes');
   const now = useNow(running);
+  const reveal = useContext(RevealContext);
   return (
     <TextInput
       ref={(node) => inputRegistry.set(entry, index, column, node)}
@@ -173,7 +174,6 @@ function Field({
       placeholder={(ghost && def.show(ghost)) || '–'}
       placeholderTextColor={c.muted}
       keyboardType={def.keyboard}
-      inputAccessoryViewID={ACCESSORY_ID}
       returnKeyType="next"
       selectTextOnFocus
       maxLength={8}
@@ -182,6 +182,8 @@ function Field({
       onFocus={() => {
         setDraft(def.show(set));
         inputRegistry.focused({ entry, index, column });
+        // Mit „Weiter“ kann das nächste Feld außerhalb des Bildes liegen.
+        inputRegistry.withOpen(reveal);
       }}
       onChangeText={(text) => {
         setDraft(text);
@@ -223,8 +225,8 @@ function HoldButton({ set, target, name, onPress }: { set: WorkoutSet; target: n
   );
 }
 
-/** Rollt eine Ansicht ins Bild, falls sie unter der Pausenleiste läge. */
-export const RevealContext = createContext<(view: ComponentRef<typeof View>) => void>(() => {});
+/** Rollt eine Ansicht ins Bild, falls sie unter der Leiste am unteren Rand läge. */
+export const RevealContext = createContext<(view: Measurable) => void>(() => {});
 
 /** So lange zählt kein Tipp: Wer gerade den nächsten Kreis antippen wollte, träfe sonst eine Zahl. */
 const GUARD_MS = 300;

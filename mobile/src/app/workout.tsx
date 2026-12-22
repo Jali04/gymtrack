@@ -1,17 +1,16 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { InputAccessoryView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../core/format';
-import { remainingSec } from '../core/rest';
 import type { Workout } from '../core/types';
 import { easeInHint, openItems } from '../core/workout';
-import { checkSet } from '../features/check-set';
 import { ExerciseCard } from '../features/ExerciseCard';
-import { ACCESSORY_ID, inputRegistry } from '../features/input-registry';
+import { inputRegistry, type Measurable } from '../features/input-registry';
+import { KeyboardBar } from '../features/KeyboardBar';
 import { RestBar } from '../features/RestBar';
 import { RevealContext, type RowSettings } from '../features/SetRow';
 import { Toast, type Message, type ShowMessage } from '../features/Toast';
@@ -22,6 +21,7 @@ import { fullLibrary, getState, langOf, showsEffort, unitOf, useApp, workoutActi
 import { confirm, menu, notice } from '../ui/dialogs';
 import { Button, Card, Empty, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
+import { useKeyboardHeight } from '../ui/useKeyboardHeight';
 import { useNow } from '../ui/useNow';
 
 export default function WorkoutScreen() {
@@ -49,7 +49,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const area = useRef<ComponentRef<typeof View>>(null);
   const offset = useRef(0);
   const reduceMotion = useReducedMotion();
-  const reveal = useCallback((view: ComponentRef<typeof View>) => {
+  const reveal = useCallback((view: Measurable) => {
     view.measureInWindow((_x, y, _w, height) =>
       area.current?.measureInWindow((_ax, top, _aw, visible) => {
         const hidden = y + height + space.m - (top + visible);
@@ -57,6 +57,13 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
       }),
     );
   }, [reduceMotion]);
+  // Die Tastatur macht die Liste kürzer: das offene Feld soll sichtbar bleiben.
+  const keyboard = useKeyboardHeight();
+  useEffect(() => {
+    if (keyboard == null) return;
+    const timer = setTimeout(() => inputRegistry.withOpen(reveal), 50);
+    return () => clearTimeout(timer);
+  }, [keyboard, reveal]);
   const count = workout.exercises.length;
   const before = useRef(count);
   useEffect(() => {
@@ -70,7 +77,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
       <Header workout={workout} />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingBottom: keyboard ?? 0 }}>
         <Toast message={message} onDone={hide} />
         <RevealContext value={reveal}>
           <View ref={area} collapsable={false} style={{ flex: 1 }}>
@@ -81,8 +88,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
               }}
               scrollEventThrottle={32}
               keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-              automaticallyAdjustKeyboardInsets
+              keyboardDismissMode="on-drag"
               contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>
               {easeIn && workout.exercises.length > 0 && (
                 <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
@@ -107,9 +113,8 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
             </ScrollView>
           </View>
         </RevealContext>
-        <RestBar />
+        {keyboard == null ? <RestBar /> : <KeyboardBar onMessage={show} />}
       </View>
-      {Platform.OS === 'ios' && <KeyboardBar onMessage={show} />}
     </View>
   );
 }
@@ -190,32 +195,6 @@ function finish() {
   ]);
 }
 
-/** Leiste über der Zifferntastatur: weiter zum nächsten Feld oder Satz abhaken. */
-function KeyboardBar({ onMessage }: { onMessage: ShowMessage }) {
-  const c = useColors();
-  const now = useNow();
-  // Die Pausenleiste liegt unter der Tastatur, die Zeit soll man trotzdem sehen.
-  const rest = useApp((s) => s.rest);
-  return (
-    <InputAccessoryView nativeID={ACCESSORY_ID} backgroundColor={c.card}>
-      <View style={[styles.keyboardBar, { borderTopColor: c.line }]}>
-        <Tap onPress={inputRegistry.close} style={styles.keyboardButton}>
-          <Text variant="headline" color="muted">{t('close')}</Text>
-        </Tap>
-        <Text variant="headline" color="muted" maxFontSizeMultiplier={1.2} style={styles.keyboardRest}>
-          {rest && remainingSec(rest, now) > 0 ? clock(remainingSec(rest, now)) : ''}
-        </Text>
-        <Tap onPress={inputRegistry.next} style={[styles.keyboardButton, { backgroundColor: c.field }]}>
-          <Text variant="headline">{t('next')}</Text>
-        </Tap>
-        <Tap onPress={() => inputRegistry.check((entry, index) => checkSet(entry, index, onMessage))} style={[styles.keyboardButton, { backgroundColor: c.accent }]}>
-          <Text variant="headline" color="onAccent">{t('check')}</Text>
-        </Tap>
-      </View>
-    </InputAccessoryView>
-  );
-}
-
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s, paddingVertical: space.s, gap: space.s,
@@ -223,7 +202,4 @@ const styles = StyleSheet.create({
   },
   headerTitle: { flex: 1, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
   finish: { minHeight: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, justifyContent: 'center' },
-  keyboardBar: { flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.s, borderTopWidth: StyleSheet.hairlineWidth },
-  keyboardRest: { flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  keyboardButton: { minHeight: TOUCH, borderRadius: radius.field, paddingHorizontal: space.l, justifyContent: 'center' },
 });

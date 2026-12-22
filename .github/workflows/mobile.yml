@@ -138,6 +138,8 @@ jobs:
           name: simulator-bilder
           path: mobile/shots
           if-no-files-found: ignore
+          # Maestro legt die Bilder in einem versteckten Ordner ab.
+          include-hidden-files: true
           retention-days: 14
           overwrite: true
       - id: finish
