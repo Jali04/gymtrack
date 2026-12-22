@@ -162,25 +162,31 @@ export function isSameDay(a: Workout, b: Workout): boolean {
   return !a.templateId && !b.templateId;
 }
 
-/**
- * Letzte Werte einer Übung. Der gleiche Trainingstag (z. B. "Upper") zählt
- * zuerst; nur wenn die Übung dort noch nie dran war, das neueste Training überhaupt.
- */
-export function lastTime(lib: Library, current: Workout, entry: WorkoutEntry): LastTime | null {
+/** Alle früheren Einträge derselben Übung, neueste zuerst. */
+export function pastEntries(lib: Library, current: Workout, entry: WorkoutEntry): { workout: Workout; entry: WorkoutEntry }[] {
   const type = entryType(lib, entry);
   const matches = (e: WorkoutEntry) =>
     (entry.isCustom ? !!e.isCustom && e.customName === entry.customName : !e.isCustom && e.exId === entry.exId) &&
     entryType(lib, e) === type &&
     e.sets.length > 0;
+  return lib.workouts
+    .filter((w) => w.id !== current.id)
+    .flatMap((w) => {
+      const found = w.exercises.find(matches);
+      return found ? [{ workout: w, entry: found }] : [];
+    })
+    .sort((a, b) => started(b.workout) - started(a.workout));
+}
 
-  const candidates = lib.workouts
-    .filter((w) => w.id !== current.id && w.exercises.some(matches))
-    .sort((a, b) => started(b) - started(a));
-  if (!candidates.length) return null;
-
-  const sameDay = candidates.find((w) => isSameDay(w, current));
-  const source = sameDay ?? candidates[0];
-  const found = source.exercises.find(matches)!;
+/**
+ * Letzte Werte einer Übung. Der gleiche Trainingstag (z. B. "Upper") zählt
+ * zuerst; nur wenn die Übung dort noch nie dran war, das neueste Training überhaupt.
+ */
+export function lastTime(lib: Library, current: Workout, entry: WorkoutEntry): LastTime | null {
+  const past = pastEntries(lib, current, entry);
+  if (!past.length) return null;
+  const sameDay = past.find((p) => isSameDay(p.workout, current));
+  const { workout: source, entry: found } = sameDay ?? past[0];
   return {
     sets: found.sets,
     note: found.note,
@@ -286,29 +292,44 @@ export function easeInHint(lib: Library, current: Workout): 'sick' | 'break' | n
 
 export interface PersonalRecord {
   name: string;
-  kind: 'weight' | 'e1rm';
+  kind: 'weight' | 'e1rm' | 'reps';
   value: number;
+}
+
+export interface Best {
+  weight: number;
+  /** Geschätztes Maximalgewicht */
+  e1rm: number;
+  /** Meiste Wiederholungen ohne Zusatzgewicht */
+  reps: number;
 }
 
 /** Rundung beim Umrechnen von lbs ist kein Rekord. */
 const WEIGHT_TOLERANCE_KG = 0.05;
+/** Darüber wird die Schätzung zu ungenau. */
+const E1RM_MAX_REPS = 10;
 const epley = (weight: number, reps: number) => weight * (1 + reps / 30);
 
-function best(sets: WorkoutSet[]) {
+function best(sets: WorkoutSet[]): Best {
   let weight = 0;
   let e1rm = 0;
+  let reps = 0;
   for (const s of sets) {
     const w = Number(s.weight) || 0;
     const r = Number(s.reps) || 0;
-    if (s.type === 'W' || w <= 0 || r <= 0) continue;
+    if (s.type === 'W' || r <= 0) continue;
+    if (w <= 0) {
+      reps = Math.max(reps, r);
+      continue;
+    }
     weight = Math.max(weight, w);
-    e1rm = Math.max(e1rm, epley(w, r));
+    if (r <= E1RM_MAX_REPS) e1rm = Math.max(e1rm, epley(w, r));
   }
-  return { weight, e1rm };
+  return { weight, e1rm, reps };
 }
 
 /** Bestwert der Übung vor dem laufenden Training, sonst null (der erste Satz ist kein Rekord). */
-export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry) {
+export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry): Best | null {
   if (entry.isCustom || !entry.exId || entryType(lib, entry) !== 'strength') return null;
   const sets = lib.workouts
     .filter((w) => w.id !== current.id && started(w) < started(current))
@@ -316,20 +337,28 @@ export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry
     .filter((e) => !e.isCustom && e.exId === entry.exId && entryType(lib, e) === 'strength')
     .flatMap((e) => e.sets);
   const result = best(sets);
-  return result.e1rm > 0 ? result : null;
+  // Beim Körpergewicht zählt nur, was dazukommt: daraus lässt sich kein Maximum schätzen.
+  const bodyweight = !!lib.profile.exerciseFlags[entry.exId]?.bodyweight;
+  if (bodyweight) result.e1rm = 0;
+  // Fehlt sonst das Gewicht, wurde es wohl nur vergessen.
+  else if (result.weight > 0) result.reps = 0;
+  return result.weight > 0 || result.reps > 0 ? result : null;
 }
 
 /** Bestwerte zusammengefasst: früher und heute. */
-export function bestOf(before: { weight: number; e1rm: number }, sets: WorkoutSet[]) {
+export function bestOf(before: Best, sets: WorkoutSet[]): Best {
   const now = best(sets);
-  return { weight: Math.max(before.weight, now.weight), e1rm: Math.max(before.e1rm, now.e1rm) };
+  // Ohne früheren Wert bleibt es bei 0: Der erste Satz ist kein Rekord.
+  const top = (key: keyof Best) => (before[key] ? Math.max(before[key], now[key]) : 0);
+  return { weight: top('weight'), e1rm: top('e1rm'), reps: top('reps') };
 }
 
-export function recordIn(sets: WorkoutSet[], before: { weight: number; e1rm: number } | null, name: string): PersonalRecord | null {
+export function recordIn(sets: WorkoutSet[], before: Best | null, name: string): PersonalRecord | null {
   if (!before) return null;
   const now = best(sets);
-  if (now.weight > before.weight + WEIGHT_TOLERANCE_KG) return { name, kind: 'weight', value: now.weight };
-  if (now.e1rm > before.e1rm * 1.001) return { name, kind: 'e1rm', value: Math.round(now.e1rm) };
+  if (before.weight && now.weight > before.weight + WEIGHT_TOLERANCE_KG) return { name, kind: 'weight', value: now.weight };
+  if (before.e1rm && now.e1rm > before.e1rm * 1.001) return { name, kind: 'e1rm', value: Math.round(now.e1rm) };
+  if (before.reps && now.reps > before.reps) return { name, kind: 'reps', value: now.reps };
   return null;
 }
 

@@ -1,0 +1,61 @@
+// Anstrengung als "wie viele Wiederholungen wären noch gegangen". Gespeichert
+// wird wie in der Web-App RPE, also 10 − übrige Wiederholungen.
+import { entryType } from './exercises';
+import { toKg, type Unit, weightIn } from './format';
+import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
+import { isSameDay, pastEntries, valuesAreOld } from './workout';
+
+/** 4 steht für "4 oder mehr". */
+export const REPS_LEFT = [0, 1, 2, 3, 4] as const;
+
+export const rpeFromLeft = (left: number) => 10 - left;
+
+export function repsLeft(set: WorkoutSet): number | null {
+  const rpe = Number(set.rpe);
+  return set.rpe == null || !Number.isFinite(rpe) ? null : Math.max(0, 10 - rpe);
+}
+
+/** Der zuletzt abgehakte Arbeitssatz, solange seine Anstrengung noch fehlt. */
+export function setToRate(workout: Workout): WorkoutSet | null {
+  const done = workout.exercises.flatMap((e) => e.sets).filter((s) => s.done && s.doneAt);
+  const latest = done.reduce<WorkoutSet | null>((a, b) => (a && a.doneAt! >= b.doneAt! ? a : b), null);
+  return latest && (latest.type ?? 'N') === 'N' && latest.rpe == null ? latest : null;
+}
+
+/** Schwerstes Arbeitsgewicht und die geringste Reserve dabei. */
+function reserve(entry: WorkoutEntry): { weight: number; left: number } | null {
+  const work = entry.sets.filter((s) => (s.type ?? 'N') === 'N' && Number(s.weight) > 0 && Number(s.reps) > 0);
+  const weight = Math.max(0, ...work.map((s) => Number(s.weight)));
+  const top = work.filter((s) => Number(s.weight) === weight);
+  const last = top.at(-1);
+  // Der letzte Satz ist der schwerste; ohne ihn sagt die Angabe zu wenig.
+  if (!last || repsLeft(last) == null) return null;
+  return { weight, left: Math.min(...top.map(repsLeft).filter((n) => n != null)) };
+}
+
+/** Übliche Stufe nach oben. Bei leichten Gewichten hängt sie von den Hanteln ab, dann null. */
+function nextWeight(kg: number, unit: Unit): number | null {
+  const value = weightIn(kg, unit);
+  const [large, medium, big, small] = unit === 'lbs' ? [220, 75, 10, 5] : [100, 35, 5, 2.5];
+  if (value < medium) return null;
+  return toKg(String(value + (value >= large ? big : small)), unit);
+}
+
+/**
+ * War zuletzt noch deutlich Luft, ist es Zeit für mehr Gewicht: einmal
+ * mindestens 3 Wiederholungen übrig oder zweimal nacheinander mindestens 2.
+ */
+export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null } | null {
+  if (entryType(lib, entry) !== 'strength') return null;
+  const past = pastEntries(lib, current, entry);
+  const sameDay = past.filter((p) => isSameDay(p.workout, current));
+  const [last, before] = sameDay.length ? sameDay : past;
+  if (!last || valuesAreOld(lib, current, last.workout.startTime)) return null;
+  const now = reserve(last.entry);
+  if (!now || now.left < 2) return null;
+  if (now.left < 3) {
+    const earlier = before && reserve(before.entry);
+    if (!earlier || earlier.left < 2 || Math.abs(earlier.weight - now.weight) > 0.05) return null;
+  }
+  return { weightKg: nextWeight(now.weight, unit) };
+}

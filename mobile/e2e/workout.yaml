@@ -25,6 +25,9 @@ name: Training von Anfang bis Ende
     optional: true
 - assertVisible: 'Überspringen'
 - takeScreenshot: 04-pause
+# Anstrengung zum gerade abgehakten Satz.
+- tapOn: '2 übrig'
+- assertNotVisible: 'Wie viele Wiederholungen wären noch gegangen?'
 # Neustart mitten im Training: nichts darf verloren gehen.
 - stopApp
 - launchApp

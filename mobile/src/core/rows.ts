@@ -44,7 +44,7 @@ export const toProfile = (r: Row | null): Profile => ({
       : {}),
     comeback: pick(r?.week_status?.comeback, ['status', 'startedAt', 'sessions', 'expiresAt']),
   },
-  settings: pick(r?.settings, ['unit', 'rir', 'restTimer']),
+  settings: pick(r?.settings, ['unit', 'restTimer', 'barWeight', 'plates']),
 });
 
 export const toWorkout = (r: Row): Workout => ({

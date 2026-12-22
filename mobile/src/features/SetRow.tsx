@@ -5,8 +5,10 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { clock, numberText, paceText, parseDuration, parseNum, runTimeText, toKg, weightText, type Lang, type Unit } from '../core/format';
+import { REPS_LEFT, repsLeft, rpeFromLeft } from '../core/effort';
 import type { ExType, SetKind, WorkoutSet } from '../core/types';
-import { t } from '../lib/i18n';
+import { getLang, t } from '../lib/i18n';
+import { haptic } from '../lib/haptics';
 import { workoutActions } from '../state/store';
 import { menu } from '../ui/dialogs';
 import { Icon, Tap, Text } from '../ui/kit';
@@ -17,7 +19,6 @@ export interface RowSettings {
   unit: Unit;
   lang: Lang;
   effort: boolean;
-  rir: boolean;
 }
 
 interface FieldDef {
@@ -29,7 +30,7 @@ interface FieldDef {
   parse: (text: string, s: WorkoutSet) => Partial<WorkoutSet> | undefined;
 }
 
-export function fieldsFor(type: ExType, { unit, lang, effort, rir }: RowSettings): FieldDef[] {
+export function fieldsFor(type: ExType, { unit, lang }: RowSettings): FieldDef[] {
   const empty = (text: string) => !text.trim();
   const number = (key: 'km' | 'minutes', label: string): FieldDef => ({
     key, label, keyboard: 'decimal-pad',
@@ -72,35 +73,26 @@ export function fieldsFor(type: ExType, { unit, lang, effort, rir }: RowSettings
       return value == null ? undefined : { time: value, pace: paceText(s.km, value) };
     },
   };
-  // Gespeichert wird immer RPE; RIR ist nur eine andere Anzeige (10 − RPE).
-  const effortField: FieldDef = {
-    key: 'rpe', label: rir ? 'RIR' : 'RPE', keyboard: 'decimal-pad',
-    show: (s) => (s.rpe == null ? '' : numberText(rir ? 10 - Number(s.rpe) : Number(s.rpe), lang)),
-    parse: (text) => {
-      const value = parseNum(text);
-      if (value == null) return empty(text) ? { rpe: null } : undefined;
-      return { rpe: Math.max(0, Math.min(10, rir ? 10 - value : value)) };
-    },
-  };
-  const extra = effort ? [effortField] : [];
   switch (type) {
-    case 'cardio': return [number('km', t('km')), time, ...extra];
+    case 'cardio': return [number('km', t('km')), time];
     case 'stretch': return [number('minutes', t('minutes'))];
-    case 'isometric': return [weight, secs(t('hold')), ...extra];
+    case 'isometric': return [weight, secs(t('hold'))];
     case 'time': return [secs(t('duration'))];
-    default: return [weight, reps, ...extra];
+    default: return [weight, reps];
   }
 }
 
 export function SetRow({
-  entry, index, number, set, ghost, type, fields, onToggle, onRemove,
+  entry, index, number, set, ghost, type, fields, effort, onEffort, onToggle, onRemove,
 }: {
   entry: number; index: number; number: number; set: WorkoutSet; ghost?: WorkoutSet; type: ExType;
-  fields: FieldDef[]; onToggle: () => void; onRemove: () => void;
+  fields: FieldDef[]; effort: boolean; onEffort: () => void; onToggle: () => void; onRemove: () => void;
 }) {
   const c = useColors();
   const kind: SetKind = set.type ?? 'N';
   const hasKinds = type === 'strength' || type === 'cardio' || type === 'isometric';
+  const lang = getLang();
+  const left = repsLeft(set);
   const kindName = { N: t('kindN'), W: t('kindW'), D: t('kindD') }[kind];
 
   const openMenu = () => {
@@ -133,6 +125,16 @@ export function SetRow({
         {fields.map((f, column) => (
           <Field key={f.key} def={f} column={column} entry={entry} index={index} set={set} ghost={ghost} />
         ))}
+        {effort && (kind === 'W' ? <View style={styles.effort} /> : (
+          <Tap
+            onPress={onEffort}
+            accessibilityLabel={`${t('effortAsk')} ${t('set')} ${index + 1}: ${left == null ? t('effortNone') : effortText(left, lang)}`}
+            style={[styles.effort, { backgroundColor: set.done ? 'transparent' : c.field }]}>
+            <Text variant="headline" color={left == null ? 'muted' : 'text'} maxFontSizeMultiplier={1.4}>
+              {left == null ? '–' : effortText(left, lang)}
+            </Text>
+          </Tap>
+        ))}
         <Tap
           onPress={onToggle}
           accessibilityRole="checkbox"
@@ -158,7 +160,7 @@ function Field({
     <TextInput
       ref={(node) => inputRegistry.set(entry, index, column, node)}
       value={draft ?? def.show(set)}
-      placeholder={(ghost && def.key !== 'rpe' && def.show(ghost)) || '–'}
+      placeholder={(ghost && def.show(ghost)) || '–'}
       placeholderTextColor={c.muted}
       keyboardType={def.keyboard}
       inputAccessoryViewID={ACCESSORY_ID}
@@ -183,7 +185,42 @@ function Field({
   );
 }
 
+const effortText = (left: number, lang: Lang) => (left >= 4 ? '4+' : numberText(left, lang));
+
+/** Frage unter dem Satz, eine Berührung genügt. Nochmal auf den gewählten Wert löscht ihn. */
+export function EffortPicker({ entry, index, set, onDone }: { entry: number; index: number; set: WorkoutSet; onDone: () => void }) {
+  const c = useColors();
+  const left = repsLeft(set);
+  return (
+    <View style={[styles.picker, { backgroundColor: c.accentSoft }]}>
+      <Text variant="small">{t('effortAsk')}</Text>
+      <View style={{ flexDirection: 'row', gap: space.s }}>
+        {REPS_LEFT.map((n) => {
+          const chosen = left != null && Math.min(4, Math.round(left)) === n;
+          return (
+            <Tap
+              key={n}
+              onPress={() => {
+                haptic.tap();
+                workoutActions.updateSet(entry, index, { rpe: chosen ? null : rpeFromLeft(n) });
+                onDone();
+              }}
+              accessibilityLabel={t('effortLeft', { n: n === 4 ? '4+' : n })}
+              accessibilityState={{ selected: chosen }}
+              style={[styles.choice, { backgroundColor: chosen ? c.accent : c.field }]}>
+              <Text variant="headline" color={chosen ? 'onAccent' : 'text'} maxFontSizeMultiplier={1.4}>{n === 4 ? '4+' : n}</Text>
+            </Tap>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export const styles = StyleSheet.create({
+  effort: { width: TOUCH, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  picker: { paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.m, gap: space.s },
+  choice: { flex: 1, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 54, paddingHorizontal: space.s },
   kind: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   input: {

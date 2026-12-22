@@ -1,3 +1,4 @@
+import { repsLeft } from '../core/effort';
 import { entryType } from '../core/exercises';
 import { clock, numberText, weightText, type Lang, type Unit } from '../core/format';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
@@ -12,6 +13,11 @@ export const monthText = (w: Workout) =>
 export const minutesOf = (w: Workout) =>
   w.endTime ? Math.max(1, Math.round((w.endTime - w.startTime) / 60000)) : null;
 
+function leftText(s: WorkoutSet, lang: Lang): string {
+  const left = repsLeft(s);
+  return left == null ? '' : t('effortLeft', { n: left >= 4 ? '4+' : numberText(left, lang) });
+}
+
 export function setText(library: Library, entry: WorkoutEntry, s: WorkoutSet, unit: Unit, lang: Lang): string {
   const load = s.weight ? `${weightText(s.weight, unit, lang)} ${unit}` : '';
   switch (entryType(library, entry)) {
@@ -25,6 +31,6 @@ export function setText(library: Library, entry: WorkoutEntry, s: WorkoutSet, un
     case 'time':
       return clock(Number(s.secs) || 0);
     default:
-      return load ? `${load} × ${s.reps ?? 0}` : `${s.reps ?? 0} ${t('reps')}`;
+      return [load ? `${load} × ${s.reps ?? 0}` : `${s.reps ?? 0} ${t('reps')}`, leftText(s, lang)].filter(Boolean).join(' · ');
   }
 }

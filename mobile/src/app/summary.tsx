@@ -54,7 +54,7 @@ export default function SummaryScreen() {
                 <Icon name="trophy.fill" color="accentText" />
                 <Text style={{ flex: 1 }}>{r.name}</Text>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text variant="headline">{weightText(r.value, unit, lang)} {unit}</Text>
+                  <Text variant="headline">{r.kind === 'reps' ? `${r.value} ${t('repsLong')}` : `${weightText(r.value, unit, lang)} ${unit}`}</Text>
                   {r.kind === 'e1rm' && <Text variant="small" color="muted">{t('estimated1rm')}</Text>}
                 </View>
               </View>
