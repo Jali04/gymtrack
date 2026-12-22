@@ -1,7 +1,8 @@
 // Leiste über der Zifferntastatur: weiter zum nächsten Feld oder Satz abhaken.
 // Bewusst kein InputAccessoryView: React Native verbindet ihn nur mit dem einen
 // Feld, das es beim Öffnen der Seite findet. Alle anderen blieben ohne Leiste.
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
 
 import { clock } from '../core/format';
 import { remainingSec } from '../core/rest';
@@ -20,7 +21,7 @@ export function KeyboardBar({ onMessage }: { onMessage: ShowMessage }) {
   // Sie ersetzt die Pausenleiste, die Zeit soll man trotzdem sehen.
   const rest = useApp((s) => s.rest);
   return (
-    <View style={[styles.bar, { backgroundColor: c.card, borderTopColor: c.line }]}>
+    <Animated.View entering={SlideInDown.duration(250)} style={[styles.bar, { backgroundColor: c.card, borderTopColor: c.line }]}>
       <Tap onPress={inputRegistry.close} style={styles.button}>
         <Text variant="headline" color="muted">{t('close')}</Text>
       </Tap>
@@ -33,7 +34,7 @@ export function KeyboardBar({ onMessage }: { onMessage: ShowMessage }) {
       <Tap onPress={() => inputRegistry.check((entry, index) => checkSet(entry, index, onMessage))} style={[styles.button, { backgroundColor: c.accent }]}>
         <Text variant="headline" color="onAccent">{t('check')}</Text>
       </Tap>
-    </View>
+    </Animated.View>
   );
 }
 

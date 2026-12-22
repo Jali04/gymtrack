@@ -47,8 +47,11 @@ export default function RootLayout() {
 
 /** Eigene Komponente, weil der React-Compiler die Titel sonst nur einmal berechnet. */
 function Screens() {
+  const c = useColors();
+  // Ab iOS 26 ist die Kopfzeile sonst durchsichtig und liegt über dem Inhalt.
+  const solid = { headerTransparent: false, headerStyle: { backgroundColor: c.bg }, contentStyle: { backgroundColor: c.bg } };
   return (
-    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', ...solid }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '' }} />
       {/* Seitenblatt: nach unten wischen legt das Training beiseite, es läuft weiter. */}
       <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />

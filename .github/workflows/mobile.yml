@@ -79,10 +79,21 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      # Ändert sich nur der Testablauf, wird die fertige App wiederverwendet statt 20 Minuten neu gebaut.
+      - id: built
+        uses: actions/cache/restore@v4
+        with: &built-app
+          path: |
+            mobile/build/Build/Products/Release-iphonesimulator/*.app
+            mobile/ipa/DSCPLN-Dev.ipa
+          key: ios-app-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js', '.github/workflows/mobile.yml') }}
       - run: npm ci
+        if: steps.built.outputs.cache-hit != 'true'
       - name: Xcode-Projekt erzeugen
+        if: steps.built.outputs.cache-hit != 'true'
         run: npx expo prebuild -p ios
       - name: Für den Simulator bauen
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
@@ -90,12 +101,16 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
       # Vor dem Testwerkzeug, damit fremder Code die App nicht verändern kann.
       - name: Unsignierte Test-App fürs iPhone
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
           mkdir -p ipa/Payload && cp -R build/Build/Products/Release-iphoneos/*.app ipa/Payload/
           (cd ipa && zip -qry DSCPLN-Dev.ipa Payload)
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: *built-app
       - uses: actions/upload-artifact@v4
         with:
           name: DSCPLN-Dev-iPhone
@@ -114,7 +129,7 @@ jobs:
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
           xcrun simctl ui "$UDID" appearance dark
           xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/*.app
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
