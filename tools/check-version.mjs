@@ -1,7 +1,7 @@
 // Checks that the app version is the same everywhere (CLAUDE.md "Versionsbump")
 // and that every local JS/CSS file referenced in index.html is cached by sw.js.
 // Usage: node tools/check-version.mjs   (exit code 1 on mismatch)
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const errors = [];
@@ -25,6 +25,11 @@ const refs = [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)(?:\?[^"]*)?"/
 for (const r of new Set(refs)) {
   if (!existsSync(new URL('../' + r, import.meta.url))) errors.push(`${r} is referenced in index.html but missing`);
   if (!sw.includes(`'./${r}'`)) errors.push(`${r} is not in ASSETS_TO_CACHE (sw.js)`);
+}
+
+// The legal pages open inside the app and must work offline too.
+for (const f of readdirSync(new URL('../legal/', import.meta.url))) {
+  if (!sw.includes(`'./legal/${f}'`)) errors.push(`legal/${f} is not in ASSETS_TO_CACHE (sw.js)`);
 }
 
 if (errors.length) {

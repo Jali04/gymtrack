@@ -149,7 +149,7 @@ const TR = {
     tmplUpdateTitle: 'Vorlage aktualisieren?', tmplUpdateDesc: 'Du hast neue Übungen hinzugefügt. Sollen sie dauerhaft in der Vorlage gespeichert werden?',
     tmplUpdateConfirm: 'Ausgewählte übernehmen', tmplUpdateSkip: 'Überspringen',
     lblCopyrightTitle: '© Urheberrechtsschutz',
-    lnkImpressum: 'Impressum', lnkPrivacy: 'Datenschutz', lnkDeleteInfo: 'Konto löschen',
+    lnkImpressum: 'Impressum', lnkPrivacy: 'Datenschutz', lnkDeleteInfo: 'Konto löschen', lblLegalBack: 'Zurück', legalModalTitle: 'Rechtliches',
     lblCopyrightText: 'Diese App, ihr Design, der Quellcode sowie alle Inhalte sind geistiges Eigentum des Urhebers. Jede unbefugte Vervielfältigung, Verbreitung, Modifikation oder das Kopieren (auch auszugsweise) ist strengstens untersagt. Alle Rechte vorbehalten.',
     // User Guide / Onboarding
     guideHeaderTitle: 'Anleitung & Hilfe',
@@ -338,7 +338,7 @@ const TR = {
     tmplUpdateTitle: 'Update Template?', tmplUpdateDesc: 'You added new exercises. Save them permanently to the template?',
     tmplUpdateConfirm: 'Save Selected', tmplUpdateSkip: 'Skip',
     lblCopyrightTitle: '© Copyright Protection',
-    lnkImpressum: 'Legal notice', lnkPrivacy: 'Privacy', lnkDeleteInfo: 'Delete account',
+    lnkImpressum: 'Legal notice', lnkPrivacy: 'Privacy', lnkDeleteInfo: 'Delete account', lblLegalBack: 'Back', legalModalTitle: 'Legal',
     lblCopyrightText: 'This app, its design, source code, and all content are the intellectual property of the author. Any unauthorized duplication, distribution, modification, or copying (even in part) is strictly prohibited. All rights reserved.',
     // User Guide / Onboarding
     guideHeaderTitle: 'Guide & Help',
@@ -538,7 +538,7 @@ function applyTranslations() {
   sp('importText', 'importPlaceholder'); s('btnDoImport', 'doImport'); s('btnCancelImport', 'cancel');
   s('ttlChooseExercise', 'chooseExercise');
   s('lblCopyrightTitle', 'lblCopyrightTitle'); s('lblCopyrightText', 'lblCopyrightText');
-  s('lnkImpressum', 'lnkImpressum'); s('lnkPrivacy', 'lnkPrivacy'); s('lnkDeleteInfo', 'lnkDeleteInfo');
+  s('lnkImpressum', 'lnkImpressum'); s('lnkPrivacy', 'lnkPrivacy'); s('lnkDeleteInfo', 'lnkDeleteInfo'); s('lblLegalBack', 'lblLegalBack'); s('legalModalTitle', 'legalModalTitle');
   if (typeof renderConsentTexts === 'function') renderConsentTexts();
 
   // HIIT Timer
