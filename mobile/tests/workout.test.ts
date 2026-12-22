@@ -126,6 +126,9 @@ describe('Beenden', () => {
     const forgotten = workout({ exercises: [bench(strength(80, 8, { doneAt: NOW + 1_800_000 }))] });
     expect(endTimeOf(forgotten, NOW + DAY)).toBe(NOW + 1_800_000);
     expect(endTimeOf(forgotten, NOW + 3_600_000)).toBe(NOW + 3_600_000);
+    const typed = workout({ exercises: [bench(...Array.from({ length: 12 }, () => strength(80, 8, { done: false })))] });
+    expect(endTimeOf(typed, NOW + DAY)).toBe(NOW + 36 * 60_000);
+    expect(endTimeOf(workout({ exercises: [{ exId: 'e9', sets: [], hiitSets: [{ totalSec: 230 }] }] }), NOW + DAY)).toBe(NOW + 15 * 60_000);
   });
 
   it('zählt Volumen und Sätze ohne Aufwärmen', () => {

@@ -7,7 +7,7 @@ import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, typ
 import type { ExType, IntervalSet, Library, SetKind, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
-  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
+  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
 import { equipment, warmupSets } from '../core/loading';
@@ -28,6 +28,8 @@ export interface AppState {
   prefs: Prefs;
   sync: SyncStatus;
   lastSync: number | null;
+  /** Trainings ohne Konto, die sich ins angemeldete übernehmen lassen */
+  guestWaiting: number;
 }
 
 function load(scope: string) {
@@ -43,6 +45,7 @@ function load(scope: string) {
     current: finished ? null : current,
     // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
     lastSync: library ? storage.lastSync(scope) : null,
+    guestWaiting: scope === GUEST ? 0 : storage.localWorkouts(GUEST).length,
   };
 }
 
@@ -129,7 +132,7 @@ const keyedSet = (s: WorkoutSet): WorkoutSet => ({ ...s, key: uid() });
 const keyed = (e: WorkoutEntry): WorkoutEntry => ({ ...e, key: uid(), sets: e.sets.map(keyedSet) });
 
 export type DoneResult =
-  | { kind: 'empty'; reason: 'fillFirst' | 'easeInFill' }
+  | { kind: 'empty'; reason: 'fillFirst' | 'easeInFill' | 'holdUnclear' }
   | { kind: 'done'; next: string | null; record: PersonalRecord | null };
 
 export const workoutActions = {
@@ -197,9 +200,9 @@ export const workoutActions = {
   removeSet: (index: number, k: number) =>
     editEntry(index, (e) => ({ ...e, sets: e.sets.filter((_, i) => i !== k) })),
 
-  /** Macht `removeSet` rückgängig. */
-  restoreSet: (index: number, k: number, set: WorkoutSet) =>
-    editEntry(index, (e) => ({ ...e, sets: [...e.sets.slice(0, k), set, ...e.sets.slice(k)] })),
+  /** Macht `removeSet` rückgängig, auch wenn die Übung inzwischen woanders steht. */
+  restoreSet: (entryKey: string | undefined, k: number, set: WorkoutSet) =>
+    editEntry(entryKey ? state.current?.exercises.findIndex((e) => e.key === entryKey) ?? -1 : -1, (e) => ({ ...e, sets: [...e.sets.slice(0, k), set, ...e.sets.slice(k)] })),
 
   updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
     editEntry(index, (e) => {
@@ -209,10 +212,17 @@ export const workoutActions = {
       if (next.weight === old.weight && next.reps === old.reps && next.type === old.type) {
         if (pr) next.pr = pr;
       } else if (!('rpe' in patch)) next = withoutEffort(next);
-      const sets = e.sets.map((s, i) => (i === k ? next : s));
-      // Ohne Werte ist der Satz nicht mehr erledigt; sonst fiele er beim Beenden still weg.
-      return { ...e, sets: next.done && !setHasData(next) ? markUndone(sets, k) : sets };
+      return { ...e, sets: e.sets.map((s, i) => (i === k ? next : s)) };
     }),
+
+  /**
+   * Feld verlassen: Ohne Werte ist der Satz nicht mehr erledigt, sonst fiele er
+   * beim Beenden still weg. Nicht schon beim Tippen, "0:45" beginnt mit einer Null.
+   */
+  settleSet(index: number, k: number) {
+    const set = state.current?.exercises[index]?.sets[k];
+    if (set?.done && !setHasData(set)) editEntry(index, (e) => ({ ...e, sets: markUndone(e.sets, k) }));
+  },
 
   /** Stoppt die Zeit für diesen Satz. Es läuft immer nur eine. */
   startHold(index: number, k: number) {
@@ -250,7 +260,13 @@ export const workoutActions = {
 
   /** Hakt ab und übernimmt dabei die Werte vom letzten Mal, sofern sie noch frisch sind. */
   checkSet(index: number, k: number): DoneResult {
-    if (state.current?.exercises[index]?.sets[k]?.holdAt) workoutActions.stopHolds();
+    const timed = state.current?.exercises[index]?.sets[k];
+    if (timed?.holdAt) {
+      const measured = heldSec(timed) != null;
+      workoutActions.stopHolds();
+      // Nichts gemessen: nicht mit der Zeit vom letzten Mal abhaken.
+      if (!measured) return { kind: 'empty', reason: 'holdUnclear' };
+    }
     const { current } = state;
     const entry = current?.exercises[index];
     const set = entry?.sets[k];
@@ -385,4 +401,5 @@ export function adoptGuestWorkouts() {
   const adopted = guest.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, state.library));
   setLocalWorkouts([...state.localWorkouts, ...adopted]);
   storage.saveLocalWorkouts(GUEST, []);
+  set({ guestWaiting: 0 });
 }

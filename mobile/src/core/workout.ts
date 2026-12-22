@@ -131,12 +131,18 @@ export function markUndone(sets: WorkoutSet[], index: number): WorkoutSet[] {
 
 const FORGOTTEN_HOLD_SEC = 3600;
 
+/** Gestoppte Sekunden, null bei Fehltipp oder vergessener Zeit. */
+export function heldSec(set: WorkoutSet, now = Date.now()): number | null {
+  const secs = set.holdAt ? Math.round((now - set.holdAt) / 1000) : 0;
+  return secs < 1 || secs > FORGOTTEN_HOLD_SEC ? null : secs;
+}
+
 /** Trägt die gestoppte Zeit ein. Wer das Stoppen vergessen hat, bekommt keine Fantasiezeit. */
 export function stopHold(set: WorkoutSet, type: ExType, now = Date.now()): WorkoutSet {
   const { holdAt, ...rest } = set;
   if (!holdAt) return set;
-  const secs = Math.round((now - holdAt) / 1000);
-  if (secs < 1 || secs > FORGOTTEN_HOLD_SEC) return rest;
+  const secs = heldSec(set, now);
+  if (secs == null) return rest;
   return { ...rest, ...(type === 'stretch' ? { minutes: Math.round((secs / 60) * 100) / 100 } : { secs }) };
 }
 
@@ -400,7 +406,7 @@ export interface Summary {
   records: PersonalRecord[];
 }
 
-const entryHasData = (e: WorkoutEntry) =>
+export const entryHasData = (e: WorkoutEntry) =>
   e.sets.some(setHasData) || Number(e.timerSec) > 0 || (e.hiitSets?.length ?? 0) > 0;
 
 /** Zählt, was beim Beenden wegfällt oder noch nicht abgehakt ist. */
@@ -417,11 +423,17 @@ export function openItems(workout: Workout) {
 
 const FORGOTTEN_MS = 6 * 3_600_000;
 
-/** Ende des Trainings. Wer vergessen hat zu beenden, bekommt die Zeit des letzten Satzes. */
+/**
+ * Ende des Trainings. Wer vergessen hat zu beenden, bekommt die Zeit des letzten
+ * abgehakten Satzes, sonst wie in der Web-App eine Schätzung: 3 Minuten je Satz.
+ */
 export function endTimeOf(workout: Workout, now = Date.now()): number {
   if (now - started(workout) < FORGOTTEN_MS) return now;
   const lastDone = Math.max(0, ...workout.exercises.flatMap((e) => e.sets.map((s) => Number(s.doneAt) || 0)));
-  return lastDone || now;
+  if (lastDone) return lastDone;
+  const sets = workout.exercises.flatMap((e) => e.sets).filter(setHasData).length;
+  const intervals = workout.exercises.flatMap((e) => e.hiitSets ?? []).reduce((sum, s) => sum + (Number(s.totalSec) || 0), 0);
+  return started(workout) + Math.min(180, Math.max(15, sets * 3 + intervals / 60)) * 60_000;
 }
 
 /**

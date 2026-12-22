@@ -188,7 +188,10 @@ function Field({
         const patch = def.parse(text, set);
         if (patch) workoutActions.updateSet(entry, index, patch);
       }}
-      onBlur={() => setDraft(null)}
+      onBlur={() => {
+        setDraft(null);
+        workoutActions.settleSet(entry, index);
+      }}
       onSubmitEditing={() => inputRegistry.next()}
       style={[styles.input, { flex: def.flex ?? 1, backgroundColor: set.done ? 'transparent' : c.field, color: c.text }]}
     />
