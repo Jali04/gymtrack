@@ -32,7 +32,7 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. U
 |---|---|---|
 | `APP_VARIANT` | nicht gesetzt oder `development` | `production` |
 | App-ID | `app.dscpln.dev` | `DSCPLN_APP_ID` (noch nicht entschieden) |
-| Datenbank | Supabase-Projekt „DSCPLN Dev“ (anderes über `DSCPLN_DEV_SUPABASE_URL` und `DSCPLN_DEV_SUPABASE_ANON_KEY`) | Prod |
+| Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod |
 | Erkennbar an | gelbem DEV im Icon und in der App | |
 
 Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt). Dort nur Testdaten verwenden, nie echte kopieren.

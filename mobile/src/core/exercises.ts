@@ -61,6 +61,29 @@ export function entryName(lib: Library, entry: WorkoutEntry): string {
   return findExercise(lib, entry.exId)?.name ?? entry.exName ?? '?';
 }
 
+const nameOf = (lib: Library, entry: WorkoutEntry) =>
+  entryName(lib, entry).toLowerCase().normalize('NFC').replace(/-/g, ' ');
+
+/** Hier bedeutet mehr Gewicht mehr Hilfe, also leichter. */
+export const isAssisted = (lib: Library, entry: WorkoutEntry) => /assist|unterstützt|gravitron/.test(nameOf(lib, entry));
+
+/** Eingetragen wird nur Zusatzgewicht: laut Einstellung der Übung oder am Namen erkannt. */
+export const isBodyweight = (lib: Library, entry: WorkoutEntry): boolean =>
+  !!(entry.exId && lib.profile.exerciseFlags[entry.exId]?.bodyweight) ||
+  (/klimmz|pull ?ups?\b|chin ?ups?\b|dips?\b|liegestütz|push ?ups?\b/.test(nameOf(lib, entry)) && !isAssisted(lib, entry));
+
+/** Mit freier Stange: Leichter als die Stange geht nicht. */
+export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {
+  const name = nameOf(lib, entry);
+  return /bankdrück|bench press|kniebeuge|squat|kreuzheben|deadlift|langhantel|barbell/.test(name) &&
+    !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|maschine|machine|multipresse|smith|goblet|hack|bulgar|split|kabel|cable/.test(name);
+};
+
+/** Scheibenrechner nur dort, wo Scheiben gesteckt werden können. */
+export const usesPlates = (lib: Library, entry: WorkoutEntry): boolean =>
+  !isBodyweight(lib, entry) && !isAssisted(lib, entry) &&
+  !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|kabel|cable/.test(nameOf(lib, entry));
+
 export function exerciseDomain(lib: Library, ex: Exercise): 'gym' | 'mobility' {
   if (exerciseType(lib, ex) === 'stretch') return 'mobility';
   const flag = lib.profile.exerciseFlags[ex.id]?.domain;

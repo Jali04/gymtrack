@@ -1,9 +1,9 @@
 // Anstrengung als "wie viele Wiederholungen wären noch gegangen". Gespeichert
 // wird wie in der Web-App RPE, also 10 − übrige Wiederholungen.
-import { entryType } from './exercises';
+import { entryType, isAssisted } from './exercises';
 import { toKg, type Unit, weightIn } from './format';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
-import { isSameDay, pastEntries, valuesAreOld } from './workout';
+import { easeInHint, inDeload, isSameDay, pastEntries, valuesAreOld } from './workout';
 
 /** 4 steht für "4 oder mehr". */
 export const REPS_LEFT = [0, 1, 2, 3, 4] as const;
@@ -38,7 +38,8 @@ function nextWeight(kg: number, unit: Unit): number | null {
   const value = weightIn(kg, unit);
   const [large, medium, big, small] = unit === 'lbs' ? [220, 75, 10, 5] : [100, 35, 5, 2.5];
   if (value < medium) return null;
-  return toKg(String(value + (value >= large ? big : small)), unit);
+  // Auf glatte Stufen, auch wenn früher in der anderen Einheit trainiert wurde.
+  return toKg(String(Math.floor(value / small) * small + (value >= large ? big : small)), unit);
 }
 
 /**
@@ -46,13 +47,19 @@ function nextWeight(kg: number, unit: Unit): number | null {
  * mindestens 3 Wiederholungen übrig oder zweimal nacheinander mindestens 2.
  */
 export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null } | null {
-  if (entryType(lib, entry) !== 'strength') return null;
+  if (entryType(lib, entry) !== 'strength' || isAssisted(lib, entry)) return null;
+  // Nach einer Pause und in der Deload-Woche gilt das Gegenteil.
+  if (easeInHint(lib, current) || inDeload(lib, current.startTime)) return null;
   const past = pastEntries(lib, current, entry);
   const sameDay = past.filter((p) => isSameDay(p.workout, current));
-  const [last, before] = sameDay.length ? sameDay : past;
-  if (!last || valuesAreOld(lib, current, last.workout.startTime)) return null;
+  const [last, ...earlierOnes] = sameDay.length ? sameDay : past;
+  if (!last || inDeload(lib, last.workout.startTime) || valuesAreOld(lib, current, last.workout.startTime)) return null;
   const now = reserve(last.entry);
   if (!now || now.left < 2) return null;
+  const [before] = earlierOnes;
+  // Deutlich leichter als sonst war Absicht, zum Beispiel ein Deload ohne Eintrag.
+  const usual = Math.max(0, ...earlierOnes.slice(0, 3).flatMap((p) => p.entry.sets).map((s) => (s.type === 'W' ? 0 : Number(s.weight) || 0)));
+  if (now.weight < usual * 0.9) return null;
   if (now.left < 3) {
     const earlier = before && reserve(before.entry);
     if (!earlier || earlier.left < 2 || Math.abs(earlier.weight - now.weight) > 0.05) return null;

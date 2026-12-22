@@ -19,9 +19,9 @@ const WARMUP_SEC = 60;
 // Übung, "Trizepsdrücken" und "Schrägbank Curls" sind kleine.
 const BY_NAME: [RegExp, number][] = [
   [/wade|calf|calves|adduk|abduk|adduct|abduct/, SMALL_SEC],
-  [/kniebeuge|squat|kreuzheben|deadlift|\brdl\b|bankdrück|bench press|\bdips?\b/, COMPOUND_SEC],
-  [/curl|beinbeuger|trizeps|triceps|push ?down|butterfly|fliegende|\bfl(y|ys|yes)\b|heben (vorne|seitlich)|seitheben|frontheben|raise|face pull|pullover|beinstrecker|extension|kickback|shrug|crunch/, SMALL_SEC],
-  [/drücken|press|rudern|\brow|klimmz|pull ?up|chin ?up|latzug|pull ?down|bank|bench|ausfallschritt|lunge|hip thrust|good morning|liegestütz|push ?up|step ?up|clean|snatch/, COMPOUND_SEC],
+  [/kniebeuge|squat|kreuzheben|deadlift|\brdls?\b|hackenschmidt|rack ?pull|bankdrück|bench press|dips?\b/, COMPOUND_SEC],
+  [/curl|beinbeuger|stirndrück|french press|pallof|sit ?up|bauch|\bflies\b|straight arm|gestreckten? arm|trizeps|triceps|push ?down|butterfly|fliegende|\bfl(y|ys|yes)\b|heben (vorne|seitlich)|seitheben|frontheben|raise|face pull|pullover|beinstrecker|extension|kickback|shrug|crunch/, SMALL_SEC],
+  [/drücken|press|rudern|\brow|klimmz|pull ?up|chin ?up|latzug|lat zug|latzieh|\bohp\b|glute bridge|beckenheben|hip ?thrust|umsetzen|thruster|pull ?down|bank|bench|ausfallschritt|lunge|good morning|liegestütz|push ?up|step ?up|clean|snatch/, COMPOUND_SEC],
 ];
 
 /** Passende Pause, wenn keine eigene Zeit eingestellt ist. */
