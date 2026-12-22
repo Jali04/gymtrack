@@ -168,7 +168,8 @@ self.addEventListener('fetch', event => {
         return networkResponse;
       }).catch(err => {
         // Fallback for document navigation if completely offline
-        if (event.request.mode === 'navigate') {
+        // (not in the legal overlay's iframe: that would start a second app inside it)
+        if (event.request.mode === 'navigate' && event.request.destination !== 'iframe') {
           return caches.match('./index.html');
         }
         throw err;
