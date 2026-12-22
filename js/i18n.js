@@ -37,6 +37,7 @@ const TR = {
     importWarn: '⚠️ Achtung: Bestehende Daten werden zusammengeführt, nichts geht verloren.',
     importPlaceholder: 'Export-Code hier einfügen...', doImport: '✓ Importieren',
     importSuccess: '✓ Import erfolgreich! Daten wurden zusammengeführt.', importError: 'Ungültiger Code.',
+    importStorageFull: '⚠️ Speicher voll: Der Import ist nicht dauerhaft gespeichert. Behalte die Datei.',
     weightUp: 'kg Gewicht', weightDown: 'kg Gewicht',
     repsUp: ' Wdh (gleich Gewicht)', repsDown: ' Wdh (gleich Gewicht)', same: '= Gleich',
     distanceUp: ' km Distanz', distanceDown: ' km Distanz',
@@ -223,6 +224,7 @@ const TR = {
     importWarn: '⚠️ Warning: Data will be merged, nothing will be lost.',
     importPlaceholder: 'Paste export code here...', doImport: '✓ Import',
     importSuccess: '✓ Import successful! Data has been merged.', importError: 'Invalid code.',
+    importStorageFull: '⚠️ Storage full: the import is not saved permanently. Keep the file.',
     weightUp: ' kg weight', weightDown: ' kg weight',
     repsUp: ' reps (same weight)', repsDown: ' reps (same weight)', same: '= Same',
     distanceUp: ' km distance', distanceDown: ' km distance',
@@ -563,4 +565,5 @@ function applyTranslations() {
   
   if (typeof renderClaudeConnect === 'function' && document.getElementById('aiCoachModal')?.classList.contains('open')) renderClaudeConnect();
   if (typeof renderGuide === 'function') renderGuide();
+  if (typeof renderMoveNotice === 'function') renderMoveNotice();
 }

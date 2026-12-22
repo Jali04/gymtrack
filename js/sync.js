@@ -559,6 +559,15 @@ function _adoptRemoteCurrentWorkout(remoteProfile) {
   return true;
 }
 
+// A profile row nobody has written to since sign-up created it (database
+// trigger, all defaults, but updated_at = now). Every app push carries at least
+// `settings`, so an empty row is never a real state of another device.
+function _isUntouchedProfile(p) {
+  const empty = m => !m || Object.keys(m).length === 0;
+  return !p.active_program_id && !p.current_workout &&
+    empty(p.settings) && empty(p.exercise_flags) && empty(p.custom_categories);
+}
+
 async function syncUserProfile(userId) {
   try {
     let localUpdatedAt = Number(localStorage.getItem('gym_profile_updated_at') || 0);
@@ -576,7 +585,9 @@ async function syncUserProfile(userId) {
 
     if (remoteProfile) {
       const remoteUpdatedAt = Number(remoteProfile.updated_at);
-      if (remoteUpdatedAt > localUpdatedAt) {
+      if (_isUntouchedProfile(remoteProfile)) {
+        localNeedsPush = true; // new account: must not blank out this device's settings, muscles, program
+      } else if (remoteUpdatedAt > localUpdatedAt) {
         remoteNeedsPull = true;
       } else if (localUpdatedAt > remoteUpdatedAt) {
         localNeedsPush = true;
