@@ -219,8 +219,8 @@ function _coNutrition() {
   const en = _coEn();
   if (ratio < 0.8) {
     return _coItem(45, 'tip', '🥩', en
-      ? `Protein averaged <strong>${avg} g</strong> per day, your goal is ${goals.protein} g. A shake or some quark closes the gap.`
-      : `Im Schnitt hattest du <strong>${avg} g Protein</strong> pro Tag, dein Ziel sind ${goals.protein} g. Ein Shake oder etwas Quark schließt die Lücke.`);
+      ? `Protein averaged <strong>${avg} g</strong> per day, your goal is ${esc(goals.protein)} g. A shake or some quark closes the gap.`
+      : `Im Schnitt hattest du <strong>${avg} g Protein</strong> pro Tag, dein Ziel sind ${esc(goals.protein)} g. Ein Shake oder etwas Quark schließt die Lücke.`);
   }
   if (ratio >= 0.95) {
     return _coItem(36, 'praise', '🥩', en

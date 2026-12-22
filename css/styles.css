@@ -4366,7 +4366,8 @@ button.close-btn { padding: 0; font: inherit; font-size: 14px; }
   border: 1px solid var(--accent);
   border-radius: var(--radius);
 }
-.move-card-title { font-weight: 700; font-size: 15px; color: var(--text); }
+.move-card-title { margin: 0; font-weight: 700; font-size: 15px; color: var(--text); }
+.move-card.compact { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 16px; border-color: var(--border); }
 .move-card-text { margin: 4px 0 12px; font-size: 13px; line-height: 1.45; color: var(--text); }
 .move-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .move-card-actions .btn { flex: 1 1 auto; width: auto; min-height: 44px; margin: 0; padding: 10px 14px; font-size: 14px; }
@@ -4375,4 +4376,4 @@ button.close-btn { padding: 0; font: inherit; font-size: 14px; }
 #moveFileHint { color: var(--muted); }
 #moveStatus:empty { display: none; }
 #moveModal .modal-sticky-footer .btn { min-height: 44px; text-align: center; text-decoration: none; }
-#moveModal button.close-btn { min-width: 44px; min-height: 44px; }
+#moveModal button.close-btn { min-width: 44px; min-height: 44px; color: var(--text); }

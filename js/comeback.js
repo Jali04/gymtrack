@@ -406,7 +406,7 @@ function renderComebackBanner() {
   if (unit) {
     const units = st.cb.units;
     const until = st.cb.expiresAt ? new Date(Number(st.cb.expiresAt)).toLocaleDateString(en ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'short' }) : '';
-    const list = units.map((u, i) => `<div class="cb-unit${i === st.session - 1 ? ' now' : ''}${i < st.session - 1 ? ' done' : ''}">${i < st.session - 1 ? '✓' : i + 1}. ${_cbEsc(u.name)} <span>${(u.exercises || []).length} ${en ? ((u.exercises || []).length === 1 ? 'exercise' : 'exercises') : ((u.exercises || []).length === 1 ? 'Übung' : 'Übungen')}</span></div>`).join('');
+    const list = units.map((u, i) => `<div class="cb-unit${i === st.session - 1 ? ' now' : ''}${i < st.session - 1 ? ' done' : ''}">${i < st.session - 1 ? '✓' : i + 1}. ${_cbEsc(u.name)} <span>${esc((u.exercises || []).length)} ${en ? ((u.exercises || []).length === 1 ? 'exercise' : 'exercises') : ((u.exercises || []).length === 1 ? 'Übung' : 'Übungen')}</span></div>`).join('');
     host.innerHTML = `<div class="comeback-card active">
       <div class="comeback-title">✳️ ${units.length > 1 ? (en ? 'Warm-up plan from Claude' : 'Aufwärmplan von Claude') : (en ? 'Warm-up from Claude' : 'Aufwärm-Einheit von Claude')}${until ? ` <span class="comeback-reason">${en ? 'until' : 'bis'} ${until}</span>` : ''}</div>
       ${units.length > 1 ? `<div class="cb-units">${list}</div>` : ''}

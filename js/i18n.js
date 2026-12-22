@@ -37,7 +37,9 @@ const TR = {
     importWarn: '⚠️ Achtung: Bestehende Daten werden zusammengeführt, nichts geht verloren.',
     importPlaceholder: 'Export-Code hier einfügen...', doImport: '✓ Importieren',
     importSuccess: '✓ Import erfolgreich! Daten wurden zusammengeführt.', importError: 'Ungültiger Code.',
-    importStorageFull: '⚠️ Speicher voll: Der Import ist nicht dauerhaft gespeichert. Behalte die Datei.',
+    importStorageFull: 'Der Speicher auf diesem Gerät reicht nicht. Es wurde nichts geändert, behalte die Datei.',
+    importSuccessKept: '✓ Importiert, Einstellungen hier behalten', importRunning: 'Import läuft, bitte die App offen lassen …',
+    importNeedsSync: 'Deine Cloud-Daten konnten nicht geladen werden. Es wurde nichts geändert. Prüf die Verbindung und versuch es noch einmal.',
     weightUp: 'kg Gewicht', weightDown: 'kg Gewicht',
     repsUp: ' Wdh (gleich Gewicht)', repsDown: ' Wdh (gleich Gewicht)', same: '= Gleich',
     distanceUp: ' km Distanz', distanceDown: ' km Distanz',
@@ -224,7 +226,9 @@ const TR = {
     importWarn: '⚠️ Warning: Data will be merged, nothing will be lost.',
     importPlaceholder: 'Paste export code here...', doImport: '✓ Import',
     importSuccess: '✓ Import successful! Data has been merged.', importError: 'Invalid code.',
-    importStorageFull: '⚠️ Storage full: the import is not saved permanently. Keep the file.',
+    importStorageFull: 'Not enough storage on this device. Nothing was changed, keep the file.',
+    importSuccessKept: '✓ Imported, settings here kept', importRunning: 'Importing, please keep the app open …',
+    importNeedsSync: 'Your cloud data could not be loaded. Nothing was changed. Check your connection and try again.',
     weightUp: ' kg weight', weightDown: ' kg weight',
     repsUp: ' reps (same weight)', repsDown: ' reps (same weight)', same: '= Same',
     distanceUp: ' km distance', distanceDown: ' km distance',
@@ -565,5 +569,5 @@ function applyTranslations() {
   
   if (typeof renderClaudeConnect === 'function' && document.getElementById('aiCoachModal')?.classList.contains('open')) renderClaudeConnect();
   if (typeof renderGuide === 'function') renderGuide();
-  if (typeof renderMoveNotice === 'function') renderMoveNotice();
+  if (typeof renderMoveNotice === 'function' && typeof APP_MOVE !== 'undefined') renderMoveNotice();
 }
