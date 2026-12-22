@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { entryName, entryType } from '../core/exercises';
 import { clock } from '../core/format';
 import type { Library, Workout, WorkoutSet } from '../core/types';
-import { ghostSet, lastTime, setHasData } from '../core/workout';
+import { ghostSet, isEmpty, lastTime, setHasData } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
 import { restSecOf, useApp, workoutActions } from '../state/store';
@@ -36,7 +36,7 @@ export function ExerciseCard({
     // Ein offenes Feld gehört sonst plötzlich zum nachgerückten Satz.
     inputRegistry.close();
     workoutActions.removeSet(index, k);
-    if (setHasData(set)) {
+    if ([set.weight, set.reps, set.km, set.time, set.minutes, set.secs].some((v) => !isEmpty(v))) {
       onMessage(t('setDeleted'), { label: t('undo'), onPress: () => workoutActions.restoreSet(index, k, set) });
     }
   };
