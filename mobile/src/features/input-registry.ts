@@ -1,9 +1,11 @@
 // Merkt sich, welches Feld gerade offen ist, damit "Weiter" über der
 // Zifferntastatur zum nächsten springen kann. Die iPhone-Zifferntastatur hat
 // selbst keine Weiter-Taste.
-export const ACCESSORY_ID = 'set-input';
+export interface Measurable {
+  measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;
+}
 
-interface Focusable {
+interface Focusable extends Measurable {
   focus(): void;
   blur(): void;
 }
@@ -32,6 +34,10 @@ export const inputRegistry = {
   },
   focused(f: Focus) {
     focus = f;
+  },
+  withOpen(run: (field: Measurable) => void) {
+    const field = focus && inputs.get(id(focus.entry, focus.index, focus.column));
+    if (field) run(field);
   },
   next() {
     if (!focus) return;

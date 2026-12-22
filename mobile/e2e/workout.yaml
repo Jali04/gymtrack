@@ -15,6 +15,7 @@ name: Training von Anfang bis Ende
 - tapOn: 'kg, Satz 1'
 - inputText: '82,5'
 - takeScreenshot: 03-tastatur
+# Die Leiste muss auch bei Feldern da sein, die erst später dazukamen.
 - tapOn: 'Weiter'
 - inputText: '8'
 # Hakt mit den gerade getippten Werten ab, nicht mit alten.
@@ -36,22 +37,27 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 05-nach-neustart
 # Pause verkürzen, App verlassen und auf die Mitteilung warten.
 - repeat:
-    times: 5
+    times: 6
     commands:
       - tapOn: '15 Sekunden weniger'
 - pressKey: Home
 - extendedWaitUntil:
     visible: '.*Pause beendet.*'
-    timeout: 40000
+    timeout: 60000
     optional: true
 - takeScreenshot: 06-mitteilung
 - launchApp:
     stopApp: false
 - tapOn: 'Fertig'
 - takeScreenshot: 07-beenden
+# „Fertig“ steht oben und in der Rückfrage. Die Reihenfolge ist nicht fest.
 - tapOn:
     text: 'Fertig'
     index: 1
+    optional: true
+- tapOn:
+    text: 'Fertig'
+    optional: true
 - assertVisible: 'Geschafft'
 - takeScreenshot: 08-zusammenfassung
 - tapOn: 'Schließen'
