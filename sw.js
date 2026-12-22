@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.56';
+const CACHE_VERSION = 'v5.57';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -27,6 +27,11 @@ const ASSETS_TO_CACHE = [
   './fonts/dm-sans-latin-600-normal.woff2',
   './fonts/orbitron-latin-400-normal.woff2',
   './fonts/orbitron-latin-500-normal.woff2',
+  './legal/impressum.html',
+  './legal/datenschutz.html',
+  './legal/konto-loeschen.html',
+  './legal/legal.css',
+  './legal/legal.js',
   './js/config.js',
   './js/auth.js',
   './js/sync.js',

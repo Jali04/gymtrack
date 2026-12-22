@@ -47,3 +47,33 @@ function scrollLastSetIntoView() {
     if (inp) inp.focus({ preventScroll: true });
   }, 30);
 }
+
+/* Legal pages open inside the app. As separate pages they left the installed
+   app without a way back (no browser buttons there) and reloaded it. */
+let _legalOpener = null;
+
+function openLegalPage(href, opener) {
+  const box = document.getElementById('legalFrame');
+  const frame = document.createElement('iframe');
+  frame.title = document.getElementById('legalModalTitle').textContent;
+  // A fresh frame per open adds no history entry, so Back closes the overlay.
+  frame.src = href + (lang === 'en' && !href.includes('#') ? '#en' : '');
+  box.replaceChildren(frame);
+  _legalOpener = opener || null;
+  openModal('legalModal');
+  document.getElementById('legalBackBtn').focus({ preventScroll: true });
+}
+
+function closeLegalPage() {
+  closeModal('legalModal');
+  if (_legalOpener) _legalOpener.focus({ preventScroll: true });
+  _legalOpener = null;
+}
+
+document.addEventListener('click', e => {
+  if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const a = e.target.closest && e.target.closest('a[href^="legal/"]');
+  if (!a) return;
+  e.preventDefault();
+  openLegalPage(a.getAttribute('href'), a);
+});
