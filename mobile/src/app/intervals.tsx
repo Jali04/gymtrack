@@ -6,12 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../core/format';
 import {
-  clampPlan, cuesAfter, intervalSet, positionAt, PRESETS, roundsDone, workoutSec, type IntervalMode, type IntervalPlan,
+  clampPlan, cuesAfter, intervalSet, positionAt, PRESETS, roundsDone, stepSec, workoutSec, type IntervalMode, type IntervalPlan,
 } from '../core/intervals';
 import { haptic } from '../lib/haptics';
 import { t, type TextKey } from '../lib/i18n';
 import { clearIntervals, scheduleIntervals } from '../lib/interval-notifications';
 import { getState, restSoundOf, updatePrefs, useApp, workoutActions } from '../state/store';
+import { CancelButton } from '../ui/CancelButton';
+import { confirm } from '../ui/dialogs';
 import { Button, Card, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { useNow } from '../ui/useNow';
@@ -52,8 +54,9 @@ export default function IntervalsScreen() {
 
   if (running) return <Running plan={plan} onSave={save} onStop={() => setRunning(false)} />;
   return <Setup mode={mode} plan={plan} onChoose={choose} onChange={change} onStart={() => {
-    // Sonst meldet sich mittendrin noch die alte Satzpause.
+    // Sonst meldet sich mittendrin die alte Satzpause, oder eine Satz-Zeit läuft weiter.
     workoutActions.skipRest();
+    workoutActions.stopHolds();
     setRunning(true);
   }} />;
 }
@@ -79,8 +82,8 @@ function Setup({ mode, plan, onChoose, onChange, onStart }: {
           ))}
         </View>
         <Card>
-          <Stepper label={t('intervalWork')} value={clock(plan.workSec)} onStep={(d) => onChange({ workSec: plan.workSec + d * 5 })} />
-          <Stepper label={t('pause')} value={clock(plan.restSec)} onStep={(d) => onChange({ restSec: plan.restSec + d * 5 })} />
+          <Stepper label={t('intervalWork')} value={clock(plan.workSec)} onStep={(d) => onChange({ workSec: stepSec(plan.workSec, d) })} />
+          <Stepper label={t('pause')} value={clock(plan.restSec)} onStep={(d) => onChange({ restSec: stepSec(plan.restSec, d) })} />
           <Stepper label={t('intervalRounds')} value={String(plan.rounds)} onStep={(d) => onChange({ rounds: plan.rounds + d })} />
         </Card>
         <Text color="muted" style={{ textAlign: 'center' }}>{t('intervalTotal', { time: clock(workoutSec(plan)) })}</Text>
@@ -99,9 +102,14 @@ function Stepper({ label, value, onStep }: { label: string; value: string; onSte
       accessibilityLabel={label}
       accessibilityValue={{ text: value }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => onStep(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'increment') onStep(1);
+        if (e.nativeEvent.actionName === 'decrement') onStep(-1);
+      }}
+      // Ein Doppeltipp träfe sonst die Mitte der Zeile, also das Minus.
+      onAccessibilityTap={() => {}}
       style={styles.stepper}>
-      <Text style={{ flex: 1 }}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, minWidth: 0 }}>{label}</Text>
       <Tap onPress={() => onStep(-1)} accessibilityLabel={t('less', { what: label })} style={[styles.step, { backgroundColor: c.field }]}>
         <Text variant="title">−</Text>
       </Tap>
@@ -131,7 +139,7 @@ function Running({ plan, onSave, onStop }: { plan: IntervalPlan; onSave: (rounds
   // Aus Versehen heruntergewischt wäre alles weg.
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: false, headerLeft: () => null });
-    return () => navigation.setOptions({ gestureEnabled: true, headerLeft: undefined });
+    return () => navigation.setOptions({ gestureEnabled: true, headerLeft: CancelButton });
   }, [navigation]);
 
   useEffect(() => {
@@ -146,7 +154,7 @@ function Running({ plan, onSave, onStop }: { plan: IntervalPlan; onSave: (rounds
   useEffect(() => {
     const moment = `${phase}/${round}`;
     if (last.current && last.current !== moment) haptic.success();
-    if (last.current !== moment) AccessibilityInfo.announceForAccessibility(label);
+    if (last.current !== moment) AccessibilityInfo.announceForAccessibility(phase === 'work' ? `${label}, ${t('intervalRound', { n: round })}` : label);
     last.current = moment;
   }, [phase, round, label]);
   useEffect(() => {
@@ -161,6 +169,11 @@ function Running({ plan, onSave, onStop }: { plan: IntervalPlan; onSave: (rounds
     }
     setStartedAt(startedAt + Date.now() - pausedAt);
     setPausedAt(null);
+  };
+
+  const discard = () => {
+    if (finishedRounds) confirm(t('intervalDiscardTitle'), '', t('intervalDiscard'), onStop, true);
+    else onStop();
   };
 
   const strong = phase === 'work' && pausedAt == null;
@@ -179,8 +192,9 @@ function Running({ plan, onSave, onStop }: { plan: IntervalPlan; onSave: (rounds
       {done || (pausedAt != null && finishedRounds > 0) ? (
         <Button label={finishedRounds === 1 ? t('intervalSaveOne') : t('intervalSave', { n: finishedRounds })} onPress={() => onSave(finishedRounds)} />
       ) : null}
+      {(done || pausedAt != null) && <Button label={t('intervalDiscard')} kind="plain" onPress={discard} />}
+      {/* Bleibt immer ganz unten: Ein Doppeltipp darf nicht auf „Verwerfen“ landen. */}
       {!done && <Button label={t(pausedAt == null ? 'intervalPause' : 'resume')} kind="secondary" onPress={toggle} />}
-      {(done || pausedAt != null) && <Button label={t('intervalDiscard')} kind="plain" onPress={onStop} />}
     </View>
   );
 }

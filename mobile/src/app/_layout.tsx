@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -10,8 +10,8 @@ import { t } from '../lib/i18n';
 import { clearIntervals } from '../lib/interval-notifications';
 import { startAccount } from '../state/account';
 import { langOf, useApp } from '../state/store';
-import { Tap, Text } from '../ui/kit';
-import { space, TOUCH, useColors } from '../ui/theme';
+import { CancelButton } from '../ui/CancelButton';
+import { useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -47,24 +47,17 @@ export default function RootLayout() {
 
 /** Eigene Komponente, weil der React-Compiler die Titel sonst nur einmal berechnet. */
 function Screens() {
-  // Ein Blatt hat auf dem iPhone von selbst keinen Knopf zum Schließen.
-  const cancel = () => (
-    <Tap onPress={() => router.back()} style={{ minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s }}>
-      <Text color="accentText">{t('cancel')}</Text>
-    </Tap>
-  );
-
   return (
     <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '' }} />
       {/* Seitenblatt: nach unten wischen legt das Training beiseite, es läuft weiter. */}
       <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />
-      <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: cancel }} />
+      <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: CancelButton }} />
       <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name="note" options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
       <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
-      <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: cancel }} />
-      <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: cancel }} />
+      <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />
+      <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />
       <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
       <Stack.Screen name="history/[id]" options={{ title: '' }} />
     </Stack>
