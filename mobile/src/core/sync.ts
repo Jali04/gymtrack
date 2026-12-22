@@ -77,6 +77,10 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
       .maybeSingle(),
   ]);
   if (profile.error) throw profile.error;
+  // Jedes Konto hat eine Profilzeile. Fehlt sie, ist die Sitzung unterwegs
+  // abgelaufen: Dann liefert die Datenbank überall leere Listen ohne Fehler, und
+  // die würden den Verlauf auf dem Gerät durch nichts ersetzen.
+  if (!profile.data) throw new SignedOut();
   return {
     // Neues Konto ohne Übungen: gleiche Startliste wie in der Web-App.
     exercises: exercises.length ? exercises.map(toExercise) : DEFAULT_EXERCISES,

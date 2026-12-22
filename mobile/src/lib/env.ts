@@ -19,4 +19,7 @@ export const isDev = env.variant !== 'production';
 
 // Die Rechtsseiten sind für alle Varianten dieselben öffentlichen Seiten.
 const LEGAL = 'https://jali04.github.io/gymtrack/legal/';
-export const legalUrls = { privacy: `${LEGAL}datenschutz.html`, imprint: `${LEGAL}impressum.html` };
+export const legalUrls = (lang: 'de' | 'en') => {
+  const anchor = lang === 'en' ? '#en' : '';
+  return { privacy: `${LEGAL}datenschutz.html${anchor}`, imprint: `${LEGAL}impressum.html${anchor}` };
+};

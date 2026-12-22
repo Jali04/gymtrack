@@ -1,9 +1,10 @@
 import {
   adoptWorkout, blankSet, bestOf, dropLoneSupersets, endTimeOf, fillFromGhost, finishWorkout, ghostSet, lastTime,
-  markDone, markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, repeatWorkout, setHasData, shouldEaseIn,
+  markDone, markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, repeatWorkout, setHasData, easeInHint, valuesAreOld,
   summarize, todaysPlan, workoutFromTemplate,
 } from '../src/core/workout';
 import { emptyLibrary, entryType, exerciseType, pickerExercises, workoutDomain } from '../src/core/exercises';
+import type { Library, Workout } from '../src/core/types';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const bench = (...sets: ReturnType<typeof strength>[]) => ({ exId: 'e1', sets });
@@ -134,15 +135,44 @@ describe('Beenden', () => {
 });
 
 describe('Nach einer Pause', () => {
-  const recent = [workout({ daysAgo: 3 })];
-  it.each([
-    ['regelmäßig', library({ workouts: recent }), false],
-    ['noch nie trainiert', library(), false],
-    ['lange Lücke', library({ workouts: [workout({ daysAgo: 20 })] }), true],
-    ['krank', library({ workouts: recent, profile: { ...emptyLibrary().profile, weekStatus: { mode: 'sick' } } }), true],
-  ])('%s', (_name, lib, expected) => {
-    expect(shouldEaseIn(lib, workout())).toBe(expected);
+  const day = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString().slice(0, 10);
+  const lib = (workouts: Workout[], weekStatus: Library['profile']['weekStatus'] = {}) =>
+    library({ workouts, profile: { ...emptyLibrary().profile, weekStatus } });
+  const press = (daysAgo: number) => workout({ daysAgo, exercises: [bench(strength(80, 8))] });
+  const other = (daysAgo: number, domain: 'gym' | 'mobility' = 'gym') => workout({ daysAgo, domain, exercises: [{ exId: 'e2', sets: [strength(100, 5)] }] });
+  const today = workout({ exercises: [{ exId: 'e1', sets: [] }] });
+  const comeback = (patch: object) => ({ comeback: { status: 'active', startedAt: NOW - 5 * DAY, sessions: 3, ...patch } });
+
+  it.each<[string, Library, number, boolean, ReturnType<typeof easeInHint>]>([
+    ['regelmäßig', lib([press(3)]), 3, false, null],
+    ['lange Lücke', lib([press(20)]), 20, true, 'break'],
+    ['zweite Einheit nach der Pause: Werte der anderen Übung sind von davor', lib([press(35), other(2)]), 35, true, 'break'],
+    ['Mobility verdeckt keine Pause', lib([press(28), other(20, 'mobility'), other(7, 'mobility')]), 28, true, 'break'],
+    ['Übung lange nicht gemacht, aber durchtrainiert', lib([press(24), other(16), other(8), other(2)]), 24, true, null],
+    ['krank', lib([press(3)], { mode: 'sick' }), 3, true, 'sick'],
+    ['krank gewesen, wieder normal', lib([press(9)], { mode: 'normal', absences: [{ mode: 'sick', from: day(8), to: day(1) }] }), 9, true, 'break'],
+    ['alte Abwesenheit vor den Werten', lib([press(8)], { mode: 'normal', absences: [{ mode: 'sick', from: day(30), to: day(20) }] }), 8, false, null],
+    ['Urlaub vorbei, Modus noch nicht zurückgesetzt', lib([press(2)], { mode: 'vacation', absences: [{ mode: 'vacation', from: day(12), to: day(4) }] }), 2, false, null],
+    ['Wiedereinstieg läuft', lib([press(3)], comeback({})), 3, true, 'break'],
+    ['Wiedereinstieg geschafft', lib([press(1), other(2), press(3)], comeback({})), 1, false, null],
+    ['Wiedereinstieg abgelaufen', lib([press(3)], comeback({ expiresAt: NOW - DAY })), 3, false, null],
+  ])('%s', (_name, account, valuesDaysAgo, old, hint) => {
+    expect(valuesAreOld(account, today, NOW - valuesDaysAgo * DAY)).toBe(old);
+    expect(easeInHint(account, today)).toBe(hint);
   });
+
+  it('noch nie trainiert: kein Hinweis', () => expect(easeInHint(library(), today)).toBeNull());
+});
+
+it('alte Laufzeit wird nicht zu einer neuen Strecke übernommen', () => {
+  const ghost = { km: 5, time: '25:00' };
+  expect(fillFromGhost({ km: 10, time: '' }, ghost, 'cardio')).toEqual({ km: 10, time: '' });
+  expect(fillFromGhost({ km: null, time: '' }, ghost, 'cardio')).toEqual({ km: 5, time: '25:00', pace: '5:00' });
+});
+
+it('Rundung in lbs ist kein Rekord', () => {
+  expect(recordIn([strength(80.0137, 8)], { weight: 80, e1rm: 101.4 }, 'x')).toBeNull();
+  expect(recordIn([strength(80.5, 8)], { weight: 80, e1rm: 101.4 }, 'x')).toMatchObject({ kind: 'weight' });
 });
 
 describe('Starten', () => {

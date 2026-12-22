@@ -23,7 +23,7 @@ export default function NoteScreen() {
         maxLength={500}
         style={{ minHeight: 110, backgroundColor: c.field, color: c.text, borderRadius: radius.field, padding: space.m, fontSize: 17, textAlignVertical: 'top' }}
       />
-      <Button label={t('finish')} onPress={() => router.back()} />
+      <Button label={t('noteDone')} onPress={() => router.back()} />
     </View>
   );
 }

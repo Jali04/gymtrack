@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { clock } from '../../core/format';
 import type { Template, Workout } from '../../core/types';
 import { newWorkout, repeatWorkout, todaysPlan, workoutFromTemplate } from '../../core/workout';
+import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -18,8 +19,7 @@ import { useNow } from '../../ui/useNow';
 
 function begin(workout: Workout) {
   haptic.press();
-  workoutActions.start(workout);
-  router.push('/workout');
+  if (workoutActions.start(workout)) router.push('/workout');
 }
 
 const count = (n: number) => (n === 1 ? t('exerciseCount') : t('exercisesCount', { n }));
@@ -46,6 +46,7 @@ export default function TrainingScreen() {
 
   return (
     <Screen title={t('tabTraining')} right={<DevBadge />}>
+      {ready && <SyncProblem />}
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
           {today.kind === 'template' && <TodayCard template={today.template} />}
@@ -133,22 +134,7 @@ function LoadingCard() {
       </Card>
     );
   }
-  if (sync === 'consent') {
-    return (
-      <Card>
-        <Text variant="headline">{t('syncConsent')}</Text>
-        <Button label={t('consentTitle')} onPress={() => router.push('/consent')} />
-      </Card>
-    );
-  }
-  if (sync === 'expired') {
-    return (
-      <Card>
-        <Text variant="headline">{t('sessionExpired')}</Text>
-        <Button label={t('signIn')} onPress={() => router.push('/sign-in')} />
-      </Card>
-    );
-  }
+  if (sync === 'consent' || sync === 'expired') return <SyncProblem />;
   return (
     <Card>
       <Text variant="headline">{t('loadingFailed')}</Text>

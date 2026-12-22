@@ -4,11 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { weightText } from '../core/format';
 import { summarize } from '../core/workout';
-import { locale, t } from '../lib/i18n';
+import { locale, t, type TextKey } from '../lib/i18n';
 import { GUEST } from '../state/storage';
-import { fullLibrary, langOf, unitOf, useApp } from '../state/store';
+import { fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
 import { Button, Card, Icon, Text } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
+
+/** Dann lädt nichts von selbst hoch, die Person muss etwas tun. */
+const WAITING: Partial<Record<SyncStatus, TextKey>> = { expired: 'savedExpired', consent: 'savedConsent' };
 
 export default function SummaryScreen() {
   const c = useColors();
@@ -19,6 +22,7 @@ export default function SummaryScreen() {
   const lang = useApp(langOf);
   const guest = useApp((s) => s.scope === GUEST);
   const pending = useApp((s) => s.localWorkouts.some((w) => w.id === id));
+  const sync = useApp((s) => s.sync);
   const workout = library.workouts.find((w) => w.id === id);
   if (!workout) return null;
   const sum = summarize(library, workout);
@@ -58,7 +62,7 @@ export default function SummaryScreen() {
           </Card>
         )}
         <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
-          {guest ? t('savedLocal') : pending ? t('savedPending') : t('savedCloud')}
+          {t(guest ? 'savedLocal' : !pending ? 'savedCloud' : WAITING[sync] ?? 'savedPending')}
         </Text>
       </ScrollView>
       <Button label={t('close')} onPress={() => router.back()} />

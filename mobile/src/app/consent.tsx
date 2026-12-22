@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 
 import { HEALTH_CONSENT_TEXT } from '../core/consent';
+import { askSignOut } from '../features/sign-out';
 import { legalUrls } from '../lib/env';
 import { t } from '../lib/i18n';
-import { giveConsent, signOut } from '../state/account';
+import { giveConsent } from '../state/account';
 import { langOf, useApp } from '../state/store';
 import { Button, Icon, Tap, Text } from '../ui/kit';
 import { space, TOUCH, useColors } from '../ui/theme';
@@ -25,10 +26,6 @@ export default function ConsentScreen() {
     if (ok) router.back();
     else setFailed(true);
   };
-  const decline = async () => {
-    await signOut();
-    router.back();
-  };
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.l }}>
@@ -38,11 +35,12 @@ export default function ConsentScreen() {
       <Button
         kind="plain"
         label={t('privacy')}
-        onPress={() => void Linking.openURL(legalUrls.privacy)}
+        onPress={() => void Linking.openURL(legalUrls(lang).privacy)}
       />
       {failed && <Text color="danger">{t('signInOffline')}</Text>}
       <Button label={t('consentAccept')} busy={busy} disabled={!age || !health} onPress={() => void accept()} />
-      <Button kind="secondary" label={t('consentDecline')} onPress={() => void decline()} />
+      <Button kind="secondary" label={t('consentLater')} onPress={() => router.back()} />
+      <Button kind="plain" label={t('consentDecline')} onPress={() => askSignOut(() => router.back())} />
     </ScrollView>
   );
 }

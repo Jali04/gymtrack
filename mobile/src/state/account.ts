@@ -70,7 +70,10 @@ export async function signIn(email: string, password: string): Promise<SignInRes
     if (error.status === 429) return { ok: false, message: 'tooMany' };
     return { ok: false, message: 'signInOffline' };
   }
+  const before = getState().scope;
   switchScope(data.user.id);
+  // Abgelaufene Sitzung, und jetzt meldet sich jemand anderes an.
+  if (before !== data.user.id) dropAccountCopy(before);
   setAccount({ email: data.user.email ?? null, sync: 'idle' });
   const needsConsent = !hasHealthConsent(data.user);
   if (needsConsent) setAccount({ sync: 'consent' });
@@ -80,10 +83,22 @@ export async function signIn(email: string, password: string): Promise<SignInRes
 
 export async function giveConsent(): Promise<boolean> {
   if (!supabase) return false;
-  const { error } = await supabase.auth.updateUser({ data: healthConsentMetadata() });
-  if (error) return false;
+  // Steht im Konto inzwischen eine gleiche oder neuere Einwilligung, bleibt sie unverändert.
+  const { data, error: offline } = await supabase.auth.getUser();
+  if (offline) return false;
+  if (!hasHealthConsent(data.user)) {
+    const { error } = await supabase.auth.updateUser({ data: healthConsentMetadata() });
+    if (error) return false;
+  }
   void syncNow();
   return true;
+}
+
+/** Entfernt die Kopie der Kontodaten. Noch nicht hochgeladene Trainings bleiben. */
+function dropAccountCopy(scope: string) {
+  if (scope === GUEST) return;
+  storage.saveLastSync(scope, null);
+  storage.saveLibrary(scope, null);
 }
 
 /**
@@ -94,10 +109,7 @@ export async function signOut() {
   const { scope } = getState();
   switchScope(GUEST);
   setAccount({ email: null, sync: 'idle' });
-  if (scope !== GUEST) {
-    storage.saveLibrary(scope, null);
-    storage.saveLastSync(scope, null);
-  }
+  dropAccountCopy(scope);
   await supabase?.auth.signOut({ scope: 'local' }).catch(() => {});
 }
 

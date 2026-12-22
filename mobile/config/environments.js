@@ -47,7 +47,14 @@ function resolveEnvironment(env) {
     throw new Error('DSCPLN_DEV_SUPABASE_URL und DSCPLN_DEV_SUPABASE_ANON_KEY müssen beide gesetzt sein.');
   }
   const claims = readKeyClaims(anonKey);
-  if (url.includes(PROD_SUPABASE_REF) || claims.ref === PROD_SUPABASE_REF) {
+  let address;
+  try {
+    address = new URL(url); // schreibt den Rechnernamen klein
+  } catch {
+    throw new Error('DSCPLN_DEV_SUPABASE_URL ist keine gültige Adresse.');
+  }
+  if (address.protocol !== 'https:') throw new Error('DSCPLN_DEV_SUPABASE_URL muss mit https:// beginnen.');
+  if (address.hostname.includes(PROD_SUPABASE_REF) || claims.ref === PROD_SUPABASE_REF) {
     throw new Error('Die Entwicklungs-App darf nicht mit der Produktiv-Datenbank verbunden werden.');
   }
   if (claims.role === 'service_role' || anonKey.startsWith('sb_secret_')) {
