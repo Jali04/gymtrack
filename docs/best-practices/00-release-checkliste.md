@@ -66,10 +66,24 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] RLS-Policies auf `(select auth.uid())` umstellen
 - [ ] MCP: Eingabevalidierung verschärfen, Rate Limit pro Nutzer
 - [ ] ES-Module, `// @ts-check`, ESLint/Prettier, `workout.js` aufteilen ([12](12-code-qualitaet-architektur.md))
-- [ ] Capacitor-App mit nativen Mehrwerten (Timer-Notifications, Health) ([10](10-native-apps-app-stores.md))
-- [ ] Google-Play-Testphase (12 Tester, 14 Tage) früh starten
 - [ ] Marke „DSCPLN" prüfen/anmelden
 - [ ] MFA optional anbieten
+
+## Native App (React Native, `mobile/`)
+Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uploads nur mit OK von Jali.
+- [ ] Herzstück: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung (Prüfung der alten Version auch hier; bis zum Dev-Projekt ohne echte Cloud)
+- [ ] Supabase-Dev-Projekt angelegt (nach OK), Dev-Build lehnt Prod nachweislich ab ([03](03-umgebungen-prod-dev.md))
+- [ ] iOS-Build und Kernfluss im Simulator laufen in GitHub Actions
+- [ ] Auf Jalis iPhone getestet (Mitteilung bei gesperrtem Handy, Haptik, Offline)
+- [ ] Weitere Bereiche: je Bereich Agent-Prüfung der alten Version → Vorschlagsliste → Entscheidung → Bau
+- [ ] Endgültige App-ID/Bundle-ID festgelegt
+- [ ] Entwicklerkonto privat oder als Organisation: Store-Regeln für Health-Apps geklärt ([10](10-native-apps-app-stores.md))
+- [ ] Entschieden, ob lokale Daten in Geräte-Backups dürfen (Empfehlung: nein)
+- [ ] Notschalter geprüft (Mindestversion, Cloud-Schreiben aus), weil Store-Korrekturen erst durchs Review müssen
+- [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt, spätestens vor dem ersten TestFlight-Build für fremde Tester
+- [ ] Konto löschen, Widerruf und Datenexport in der nativen App, auch für nur lokale Daten
+- [ ] TestFlight-Test, danach App Store (gestaffelter Rollout erst ab dem ersten Update möglich)
+- [ ] Android: Google-Play-Testphase (12 Tester, 14 Tage) früh starten
 
 ## Kurz vor jedem Release (wiederkehrend)
 - [ ] CI grün, Version an allen Stellen gleich, Changelog
