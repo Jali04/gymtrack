@@ -11,9 +11,9 @@
 ## Empfehlungen
 
 ### Versionsschema
-Für eine PWA reicht `MAJOR.MINOR` wie bisher. Sobald native Apps dazukommen, auf **SemVer `MAJOR.MINOR.PATCH`** wechseln, weil die Stores das erwarten:
-- iOS: `CFBundleShortVersionString` = `5.45.0`, `CFBundleVersion` = fortlaufende Build-Nummer.
-- Android: `versionName` = `5.45.0`, `versionCode` = streng steigende Ganzzahl (z. B. `54500`).
+Für die Web-App reicht `MAJOR.MINOR` wie bisher. Die native App in `mobile/` hat eine **eigene, unabhängige Version** nach SemVer `MAJOR.MINOR.PATCH`:
+- iOS: `CFBundleShortVersionString` = z. B. `1.0.0`, `CFBundleVersion` = fortlaufende Build-Nummer.
+- Android: `versionName` = z. B. `1.0.0`, `versionCode` = streng steigende Ganzzahl.
 
 ### Eine Quelle der Wahrheit
 Datei `VERSION` (oder `version.json`) im Repo, ein kleines Skript `scripts/bump-version.mjs 5.45` setzt alle Stellen. Die CI prüft, dass alles übereinstimmt (siehe 04). Das veraltete `<meta name="version">` entweder mitpflegen oder entfernen.
@@ -34,13 +34,13 @@ Die größte Falle bei PWAs: Nutzer bleiben auf alten Versionen hängen.
 - `sw.js` ruft heute beim Installieren sofort `skipWaiting()` auf. Damit übernimmt der neue Service Worker, während die alte Seite noch läuft; im ungünstigen Fall lädt die alte Seite danach Dateien aus dem neuen Cache (gemischte Versionen). Besser: neuen SW warten lassen, in der App ein Banner „Neue Version verfügbar → Neu laden" zeigen, das per `postMessage` `skipWaiting()` auslöst und dann neu lädt. Nie mitten im Workout automatisch neu laden.
 - **Abwärtskompatibilität der Daten:** Eine alte App-Version kann noch Tage laufen und gegen dieselbe Datenbank syncen. Daher Schemaänderungen immer additiv (neue Spalten optional, alte nicht sofort löschen), siehe 06.
 
-### Rollback
+### Rollback (Web-App und Backend)
 1. `git revert <merge-commit>` → PR → Merge (Pages deployt in ~1 Minute).
 2. Version trotzdem **hochzählen** (z. B. 5.46 = Inhalt von 5.44), sonst behalten Clients den kaputten Cache.
 3. Edge Functions: Stub auf den vorherigen Commit-Hash pinnen und neu deployen.
 4. DB-Migrationen sind nicht automatisch rückgängig zu machen, deswegen additiv arbeiten.
 
-### Release-Ritual (kurz)
+### Release-Ritual Web-App (kurz)
 1. CI grün, Version gebumpt, Changelog-Eintrag.
 2. Prod-Schritte (Migration, Function-Deploy, Dashboard-Setting) aus dem PR abarbeiten, in Dev getestet.
 3. Merge, Tag setzen.
