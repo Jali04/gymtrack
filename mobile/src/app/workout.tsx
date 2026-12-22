@@ -1,17 +1,19 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { InputAccessoryView, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { InputAccessoryView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../core/format';
+import { remainingSec } from '../core/rest';
 import type { Workout } from '../core/types';
-import { openItems, shouldEaseIn } from '../core/workout';
+import { easeInHint, openItems } from '../core/workout';
+import { checkSet } from '../features/check-set';
 import { ExerciseCard } from '../features/ExerciseCard';
 import { ACCESSORY_ID, inputRegistry } from '../features/input-registry';
 import { RestBar } from '../features/RestBar';
 import type { RowSettings } from '../features/SetRow';
-import { Toast, type Message } from '../features/Toast';
+import { Toast, type Message, type ShowMessage } from '../features/Toast';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { syncNow } from '../state/account';
@@ -38,9 +40,9 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const rir = useApp((s) => !!s.library.profile.settings.rir);
   const settings: RowSettings = { unit, lang, effort, rir };
   const [message, setMessage] = useState<Message | null>(null);
-  const show = useCallback((text: string) => setMessage({ id: Date.now(), text }), []);
+  const show = useCallback<ShowMessage>((text, action) => setMessage({ id: Date.now(), text, action }), []);
   const hide = useCallback(() => setMessage(null), []);
-  const easeIn = shouldEaseIn(library, workout);
+  const easeIn = easeInHint(library, workout);
 
   // Nach dem Hinzufügen zur neuen Übung rollen.
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -57,7 +59,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
       <Header workout={workout} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
         <Toast message={message} onDone={hide} />
         <ScrollView
           ref={scroll}
@@ -66,12 +68,12 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>
           {easeIn && workout.exercises.length > 0 && (
-            <Card><Text variant="small">{t('easeIn')}</Text></Card>
+            <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
           )}
           {!workout.exercises.length && <Empty title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
           {workout.exercises.map((e, i) => (
             <ExerciseCard
-              key={`${e.exId ?? e.customName}`}
+              key={e.key ?? i}
               library={library}
               workout={workout}
               index={i}
@@ -83,12 +85,12 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
             label={t('addExercise')}
             icon="plus"
             kind={workout.exercises.length ? 'secondary' : 'primary'}
-            onPress={() => router.push('/exercises')}
+            onPress={addExercise}
           />
         </ScrollView>
         <RestBar />
-      </KeyboardAvoidingView>
-      {Platform.OS === 'ios' && <KeyboardBar />}
+      </View>
+      {Platform.OS === 'ios' && <KeyboardBar onMessage={show} />}
     </View>
   );
 }
@@ -99,12 +101,13 @@ function Header({ workout }: { workout: Workout }) {
   return (
     <View style={[styles.header, { borderBottomColor: c.line }]}>
       <IconButton icon="chevron.down" label={t('close')} color="text" onPress={() => router.back()} />
-      <Tap onPress={() => discard()} accessibilityLabel={`${t('more')}: ${t('workout')}`} style={styles.headerTitle}>
-        <Text variant="headline" numberOfLines={1}>{workout.templateName ?? t('freeWorkout')}</Text>
+      <View style={styles.headerTitle}>
+        <Text variant="headline" numberOfLines={1} accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
         <Text variant="small" color="muted" style={{ fontVariant: ['tabular-nums'] }}>
           {clock((now - workout.startTime) / 1000)}
         </Text>
-      </Tap>
+      </View>
+      <IconButton icon="ellipsis" label={`${t('more')}: ${t('workout')}`} color="text" onPress={openMenu} />
       <Tap onPress={() => finish(workout)} style={[styles.finish, { backgroundColor: c.accent }]}>
         <Text variant="headline" color="onAccent">{t('finish')}</Text>
       </Tap>
@@ -112,11 +115,15 @@ function Header({ workout }: { workout: Workout }) {
   );
 }
 
-function discard() {
+const addExercise = () => router.push('/exercises');
+
+function openMenu() {
   menu(t('workout'), [
+    { label: t('addExercise'), onPress: addExercise },
     {
       label: t('discard'),
       danger: true,
+      // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
       onPress: () =>
         setTimeout(
           () => confirm(t('discardTitle'), t('discardBody'), t('discard'), () => {
@@ -142,14 +149,18 @@ function finish(workout: Workout) {
     void syncNow();
     if (done) router.replace({ pathname: '/summary', params: { id: done.id } });
   };
+  const lost = [
+    open.incompleteSets === 1 ? t('finishIncompleteOne') : open.incompleteSets ? t('finishIncomplete', { n: open.incompleteSets }) : '',
+    open.emptyExercises ? t('finishEmpty') : '',
+  ].filter(Boolean).join('\n');
   if (!open.uncheckedSets) {
-    confirm(t('finishTitle'), open.emptyExercises ? t('finishEmpty') : '', t('finish'), () => save(true));
+    confirm(t('finishTitle'), lost, t('finish'), () => save(true));
     return;
   }
   const title = open.uncheckedSets === 1
     ? t('finishUncheckedShortOne')
     : t('finishUncheckedShort', { n: open.uncheckedSets });
-  menu(title, [
+  menu([title, lost].filter(Boolean).join('\n'), [
     { label: t('finishKeep'), onPress: () => save(true) },
     // Ohne einen einzigen abgehakten Satz bliebe nichts übrig.
     ...(open.checkedSets ? [{ label: t('finishDrop'), onPress: () => save(false) }] : []),
@@ -157,19 +168,24 @@ function finish(workout: Workout) {
 }
 
 /** Leiste über der Zifferntastatur: weiter zum nächsten Feld oder Satz abhaken. */
-function KeyboardBar() {
+function KeyboardBar({ onMessage }: { onMessage: ShowMessage }) {
   const c = useColors();
+  const now = useNow();
+  // Die Pausenleiste liegt unter der Tastatur, die Zeit soll man trotzdem sehen.
+  const rest = useApp((s) => s.rest);
   return (
     <InputAccessoryView nativeID={ACCESSORY_ID} backgroundColor={c.card}>
       <View style={[styles.keyboardBar, { borderTopColor: c.line }]}>
         <Tap onPress={inputRegistry.close} style={styles.keyboardButton}>
           <Text variant="headline" color="muted">{t('close')}</Text>
         </Tap>
-        <View style={{ flex: 1 }} />
+        <Text variant="headline" color="muted" maxFontSizeMultiplier={1.2} style={styles.keyboardRest}>
+          {rest && remainingSec(rest, now) > 0 ? clock(remainingSec(rest, now)) : ''}
+        </Text>
         <Tap onPress={inputRegistry.next} style={[styles.keyboardButton, { backgroundColor: c.field }]}>
           <Text variant="headline">{t('next')}</Text>
         </Tap>
-        <Tap onPress={inputRegistry.check} style={[styles.keyboardButton, { backgroundColor: c.accent }]}>
+        <Tap onPress={() => inputRegistry.check((entry, index) => checkSet(entry, index, onMessage))} style={[styles.keyboardButton, { backgroundColor: c.accent }]}>
           <Text variant="headline" color="onAccent">{t('check')}</Text>
         </Tap>
       </View>
@@ -185,5 +201,6 @@ const styles = StyleSheet.create({
   headerTitle: { flex: 1, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
   finish: { minHeight: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, justifyContent: 'center' },
   keyboardBar: { flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.s, borderTopWidth: StyleSheet.hairlineWidth },
+  keyboardRest: { flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
   keyboardButton: { minHeight: TOUCH, borderRadius: radius.field, paddingHorizontal: space.l, justifyContent: 'center' },
 });

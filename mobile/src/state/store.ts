@@ -6,8 +6,8 @@ import type { Lang, Unit } from '../core/format';
 import { clampRest, DEFAULT_REST_SEC, shiftRest, startRest, type RestTimer } from '../core/rest';
 import type { ExType, Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
-  adoptWorkout, bestOf, blankSet, dropLoneSupersets, finishWorkout, markDone, markUndone, nextInSuperset, prepareEntry,
-  previousBest, recordIn, setHasData,
+  adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
+  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, setHasData, uid, valuesAreOld,
   type PersonalRecord,
 } from '../core/workout';
 import { deviceLang, setLang } from '../lib/i18n';
@@ -30,12 +30,18 @@ export interface AppState {
 }
 
 function load(scope: string) {
+  const library = storage.library(scope);
+  const localWorkouts = storage.localWorkouts(scope);
+  const current = storage.current(scope);
+  // Endete die App genau beim Beenden, liegt dasselbe Training fertig und laufend vor. Das fertige zählt.
+  const finished = [...localWorkouts, ...(library?.workouts ?? [])].some((w) => w.id === current?.id);
   return {
     scope,
-    library: storage.library(scope) ?? emptyLibrary(),
-    localWorkouts: storage.localWorkouts(scope),
-    current: storage.current(scope),
-    lastSync: storage.lastSync(scope),
+    library: library ?? emptyLibrary(),
+    localWorkouts,
+    current: finished ? null : current,
+    // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
+    lastSync: library ? storage.lastSync(scope) : null,
   };
 }
 
@@ -108,16 +114,21 @@ function editEntry(index: number, edit: (e: WorkoutEntry) => WorkoutEntry) {
   setCurrent({ ...current, exercises: current.exercises.map((e, i) => (i === index ? edit(e) : e)) });
 }
 
+/** Feste Kennungen, damit beim Löschen und Verschieben jede Zeile ihre eigene bleibt. */
+const keyedSet = (s: WorkoutSet): WorkoutSet => ({ ...s, key: uid() });
+const keyed = (e: WorkoutEntry): WorkoutEntry => ({ ...e, key: uid(), sets: e.sets.map(keyedSet) });
+
 export type DoneResult =
-  | { kind: 'empty' }
+  | { kind: 'empty'; reason: 'fillFirst' | 'easeInFill' }
   | { kind: 'done'; next: string | null; record: PersonalRecord | null };
 
 export const workoutActions = {
   /** Startet nur, wenn keins läuft: ein laufendes Training wird nie ersetzt. */
-  start(workout: Workout) {
-    if (state.current || !isReady(state)) return;
+  start(workout: Workout): boolean {
+    if (state.current || !isReady(state)) return false;
     const library = fullLibrary(state);
-    setCurrent({ ...workout, exercises: workout.exercises.map((e) => prepareEntry(library, workout, e)) });
+    setCurrent({ ...workout, exercises: workout.exercises.map((e) => keyed(prepareEntry(library, workout, e))) });
+    return true;
   },
 
   discard() {
@@ -129,7 +140,7 @@ export const workoutActions = {
     const { current } = state;
     if (!current) return;
     const library = fullLibrary(state);
-    const prepared = entries.map((e) => prepareEntry(library, current, e));
+    const prepared = entries.map((e) => keyed(prepareEntry(library, current, e)));
     setCurrent({ ...current, exercises: [...current.exercises, ...prepared] });
   },
 
@@ -152,19 +163,48 @@ export const workoutActions = {
   setRest: (index: number, sec: number) => editEntry(index, (e) => ({ ...e, restSec: clampRest(sec) })),
 
   addSet: (index: number, type: ExType) =>
-    editEntry(index, (e) => ({ ...e, sets: [...e.sets, blankSet(type, e.sets.at(-1))] })),
+    editEntry(index, (e) => ({ ...e, sets: [...e.sets, keyedSet(blankSet(type, e.sets.at(-1)))] })),
 
   removeSet: (index: number, k: number) =>
     editEntry(index, (e) => ({ ...e, sets: e.sets.filter((_, i) => i !== k) })),
 
+  /** Macht `removeSet` rückgängig. */
+  restoreSet: (index: number, k: number, set: WorkoutSet) =>
+    editEntry(index, (e) => ({ ...e, sets: [...e.sets.slice(0, k), set, ...e.sets.slice(k)] })),
+
   updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
-    editEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? { ...s, ...patch } : s)) })),
+    editEntry(index, (e) => {
+      const { pr, ...old } = e.sets[k] ?? {};
+      const next = { ...old, ...patch };
+      // Ein Rekord gilt nur für die Werte, mit denen er gemeldet wurde.
+      if (pr && next.weight === old.weight && next.reps === old.reps && next.type === old.type) next.pr = pr;
+      const sets = e.sets.map((s, i) => (i === k ? next : s));
+      // Ohne Werte ist der Satz nicht mehr erledigt; sonst fiele er beim Beenden still weg.
+      return { ...e, sets: next.done && !setHasData(next) ? markUndone(sets, k) : sets };
+    }),
+
+  /** Hakt ab und übernimmt dabei die Werte vom letzten Mal, sofern sie noch frisch sind. */
+  checkSet(index: number, k: number): DoneResult {
+    const { current } = state;
+    const entry = current?.exercises[index];
+    const set = entry?.sets[k];
+    if (!current || !entry || !set) return { kind: 'empty', reason: 'fillFirst' };
+    const library = fullLibrary(state);
+    const last = lastTime(library, current, entry);
+    const ghost = ghostSet(entry.sets, k, last);
+    const old = !!last && valuesAreOld(library, current, last.date);
+    const filled = old ? set : fillFromGhost(set, ghost, entryType(library, entry));
+    // Das graue Gewicht steht noch da, zählt aber nicht: nicht ohne Gewicht speichern.
+    const weightOpen = old && Number(ghost?.weight) > 0 && isEmpty(set.weight);
+    if (weightOpen || !setHasData(filled)) return { kind: 'empty', reason: old ? 'easeInFill' : 'fillFirst' };
+    return workoutActions.completeSet(index, k, filled);
+  },
 
   /** Hakt ab, startet die Pause und meldet einen Rekord. `filled` enthält übernommene Werte vom letzten Mal. */
   completeSet(index: number, k: number, filled: WorkoutSet): DoneResult {
     const { current } = state;
     const entry = current?.exercises[index];
-    if (!current || !entry || !setHasData(filled)) return { kind: 'empty' };
+    if (!current || !entry || !setHasData(filled)) return { kind: 'empty', reason: 'fillFirst' };
 
     const library = fullLibrary(state);
     let sets = markDone(entry.sets.map((s, i) => (i === k ? filled : s)), k);
@@ -177,10 +217,12 @@ export const workoutActions = {
 
     editEntry(index, (e) => ({ ...e, sets }));
 
+    // Ein Dropsatz folgt direkt, ohne Pause und vor dem Supersatz-Partner.
+    const following = sets[k + 1];
+    if (following?.type === 'D' && !following.done) return { kind: 'done', next: null, record };
     const partner = nextInSuperset(current.exercises, index);
     if (partner) return { kind: 'done', next: entryName(library, partner), record };
-    // Ein Dropsatz folgt direkt, ohne Pause.
-    const rests = restEnabledOf(state) && entryType(library, entry) !== 'stretch' && sets[k + 1]?.type !== 'D';
+    const rests = restEnabledOf(state) && entryType(library, entry) !== 'stretch';
     if (rests) workoutActions.startRest(entry.restSec ?? restSecOf(state));
     return { kind: 'done', next: null, record };
   },

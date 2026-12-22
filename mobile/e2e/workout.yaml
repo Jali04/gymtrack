@@ -17,6 +17,7 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 03-tastatur
 - tapOn: 'Weiter'
 - inputText: '8'
+# Hakt mit den gerade getippten Werten ab, nicht mit alten.
 - tapOn: 'Abhaken'
 # Erste Pause: iOS fragt nach Mitteilungen.
 - tapOn:

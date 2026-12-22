@@ -1,12 +1,11 @@
 // Eine Satz-Zeile: Satzart, Werte, Haken. Graue Zahlen sind die Werte vom
 // letzten Mal; der Haken übernimmt sie, wenn man nichts anderes einträgt.
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { clock, numberText, paceText, parseDuration, parseNum, runTimeText, toKg, weightText, type Lang, type Unit } from '../core/format';
 import type { ExType, SetKind, WorkoutSet } from '../core/types';
-import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { workoutActions } from '../state/store';
 import { menu } from '../ui/dialogs';
@@ -46,7 +45,7 @@ export function fieldsFor(type: ExType, { unit, lang, effort, rir }: RowSettings
     show: (s) => weightText(s.weight, unit, lang),
     parse: (text) => {
       const value = toKg(text, unit);
-      return value == null && !empty(text) ? undefined : { weight: value };
+      return value == null && !empty(text) ? undefined : { weight: value == null ? null : Math.min(value, 1500) };
     },
   };
   const reps: FieldDef = {
@@ -54,7 +53,7 @@ export function fieldsFor(type: ExType, { unit, lang, effort, rir }: RowSettings
     show: (s) => (s.reps == null ? '' : String(s.reps)),
     parse: (text) => {
       const value = parseNum(text);
-      return value == null && !empty(text) ? undefined : { reps: value == null ? null : Math.round(value) };
+      return value == null && !empty(text) ? undefined : { reps: value == null ? null : Math.min(Math.round(value), 999) };
     },
   };
   const secs = (label: string): FieldDef => ({
@@ -94,21 +93,16 @@ export function fieldsFor(type: ExType, { unit, lang, effort, rir }: RowSettings
 }
 
 export function SetRow({
-  entry, index, number, set, ghost, type, fields, onToggle,
+  entry, index, number, set, ghost, type, fields, onToggle, onRemove,
 }: {
   entry: number; index: number; number: number; set: WorkoutSet; ghost?: WorkoutSet; type: ExType;
-  fields: FieldDef[]; onToggle: () => void;
+  fields: FieldDef[]; onToggle: () => void; onRemove: () => void;
 }) {
   const c = useColors();
-  const swipe = useRef<SwipeableMethods>(null);
   const kind: SetKind = set.type ?? 'N';
   const hasKinds = type === 'strength' || type === 'cardio' || type === 'isometric';
   const kindName = { N: t('kindN'), W: t('kindW'), D: t('kindD') }[kind];
 
-  const remove = () => {
-    haptic.warning();
-    workoutActions.removeSet(entry, index);
-  };
   const openMenu = () => {
     const kinds: SetKind[] = hasKinds ? ['N', 'W', 'D'] : [];
     menu(`${t('set')} ${index + 1}`, [
@@ -116,18 +110,17 @@ export function SetRow({
         label: { N: t('kindN'), W: t('kindW'), D: t('kindD') }[x],
         onPress: () => workoutActions.updateSet(entry, index, { type: x }),
       })),
-      { label: t('deleteSet'), onPress: remove, danger: true },
+      { label: t('deleteSet'), onPress: onRemove, danger: true },
     ]);
   };
 
   return (
     <ReanimatedSwipeable
-      ref={swipe}
       friction={1.5}
       rightThreshold={60}
       overshootRight={false}
       renderRightActions={() => (
-        <Tap onPress={remove} accessibilityLabel={t('deleteSet')} style={[styles.delete, { backgroundColor: c.danger }]}>
+        <Tap onPress={onRemove} accessibilityLabel={t('deleteSet')} style={[styles.delete, { backgroundColor: c.danger }]}>
           <Icon name="trash.fill" color="bg" />
         </Tap>
       )}>
@@ -138,7 +131,7 @@ export function SetRow({
           </Text>
         </Tap>
         {fields.map((f, column) => (
-          <Field key={f.key} def={f} column={column} entry={entry} index={index} set={set} ghost={ghost} onToggle={onToggle} />
+          <Field key={f.key} def={f} column={column} entry={entry} index={index} set={set} ghost={ghost} />
         ))}
         <Tap
           onPress={onToggle}
@@ -156,8 +149,8 @@ export function SetRow({
 }
 
 function Field({
-  def, column, entry, index, set, ghost, onToggle,
-}: { def: FieldDef; column: number; entry: number; index: number; set: WorkoutSet; ghost?: WorkoutSet; onToggle: () => void }) {
+  def, column, entry, index, set, ghost,
+}: { def: FieldDef; column: number; entry: number; index: number; set: WorkoutSet; ghost?: WorkoutSet }) {
   const c = useColors();
   // Beim Tippen zählt der eigene Text; sonst der gespeicherte Wert ("82," soll nicht zu "82" werden).
   const [draft, setDraft] = useState<string | null>(null);
@@ -176,7 +169,7 @@ function Field({
       accessibilityLabel={`${def.label}, ${t('set')} ${index + 1}`}
       onFocus={() => {
         setDraft(def.show(set));
-        inputRegistry.focused({ entry, index, column, check: onToggle, done: !!set.done });
+        inputRegistry.focused({ entry, index, column });
       }}
       onChangeText={(text) => {
         setDraft(text);

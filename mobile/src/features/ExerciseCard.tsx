@@ -4,20 +4,23 @@ import { StyleSheet, View } from 'react-native';
 import { entryName, entryType } from '../core/exercises';
 import { clock } from '../core/format';
 import type { Library, Workout, WorkoutSet } from '../core/types';
-import { fillFromGhost, ghostSet, lastTime, setHasData, shouldEaseIn } from '../core/workout';
+import { ghostSet, lastTime, setHasData } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
 import { restSecOf, useApp, workoutActions } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Card, Icon, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
+import { toggleSet } from './check-set';
+import { inputRegistry } from './input-registry';
 import { fieldsFor, SetRow, type RowSettings } from './SetRow';
+import type { ShowMessage } from './Toast';
 
 const REST_CHOICES = [60, 90, 120, 150, 180, 240];
 
 export function ExerciseCard({
   library, workout, index, settings, onMessage,
-}: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: (text: string) => void }) {
+}: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: ShowMessage }) {
   const c = useColors();
   const defaultRest = useApp(restSecOf);
   const entry = workout.exercises[index];
@@ -27,25 +30,15 @@ export function ExerciseCard({
   const last = lastTime(library, workout, entry);
   const rest = entry.restSec ?? defaultRest;
 
-  const toggle = (k: number) => {
+  const removeSet = (k: number) => {
     const set = entry.sets[k];
-    if (set.done) {
-      haptic.tap();
-      workoutActions.uncheckSet(index, k);
-      return;
+    haptic.warning();
+    // Ein offenes Feld gehört sonst plötzlich zum nachgerückten Satz.
+    inputRegistry.close();
+    workoutActions.removeSet(index, k);
+    if (setHasData(set)) {
+      onMessage(t('setDeleted'), { label: t('undo'), onPress: () => workoutActions.restoreSet(index, k, set) });
     }
-    const easeIn = shouldEaseIn(library, workout);
-    const filled = easeIn ? set : fillFromGhost(set, ghostSet(entry.sets, k, last), type);
-    if (!setHasData(filled)) {
-      haptic.warning();
-      onMessage(easeIn && last ? t('easeInFill') : t('fillFirst'));
-      return;
-    }
-    const result = workoutActions.completeSet(index, k, filled);
-    haptic.success();
-    if (result.kind !== 'done') return;
-    if (result.record) onMessage(`${t('newRecord')}: ${result.record.name}`);
-    else if (result.next) onMessage(`${t('nextUp')} ${result.next}`);
   };
 
   const remove = () => {
@@ -97,7 +90,7 @@ export function ExerciseCard({
         if ((set.type ?? 'N') === 'N') workSets++;
         return (
           <SetRow
-            key={k}
+            key={set.key ?? k}
             entry={index}
             index={k}
             number={workSets}
@@ -105,7 +98,8 @@ export function ExerciseCard({
             ghost={ghostSet(entry.sets, k, last)}
             type={type}
             fields={fields}
-            onToggle={() => toggle(k)}
+            onToggle={() => toggleSet(index, k, onMessage)}
+            onRemove={() => removeSet(k)}
           />
         );
       })}

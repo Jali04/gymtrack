@@ -29,12 +29,22 @@ export const toProgram = (r: Row): Program => ({
   schedule: isMap(r.schedule) ? r.schedule : {},
 });
 
+const pick = (v: unknown, keys: string[]): Record<string, any> =>
+  isMap(v) ? Object.fromEntries(keys.filter((k) => k in v).map((k) => [k, v[k]])) : {};
+
+/** Nur was diese App braucht. Der Rest des Profils kommt nicht aufs Gerät. */
 export const toProfile = (r: Row | null): Profile => ({
   activeProgramId: idOrNull(r?.active_program_id),
   exerciseFlags: isMap(r?.exercise_flags) ? r.exercise_flags : {},
   customCategories: isMap(r?.custom_categories) ? r.custom_categories : {},
-  weekStatus: isMap(r?.week_status) ? r.week_status : {},
-  settings: isMap(r?.settings) ? r.settings : {},
+  weekStatus: {
+    ...pick(r?.week_status, ['mode']),
+    ...(Array.isArray(r?.week_status?.absences)
+      ? { absences: r.week_status.absences.filter(isMap).map((a: Row) => pick(a, ['mode', 'from', 'to'])) }
+      : {}),
+    comeback: pick(r?.week_status?.comeback, ['status', 'startedAt', 'sessions', 'expiresAt']),
+  },
+  settings: pick(r?.settings, ['unit', 'rir', 'restTimer']),
 });
 
 export const toWorkout = (r: Row): Workout => ({

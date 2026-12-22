@@ -1,0 +1,30 @@
+// Satz abhaken, egal ob über den Kreis oder über die Leiste der Tastatur. Liest
+// den Satz immer frisch, damit gerade Getipptes zählt.
+import { haptic } from '../lib/haptics';
+import { t } from '../lib/i18n';
+import { getState, workoutActions } from '../state/store';
+import type { ShowMessage } from './Toast';
+
+const isDone = (entry: number, index: number) => !!getState().current?.exercises[entry]?.sets[index]?.done;
+
+export function checkSet(entry: number, index: number, show: ShowMessage) {
+  if (isDone(entry, index)) return;
+  const result = workoutActions.checkSet(entry, index);
+  if (result.kind === 'empty') {
+    haptic.warning();
+    show(t(result.reason));
+    return;
+  }
+  haptic.success();
+  if (result.record) show(`${t('newRecord')}: ${result.record.name}`);
+  else if (result.next) show(`${t('nextUp')} ${result.next}`);
+}
+
+export function toggleSet(entry: number, index: number, show: ShowMessage) {
+  if (!isDone(entry, index)) {
+    checkSet(entry, index, show);
+    return;
+  }
+  haptic.tap();
+  workoutActions.uncheckSet(entry, index);
+}

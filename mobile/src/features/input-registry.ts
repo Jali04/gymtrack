@@ -12,8 +12,6 @@ interface Focus {
   entry: number;
   index: number;
   column: number;
-  check: () => void;
-  done: boolean;
 }
 
 const inputs = new Map<string, Focusable>();
@@ -42,10 +40,11 @@ export const inputRegistry = {
     if (next) inputs.get(next)?.focus();
     else inputRegistry.close();
   },
-  check() {
+  /** Schließt die Tastatur und hakt den Satz des offenen Feldes ab. */
+  check(run: (entry: number, index: number) => void) {
     const f = focus;
     inputRegistry.close();
-    if (f && !f.done) f.check();
+    if (f) run(f.entry, f.index);
   },
   close() {
     if (focus) inputs.get(id(focus.entry, focus.index, focus.column))?.blur();

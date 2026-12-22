@@ -4,15 +4,16 @@ import { useCallback, useState } from 'react';
 import { Linking, Switch } from 'react-native';
 
 import { clock } from '../../core/format';
+import { askSignOut } from '../../features/sign-out';
 import { env, legalUrls } from '../../lib/env';
 import { locale, t } from '../../lib/i18n';
 import { notificationsAllowed } from '../../lib/rest-notification';
-import { signOut, syncNow } from '../../state/account';
+import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import {
   adoptGuestWorkouts, guestWorkouts, langOf, restSecOf, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
 } from '../../state/store';
-import { confirm, menu, notice } from '../../ui/dialogs';
+import { confirm, menu } from '../../ui/dialogs';
 import { DevBadge } from '../../ui/DevBadge';
 import { Group, Row, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
@@ -71,8 +72,8 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
-        <Row title={t('privacy')} onPress={() => void Linking.openURL(legalUrls.privacy)} />
-        <Row title={t('imprint')} onPress={() => void Linking.openURL(legalUrls.imprint)} />
+        <Row title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
+        <Row title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
         <Row title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
       </Group>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{t('disclaimer')}</Text>
@@ -86,7 +87,6 @@ function Account() {
   const sync = useApp((s) => s.sync);
   const lastSync = useApp((s) => s.lastSync);
   const pending = useApp((s) => s.localWorkouts.length);
-  const running = useApp((s) => !!s.current);
   const waiting = guestWorkouts().length;
 
   if (guest) {
@@ -110,11 +110,6 @@ function Account() {
     else if (sync === 'expired') router.push('/sign-in');
     else void syncNow();
   };
-  const askSignOut = () => {
-    if (running) return notice(t('finishFirst'));
-    const body = pending === 0 ? t('signOutBody') : pending === 1 ? t('signOutPendingOne') : t('signOutPending', { n: pending });
-    confirm(t('signOutTitle'), body, t('signOut'), () => void signOut(), true);
-  };
   const adoptTitle = waiting === 1 ? t('adoptOne') : t('adopt', { n: waiting });
 
   return (
@@ -135,7 +130,7 @@ function Account() {
           })}
         />
       )}
-      <Row title={t('signOut')} danger onPress={askSignOut} />
+      <Row title={t('signOut')} danger onPress={() => askSignOut()} />
     </Group>
   );
 }

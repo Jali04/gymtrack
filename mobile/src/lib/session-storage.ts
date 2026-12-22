@@ -20,8 +20,9 @@ async function chunkCount(key: string): Promise<number> {
 async function removeItem(rawKey: string): Promise<void> {
   const key = safe(rawKey);
   const count = await chunkCount(key);
-  await SecureStore.deleteItemAsync(`${key}.n`, options);
+  // Die Anzahl zuletzt: Bricht das Löschen ab, findet der nächste Versuch den Rest noch.
   for (let i = 0; i < count; i++) await SecureStore.deleteItemAsync(`${key}.${i}`, options);
+  await SecureStore.deleteItemAsync(`${key}.n`, options);
 }
 
 export const sessionStorage = {

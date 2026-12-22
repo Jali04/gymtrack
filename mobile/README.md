@@ -14,6 +14,18 @@ npm run web         # Vorschau im Browser (ohne Haptik und Mitteilungen)
 
 Ein iPhone-Build braucht einen Mac. Den übernimmt GitHub (`.github/workflows/mobile.yml`): Er baut die App, spielt den Kernablauf im Simulator durch (`e2e/workout.yaml`) und legt Bilder und eine unsignierte Test-App als Artefakt ab. Die Ordner `ios/` und `android/` werden erzeugt und nicht eingecheckt.
 
+## Auf dem eigenen iPhone testen (Windows, ohne Kosten)
+
+**Die Testversion speichert nur auf dem Handy.** Wird sie gelöscht, sind ihre Trainings weg. Echte Trainings bis dahin weiter in der Web-App führen.
+
+1. Auf GitHub unter „Actions“ den letzten grünen Lauf von „Mobile App“ öffnen, das Artefakt `DSCPLN-Dev-iPhone` laden und entpacken. Darin liegt `DSCPLN-Dev.ipa`. Artefakte bleiben 14 Tage; neu bauen geht dort mit „Run workflow“.
+2. [Sideloadly](https://sideloadly.io) installieren. Findet es das iPhone nicht, iTunes von der Apple-Seite statt aus dem Microsoft Store nehmen.
+3. iPhone per USB anschließen und „Vertrauen“ tippen.
+4. Die `.ipa` in Sideloadly ziehen und mit einer Apple-ID signieren. Sideloadly ist kein Programm von Apple und fragt nach dem Passwort, darum am besten eine eigene Apple-ID nur dafür anlegen.
+5. Auf dem iPhone unter „Einstellungen → Allgemein → VPN und Geräteverwaltung“ dem Profil vertrauen und unter „Datenschutz & Sicherheit“ den Entwicklermodus einschalten.
+
+Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. Updates immer mit **derselben Apple-ID** darüber installieren, dann bleiben die Trainings erhalten.
+
 ## Test und Produktion
 
 | | DSCPLN Dev | DSCPLN |
@@ -39,4 +51,6 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 - Ohne gültige Einwilligung wird weder gelesen noch geschrieben.
 - Ein Training verlässt die Warteschlange erst, wenn die Datenbank es bestätigt hat. Fehlt es später im Konto, wurde es dort gelöscht und kommt nicht zurück.
 - Gleich bleiben müssen Einwilligungstext, Produktiv-Adresse und Standardübungen. `tests/web-parity.test.ts` vergleicht sie mit den Dateien der Web-App.
+- Restfall: Geht die Bestätigung nach dem Hochladen verloren und wird das Training vor dem nächsten Abgleich im Web gelöscht, legt die App es noch einmal an. Ganz lösbar ist das erst mit Lösch-Markierungen.
+- Vom Profil landen nur die Felder auf dem Gerät, die diese App braucht (`toProfile`).
 - Gewichte immer in kg, Anstrengung immer als RPE, Übungstyp an jedem Eintrag.

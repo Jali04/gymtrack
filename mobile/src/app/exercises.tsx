@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickerExercises } from '../core/exercises';
@@ -25,12 +25,18 @@ export default function ExercisesScreen() {
   const free = query.trim();
   const freeTaken = current?.exercises.some((e) => e.isCustom && e.customName === free);
 
+  const added = useRef(false);
   const add = (entries: WorkoutEntry[]) => {
+    // Doppelt getippt, während das Blatt zugeht: nur einmal hinzufügen.
+    if (added.current) return;
+    added.current = true;
     haptic.press();
     workoutActions.addExercises(entries);
     router.back();
   };
   const toggle = (id: string) => {
+    // Sonst liegt der Knopf zum Hinzufügen hinter der Tastatur.
+    Keyboard.dismiss();
     haptic.tap();
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   };

@@ -1,6 +1,6 @@
 // Laufende Pause als feste Leiste unten im Training.
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../core/format';
@@ -8,7 +8,7 @@ import { remainingSec, type RestTimer } from '../core/rest';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { useApp, workoutActions } from '../state/store';
-import { Tap, Text } from '../ui/kit';
+import { Icon, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { useNow } from '../ui/useNow';
 
@@ -22,7 +22,7 @@ function Running({ rest }: { rest: RestTimer }) {
   const insets = useSafeAreaInsets();
   const now = useNow();
   const left = remainingSec(rest, now);
-  const lastTick = useRef(left);
+  const lastTick = useRef<number | null>(null);
 
   useEffect(() => {
     if (left === lastTick.current) return;
@@ -30,7 +30,10 @@ function Running({ rest }: { rest: RestTimer }) {
     if (left > 0 && left <= 3) haptic.tap();
     if (left > 0) return;
     // Lief die Pause ab, während die App zu war, gibt es hier nichts mehr zu melden.
-    if (Date.now() - rest.endAt < 2000) haptic.success();
+    if (Date.now() - rest.endAt < 2000) {
+      haptic.success();
+      AccessibilityInfo.announceForAccessibility(t('restOver'));
+    }
     workoutActions.endRest();
   }, [left, rest.endAt]);
 
@@ -46,13 +49,13 @@ function Running({ rest }: { rest: RestTimer }) {
         </Tap>
         <View style={{ flex: 1, alignItems: 'center' }} accessible accessibilityRole="timer" accessibilityLabel={`${t('pause')} ${clock(left)}`}>
           <Text variant="label" color="muted">{t('pause')}</Text>
-          <Text variant="hero" style={{ fontVariant: ['tabular-nums'] }}>{clock(left)}</Text>
+          <Text variant="hero" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ fontVariant: ['tabular-nums'] }}>{clock(left)}</Text>
         </View>
         <Tap onPress={() => workoutActions.shiftRest(15)} accessibilityLabel={t('plus15')} style={[styles.step, { backgroundColor: c.field }]}>
           <Text variant="headline">+15</Text>
         </Tap>
-        <Tap onPress={workoutActions.skipRest} style={[styles.step, { backgroundColor: c.accent, paddingHorizontal: space.l }]}>
-          <Text variant="headline" color="onAccent">{t('skip')}</Text>
+        <Tap onPress={workoutActions.skipRest} accessibilityLabel={t('skip')} style={[styles.step, { backgroundColor: c.accent }]}>
+          <Icon name="forward.end.fill" color="onAccent" />
         </Tap>
       </View>
     </View>

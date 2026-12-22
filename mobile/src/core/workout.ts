@@ -97,7 +97,7 @@ const VALUE_FIELDS: Record<ExType, (keyof WorkoutSet & string)[]> = {
   time: ['secs'],
 };
 
-const isEmpty = (v: unknown) => v == null || v === '';
+export const isEmpty = (v: unknown) => v == null || v === '';
 
 /**
  * Füllt leere Felder mit den Werten vom letzten Mal, die als graue Zahlen im
@@ -105,6 +105,8 @@ const isEmpty = (v: unknown) => v == null || v === '';
  */
 export function fillFromGhost(set: WorkoutSet, ghost: WorkoutSet | undefined, type: ExType): WorkoutSet {
   if (!ghost) return set;
+  // Strecke und Zeit gehören zusammen: alte Zeit zu neuer Strecke ergäbe ein falsches Tempo.
+  if (type === 'cardio' && (!isEmpty(set.km) || !isEmpty(set.time))) return set;
   const next = { ...set };
   for (const f of VALUE_FIELDS[type]) if (isEmpty(next[f]) && !isEmpty(ghost[f])) next[f] = ghost[f];
   if (type === 'cardio') next.pace = paceText(next.km, next.time);
@@ -212,17 +214,72 @@ export function prepareEntry(lib: Library, current: Workout, entry: WorkoutEntry
 /* ---- Nach einer Pause ---- */
 
 const PAUSE_MODES = ['sick', 'vacation', 'travel'];
-const LONG_GAP_DAYS = 14;
+const DAY_MS = 86_400_000;
+const OLD_DAYS = 14;
+/** Nach einer eingetragenen Abwesenheit reicht eine kürzere Lücke (wie js/comeback.js). */
+const OLD_DAYS_ABSENT = 7;
+const COMEBACK_EXPIRE_DAYS = 21;
+
+const isGym = (w: Workout) => w.domain !== 'mobility';
+
+function dayKey(time: number): string {
+  const d = new Date(time);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+
+/** Krank, Urlaub oder unterwegs am Tag des Trainings. */
+function pauseMode(lib: Library, now: number): string | undefined {
+  const { mode, absences } = lib.profile.weekStatus;
+  const today = dayKey(now);
+  const current = absences?.length
+    ? absences.find((a) => PAUSE_MODES.includes(a.mode ?? '') && !!a.from && a.from <= today && today <= (a.to ?? today))?.mode
+    : mode;
+  return PAUSE_MODES.includes(current ?? '') ? current : undefined;
+}
+
+/** Den Status beendet nur die Web-App. Abgeschlossene und abgelaufene Wiedereinstiege zählen hier trotzdem nicht mehr. */
+function inComeback(lib: Library, now: number): boolean {
+  const { comeback } = lib.profile.weekStatus;
+  if (comeback?.status !== 'active') return false;
+  const begin = Number(comeback.startedAt) || 0;
+  const since = lib.workouts.filter((w) => isGym(w) && started(w) >= begin).map(started);
+  if (comeback.sessions && since.length >= comeback.sessions) return false;
+  if (comeback.expiresAt) return now <= Number(comeback.expiresAt);
+  return now - Math.max(begin, ...since) <= COMEBACK_EXPIRE_DAYS * DAY_MS;
+}
+
+/** Gab es nach diesen Werten eine Trainingspause? Mobility allein zählt nicht als Training. */
+function pausedSince(lib: Library, date: number, now: number): boolean {
+  const absent = lib.profile.weekStatus.absences?.some(
+    (a) => PAUSE_MODES.includes(a.mode ?? '') && !!a.from && a.from <= dayKey(now) && (a.to ?? dayKey(now)) >= dayKey(date),
+  );
+  if (absent && now - date >= OLD_DAYS_ABSENT * DAY_MS) return true;
+  const times = [date, ...lib.workouts.filter((w) => isGym(w) && started(w) > date && started(w) < now).map(started), now]
+    .sort((a, b) => a - b);
+  return times.some((time, i) => i > 0 && time - times[i - 1] > OLD_DAYS * DAY_MS);
+}
 
 /**
- * Krank, im Urlaub, im Wiedereinstieg oder lange nicht trainiert: Dann trägt
- * die App die alten Gewichte nicht per Haken ein, man wählt sie selbst.
+ * Alte Werte trägt die App nicht per Haken ein, man wählt sie selbst. Geprüft
+ * wird je Übung: Am zweiten Tag nach einer Pause sind die Werte einer anderen
+ * Übung immer noch von davor.
  */
-export function shouldEaseIn(lib: Library, current: Workout): boolean {
-  const { mode, comeback } = lib.profile.weekStatus;
-  if (PAUSE_MODES.includes(mode ?? '') || comeback?.status === 'active') return true;
-  const latest = Math.max(0, ...lib.workouts.filter((w) => w.id !== current.id).map(started));
-  return latest > 0 && started(current) - latest > LONG_GAP_DAYS * 86_400_000;
+export function valuesAreOld(lib: Library, current: Workout, date: number): boolean {
+  const now = started(current);
+  return !!pauseMode(lib, now) || inComeback(lib, now) || now - date > OLD_DAYS * DAY_MS || pausedSince(lib, date, now);
+}
+
+/** Hinweis über dem Training: noch krank gemeldet, oder nach einer Pause. */
+export function easeInHint(lib: Library, current: Workout): 'sick' | 'break' | null {
+  const now = started(current);
+  const mode = pauseMode(lib, now);
+  if (mode === 'sick') return 'sick';
+  if (mode || inComeback(lib, now)) return 'break';
+  const affected = current.exercises.some((e) => {
+    const last = lastTime(lib, current, e);
+    return !!last && pausedSince(lib, last.date, now);
+  });
+  return affected ? 'break' : null;
 }
 
 /* ---- Rekorde ---- */
@@ -233,6 +290,8 @@ export interface PersonalRecord {
   value: number;
 }
 
+/** Rundung beim Umrechnen von lbs ist kein Rekord. */
+const WEIGHT_TOLERANCE_KG = 0.05;
 const epley = (weight: number, reps: number) => weight * (1 + reps / 30);
 
 function best(sets: WorkoutSet[]) {
@@ -269,7 +328,7 @@ export function bestOf(before: { weight: number; e1rm: number }, sets: WorkoutSe
 export function recordIn(sets: WorkoutSet[], before: { weight: number; e1rm: number } | null, name: string): PersonalRecord | null {
   if (!before) return null;
   const now = best(sets);
-  if (now.weight > before.weight) return { name, kind: 'weight', value: now.weight };
+  if (now.weight > before.weight + WEIGHT_TOLERANCE_KG) return { name, kind: 'weight', value: now.weight };
   if (now.e1rm > before.e1rm * 1.001) return { name, kind: 'e1rm', value: Math.round(now.e1rm) };
   return null;
 }
@@ -296,6 +355,8 @@ export function openItems(workout: Workout) {
     hasData: workout.exercises.some(entryHasData),
     emptyExercises: workout.exercises.filter((e) => !entryHasData(e)).length,
     checkedSets: workout.exercises.flatMap((e) => e.sets).filter((s) => setHasData(s) && s.done).length,
+    /** Gewicht eingetragen, aber keine Wiederholungen oder Zeit: fällt beim Beenden weg. */
+    incompleteSets: workout.exercises.flatMap((e) => e.sets).filter((s) => !setHasData(s) && Number(s.weight) > 0).length,
     uncheckedSets: workout.exercises.flatMap((e) => e.sets).filter((s) => setHasData(s) && !s.done).length,
   };
 }
@@ -318,12 +379,15 @@ export function finishWorkout(
 ): Workout {
   const keep = (s: WorkoutSet) => setHasData(s) && (keepUnchecked || !!s.done);
   const exercises = workout.exercises
-    .map((e) => ({
-      ...e,
-      exType: entryType(lib, e),
-      ...(e.isCustom ? {} : { exName: entryName(lib, e) }),
-      sets: e.sets.filter(keep),
-    }))
+    .map(({ key: _key, ...e }) => {
+      const name = findExercise(lib, e.exId)?.name;
+      return {
+        ...e,
+        exType: entryType(lib, e),
+        ...(e.isCustom || !name ? {} : { exName: name }),
+        sets: e.sets.filter(keep).map(({ key: _setKey, ...s }) => s),
+      };
+    })
     .filter(entryHasData);
   const done: Workout = { ...workout, exercises, endTime: endTimeOf(workout, now), updated_at: now };
   done.domain = workoutDomain(lib, done);
@@ -363,7 +427,10 @@ export function adoptWorkout(workout: Workout, account: Library): Workout {
       const name = findExercise(guest, e.exId)?.name;
       if (!name || findExercise(account, e.exId)?.name === name) return e;
       const { exId: _exId, ...rest } = e;
-      return { ...rest, isCustom: true, customName: name, exType: entryType(guest, e) };
+      const exType = entryType(guest, e);
+      // Ältere Versionen der Web-App erkennen den Typ nur an der Kategorie.
+      const customCategory = { cardio: 'Cardio', stretch: 'Dehnen' }[exType as string];
+      return { ...rest, isCustom: true, customName: name, exType, ...(customCategory ? { customCategory } : {}) };
     }),
   };
 }

@@ -21,6 +21,8 @@ export interface WorkoutSet {
   doneAt?: number;
   restActualSec?: number;
   pr?: boolean;
+  /** Nur im laufenden Training: feste Kennung der Zeile. Wird beim Beenden entfernt. */
+  key?: string;
   [key: string]: unknown;
 }
 
@@ -38,6 +40,8 @@ export interface WorkoutEntry {
   supersetGroup?: string;
   timerSec?: number;
   hiitSets?: unknown[];
+  /** Wie bei WorkoutSet: nur im laufenden Training. */
+  key?: string;
   [key: string]: unknown;
 }
 
@@ -92,13 +96,12 @@ export interface Profile {
   weekStatus: {
     mode?: string;
     absences?: { mode?: string; from?: string; to?: string | null }[];
-    comeback?: { status?: string };
+    comeback?: { status?: string; startedAt?: number; sessions?: number; expiresAt?: number };
   };
   settings: {
     unit?: 'kg' | 'lbs';
     rir?: boolean;
     restTimer?: { enabled?: boolean; sec?: number; sound?: boolean };
-    [key: string]: unknown;
   };
 }
 

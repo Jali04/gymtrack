@@ -3,10 +3,11 @@ name: Mobile App
 on:
   pull_request:
     branches: [main]
-    paths: ['mobile/**', 'js/auth.js', 'js/config.js', 'js/db.js', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'js/auth.js', 'js/config.js', 'js/db.js', 'js/sync.js', '.github/workflows/mobile.yml']
   push:
     branches: [main]
-    paths: ['mobile/**', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'js/auth.js', 'js/config.js', 'js/db.js', 'js/sync.js', '.github/workflows/mobile.yml']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,8 +30,22 @@ jobs:
     name: Typen + Tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      build: ${{ steps.changes.outputs.build }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # Der iPhone-Build dauert lange: nur in PRs, die die App ändern, oder auf Knopfdruck.
+      - id: changes
+        working-directory: .
+        run: |
+          case "$GITHUB_EVENT_NAME" in
+            workflow_dispatch) build=true ;;
+            pull_request) git diff --quiet HEAD^1 HEAD -- mobile .github/workflows/mobile.yml && build=false || build=true ;;
+            *) build=false ;;
+          esac
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -43,6 +58,7 @@ jobs:
   ios:
     name: iPhone (Build + Ablauf im Simulator)
     needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: macos-26
     timeout-minutes: 75
     steps:
@@ -62,6 +78,19 @@ jobs:
           xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      # Vor dem Testwerkzeug, damit fremder Code die App nicht verändern kann.
+      - name: Unsignierte Test-App fürs iPhone
+        run: |
+          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
+          mkdir -p ipa/Payload && cp -R build/Build/Products/Release-iphoneos/*.app ipa/Payload/
+          (cd ipa && zip -qry DSCPLN-Dev.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DSCPLN-Dev-iPhone
+          path: mobile/ipa/DSCPLN-Dev.ipa
+          retention-days: 14
       - name: Simulator starten (Deutsch)
         run: |
           UDID=$(xcrun simctl create DSCPLN 'iPhone 17')
@@ -82,7 +111,8 @@ jobs:
           MAESTRO_CLI_NO_ANALYTICS: '1'
           MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
         run: |
-          curl -fsSL -o /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/v2.14.0/maestro.zip
+          curl -fsSL -o /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
+          echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  /tmp/maestro.zip' | shasum -a 256 -c
           unzip -q /tmp/maestro.zip -d /tmp
           mkdir -p shots && cd shots
           /tmp/maestro/bin/maestro --device "$UDID" test --debug-output debug ../e2e/workout.yaml
@@ -92,15 +122,4 @@ jobs:
           name: simulator-bilder
           path: mobile/shots
           if-no-files-found: ignore
-
-      - name: Unsignierte Test-App fürs iPhone
-        run: |
-          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
-          mkdir -p ipa/Payload && cp -R build/Build/Products/Release-iphoneos/*.app ipa/Payload/
-          (cd ipa && zip -qry DSCPLN-Dev.ipa Payload)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DSCPLN-Dev-iPhone
-          path: mobile/ipa/DSCPLN-Dev.ipa
+          retention-days: 14

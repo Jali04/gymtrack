@@ -83,7 +83,7 @@ function train(app: ReturnType<typeof boot>, id: string): Workout {
 beforeEach(() => {
   mockDisk.clear();
   mockCalls.length = 0;
-  mockTables = {};
+  mockTables = { profiles: [{ settings: {} }] };
   mockUser = user('anna');
   mockFail = {};
 });
@@ -96,6 +96,94 @@ it('das laufende Training und die Pause überleben einen Neustart', () => {
   const again = boot().getState();
   expect(again.current?.exercises[0].sets[0]).toMatchObject({ weight: 80, reps: 8, done: true });
   expect(again.rest).not.toBeNull();
+});
+
+/** Bankdrücken 80×8 beim letzten Mal, heute dieselbe Übung offen. */
+function withHistory(daysAgo = 3) {
+  const at = Date.now() - daysAgo * 86_400_000;
+  mockDisk.set('local:guest', JSON.stringify([
+    { id: 'alt', date: at, startTime: at, exercises: [{ exId: 'e1', exType: 'strength', sets: [{ type: 'N', weight: 80, reps: 8, done: true }] }] },
+  ]));
+  const app = boot();
+  app.workoutActions.start({ id: 'x', date: Date.now(), startTime: Date.now(), exercises: [{ exId: 'e1', sets: [] }] });
+  const sets = () => app.getState().current!.exercises[0].sets;
+  return { app, sets, ...app.workoutActions };
+}
+
+it('Abhaken über der Tastatur nimmt, was gerade getippt wurde', () => {
+  const { inputRegistry } = require('../src/features/input-registry') as typeof import('../src/features/input-registry');
+  const { sets, updateSet, checkSet } = withHistory();
+  inputRegistry.focused({ entry: 0, index: 0, column: 0 });
+  updateSet(0, 0, { weight: 90 });
+  inputRegistry.focused({ entry: 0, index: 0, column: 1 });
+  updateSet(0, 0, { reps: 5 });
+  inputRegistry.check((entry, index) => checkSet(entry, index));
+  expect(sets()[0]).toMatchObject({ weight: 90, reps: 5, done: true });
+});
+
+it('leere Felder übernehmen die Werte vom letzten Mal, aber keine alten', () => {
+  const fresh = withHistory();
+  fresh.checkSet(0, 0);
+  expect(fresh.sets()[0]).toMatchObject({ weight: 80, reps: 8, done: true });
+
+  mockDisk.clear();
+  const old = withHistory(40);
+  expect(old.checkSet(0, 0)).toEqual({ kind: 'empty', reason: 'easeInFill' });
+  old.updateSet(0, 0, { reps: 8 }); // die graue 80 steht noch da
+  expect(old.checkSet(0, 0)).toEqual({ kind: 'empty', reason: 'easeInFill' });
+  old.updateSet(0, 0, { weight: 0 });
+  expect(old.checkSet(0, 0)).toMatchObject({ kind: 'done' });
+});
+
+it('Löschen trifft genau einen Satz und lässt sich zurücknehmen', () => {
+  const { sets, addSet, updateSet, removeSet, restoreSet } = withHistory();
+  addSet(0, 'strength');
+  updateSet(0, 0, { weight: 111 });
+  const [first, second] = sets();
+  expect(first.key).not.toBe(second.key);
+  removeSet(0, 0);
+  expect(sets()).toEqual([second]);
+  restoreSet(0, 0, first);
+  expect(sets()).toEqual([first, second]);
+});
+
+it('geänderte Werte verlieren den Rekord, geleerte den Haken', () => {
+  const { sets, updateSet, checkSet } = withHistory();
+  updateSet(0, 0, { weight: 825 });
+  checkSet(0, 0);
+  expect(sets()[0].pr).toBe(true);
+  updateSet(0, 0, { rpe: 8 });
+  expect(sets()[0].pr).toBe(true);
+  updateSet(0, 0, { weight: 70 });
+  expect(sets()[0]).not.toHaveProperty('pr');
+  expect(sets()[0].done).toBe(true);
+  updateSet(0, 0, { reps: null });
+  expect(sets()[0].done).toBe(false);
+});
+
+it('Dropsatz kommt vor dem Supersatz-Partner und ohne Pause', () => {
+  const app = boot();
+  const { start, addSet, updateSet, completeSet } = app.workoutActions;
+  start({ id: 'x', date: 1, startTime: Date.now(), exercises: [{ exId: 'e1', sets: [], supersetGroup: 'a' }, { exId: 'e2', sets: [], supersetGroup: 'a' }] });
+  addSet(0, 'strength');
+  updateSet(0, 1, { type: 'D' });
+  expect(completeSet(0, 0, { type: 'N', weight: 80, reps: 8 })).toMatchObject({ next: null });
+  expect(app.getState().rest).toBeNull();
+  expect(completeSet(0, 1, { type: 'D', weight: 60, reps: 8 })).toMatchObject({ next: 'Kniebeugen' });
+});
+
+it('gespeicherte Trainings enthalten keine Hilfskennungen', () => {
+  const { app, checkSet } = withHistory();
+  checkSet(0, 0);
+  const done = app.workoutActions.finish(true)!;
+  expect(JSON.stringify(done)).not.toContain('"key"');
+});
+
+it('endet die App genau beim Beenden, läuft das Training danach nicht doppelt', () => {
+  const app = boot();
+  train(app, 'x');
+  mockDisk.set('current:guest', JSON.stringify(app.getState().localWorkouts[0]));
+  expect(boot().getState()).toMatchObject({ current: null, localWorkouts: [{ id: 'x' }] });
 });
 
 it('ein laufendes Training wird nie ersetzt', () => {
@@ -163,6 +251,57 @@ it('ein im Konto gelöschtes Training kommt nicht zurück', async () => {
   await app.syncNow();
   expect(upserts()).toHaveLength(1);
   expect(app.getState().library.workouts).toEqual([]);
+});
+
+it('läuft die Sitzung unterwegs ab, bleibt der Verlauf stehen', async () => {
+  const app = boot();
+  await app.signIn('a', 'b');
+  await app.syncNow();
+  train(app, 'x');
+  await app.syncNow();
+  mockTables = {}; // ohne Sitzung liefert die Datenbank leere Listen
+  await app.syncNow();
+  expect(app.getState()).toMatchObject({ sync: 'expired', library: { workouts: [{ id: 'x' }] } });
+});
+
+it('ohne lesbare Kontokopie startet nichts mit den Standardübungen', async () => {
+  const app = boot();
+  await app.signIn('a', 'b');
+  await app.syncNow();
+  mockDisk.set('library:anna', '{kaputt');
+  const again = boot();
+  expect(again.isReady(again.getState())).toBe(false);
+});
+
+it('eine neuere Einwilligung aus der Web-App bleibt unverändert', async () => {
+  mockUser = user('anna', {});
+  const app = boot();
+  await app.signIn('a', 'b');
+  mockUser = user('anna', { ...consent, consent_health_version: '2027-05-01' });
+  expect(await app.giveConsent()).toBe(true);
+  expect(mockUser.user_metadata.consent_health_version).toBe('2027-05-01');
+});
+
+it('meldet sich jemand anderes an, verschwindet die Kopie des vorigen Kontos', async () => {
+  const app = boot();
+  await app.signIn('a', 'b');
+  await app.syncNow();
+  mockUser = user('ben');
+  await app.signIn('c', 'd');
+  await app.syncNow();
+  expect(mockDisk.has('library:anna')).toBe(false);
+  expect(mockDisk.has('library:ben')).toBe(true);
+});
+
+it('vom Profil kommt nur aufs Gerät, was die App braucht', async () => {
+  mockTables.profiles = [{ settings: { unit: 'lbs', kcalGoal: 2500 }, week_status: { mode: 'sick', lastPause: {}, absences: [{ id: 'a', mode: 'sick', from: '2026-12-01', to: null }] } }];
+  const app = boot();
+  await app.signIn('a', 'b');
+  await app.syncNow();
+  expect(app.getState().library.profile).toMatchObject({
+    settings: { unit: 'lbs' }, weekStatus: { mode: 'sick', absences: [{ mode: 'sick', from: '2026-12-01', to: null }] },
+  });
+  expect(mockDisk.get('library:anna')).not.toMatch(/kcalGoal|lastPause/);
 });
 
 it('offline bleibt alles auf dem Gerät und wird später hochgeladen', async () => {

@@ -13,6 +13,8 @@ it('nur production bekommt die Produktiv-Datenbank', () => {
 
 it.each([
   ['Prod-Adresse', { DSCPLN_DEV_SUPABASE_URL: `https://${PROD_SUPABASE_REF}.supabase.co`, DSCPLN_DEV_SUPABASE_ANON_KEY: 'sb_publishable_x' }],
+  ['Prod-Adresse in Großbuchstaben', { DSCPLN_DEV_SUPABASE_URL: `https://${PROD_SUPABASE_REF.toUpperCase()}.supabase.co`, DSCPLN_DEV_SUPABASE_ANON_KEY: 'sb_publishable_x' }],
+  ['ohne https', { DSCPLN_DEV_SUPABASE_URL: devUrl.replace('https', 'http'), DSCPLN_DEV_SUPABASE_ANON_KEY: 'sb_publishable_x' }],
   ['Prod-Schlüssel', { DSCPLN_DEV_SUPABASE_URL: devUrl, DSCPLN_DEV_SUPABASE_ANON_KEY: PROD_SUPABASE.anonKey }],
   ['geheimer Schlüssel', { DSCPLN_DEV_SUPABASE_URL: devUrl, DSCPLN_DEV_SUPABASE_ANON_KEY: 'sb_secret_x' }],
   ['nur die Hälfte', { DSCPLN_DEV_SUPABASE_URL: devUrl }],
