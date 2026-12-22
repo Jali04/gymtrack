@@ -1,7 +1,7 @@
 import { repsLeft } from '../core/effort';
 import { entryType } from '../core/exercises';
 import { clock, numberText, weightText, type Lang, type Unit } from '../core/format';
-import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { IntervalSet, Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { locale, t } from '../lib/i18n';
 
 export const dayText = (w: Workout) =>
@@ -12,6 +12,11 @@ export const monthText = (w: Workout) =>
 
 export const minutesOf = (w: Workout) =>
   w.endTime ? Math.max(1, Math.round((w.endTime - w.startTime) / 60000)) : null;
+
+export function intervalText(s: IntervalSet): string {
+  const rest = Number(s.restSec) ? ` / ${clock(Number(s.restSec))}` : '';
+  return `${t('intervals')}: ${Number(s.rounds) || 0} × ${clock(Number(s.workSec) || 0)}${rest}`;
+}
 
 function leftText(s: WorkoutSet, lang: Lang): string {
   const left = repsLeft(s);

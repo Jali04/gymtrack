@@ -18,7 +18,7 @@ import { Toast, type Message, type ShowMessage } from '../features/Toast';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { syncNow } from '../state/account';
-import { fullLibrary, langOf, showsEffort, unitOf, useApp, workoutActions } from '../state/store';
+import { fullLibrary, getState, langOf, showsEffort, unitOf, useApp, workoutActions } from '../state/store';
 import { confirm, menu, notice } from '../ui/dialogs';
 import { Button, Card, Empty, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
@@ -127,7 +127,7 @@ function Header({ workout }: { workout: Workout }) {
         </Text>
       </View>
       <IconButton icon="ellipsis" label={`${t('more')}: ${t('workout')}`} color="text" onPress={openMenu} />
-      <Tap onPress={() => finish(workout)} style={[styles.finish, { backgroundColor: c.accent }]}>
+      <Tap onPress={finish} style={[styles.finish, { backgroundColor: c.accent }]}>
         <Text variant="headline" color="onAccent">{t('finish')}</Text>
       </Tap>
     </View>
@@ -139,6 +139,7 @@ const addExercise = () => router.push('/exercises');
 function openMenu() {
   menu(t('workout'), [
     { label: t('addExercise'), onPress: addExercise },
+    { label: t('intervals'), onPress: () => router.push('/intervals') },
     {
       label: t('discard'),
       danger: true,
@@ -155,8 +156,11 @@ function openMenu() {
   ]);
 }
 
-function finish(workout: Workout) {
+function finish() {
   inputRegistry.close();
+  workoutActions.stopHolds();
+  const workout = getState().current;
+  if (!workout) return;
   const open = openItems(workout);
   if (!open.hasData) {
     notice(t('nothingLogged'), t('nothingLoggedBody'));

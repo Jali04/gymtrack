@@ -129,6 +129,17 @@ export function markUndone(sets: WorkoutSet[], index: number): WorkoutSet[] {
   return sets.map((s, i) => (i === index ? withoutEffort({ ...rest, done: false }) : s));
 }
 
+const FORGOTTEN_HOLD_SEC = 3600;
+
+/** Trägt die gestoppte Zeit ein. Wer das Stoppen vergessen hat, bekommt keine Fantasiezeit. */
+export function stopHold(set: WorkoutSet, type: ExType, now = Date.now()): WorkoutSet {
+  const { holdAt, ...rest } = set;
+  if (!holdAt) return set;
+  const secs = Math.round((now - holdAt) / 1000);
+  if (secs < 1 || secs > FORGOTTEN_HOLD_SEC) return rest;
+  return { ...rest, ...(type === 'stretch' ? { minutes: Math.round((secs / 60) * 100) / 100 } : { secs }) };
+}
+
 /** Im Supersatz pausiert man erst nach der letzten Übung, an der noch etwas offen ist. */
 export function nextInSuperset(entries: WorkoutEntry[], index: number): WorkoutEntry | undefined {
   const group = entries[index]?.supersetGroup;
@@ -428,7 +439,7 @@ export function finishWorkout(
         ...e,
         exType: entryType(lib, e),
         ...(e.isCustom || !name ? {} : { exName: name }),
-        sets: e.sets.filter(keep).map(({ key: _setKey, ...s }) => s),
+        sets: e.sets.filter(keep).map(({ key: _setKey, holdAt: _hold, ...s }) => s),
       };
     })
     .filter(entryHasData);

@@ -7,6 +7,7 @@ import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { t } from '../lib/i18n';
+import { clearIntervals } from '../lib/interval-notifications';
 import { startAccount } from '../state/account';
 import { langOf, useApp } from '../state/store';
 import { Tap, Text } from '../ui/kit';
@@ -25,6 +26,8 @@ export default function RootLayout() {
 
   useEffect(() => {
     startAccount();
+    // Wurde die App mitten in Intervallen beendet, sollen deren Töne nicht weiterlaufen.
+    void clearIntervals();
     void SplashScreen.hideAsync();
   }, []);
   useEffect(() => {
@@ -51,6 +54,7 @@ export default function RootLayout() {
           <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="note" options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
           <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
+          <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: cancel }} />
           <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: cancel }} />
           <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
           <Stack.Screen name="history/[id]" options={{ title: '' }} />

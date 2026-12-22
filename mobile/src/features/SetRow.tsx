@@ -13,6 +13,7 @@ import { workoutActions } from '../state/store';
 import { menu } from '../ui/dialogs';
 import { Icon, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
+import { useNow } from '../ui/useNow';
 import { ACCESSORY_ID, inputRegistry } from './input-registry';
 
 export interface RowSettings {
@@ -85,10 +86,10 @@ export function fieldsFor(type: ExType, { unit, lang }: RowSettings): FieldDef[]
 }
 
 export function SetRow({
-  entry, index, number, set, ghost, type, fields, effort, asking, onEffort, onToggle, onRemove,
+  entry, index, number, set, ghost, type, fields, effort, asking, onEffort, onHold, onToggle, onRemove,
 }: {
   entry: number; index: number; number: number; set: WorkoutSet; ghost?: WorkoutSet; type: ExType;
-  fields: FieldDef[]; effort: boolean; asking: boolean; onEffort: () => void; onToggle: () => void; onRemove: () => void;
+  fields: FieldDef[]; effort: boolean; asking: boolean; onEffort: () => void; onHold: () => void; onToggle: () => void; onRemove: () => void;
 }) {
   const c = useColors();
   const kind: SetKind = set.type ?? 'N';
@@ -129,6 +130,7 @@ export function SetRow({
         {fields.map((f, column) => (
           <Field key={f.key} def={f} name={setName} column={column} entry={entry} index={index} set={set} ghost={ghost} />
         ))}
+        {TIMED[type] && <HoldButton set={set} target={holdTarget(ghost, type)} name={setName} onPress={onHold} />}
         {effort && (kind === 'W' ? <View style={styles.effort} /> : (
           <Tap
             onPress={onEffort}
@@ -161,10 +163,13 @@ function Field({
   const c = useColors();
   // Beim Tippen zählt der eigene Text; sonst der gespeicherte Wert ("82," soll nicht zu "82" werden).
   const [draft, setDraft] = useState<string | null>(null);
+  const running = !!set.holdAt && (def.key === 'secs' || def.key === 'minutes');
+  const now = useNow(running);
   return (
     <TextInput
       ref={(node) => inputRegistry.set(entry, index, column, node)}
-      value={draft ?? def.show(set)}
+      value={running ? clock((now - set.holdAt!) / 1000) : draft ?? def.show(set)}
+      editable={!running}
       placeholder={(ghost && def.show(ghost)) || '–'}
       placeholderTextColor={c.muted}
       keyboardType={def.keyboard}
@@ -191,6 +196,29 @@ function Field({
 }
 
 const effortText = (left: number, lang: Lang) => (left >= 4 ? '4+' : numberText(left, lang));
+
+const TIMED: Partial<Record<ExType, true>> = { isometric: true, time: true, stretch: true };
+const holdTarget = (ghost: WorkoutSet | undefined, type: ExType) =>
+  type === 'stretch' ? Number(ghost?.minutes) * 60 : Number(ghost?.secs);
+
+/** Startet und stoppt die Zeit. Am Ziel vom letzten Mal vibriert es, die Zeit läuft weiter. */
+function HoldButton({ set, target, name, onPress }: { set: WorkoutSet; target: number; name: string; onPress: () => void }) {
+  const c = useColors();
+  const running = !!set.holdAt;
+  const now = useNow(running);
+  const reached = running && target > 0 && now - set.holdAt! >= target * 1000;
+  useEffect(() => {
+    if (reached) haptic.success();
+  }, [reached]);
+  return (
+    <Tap
+      onPress={onPress}
+      accessibilityLabel={`${name}, ${t(running ? 'stopHold' : 'startHold')}`}
+      style={[styles.effort, { backgroundColor: running ? c.accent : set.done ? 'transparent' : c.field }]}>
+      <Icon name={running ? 'stop.fill' : 'play.fill'} size={16} color={running ? 'onAccent' : 'text'} />
+    </Tap>
+  );
+}
 
 /** Rollt eine Ansicht ins Bild, falls sie unter der Pausenleiste läge. */
 export const RevealContext = createContext<(view: ComponentRef<typeof View>) => void>(() => {});
