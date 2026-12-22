@@ -98,7 +98,7 @@ function renderMeasurements() {
   db.measurements.forEach(m => {
     const d = new Date(m.date);
     const dateStr = `${d.getDate().toString().padStart(2,'0')}.${(d.getMonth()+1).toString().padStart(2,'0')}.${d.getFullYear()}`;
-    const bfStr = m.bf ? `<span style="margin-left:8px;opacity:0.6;">${m.bf}% KFA</span>` : '';
+    const bfStr = m.bf ? `<span style="margin-left:8px;opacity:0.6;">${esc(m.bf)}% KFA</span>` : '';
     const noteStr = m.note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(m.note)}</div>` : '';
     
     html += `
@@ -782,13 +782,13 @@ function _buildExCard(ex, type, locale, catClass) {
   } else if (type === 'stretch') {
     sparkValues = sessions.map(w => {
       const e = w.exercises.find(x => x.exId === ex.id);
-      return e ? e.sets.reduce((a, s) => a + s.minutes, 0) : 0;
+      return e ? e.sets.reduce((a, s) => a + (Number(s.minutes) || 0), 0) : 0;
     });
-    const total = lastEntry.sets.reduce((a, s) => a + s.minutes, 0);
+    const total = lastEntry.sets.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
     mainValue = total; mainUnit = t('colMin');
     if (workoutsWithEx.length >= 2) {
       const prev      = workoutsWithEx[workoutsWithEx.length - 2];
-      const prevTotal = prev.exercises.find(e => e.exId === ex.id).sets.reduce((a, s) => a + s.minutes, 0);
+      const prevTotal = prev.exercises.find(e => e.exId === ex.id).sets.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
       const diff      = +(total - prevTotal).toFixed(1);
       if (diff > 0)      progressTag = `<span class="progress-tag up">↑ +${diff}${t('longerStretch')}</span>`;
       else if (diff < 0) progressTag = `<span class="progress-tag down">↓ ${diff}${t('shorterStretch')}</span>`;
@@ -899,7 +899,7 @@ function _buildExCard(ex, type, locale, catClass) {
       </div>
       <div class="prog-ex-right">
         <div style="text-align:right;">
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--accent);line-height:1;">${mainValue}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--accent);line-height:1;">${esc(mainValue)}</div>
           <div style="font-size:11px;color:var(--muted);">${mainUnit}</div>
         </div>
         ${sparkSvg ? `<div class="prog-sparkline">${sparkSvg}</div>` : ''}

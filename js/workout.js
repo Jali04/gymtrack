@@ -2335,7 +2335,7 @@ function addSetRow(data) {
     row.innerHTML = `<span class="set-num">${idx}</span>
       ${typeBtn}
       <input class="set-input" type="text" placeholder="0" value="${fmtWeightNum(w)}" inputmode="decimal"/>
-      <input class="set-input" type="text" placeholder="0" value="${r}" inputmode="numeric"/>
+      <input class="set-input" type="text" placeholder="0" value="${esc(r)}" inputmode="numeric"/>
       ${rpeInput}
       ${rmBtn}`;
   }

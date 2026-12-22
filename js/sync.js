@@ -41,8 +41,13 @@ function _toMs(v) {
   return Number.isFinite(t) ? t : null;
 }
 
+// Rows the cloud would reject (not-null columns) stay local instead of failing
+// the upload of their whole table.
+const _hasFields = (...fields) => row => fields.every(f => row[f] != null && !Number.isNaN(row[f]));
+
 const SYNC_MAPPINGS = {
   exercises: {
+    isUploadable: _hasFields('name'),
     toDb: item => ({
       id: item.id,
       name: item.name,
@@ -68,6 +73,7 @@ const SYNC_MAPPINGS = {
     getTimestamp: item => Number(item.updated_at || Date.now())
   },
   workouts: {
+    isUploadable: _hasFields('start_time', 'date', 'exercises'),
     toDb: item => ({
       id: item.id,
       start_time: Number(item.startTime),
@@ -124,10 +130,11 @@ const SYNC_MAPPINGS = {
     }
   },
   templates: {
+    isUploadable: _hasFields('name', 'exercise_ids'),
     toDb: item => ({
       id: item.id,
       name: item.name,
-      type: item.type,
+      type: item.type || 'training',
       exercise_ids: item.exerciseIds,
       domain: item.domain || (typeof resolveDomainForExerciseIds === 'function' ? resolveDomainForExerciseIds(item.exerciseIds) : 'gym'),
       updated_at: Number(item.updated_at || Date.now())
@@ -151,6 +158,7 @@ const SYNC_MAPPINGS = {
     }
   },
   programs: {
+    isUploadable: _hasFields('name', 'schedule'),
     toDb: item => ({
       id: item.id,
       name: item.name,
@@ -179,9 +187,7 @@ const SYNC_MAPPINGS = {
         updated_at: _toMs(item.updated_at) || date || Date.now()
       };
     },
-    // Rows the cloud would reject (not-null columns) stay local instead of
-    // failing the whole table upload.
-    isUploadable: row => row.date != null && Number.isFinite(row.weight),
+    isUploadable: _hasFields('date', 'weight'),
     sortNewestFirst: true,
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -199,6 +205,7 @@ const SYNC_MAPPINGS = {
   // the cloud (the old mapping turned the ISO date into null); uploading body
   // photos for the first time needs the owner's decision (privacy).
   supplements: {
+    isUploadable: _hasFields('name'),
     toDb: item => ({
       id: item.id,
       name: item.name,
@@ -250,6 +257,7 @@ const SYNC_MAPPINGS = {
     getTimestamp: item => Number(item.updated_at || Date.now())
   },
   supplement_log: {
+    isUploadable: _hasFields('supp_id', 'date'),
     toDb: item => ({
       id: item.id,
       supp_id: item.supId,
@@ -277,7 +285,7 @@ const SYNC_MAPPINGS = {
         updated_at: _toMs(item.updated_at) || unlocked || Date.now()
       };
     },
-    isUploadable: row => row.unlocked_at != null,
+    isUploadable: _hasFields('unlocked_at'),
     toLocal: dbItem => ({
       id: dbItem.id,
       date: new Date(Number(dbItem.unlocked_at)).toISOString(), // what achievements.js reads
@@ -309,6 +317,7 @@ const SYNC_MAPPINGS = {
     getTimestamp: item => Number(item.updated_at || item.created || Date.now())
   },
   nutrition_logs: {
+    isUploadable: _hasFields('date', 'time_of_day', 'name', 'calories', 'protein', 'carbs', 'fat', 'grams'),
     toDb: item => ({
       id: item.id,
       date: item.date,
@@ -342,6 +351,7 @@ const SYNC_MAPPINGS = {
     getTimestamp: item => Number(item.updated_at || Date.now())
   },
   food_library: {
+    isUploadable: _hasFields('name', 'calories', 'protein', 'carbs', 'fat'),
     toDb: item => ({
       id: item.id,
       name: item.name,

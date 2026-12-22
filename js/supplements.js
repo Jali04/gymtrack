@@ -314,7 +314,7 @@ function _formLabel(form) {
     de: { capsule: 'Kapsel', powder: 'Pulver', liquid: 'Flüssig', tablet: 'Tablette' },
     en: { capsule: 'Capsule', powder: 'Powder', liquid: 'Liquid', tablet: 'Tablet' }
   };
-  return (labels[lang] || labels.de)[form] || form;
+  return (labels[lang] || labels.de)[form] || form || '';
 }
 
 function _freqLabel(sup) {
@@ -418,7 +418,7 @@ function renderSupplements() {
 
     Object.entries(groups).forEach(([timeKey, supps]) => {
       if (supps.length === 0) return;
-      todayHtml += `<div class="supp-time-group-label">${_timeLabel(timeKey)}</div>`;
+      todayHtml += `<div class="supp-time-group-label">${esc(_timeLabel(timeKey))}</div>`;
       supps.forEach(s => {
         const taken = _isTakenOn(s.id, targetDateKey);
         const streak = _getSuppStreak(s.id);
@@ -494,7 +494,7 @@ function renderSupplements() {
                 ${esc(s.name)}
               </div>
               <div style="font-size:13px;color:var(--muted);margin-top:4px;">
-                ${esc(s.dosage)} ${esc(s.dosageUnit)} · ${_formLabel(s.form)} · ${_freqLabel(s)}
+                ${esc(s.dosage)} ${esc(s.dosageUnit)} · ${esc(_formLabel(s.form))} · ${esc(_freqLabel(s))}
               </div>
               ${s.notes ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">💬 ${esc(s.notes)}</div>` : ''}
             </div>
