@@ -32,7 +32,7 @@ React Native statt Capacitor hat Jali am 2026-12-22 entschieden ([Hintergrund](d
 
 ### Arbeitsablauf
 - Ein Branch pro Aufgabe, PR nach `main`, Branch nach dem Merge löschen. Alles pushen, bevor ein PR als fertig gemeldet wird (Jali merged schnell).
-- PR-Beschreibung: **Was & warum · Wie getestet (inkl. Agent-Reviews, siehe unten) · Prod-Schritte** (Migration, Function-Deploy, Dashboard). Keine Prod-Schritte → „Keine“.
+- PR-Beschreibung: **Was & warum · Wie getestet (inkl. Agent-Reviews und Abschluss-Reviews, siehe unten) · Prod-Schritte** (Migration, Function-Deploy, Dashboard). Keine Prod-Schritte → „Keine“.
 - Kleine, fokussierte PRs. Sicherheits-/Datenänderungen in eigene PRs.
 
 ### Versionsbump Web-App (jeder PR, der Dateien der Web-App ändert)
@@ -137,3 +137,13 @@ Diese Regel ist eine ausdrückliche Anweisung des Inhabers, Agents zu verwenden.
 | Expo-/Native-Konfiguration, native Module, Berechtigungen, App Stores | `mobile-release` |
 | Trainingsinhalte, Muskeln, Progression, Coach-Tipps | `personal-trainer` |
 | Ernährung, Kalorien/Makros, Supplements | `nutritionist` |
+
+## Abschluss-Reviews: `/code-review` und `/security-review` (Pflicht)
+
+Ausdrückliche Anweisung von Jali: Am Ende **jeder Aufgabe mit Code-Änderungen** (Web, `mobile/`, `supabase/`, `tools/`, CI) laufen beide Skills über den fertigen Diff, **zusätzlich** zu den Agent-Reviews und nachdem deren Befunde eingearbeitet sind.
+
+1. Beide ausführen, bevor der PR als fertig gemeldet wird.
+2. Befunde beheben oder begründet ablehnen. Nach größeren Korrekturen den geänderten Teil noch einmal prüfen.
+3. Im PR unter **Wie getestet** je eine Zeile: Skill · Ergebnis · was geändert/abgelehnt wurde. Steht ein Skill nicht zur Verfügung, das dort sagen und nicht stillschweigend auslassen.
+
+Reine Doku-PRs ohne Code brauchen sie nicht.
