@@ -57,11 +57,12 @@ function _hiitBadge(s) {
   const label = { tabata: 'Tabata', emom: 'EMOM', amrap: 'AMRAP', custom: 'Custom' };
   const rest  = s.restSec > 0 ? `/${s.restSec}s` : '';
   const time  = _fmtSwSec(s.totalSec);
-  return `<span class="set-badge" style="border-color:rgba(200,241,53,0.4);color:var(--accent);">⚡ ${label[s.mode] || s.mode} · ${s.rounds}×${s.workSec}s${rest} · ${time}</span>`;
+  return `<span class="set-badge" style="border-color:rgba(200,241,53,0.4);color:var(--accent);">⚡ ${label[s.mode] || esc(s.mode)} · ${esc(s.rounds)}×${esc(s.workSec)}s${esc(rest)} · ${time}</span>`;
 }
 
 /* ---- Log page ---- */
 function renderLog() {
+  if (typeof renderMoveNotice === 'function') renderMoveNotice(); // hidden during a workout
   const pageTitle = document.getElementById('ttlStartTraining');
   if (db.currentWorkout) {
     document.getElementById('quickStart').style.display    = 'none';
@@ -323,6 +324,7 @@ function renderActiveWorkout() {
   // re-renders (set done, add set, reorder…) fire from buttons/checkboxes, so
   // they are unaffected by this guard.
   if (_isTypingInWorkout()) return;
+  if (typeof renderMoveNotice === 'function') renderMoveNotice(); // hidden during a workout
   const pageTitle = document.getElementById('ttlStartTraining');
   if (pageTitle) pageTitle.style.display = 'none';
   const container   = document.getElementById('workoutExercises');
@@ -526,17 +528,17 @@ function _renderInlineSetEditor(e, i, type) {
   const rows = e.sets.map((s, k) => {
     const done = !!s.done;
     const g = lpSet(k);
-    const typeBtn = st => `<button class="il-type" data-type="${st}" style="color:${TYPE_COLORS[st]};" title="${titles[st]}" onclick="_cycleInlineSetType(${i},${k},this)">${typeLabel(st)}</button>`;
+    const typeBtn = raw => { const st = titles[raw] ? raw : 'N'; return `<button class="il-type" data-type="${st}" style="color:${TYPE_COLORS[st]};" title="${titles[st]}" onclick="_cycleInlineSetType(${i},${k},this)">${typeLabel(st)}</button>`; };
     const done_cb = `<label class="il-done"><input type="checkbox" ${done ? 'checked' : ''} onchange="toggleSetDone(${i},${k},this.checked)"><span class="il-check">✓</span></label>`;
     const rm = `<button class="il-rm" title="${t('removeSet') || 'Entfernen'}" onclick="removeInlineSet(${i},${k})">✕</button>`;
     if (type === 'cardio') {
       return `<div class="il-row il-cardio${done ? ' done' : ''}">
         <span class="il-num">${k + 1}</span>
         ${typeBtn(s.type || 'N')}
-        <input class="il-in" type="text" inputmode="decimal" value="${s.km != null ? s.km : ''}" placeholder="${g && g.km != null ? g.km : '0'}" onchange="inlineSet(${i},${k},'km',this.value)">
-        <input class="il-in" type="text" inputmode="numeric" value="${s.time != null ? s.time : ''}" placeholder="${g && g.time ? g.time : '0:00'}" onchange="inlineSet(${i},${k},'time',this.value)">
-        <span class="il-pace" id="ilpace-${i}-${k}">${s.pace || '–'}</span>
-        <input class="il-in il-rpe" type="text" inputmode="numeric" value="${_rpeToInput(s.rpe)}" placeholder="–" onchange="inlineSet(${i},${k},'rpe',this.value)">
+        <input class="il-in" type="text" inputmode="decimal" value="${esc(s.km)}" placeholder="${g && g.km != null ? esc(g.km) : '0'}" onchange="inlineSet(${i},${k},'km',this.value)">
+        <input class="il-in" type="text" inputmode="numeric" value="${esc(s.time)}" placeholder="${g && g.time ? esc(g.time) : '0:00'}" onchange="inlineSet(${i},${k},'time',this.value)">
+        <span class="il-pace" id="ilpace-${i}-${k}">${esc(s.pace || '–')}</span>
+        <input class="il-in il-rpe" type="text" inputmode="numeric" value="${esc(_rpeToInput(s.rpe))}" placeholder="–" onchange="inlineSet(${i},${k},'rpe',this.value)">
         ${done_cb}${rm}
       </div>`;
     } else if (type === 'stretch') {
@@ -551,7 +553,7 @@ function _renderInlineSetEditor(e, i, type) {
         ${typeBtn(s.type || 'N')}
         <input class="il-in" type="text" inputmode="decimal" value="${fmtWeightNum(s.weight)}" placeholder="${g && g.weight != null ? fmtWeightNum(g.weight) : '0'}" onchange="inlineSet(${i},${k},'weight',this.value)">
         ${_holdCell(i, k, s, g, type, 'secs', '30')}
-        <input class="il-in il-rpe" type="text" inputmode="numeric" value="${_rpeToInput(s.rpe)}" placeholder="–" onchange="inlineSet(${i},${k},'rpe',this.value)">
+        <input class="il-in il-rpe" type="text" inputmode="numeric" value="${esc(_rpeToInput(s.rpe))}" placeholder="–" onchange="inlineSet(${i},${k},'rpe',this.value)">
         ${done_cb}${rm}
       </div>`;
     } else if (type === 'time') {
@@ -569,8 +571,8 @@ function _renderInlineSetEditor(e, i, type) {
       <span class="il-num">${k + 1}</span>
       ${typeBtn(s.type || 'N')}
       <input class="il-in" type="text" inputmode="decimal" value="${fmtWeightNum(s.weight)}" placeholder="${g && g.weight != null ? fmtWeightNum(g.weight) : '0'}" onchange="inlineSet(${i},${k},'weight',this.value)">
-      <input class="il-in" type="text" inputmode="numeric" value="${s.reps != null ? s.reps : ''}" placeholder="${g && g.reps != null ? g.reps : '0'}" onchange="inlineSet(${i},${k},'reps',this.value)">
-      <input class="il-in il-rpe" type="text" inputmode="numeric" value="${_rpeToInput(s.rpe)}" placeholder="–" onchange="inlineSet(${i},${k},'rpe',this.value)">
+      <input class="il-in" type="text" inputmode="numeric" value="${esc(s.reps)}" placeholder="${g && g.reps != null ? esc(g.reps) : '0'}" onchange="inlineSet(${i},${k},'reps',this.value)">
+      <input class="il-in il-rpe" type="text" inputmode="numeric" value="${esc(_rpeToInput(s.rpe))}" placeholder="–" onchange="inlineSet(${i},${k},'rpe',this.value)">
       ${done_cb}${rm}
     </div>`;
   }).join('');
@@ -715,11 +717,11 @@ function openPlateCalcFor(i) {
 function _lastPerfShort(sets, type) {
   if (!sets || !sets.length) return '';
   const s = sets[0];
-  if (type === 'cardio') return `${s.km || 0}km ${s.time || ''}`.trim();
-  if (type === 'stretch') return `${s.minutes || 0} ${t('colMin')}`;
+  if (type === 'cardio') return `${esc(s.km || 0)}km ${esc(s.time)}`.trim();
+  if (type === 'stretch') return `${esc(s.minutes || 0)} ${t('colMin')}`;
   if (type === 'isometric') return `${_fmtIsoSet(s)}${sets.length > 1 ? ` (${sets.length}×)` : ''}`;
   if (type === 'time') return `${fmtDurSec(s.secs)}${sets.length > 1 ? ` (${sets.length}×)` : ''}`;
-  return `${fmtWeight(s.weight != null ? s.weight : 0)} × ${s.reps != null ? s.reps : 0}${sets.length > 1 ? ` (${sets.length}×)` : ''}`;
+  return `${fmtWeight(s.weight != null ? s.weight : 0)} × ${s.reps != null ? esc(s.reps) : 0}${sets.length > 1 ? ` (${sets.length}×)` : ''}`;
 }
 
 function inlineSet(i, k, field, value) {
@@ -884,7 +886,7 @@ function _holdCell(i, k, s, g, type, field, placeholder) {
     ? `inlineDur(${i},${k},this)`
     : `inlineSet(${i},${k},'${field}',this.value)`;
   return `<span class="il-hold">
-    <input id="hold-in-${i}-${k}" class="il-in il-hold-in" type="text" inputmode="${inMode}" ${running ? 'readonly' : ''} value="${val}" placeholder="${ghost}" onchange="${onChange}">
+    <input id="hold-in-${i}-${k}" class="il-in il-hold-in" type="text" inputmode="${inMode}" ${running ? 'readonly' : ''} value="${esc(val)}" placeholder="${esc(ghost)}" onchange="${onChange}">
     <button type="button" class="il-hold-btn${running ? ' running' : ''}" onclick="toggleHoldTimer(${i},${k})" title="${t('holdTimer') || 'Zeit stoppen'}" aria-label="${t('holdTimer') || 'Zeit stoppen'}">${running ? '■' : '▶'}</button>
   </span>`;
 }
@@ -1627,7 +1629,7 @@ function _buildDestBlock(exEntry, selected, onchange) {
   let opts = `<option value="new" ${selected === 'new' ? 'selected' : ''}>${t('swBookNewSet')}</option>`;
   sets.forEach((st, k) => {
     const v = `set_${k}`;
-    opts += `<option value="${v}" ${selected === v ? 'selected' : ''}>${t('swBookIntoSet')} ${_setPickLabel(st, type, k)}</option>`;
+    opts += `<option value="${v}" ${selected === v ? 'selected' : ''}>${t('swBookIntoSet')} ${esc(_setPickLabel(st, type, k))}</option>`;
   });
   opts += `<option value="total" ${selected === 'total' ? 'selected' : ''}>${t('swBookTotal')}</option>`;
   return `
@@ -2284,8 +2286,8 @@ function addSetRow(data) {
   const row       = document.createElement('div');
   const type      = currentExType;
   
-  const sType = data && data.type ? data.type : 'N';
-  const rpe   = data && data.rpe ? data.rpe : '';
+  const sType = data && ['N', 'W', 'D'].includes(data.type) ? data.type : 'N';
+  const rpe   = data && data.rpe ? esc(data.rpe) : '';
   const titles = { 'N': t('setNormalTitle') || 'Normal', 'W': t('setWarmupTitle') || 'Aufwärmsatz', 'D': t('setDropTitle') || 'Dropsatz' };
   const sTypeDisplay = t('set' + (sType === 'N' ? 'Normal' : sType === 'W' ? 'Warmup' : 'Drop')) || sType;
 
@@ -2298,7 +2300,7 @@ function addSetRow(data) {
 
   if (type === 'cardio') {
     row.className = 'set-row cardio-row';
-    const km = data ? data.km : '', time = data ? data.time : '', pace = data ? data.pace : '';
+    const km = data ? esc(data.km) : '', time = data ? esc(data.time) : '', pace = data ? esc(data.pace) : '';
     row.innerHTML = `<span class="set-num">${idx}</span>
       ${typeBtn}
       <input class="set-input" type="text" placeholder="0.0" value="${km}" inputmode="decimal" oninput="recalcPace(this.parentElement)"/>
@@ -2308,7 +2310,7 @@ function addSetRow(data) {
       ${rmBtn}`;
   } else if (type === 'stretch') {
     row.className = 'set-row stretch-row';
-    const min = data ? data.minutes : '';
+    const min = data ? esc(data.minutes) : '';
     row.innerHTML = `<span class="set-num">${idx}</span>
       <input class="set-input" type="text" placeholder="2" value="${min}" inputmode="decimal"/>
       ${rmBtn}`;
@@ -2320,7 +2322,7 @@ function addSetRow(data) {
       ${rmBtn}`;
   } else if (type === 'isometric') {
     row.className = 'set-row';
-    const w = data ? data.weight : '', secs = data ? data.secs : '';
+    const w = data ? data.weight : '', secs = data ? esc(data.secs) : '';
     row.innerHTML = `<span class="set-num">${idx}</span>
       ${typeBtn}
       <input class="set-input" type="text" placeholder="0" value="${fmtWeightNum(w)}" inputmode="decimal"/>
@@ -2333,7 +2335,7 @@ function addSetRow(data) {
     row.innerHTML = `<span class="set-num">${idx}</span>
       ${typeBtn}
       <input class="set-input" type="text" placeholder="0" value="${fmtWeightNum(w)}" inputmode="decimal"/>
-      <input class="set-input" type="text" placeholder="0" value="${r}" inputmode="numeric"/>
+      <input class="set-input" type="text" placeholder="0" value="${esc(r)}" inputmode="numeric"/>
       ${rpeInput}
       ${rmBtn}`;
   }

@@ -111,7 +111,7 @@ function renderCalendar() {
       workouts.forEach(w => w.exercises.forEach(e => {
         if (e.isCustom || getEx(e.exId)) types.add(getEntryType(e));
       }));
-      dots = `<div class="cal-dot-row">${[...types].slice(0, 3).map(tp => `<div class="cal-dot ${tp}"></div>`).join('')}</div>`;
+      dots = `<div class="cal-dot-row">${[...types].slice(0, 3).map(tp => `<div class="cal-dot ${esc(tp)}"></div>`).join('')}</div>`;
     }
 
     const iso = typeof absenceIso === 'function' ? absenceIso(new Date(calYear, calMonth, day)) : '';
@@ -119,8 +119,8 @@ function renderCalendar() {
     let abAttr = '', abMark = '';
     if (ab) {
       const info = absenceModeInfo(ab.mode);
-      abAttr = ` absence ab-${ab.mode}" style="--ab-color:${info.color};--ab-bg:${info.bg};--ab-border:${info.border};`;
-      abMark = `<span class="cal-ab-emoji" title="${info.label}">${info.emoji}</span>`;
+      abAttr = ` absence ab-${esc(ab.mode)}" style="--ab-color:${info.color};--ab-bg:${info.bg};--ab-border:${info.border};`;
+      abMark = `<span class="cal-ab-emoji" title="${esc(info.label)}">${info.emoji}</span>`;
     }
 
     html += `<div class="cal-day${isToday ? ' today' : ''}${hasW ? ' has-workout' : ''}${abAttr}" onclick="openCalDay(${calYear},${calMonth},${day})">
@@ -255,11 +255,11 @@ function openCalDay(year, month, day) {
       const catClass = getTypeClass(type);
       const catLabel = entryBadgeLabel(e);
       let setsHtml   = '';
-      if (type === 'cardio')        setsHtml = e.sets.map(s => `<span class="set-badge">${s.km}km ${s.time} (${s.pace})</span>`).join('');
-      else if (type === 'stretch')  setsHtml = e.sets.map(s => `<span class="set-badge">${s.minutes} ${t('colMin')}</span>`).join('');
+      if (type === 'cardio')        setsHtml = e.sets.map(s => `<span class="set-badge">${esc(s.km)}km ${esc(s.time)} (${esc(s.pace)})</span>`).join('');
+      else if (type === 'stretch')  setsHtml = e.sets.map(s => `<span class="set-badge">${esc(s.minutes)} ${t('colMin')}</span>`).join('');
       else if (type === 'isometric') setsHtml = e.sets.map(s => `<span class="set-badge">${_fmtIsoSet(s)}</span>`).join('');
       else if (type === 'time')      setsHtml = e.sets.map(s => `<span class="set-badge">⏱ ${fmtDurSec(s.secs)}</span>`).join('');
-      else                         setsHtml = e.sets.map(s => `<span class="set-badge">${fmtWeight(s.weight)}×${s.reps}</span>`).join('');
+      else                         setsHtml = e.sets.map(s => `<span class="set-badge">${fmtWeight(s.weight)}×${esc(s.reps)}</span>`).join('');
       // Show both note kinds saved on the exercise: 📌 permanent (carries across
       // all workouts, stored on the exercise) and 💬 session (this workout only).
       const permNote = (!e.isCustom && ex && ex.notes) ? ex.notes : '';
@@ -307,9 +307,9 @@ function _calDayAbsenceHtml(year, month, day) {
     const info = absenceModeInfo(ab.mode);
     return `<div class="cal-ab-card" style="background:${info.bg};border-color:${info.border};">
       <span style="font-size:20px;">${info.emoji}</span>
-      <div style="flex:1;min-width:0;"><div style="font-weight:700;color:${info.color};">${info.label}</div>
+      <div style="flex:1;min-width:0;"><div style="font-weight:700;color:${info.color};">${esc(info.label)}</div>
         <div style="color:var(--muted);font-size:12px;">${absenceRangeLabel(ab)}</div></div>
-      <button class="cal-ab-del" onclick="deleteAbsence('${ab.id}','${iso}')">${en ? 'Remove' : 'Entfernen'}</button>
+      <button class="cal-ab-del" onclick="deleteAbsence(${jsArg(ab.id)},${jsArg(iso)})">${en ? 'Remove' : 'Entfernen'}</button>
     </div>`;
   }
   return `<button class="btn btn-secondary btn-sm cal-ab-add" onclick="openAbsenceEditor('${iso}')">＋ ${en ? 'Add absence (sick, vacation …)' : 'Abwesenheit eintragen (krank, Urlaub …)'}</button>`;
@@ -322,7 +322,7 @@ function _renderCalAbsenceLegend() {
   const list = absencesInMonth(calYear, calMonth);
   const items = list.map(a => {
     const info = absenceModeInfo(a.mode);
-    return `<div class="cal-ab-item" style="border-color:${info.border};background:${info.bg};" onclick="openCalDayIso('${a.from}')">${info.emoji} <b style="color:${info.color};">${info.label}</b> <span>${absenceRangeLabel(a)}</span></div>`;
+    return `<div class="cal-ab-item" style="border-color:${info.border};background:${info.bg};" onclick="openCalDayIso(${jsArg(a.from)})">${info.emoji} <b style="color:${info.color};">${esc(info.label)}</b> <span>${absenceRangeLabel(a)}</span></div>`;
   }).join('');
   host.innerHTML = `${items}<button class="cal-ab-new" onclick="openAbsenceEditor()">＋ ${en ? 'Add absence' : 'Abwesenheit eintragen'}</button>`;
 }

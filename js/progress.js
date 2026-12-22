@@ -98,7 +98,7 @@ function renderMeasurements() {
   db.measurements.forEach(m => {
     const d = new Date(m.date);
     const dateStr = `${d.getDate().toString().padStart(2,'0')}.${(d.getMonth()+1).toString().padStart(2,'0')}.${d.getFullYear()}`;
-    const bfStr = m.bf ? `<span style="margin-left:8px;opacity:0.6;">${m.bf}% KFA</span>` : '';
+    const bfStr = m.bf ? `<span style="margin-left:8px;opacity:0.6;">${esc(m.bf)}% KFA</span>` : '';
     const noteStr = m.note ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(m.note)}</div>` : '';
     
     html += `
@@ -420,7 +420,7 @@ function renderProgressPics() {
       // dataUrl may still be loading from IndexedDB — show a placeholder tile
       // (the gallery re-renders once hydration finishes).
       const inner = p.dataUrl
-        ? `<img src="${p.dataUrl}" style="width:100%;height:100%;object-fit:cover;">`
+        ? `<img src="${esc(p.dataUrl)}" style="width:100%;height:100%;object-fit:cover;">`
         : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;">⏳</div>`;
       return `
         <div style="position:relative;width:100%;aspect-ratio:3/4;border-radius:8px;overflow:hidden;cursor:pointer;background:var(--surface2);" onclick="openPic(${jsArg(p.id)})">
@@ -782,13 +782,13 @@ function _buildExCard(ex, type, locale, catClass) {
   } else if (type === 'stretch') {
     sparkValues = sessions.map(w => {
       const e = w.exercises.find(x => x.exId === ex.id);
-      return e ? e.sets.reduce((a, s) => a + s.minutes, 0) : 0;
+      return e ? e.sets.reduce((a, s) => a + (Number(s.minutes) || 0), 0) : 0;
     });
-    const total = lastEntry.sets.reduce((a, s) => a + s.minutes, 0);
+    const total = lastEntry.sets.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
     mainValue = total; mainUnit = t('colMin');
     if (workoutsWithEx.length >= 2) {
       const prev      = workoutsWithEx[workoutsWithEx.length - 2];
-      const prevTotal = prev.exercises.find(e => e.exId === ex.id).sets.reduce((a, s) => a + s.minutes, 0);
+      const prevTotal = prev.exercises.find(e => e.exId === ex.id).sets.reduce((a, s) => a + (Number(s.minutes) || 0), 0);
       const diff      = +(total - prevTotal).toFixed(1);
       if (diff > 0)      progressTag = `<span class="progress-tag up">↑ +${diff}${t('longerStretch')}</span>`;
       else if (diff < 0) progressTag = `<span class="progress-tag down">↓ ${diff}${t('shorterStretch')}</span>`;
@@ -851,9 +851,9 @@ function _buildExCard(ex, type, locale, catClass) {
   // Build the last sets detail
   let setsHtml = '';
   if (type === 'cardio') {
-    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${s.km}km ${s.time} (${s.pace})</span>`).join('');
+    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${esc(s.km)}km ${esc(s.time)} (${esc(s.pace)})</span>`).join('');
   } else if (type === 'stretch') {
-    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${s.minutes} ${t('colMin')}</span>`).join('');
+    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${esc(s.minutes)} ${t('colMin')}</span>`).join('');
   } else if (type === 'isometric') {
     setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${_fmtIsoSet(s)}</span>`).join('');
   } else if (type === 'time') {
@@ -876,7 +876,7 @@ function _buildExCard(ex, type, locale, catClass) {
         diff = `<span style="color:var(--accent);font-size:11px;margin-left:4px;">${t('newBadge')}</span>`;
       }
       return `<div style="display:inline-flex;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-        <span style="color:var(--muted);font-size:11px;margin-right:4px;">S${i + 1}</span>${fmtWeight(s.weight)} × ${s.reps}${diff}
+        <span style="color:var(--muted);font-size:11px;margin-right:4px;">S${i + 1}</span>${fmtWeight(s.weight)} × ${esc(s.reps)}${diff}
       </div>`;
     }).join('');
   }
@@ -899,7 +899,7 @@ function _buildExCard(ex, type, locale, catClass) {
       </div>
       <div class="prog-ex-right">
         <div style="text-align:right;">
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--accent);line-height:1;">${mainValue}</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--accent);line-height:1;">${esc(mainValue)}</div>
           <div style="font-size:11px;color:var(--muted);">${mainUnit}</div>
         </div>
         ${sparkSvg ? `<div class="prog-sparkline">${sparkSvg}</div>` : ''}

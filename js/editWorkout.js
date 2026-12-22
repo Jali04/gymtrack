@@ -37,7 +37,7 @@ function renderEditWorkout() {
     if (!setsHtml && !e.timerSec && hiits.length === 0) {
       setsHtml = `<span style="color:var(--muted);font-size:13px;">${t('noEntries')}</span>`;
     }
-    const hiitsHtml = hiits.map(h => `<span class="set-badge" style="border-color:var(--accent);">⏱ ${h.duration}s${h.note?' ('+esc(h.note)+')':''}</span>`).join('');
+    const hiitsHtml = hiits.map(h => `<span class="set-badge" style="border-color:var(--accent);">⏱ ${esc(h.duration)}s${h.note?' ('+esc(h.note)+')':''}</span>`).join('');
     const timerBadge = e.timerSec ? `<span class="set-badge" style="border-color:rgba(200,241,53,0.4);color:var(--accent);">⏱ ${_fmtSwSec(e.timerSec)}</span>` : '';
 
     return `<div class="exercise-card" style="cursor:default;">

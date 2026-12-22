@@ -733,7 +733,7 @@ function onFoodNameInput(val) {
     html += `
       <div class="autocomplete-suggestion" onclick="selectAutocompleteFood('${itemStr}')">
         <div style="font-weight:600;">${esc(item.name)}</div>
-        <div style="font-size:11px; color:var(--muted); margin-top:2px;">${macrosStr} (${item.servingSize || 100}g)</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:2px;">${macrosStr} (${esc(item.servingSize || 100)}g)</div>
       </div>
     `;
   });
@@ -1039,19 +1039,19 @@ function renderMealPlans() {
       <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; text-align:center;">
         <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:8px 4px;">
           <div style="font-size:10px; color:var(--muted); font-weight:700;">KCAL</div>
-          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${goals.calories}</div>
+          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${esc(goals.calories)}</div>
         </div>
         <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:8px 4px;">
           <div style="font-size:10px; color:var(--muted); font-weight:700; color:#9B5CF6;">PROT</div>
-          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${goals.protein}g</div>
+          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${esc(goals.protein)}g</div>
         </div>
         <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:8px 4px;">
           <div style="font-size:10px; color:var(--muted); font-weight:700; color:#38bdf8;">CARB</div>
-          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${goals.carbs}g</div>
+          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${esc(goals.carbs)}g</div>
         </div>
         <div style="background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:8px 4px;">
           <div style="font-size:10px; color:var(--muted); font-weight:700; color:#f59e0b;">FAT</div>
-          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${goals.fat}g</div>
+          <div style="font-size:15px; font-weight:700; font-family:'Orbitron', sans-serif; color:var(--text); margin-top:2px;">${esc(goals.fat)}g</div>
         </div>
       </div>
       <button class="btn btn-secondary btn-sm" onclick="openNutritionGoalsModal()" style="margin:12px 0 0 0; width:100%; font-size:12px;">Ziele anpassen</button>
@@ -1554,7 +1554,7 @@ function renderFoodLibrary(searchQuery = '') {
           <div style="flex:1; min-width:0; padding-right:8px;">
             <div style="font-weight:700; font-size:15px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(item.name)}</div>
             <div style="font-size:12px; color:var(--muted); margin-top:2px;">
-              ${Math.round(item.calories)} kcal · ${item.protein}g P · ${item.carbs}g ${isDe ? 'K' : 'C'} · ${item.fat}g F <span style="color:var(--muted); opacity:0.8;">(${esc(unitText)})</span>
+              ${Math.round(item.calories)} kcal · ${esc(item.protein)}g P · ${esc(item.carbs)}g ${isDe ? 'K' : 'C'} · ${esc(item.fat)}g F <span style="color:var(--muted); opacity:0.8;">(${esc(unitText)})</span>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
