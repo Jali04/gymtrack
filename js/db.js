@@ -304,7 +304,7 @@ const DEFAULT_FOODS = [
   { id: 'f7', name: 'Erdnussbutter', calories: 620, protein: 25, carbs: 13, fat: 50, servingSize: 100, isCustom: false },
   { id: 'f8', name: 'Banane', calories: 90, protein: 1.1, carbs: 20, fat: 0.2, servingSize: 100, isCustom: false }
 ];
-if (!db.foodLibrary || db.foodLibrary.length === 0) db.foodLibrary = DEFAULT_FOODS;
+if (!db.foodLibrary || db.foodLibrary.length === 0) db.foodLibrary = DEFAULT_FOODS.map(f => ({ ...f }));
 
 const DEFAULT_EXERCISES = [
   { id: 'e1',  name: 'Bankdrücken',     category: 'Brust' },
@@ -318,7 +318,7 @@ const DEFAULT_EXERCISES = [
   { id: 'e9',  name: 'Laufen',          category: 'Cardio' },
   { id: 'e10', name: 'Hüftbeuger',      category: 'Dehnen' },
 ];
-if (db.exercises.length === 0) { db.exercises = DEFAULT_EXERCISES; }
+if (db.exercises.length === 0) { db.exercises = DEFAULT_EXERCISES.map(e => ({ ...e })); }
 
 /* =============================================
    A7 — Media store (IndexedDB) + quota-safe persistence

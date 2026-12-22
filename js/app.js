@@ -2,7 +2,7 @@
    GYMTRACK — App Initialisation
    ============================================= */
 
-const CURRENT_VERSION = '5.55';
+const CURRENT_VERSION = '5.56';
 const savedVersion    = localStorage.getItem('dscpln_version');
 
 if (savedVersion && savedVersion !== CURRENT_VERSION) {
@@ -53,6 +53,12 @@ function initUI() {
     else if (typeof updateSuppNavBadge === 'function') updateSuppNavBadge();
   } catch (e) {
     console.error("Error in renderSupplements:", e);
+  }
+
+  try {
+    if (typeof renderMoveNotice === 'function') renderMoveNotice();
+  } catch (e) {
+    console.error("Error in renderMoveNotice:", e);
   }
 
   try {

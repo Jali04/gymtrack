@@ -40,7 +40,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] Frontend-Fehler-Monitoring (Sentry EU oder eigene Tabelle) ([07](07-monitoring-logging-incidents.md))
 - [ ] Uptime-Monitor für Frontend, Auth, MCP
 - [ ] Support-E-Mail-Adresse eingerichtet und in App/Impressum
-- [ ] Eigene Domain (vor dem Launch, weil sie localStorage/SW-Origin ändert)
+- [ ] Eigene Domain (vor dem Launch, weil sie localStorage/SW-Origin ändert) · Ablauf und Datenmitnahme vorbereitet: [Umzugsplan](../umzug-domain.md)
 
 ## P1 · Erste Wochen nach Launch
 - [ ] Round-Trip-Tests für jedes Sync-Mapping (`toDb` → `toLocal` ergibt dasselbe Objekt) in CI
