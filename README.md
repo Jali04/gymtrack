@@ -6,7 +6,8 @@ Trainings- und Mobility-Tracker als Progressive Web App: Workouts, Vorlagen und 
 
 ## Aufbau
 
-- **Frontend:** vanilla HTML/CSS/JS ohne Build-Step (`index.html`, `css/`, `js/`), Service Worker `sw.js` für Offline-Betrieb, Schriften lokal in `fonts/`.
+- **Web-App:** vanilla HTML/CSS/JS ohne Build-Step (`index.html`, `css/`, `js/`), Service Worker `sw.js` für Offline-Betrieb, Schriften lokal in `fonts/`.
+- **Native App (im Aufbau):** `mobile/`, React Native mit Expo und TypeScript, iPhone zuerst, Android danach. Regeln in [`CLAUDE.md`](CLAUDE.md#native-app-mobile).
 - **Backend:** Supabase (Auth, Postgres mit RLS, Edge Functions). Schema in `supabase/schema.sql`, Änderungen als Migrationen in `supabase/migrations/`.
 - **Edge Functions:** `supabase/functions/mcp` (Claude-Connector, OAuth) und `supabase/functions/delete-account` (Konto löschen).
 - **OAuth-Zustimmungsseite:** `oauth/consent/`.
@@ -28,7 +29,7 @@ Dieselben Prüfungen laufen in GitHub Actions bei jedem PR (`.github/workflows/c
 
 ## Mitarbeiten
 
-Verbindliche Regeln stehen in [`CLAUDE.md`](CLAUDE.md), Hintergründe und die Release-Checkliste in [`docs/best-practices/`](docs/best-practices/README.md). Kurz: ein Branch pro Aufgabe, PR nach `main`, Versionsbump bei App-Änderungen, nichts an Produktion ohne ausdrückliches OK.
+Verbindliche Regeln stehen in [`CLAUDE.md`](CLAUDE.md), Hintergründe und die Release-Checkliste in [`docs/best-practices/`](docs/best-practices/README.md). Kurz: ein Branch pro Aufgabe, PR nach `main`, Versionsbump bei Änderungen an der Web-App, nichts an Produktion ohne ausdrückliches OK.
 
 ## Lizenz
 
