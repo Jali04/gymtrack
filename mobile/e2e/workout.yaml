@@ -1,4 +1,4 @@
-# Kernablauf im iPhone-Simulator (Maestro). Die App läuft ohne Datenbank.
+# Kernablauf im iPhone-Simulator (Maestro). Ohne Konto, also ohne Abgleich.
 appId: app.dscpln.dev
 name: Training von Anfang bis Ende
 ---
