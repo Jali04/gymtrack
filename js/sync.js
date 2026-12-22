@@ -58,7 +58,7 @@ const SYNC_MAPPINGS = {
       // Abteilung (gym | mobility). Fällt auf die Herleitung zurück, falls ein
       // Objekt das Feld noch nicht trägt.
       domain: item.domain || (typeof getExerciseDomain === 'function' ? getExerciseDomain(item) : 'gym'),
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -70,15 +70,15 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now())
   },
   workouts: {
     isUploadable: _hasFields('start_time', 'date', 'exercises'),
     toDb: item => ({
       id: item.id,
-      start_time: Number(item.startTime),
+      start_time: _toMs(item.startTime) || _toMs(item.date),
       end_time: item.endTime ? Number(item.endTime) : null,
-      date: Number(item.date),
+      date: _toMs(item.date) || _toMs(item.startTime),
       exercises: item.exercises,
       // Persist the training day so "Freies Training" isn't shown after a
       // cloud round-trip, and so progress/ghost text can still compare per day
@@ -88,7 +88,7 @@ const SYNC_MAPPINGS = {
       template_name: item.templateName || null,
       notes: item.notes || null,
       domain: item.domain || (typeof resolveWorkoutDomain === 'function' ? resolveWorkoutDomain(item) : 'gym'),
-      updated_at: Number(item.updated_at || item.date || Date.now())
+      updated_at: (_toMs(item.updated_at) || _toMs(item.date) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -104,7 +104,7 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || item.date || Date.now()),
+    getTimestamp: item => (_toMs(item.updated_at) || _toMs(item.date) || Date.now()),
 
     // The training day only started reaching the cloud in 2026-07. Older rows
     // sit there with template_id null while the local copy still has it — and
@@ -137,7 +137,7 @@ const SYNC_MAPPINGS = {
       type: item.type || 'training',
       exercise_ids: item.exerciseIds,
       domain: item.domain || (typeof resolveDomainForExerciseIds === 'function' ? resolveDomainForExerciseIds(item.exerciseIds) : 'gym'),
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -149,7 +149,7 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now()),
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now()),
     // Wie bei den Workouts: Zeilen von vor der Migration lesen sich als 'gym'.
     needsRepush: (local, remote) => _domainNeedsRepush(local, remote),
     mergeLocal: (incoming, local) => {
@@ -163,7 +163,7 @@ const SYNC_MAPPINGS = {
       id: item.id,
       name: item.name,
       schedule: item.schedule,
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -173,7 +173,7 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now())
   },
   measurements: {
     toDb: item => {
@@ -227,7 +227,7 @@ const SYNC_MAPPINGS = {
       },
       supply: item.supplySize ? Number(item.supplySize) : null,
       active: item.active !== false,
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => {
       const weekdaysObj = dbItem.weekdays && typeof dbItem.weekdays === 'object' && !Array.isArray(dbItem.weekdays) ? dbItem.weekdays : null;
@@ -254,7 +254,7 @@ const SYNC_MAPPINGS = {
     },
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now())
   },
   supplement_log: {
     isUploadable: _hasFields('supp_id', 'date'),
@@ -263,7 +263,7 @@ const SYNC_MAPPINGS = {
       supp_id: item.supId,
       date: item.date,
       taken: item.taken !== false,
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -274,7 +274,7 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now())
   },
   achievements: {
     toDb: item => {
@@ -303,7 +303,7 @@ const SYNC_MAPPINGS = {
       title: item.title,
       history: item.history,
       created: Number(item.created || Date.now()),
-      updated_at: Number(item.updated_at || item.created || Date.now())
+      updated_at: (_toMs(item.updated_at) || _toMs(item.created) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -314,14 +314,14 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || item.created || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || _toMs(item.created) || Date.now())
   },
   nutrition_logs: {
     isUploadable: _hasFields('date', 'time_of_day', 'name', 'calories', 'protein', 'carbs', 'fat', 'grams'),
     toDb: item => ({
       id: item.id,
       date: item.date,
-      time_of_day: item.timeOfDay,
+      time_of_day: item.timeOfDay || 'snack', // the app shows entries without one as snack
       name: item.name,
       calories: Number(item.calories),
       protein: Number(item.protein),
@@ -330,7 +330,7 @@ const SYNC_MAPPINGS = {
       grams: Number(item.grams),
       logged_amount: item.loggedAmount != null ? Number(item.loggedAmount) : null,
       logged_unit: item.loggedUnit || 'g',
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -348,7 +348,7 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now())
   },
   food_library: {
     isUploadable: _hasFields('name', 'calories', 'protein', 'carbs', 'fat'),
@@ -361,7 +361,7 @@ const SYNC_MAPPINGS = {
       fat: Number(item.fat),
       serving_size: Number(item.servingSize || 100),
       is_custom: item.isCustom !== false,
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -376,7 +376,7 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now())
   },
   // Ernährungspläne. Lagen bis Schema-Version 5 als einzelner Textblock rein
   // lokal in `db.mealPlanText` und gingen beim Gerätewechsel verloren.
@@ -387,7 +387,7 @@ const SYNC_MAPPINGS = {
       content: item.content || '',
       active: item.active === true,
       sort_order: Number(item.sortOrder || 0),
-      updated_at: Number(item.updated_at || Date.now())
+      updated_at: (_toMs(item.updated_at) || Date.now())
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -399,7 +399,7 @@ const SYNC_MAPPINGS = {
     }),
     getLocalId: item => item.id,
     getDbId: dbItem => dbItem.id,
-    getTimestamp: item => Number(item.updated_at || Date.now())
+    getTimestamp: item => (_toMs(item.updated_at) || Date.now())
   }
 };
 
@@ -516,6 +516,8 @@ async function _runSyncAll() {
     } catch (e) {
       failed.push(table);
       console.error(`[Sync] Error syncing table ${table}:`, e);
+      // Timed out (js/auth.js): the other tables would only wait just as long.
+      if (/abort/i.test(`${e && e.name} ${e && e.message}`)) break;
     }
   }
   // Remember when this device last completed a full cloud sync, so the
@@ -835,9 +837,11 @@ async function syncTable(table, userId) {
   if (uploadable.length > 0) {
     console.log(`[Sync] Pushing ${uploadable.length} records to ${table}`);
     const rows = uploadable.map(row => ({ ...row, user_id: userId }));
-    const { error: upsertError } = await safeUpsert(table, rows);
-
-    if (upsertError) throw upsertError;
+    // In blocks, so a long history also gets through on a slow connection.
+    for (let i = 0; i < rows.length; i += 100) {
+      const { error: upsertError } = await safeUpsert(table, rows.slice(i, i + 100));
+      if (upsertError) throw upsertError;
+    }
   }
 }
 
