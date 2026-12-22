@@ -338,6 +338,7 @@ let _quotaWarned   = false;
 let _photoDbPromise = null;
 let _photosReadyResolve;
 const _photosReady = new Promise(res => { _photosReadyResolve = res; });
+let _photosRead = false; // the store was read successfully, so _idbPhotoIds is complete
 function _ensurePhotosReady() { return _photosReady; }
 
 function _photoDbOpen() {
@@ -388,7 +389,8 @@ function photoStorePut(entry) {
 }
 function photoStoreDelete(id) {
   _idbPhotoIds.delete(id);
-  return _photoDelete(id).catch(e => console.warn('[Photos] IDB delete failed:', e && e.message));
+  // Again afterwards: a late put may have confirmed the id in the meantime.
+  return _photoDelete(id).then(() => { _idbPhotoIds.delete(id); }).catch(e => console.warn('[Photos] IDB delete failed:', e && e.message));
 }
 
 // Copy any not-yet-confirmed inline photos (fresh uploads, sync pulls, imports)
@@ -455,7 +457,7 @@ async function _initPhotoStore() {
       } catch (e) { /* ignore */ }
     }
     let stored = [];
-    try { stored = await _photoGetAll(); }
+    try { stored = await _photoGetAll(); _photosRead = true; }
     catch (e) { _photoDbPromise = null; stored = []; }
     const map = new Map(stored.map(r => [r.id, r]));
     stored.forEach(r => _idbPhotoIds.add(r.id));

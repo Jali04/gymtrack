@@ -519,6 +519,8 @@ const _IMPORT_LISTS = ['exercises', 'workouts', 'templates', 'programs', 'measur
 // Ids end up in HTML attributes and handlers; no real one contains markup characters.
 const _isSafeId = id => id != null && id !== '' && !/[<>"'&`]/.test(String(id));
 
+const _cleanTemplate = x => { x.exerciseIds = (Array.isArray(x.exerciseIds) ? x.exerciseIds : []).filter(_isSafeId); };
+
 function _dropProtoKeys(o) {
   Object.keys(o).forEach(k => {
     if (k === '__proto__' || k === 'constructor' || k === 'prototype') delete o[k];
@@ -540,15 +542,21 @@ function _cleanBackup(data) {
     x.name = x.name == null || x.name === '' ? '?' : String(x.name);
   }));
 
+  const cleanSets = sets => {
+    sets = Array.isArray(sets) ? sets.filter(_isMap) : [];
+    sets.forEach(st => Object.keys(st).forEach(f => {
+      if (typeof st[f] === 'string') st[f] = st[f].replace(/[<>"'`&]/g, '');
+      else if (st[f] && typeof st[f] === 'object') delete st[f];
+    }));
+    return sets;
+  };
   const cleanEntries = w => {
     w.exercises = Array.isArray(w.exercises) ? w.exercises.filter(_isMap) : [];
     w.exercises.forEach(e => {
       if (e.exType && !EX_TYPES.includes(e.exType)) delete e.exType;
-      e.sets = Array.isArray(e.sets) ? e.sets.filter(_isMap) : [];
-      e.sets.forEach(st => Object.keys(st).forEach(f => {
-        if (typeof st[f] === 'string') st[f] = st[f].replace(/[<>"'`&]/g, '');
-        else if (st[f] && typeof st[f] === 'object') delete st[f];
-      }));
+      e.sets = cleanSets(e.sets);
+      if (e.hiitSets !== undefined) e.hiitSets = cleanSets(e.hiitSets);
+      if (e.timerSec !== undefined) e.timerSec = Number(e.timerSec) || 0;
     });
   };
   (data.workouts || []).forEach(cleanEntries);
@@ -568,6 +576,7 @@ function _cleanBackup(data) {
     if (Number.isFinite(n)) o[f] = n; else delete o[f];
   });
   [...(data.foodLibrary || []), ...(data.nutritionLog || [])].forEach(f => toNumbers(f, ['calories', 'protein', 'carbs', 'fat', 'servingSize', 'grams']));
+  (data.templates || []).forEach(_cleanTemplate);
   (data.measurements || []).forEach(m => toNumbers(m, ['weight', 'bf']));
   (data.supplements || []).forEach(s => {
     toNumbers(s, ['frequencyValue', 'supplySize', 'lastRefillTakenCount']);
@@ -708,6 +717,8 @@ async function _importBackup(raw) {
     for (let i = 0; i < 3 && account() !== syncedFor; i++) {
       const user = account();
       if (user) {
+        // Someone else's account? The sign-in dialog asks first (runPostSignInSync).
+        if (window._syncedUserId !== user && !_isFreshDevice() && localStorage.getItem(LAST_ACCOUNT_KEY) !== user) throw _importError('importNeedsSync');
         let r = null;
         try { r = await syncAll(); } catch (e) { console.warn('[Import] sync failed:', e && e.message); }
         if (!r || r.failed.length) throw _importError('importNeedsSync');
@@ -720,7 +731,7 @@ async function _importBackup(raw) {
 
   // Images go to IndexedDB first; inline they could exceed the localStorage quota.
   let photosReady = false;
-  try { await _withTimeout(_ensurePhotosReady(), 4000); photosReady = true; } catch (e) { /* no IndexedDB: photos stay inline */ }
+  try { await _withTimeout(_ensurePhotosReady(), 4000); photosReady = _photosRead; } catch (e) { /* no IndexedDB: photos stay inline */ }
   const newPhotos = [];
   const ownPhoto = id => (db.progressPics || []).some(x => x && String(x.id) === String(id));
   for (const p of imported.progressPics || []) {
@@ -780,7 +791,7 @@ async function _mergeImportedDb(imported) {
   _dropProtoKeys(imported);
   const shared = list => (Array.isArray(list) ? list : []).filter(x => _isMap(x) && _isSafeId(x.id));
   if (imported.e) imported.e = shared(imported.e);
-  if (imported.v === 'p' && imported.t) imported.t = shared(imported.t);
+  if (imported.v === 'p' && imported.t) { imported.t = shared(imported.t); imported.t.forEach(_cleanTemplate); }
   if ([imported.v === 't' && imported.t, imported.v === 'p' && imported.p].some(x => x && !_isSafeId(x.id))) throw new Error('invalid');
 
   // Template-share format: {v:'t', t:{...}, e:[...]}
@@ -789,6 +800,7 @@ async function _mergeImportedDb(imported) {
     if (imported.t.id !== undefined && imported.t.id !== null) {
       imported.t.id = String(imported.t.id);
     }
+    _cleanTemplate(imported.t);
     if (!db.templates.find(x => String(x.id) === String(imported.t.id))) db.templates.push(imported.t);
     if (typeof runMigrations === 'function') runMigrations(db, true);
     save(); closeModal('importModal'); renderTemplates(); renderExercises();

@@ -101,7 +101,7 @@ function setupAuthListeners() {
 function _deviceHasLocalData() {
   return !!((db.workouts && db.workouts.length) || (db.exercises && db.exercises.length > 10) ||
             (db.measurements && db.measurements.length) || (db.templates && db.templates.length) ||
-            (db.supplements && db.supplements.length) || (db.nutritionLogs && db.nutritionLogs.length));
+            (db.supplements && db.supplements.length) || (db.nutritionLog && db.nutritionLog.length));
 }
 
 // Called after the new password from a reset link was saved.
