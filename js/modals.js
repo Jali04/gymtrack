@@ -54,6 +54,8 @@ function closeModal(id, fromPop) {
     window._openedFromPicker = false;
   }
 
+  if (id === 'legalModal' && wasOpen) onLegalClosed();
+
   // Closing the picker while in swap mode must reset it, otherwise the
   // next normal "add exercise" would silently replace an exercise.
   if (id === 'exercisePickerModal' && window._pickerMode === 'replace') {
