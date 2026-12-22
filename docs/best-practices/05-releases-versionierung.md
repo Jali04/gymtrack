@@ -11,9 +11,9 @@
 ## Empfehlungen
 
 ### Versionsschema
-Für eine PWA reicht `MAJOR.MINOR` wie bisher. Sobald native Apps dazukommen, auf **SemVer `MAJOR.MINOR.PATCH`** wechseln, weil die Stores das erwarten:
-- iOS: `CFBundleShortVersionString` = `5.45.0`, `CFBundleVersion` = fortlaufende Build-Nummer.
-- Android: `versionName` = `5.45.0`, `versionCode` = streng steigende Ganzzahl (z. B. `54500`).
+Für die Web-App reicht `MAJOR.MINOR` wie bisher. Die native App in `mobile/` hat eine **eigene, unabhängige Version** nach SemVer `MAJOR.MINOR.PATCH`:
+- iOS: `CFBundleShortVersionString` = z. B. `1.0.0`, `CFBundleVersion` = fortlaufende Build-Nummer.
+- Android: `versionName` = z. B. `1.0.0`, `versionCode` = streng steigende Ganzzahl.
 
 ### Eine Quelle der Wahrheit
 Datei `VERSION` (oder `version.json`) im Repo, ein kleines Skript `scripts/bump-version.mjs 5.45` setzt alle Stellen. Die CI prüft, dass alles übereinstimmt (siehe 04). Das veraltete `<meta name="version">` entweder mitpflegen oder entfernen.

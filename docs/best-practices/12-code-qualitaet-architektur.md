@@ -10,12 +10,14 @@
 
 ## Empfehlungen (schrittweise, ohne Big-Bang-Rewrite)
 
-### 1. Kein Rewrite
+### 1. Kein Rewrite der Web-App
+> Die native App in `mobile/` ist seit 2026-12-22 der beschlossene Neubau der Oberfläche ([10](10-native-apps-app-stores.md)). Dieser Leitfaden beschreibt die Web-App, die nur noch Fehlerbehebungen bekommt.
+
 Die App funktioniert. Ein Umbau auf ein Framework bringt Nutzern nichts und kostet Monate. Stattdessen: bei jeder Änderung das berührte Stück ein bisschen besser hinterlassen (Pfadfinderregel).
 
 ### 2. Globale Namen zähmen
 - Neue Module als Objekt-Namespace: `window.DSCPLN.absences = { … }` statt zehn loser Funktionen. Kollisionen (zwei Dateien definieren `render()`) werden so unmöglich.
-- Mittelfristig: ES-Module (`<script type="module">`), funktionieren ohne Build in allen aktuellen Browsern und in Capacitor. Erleichtert Tests enorm (siehe 04).
+- Mittelfristig: ES-Module (`<script type="module">`), funktionieren ohne Build in allen aktuellen Browsern. Erleichtert Tests enorm (siehe 04).
 
 ### 3. Daten, Logik und UI trennen
 Pro Feature drei Schichten, auch wenn in einer Datei:
