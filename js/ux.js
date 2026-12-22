@@ -64,11 +64,15 @@ function openLegalPage(href, opener) {
   document.getElementById('legalBackBtn').focus({ preventScroll: true });
 }
 
-function closeLegalPage() {
-  closeModal('legalModal');
+/* Called by closeModal(), so it also runs for the phone's Back button. */
+function onLegalClosed() {
   if (_legalOpener) _legalOpener.focus({ preventScroll: true });
   _legalOpener = null;
 }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('legalModal').classList.contains('open')) closeModal('legalModal');
+});
 
 document.addEventListener('click', e => {
   if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;

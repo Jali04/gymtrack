@@ -1263,13 +1263,15 @@
   <!-- Legal pages (legal/*.html), opened by openLegalPage() in js/ux.js -->
   <div class="modal-overlay legal-overlay" id="legalModal" role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
     <div class="legal-bar">
-      <button type="button" class="legal-back" id="legalBackBtn" onclick="closeLegalPage()">
+      <button type="button" class="legal-back" id="legalBackBtn" onclick="closeModal('legalModal')">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
         <span id="lblLegalBack">Zurück</span>
       </button>
       <span class="legal-title" id="legalModalTitle">Rechtliches</span>
     </div>
     <div class="legal-frame" id="legalFrame"></div>
+    <!-- Keeps Tab inside the overlay -->
+    <span tabindex="0" onfocus="document.getElementById('legalBackBtn').focus()"></span>
   </div>
 
   <!-- Timer (HIIT + Stoppuhr) -->

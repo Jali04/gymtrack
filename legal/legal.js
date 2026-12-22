@@ -4,6 +4,11 @@
   if (window.self === window.top) return;
   document.documentElement.classList.add('embedded');
 
+  // Key presses in here do not reach the app.
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { try { parent.closeModal('legalModal'); } catch (err) {} }
+  });
+
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href]');
     if (!a) return;
