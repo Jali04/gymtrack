@@ -17,11 +17,14 @@ export function RestBar() {
   return rest ? <Running rest={rest} /> : null;
 }
 
-function Running({ rest }: { rest: RestTimer }) {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
-  const now = useNow();
-  const left = remainingSec(rest, now);
+/** Vibration und Ansage am Ende der Pause, auch wenn gerade die Tastatur statt der Leiste zu sehen ist. */
+export function RestSignal() {
+  const rest = useApp((s) => s.rest);
+  return rest ? <Countdown rest={rest} /> : null;
+}
+
+function Countdown({ rest }: { rest: RestTimer }) {
+  const left = remainingSec(rest, useNow());
   const lastTick = useRef<number | null>(null);
 
   useEffect(() => {
@@ -36,7 +39,14 @@ function Running({ rest }: { rest: RestTimer }) {
     }
     workoutActions.endRest();
   }, [left, rest.endAt]);
+  return null;
+}
 
+function Running({ rest }: { rest: RestTimer }) {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const now = useNow();
+  const left = remainingSec(rest, now);
   const progress = Math.min(1, Math.max(0, (rest.endAt - now) / 1000 / rest.totalSec));
   return (
     <View style={[styles.bar, { backgroundColor: c.card, borderTopColor: c.line, paddingBottom: Math.max(insets.bottom, space.m) }]}>

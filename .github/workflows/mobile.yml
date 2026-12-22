@@ -206,9 +206,86 @@ jobs:
     outputs: *ios-outputs
     steps: *ios-steps
 
+  ios6:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 6
+    needs: [check, ios5]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios5.result != 'skipped' && needs.ios5.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios7:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 7
+    needs: [check, ios6]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios6.result != 'skipped' && needs.ios6.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios8:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 8
+    needs: [check, ios7]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios7.result != 'skipped' && needs.ios7.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios9:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 9
+    needs: [check, ios8]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios8.result != 'skipped' && needs.ios8.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios10:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 10
+    needs: [check, ios9]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios9.result != 'skipped' && needs.ios9.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios11:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 11
+    needs: [check, ios10]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios10.result != 'skipped' && needs.ios10.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
+  ios12:
+    name: iPhone (Build + Ablauf im Simulator), Versuch 12
+    needs: [check, ios11]
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios11.result != 'skipped' && needs.ios11.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
+    continue-on-error: true
+    outputs: *ios-outputs
+    steps: *ios-steps
+
   ios-result:
     name: iPhone-Ergebnis
-    needs: [check, ios1, ios2, ios3, ios4, ios5]
+    needs: [check, ios1, ios2, ios3, ios4, ios5, ios6, ios7, ios8, ios9, ios10, ios11, ios12]
     if: ${{ !cancelled() && needs.check.result == 'success' && needs.check.outputs.build == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

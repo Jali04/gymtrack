@@ -11,7 +11,7 @@ import { easeInHint, openItems } from '../core/workout';
 import { ExerciseCard } from '../features/ExerciseCard';
 import { inputRegistry, type Measurable } from '../features/input-registry';
 import { KeyboardBar } from '../features/KeyboardBar';
-import { RestBar } from '../features/RestBar';
+import { RestBar, RestSignal } from '../features/RestBar';
 import { RevealContext, type RowSettings } from '../features/SetRow';
 import { Toast, type Message, type ShowMessage } from '../features/Toast';
 import { haptic } from '../lib/haptics';
@@ -113,6 +113,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
             </ScrollView>
           </View>
         </RevealContext>
+        <RestSignal />
         {keyboard == null ? <RestBar /> : <KeyboardBar onMessage={show} />}
       </View>
     </View>
