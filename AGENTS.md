@@ -10,12 +10,12 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 |---|---|---|---|
 | [`security-reviewer`](.claude/agents/security-reviewer.md) | Security | Auth, RLS, XSS/Escaping, Secrets, Edge Functions, MCP/OAuth | nein, nur Befunde |
 | [`privacy-officer`](.claude/agents/privacy-officer.md) | Datenschutz/DSGVO | neue Daten, Drittanbieter, Export/Löschung, Datenschutztexte | nein, nur Befunde |
-| [`database-engineer`](.claude/agents/database-engineer.md) | Datenbank & Sync | Schema, Migrationen, RLS-Policies, `sync.js`, localStorage-Format | ja |
-| [`frontend-ux`](.claude/agents/frontend-ux.md) | UI, UX, Accessibility | neue Screens, Modals, Formulare, i18n | ja |
+| [`database-engineer`](.claude/agents/database-engineer.md) | Datenbank & Sync | Schema, Migrationen, RLS-Policies, Sync und lokales Datenformat (Web und `mobile/`) | ja |
+| [`frontend-ux`](.claude/agents/frontend-ux.md) | UI, UX, Accessibility | neue Screens, Modals, Formulare, i18n; Web und `mobile/` | ja |
 | [`qa-engineer`](.claude/agents/qa-engineer.md) | Testing & QA | vor jedem PR, nach jedem Bugfix | ja (Tests) |
-| [`release-manager`](.claude/agents/release-manager.md) | Release & DevOps | Versionsbump, Merge-Check, Deploys, Rollback, CI | nein, nur Prüfung/Plan |
+| [`release-manager`](.claude/agents/release-manager.md) | Release & DevOps | Versionen, Merge-Check, Deploys, Dev/Prod-Trennung, Rollback, CI | nein, nur Prüfung/Plan |
 | [`architect`](.claude/agents/architect.md) | Architektur & Code-Qualität | größere Features, Refactorings, „wo gehört das hin?“ | nein, nur Plan |
-| [`mobile-release`](.claude/agents/mobile-release.md) | Native Apps & Stores | Capacitor/React Native, App Store, Google Play | nein, nur Plan |
+| [`mobile-release`](.claude/agents/mobile-release.md) | Native Apps & Stores | React Native/Expo in `mobile/`, App Store, Google Play | nein, nur Plan |
 | [`personal-trainer`](.claude/agents/personal-trainer.md) | Fachwissen Training | Übungen, Muskeln, Progression, Coach-Tipps, Comeback | nein, nur Befunde |
 | [`nutritionist`](.claude/agents/nutritionist.md) | Fachwissen Ernährung | Kalorien/Makros, Lebensmitteldaten, Supplements | nein, nur Befunde |
 
@@ -23,12 +23,23 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 
 **Eine Session setzt um, die Spezialisten prüfen.** Aufgaben werden nicht vorab auf alle Agents verteilt: wer umsetzt, braucht den vollen Kontext, und parallele Teil-Umsetzungen widersprechen sich leicht. Die passenden Agents prüfen den fertigen Diff, bevor der PR als fertig gilt, und ihr Ergebnis steht in der PR-Beschreibung. Das ist Pflicht, Details in [`CLAUDE.md`](CLAUDE.md#agent-reviews-pflicht).
 
+**Einzige Pflicht-Runde vorab:** Bevor ein Bereich der Web-App in `mobile/` nachgebaut wird, prüfen Agents die alte Version und Jali entscheidet über die Vorschläge.
+
 ## Typische Abläufe
 
-**Neues Feature**
+**Bereich in der nativen App nachbauen**
+1. `frontend-ux` und `architect` prüfen die alte Version, je nach Bereich auch `personal-trainer`, `nutritionist` oder `database-engineer`: doppelt, überladen, umständlich, unnötig?
+2. Die Hauptsession macht daraus eine kurze Vorschlagsliste, Jali entscheidet.
+3. Umsetzung in `mobile/` durch die Hauptsession.
+4. Reviews vor dem PR: `qa-engineer` immer, dazu je nach Diff `frontend-ux`, `database-engineer`, `security-reviewer`, `privacy-officer`, `mobile-release`.
+5. `release-manager`, sobald ein Build an TestFlight oder einen Store geht.
+
+Verbindlich ist die Beschreibung in [`CLAUDE.md`](CLAUDE.md#native-app-mobile).
+
+**Neues Feature** (für die Web-App nur noch auf Wunsch von Jali)
 1. `architect`: wo gehört der Code hin, wie schneiden wir die PRs?
 2. Umsetzung (Hauptsession, bei UI mit `frontend-ux`, bei Daten mit `database-engineer`).
-3. `qa-engineer`: Tests bei 390×844.
+3. `qa-engineer`: Web bei 390×844, native App im iPhone-Simulator.
 4. `security-reviewer` und, wenn neue Daten dazukommen, `privacy-officer`.
 5. `release-manager`: Version, PR-Text, Prod-Schritte.
 

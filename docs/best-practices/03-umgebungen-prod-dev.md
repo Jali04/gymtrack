@@ -49,6 +49,10 @@ Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passier
 - Claude-/Agent-Sessions arbeiten standardmäßig gegen Dev. Prod-Zugriff nur mit deinem expliziten OK (das gilt heute schon, siehe CLAUDE.md).
 - Daten aus Prod nie nach Dev kopieren (Gesundheitsdaten!). Für Tests Seed-Daten generieren (`supabase/seed.sql`).
 
+## Native App
+
+Die Dev-App („DSCPLN Dev“) hat eine eigene App-ID und nutzt nur das Dev-Projekt; sie lehnt die Prod-Projekt-ID im Code ab. Nur der Store-Build kennt Prod. Bis es das Dev-Projekt gibt, läuft sie rein lokal. Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), Ablauf in [10](10-native-apps-app-stores.md).
+
 ## Eigene Domain
 
 GitHub Pages unterstützt Custom Domains mit HTTPS. Vorteile: professionell, unabhängig vom GitHub-Nutzernamen, später leichter Umzug (z. B. zu Cloudflare Pages oder Netlify, die auch Security-Header setzen können). Achtung: Domainwechsel ändert die Origin, also `localStorage` und Service Worker. Deshalb **vor** dem öffentlichen Launch umziehen, nicht danach, und eine Export/Import-Anleitung für bestehende Nutzer bereitstellen.

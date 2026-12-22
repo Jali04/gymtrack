@@ -66,10 +66,21 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] RLS-Policies auf `(select auth.uid())` umstellen
 - [ ] MCP: Eingabevalidierung verschärfen, Rate Limit pro Nutzer
 - [ ] ES-Module, `// @ts-check`, ESLint/Prettier, `workout.js` aufteilen ([12](12-code-qualitaet-architektur.md))
-- [ ] Capacitor-App mit nativen Mehrwerten (Timer-Notifications, Health) ([10](10-native-apps-app-stores.md))
-- [ ] Google-Play-Testphase (12 Tester, 14 Tage) früh starten
 - [ ] Marke „DSCPLN" prüfen/anmelden
 - [ ] MFA optional anbieten
+
+## Native App (React Native, `mobile/`)
+Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uploads nur mit OK von Jali.
+- [ ] Herzstück: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung
+- [ ] Supabase-Dev-Projekt angelegt (nach OK), Dev-Build lehnt Prod nachweislich ab ([03](03-umgebungen-prod-dev.md))
+- [ ] iOS-Build und Kernfluss im Simulator laufen in GitHub Actions
+- [ ] Auf Jalis iPhone getestet (Mitteilung bei gesperrtem Handy, Haptik, Offline)
+- [ ] Weitere Bereiche: je Bereich Agent-Prüfung der alten Version → Vorschlagsliste → Entscheidung → Bau
+- [ ] Endgültige App-ID/Bundle-ID festgelegt
+- [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt
+- [ ] Konto löschen in der nativen App
+- [ ] TestFlight-Test, danach App Store mit gestaffeltem Rollout
+- [ ] Android: Google-Play-Testphase (12 Tester, 14 Tage) früh starten
 
 ## Kurz vor jedem Release (wiederkehrend)
 - [ ] CI grün, Version an allen Stellen gleich, Changelog

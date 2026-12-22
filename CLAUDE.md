@@ -1,8 +1,16 @@
 # CLAUDE.md · Verbindliche Regeln für Claude in diesem Repo
 
-DSCPLN ist eine Trainings-/Mobility-Tracking-PWA: vanilla HTML/CSS/JS **ohne Build-Step**, gehostet auf GitHub Pages (`main` = sofort live unter https://jali04.github.io/gymtrack/), Backend Supabase (Auth, Postgres mit RLS, Edge Functions, OAuth-Server für den Claude-Connector). Die App speichert **Gesundheitsdaten echter Nutzer** (Training, Körpergewicht, Maße, Fotos, Ernährung, Krankheitszeiten). Sorgfalt geht vor Tempo.
+DSCPLN ist eine Trainings-/Mobility-Tracking-App mit zwei Oberflächen und einem gemeinsamen Backend:
 
-- Der Inhaber (Jali) schreibt Deutsch: Antworten, PR-Texte, Doku und UI-Texte auf Deutsch (UI immer DE **und** EN über `js/i18n.js` bzw. `lang`). Code-Kommentare dürfen Englisch sein.
+| Teil | Wo | Technik | Status |
+|---|---|---|---|
+| **Web-App** | Repo-Wurzel (`index.html`, `js/`, `css/`, `sw.js`) | vanilla HTML/CSS/JS **ohne Build-Step**, GitHub Pages: `main` = sofort live unter https://jali04.github.io/gymtrack/ | läuft weiter, bekommt nur noch **Fehlerbehebungen** (auch Sicherheit, Datenschutz, Rechtstexte); neue Funktionen nur auf Wunsch von Jali |
+| **Native App** | `mobile/` | React Native mit Expo und TypeScript, eine Codebasis, **iPhone zuerst**, Android danach | im Aufbau |
+| **Backend** | `supabase/` | Auth, Postgres mit RLS, Edge Functions, OAuth-Server für den Claude-Connector | von beiden genutzt |
+
+React Native statt Capacitor hat Jali am 2026-12-22 entschieden ([Hintergrund](docs/best-practices/10-native-apps-app-stores.md)); nicht neu aufrollen. Regeln ohne Zusatz gelten für beide Apps, Abweichungen stehen unter [Native App](#native-app-mobile). Die App speichert **Gesundheitsdaten echter Nutzer** (Training, Körpergewicht, Maße, Fotos, Ernährung, Krankheitszeiten). Sorgfalt geht vor Tempo.
+
+- Der Inhaber (Jali) schreibt Deutsch: Antworten, PR-Texte, Doku und UI-Texte auf Deutsch (UI immer DE **und** EN; Web über `js/i18n.js` bzw. `lang`). Code-Kommentare dürfen Englisch sein.
 - Ausführliche Begründungen und Empfehlungen: [`docs/best-practices/`](docs/best-practices/README.md), offene Punkte: [`00-release-checkliste.md`](docs/best-practices/00-release-checkliste.md).
 - Spezialisierte Agents für Reviews und Fachfragen: [`AGENTS.md`](AGENTS.md) bzw. `.claude/agents/`.
 
@@ -10,10 +18,10 @@ DSCPLN ist eine Trainings-/Mobility-Tracking-PWA: vanilla HTML/CSS/JS **ohne Bui
 
 ## 🚫 Niemals
 
-1. **Produktion ohne ausdrückliches OK von Jali ändern.** Das betrifft: SQL/Migrationen gegen das Prod-Projekt (`delftllxvzpkbdarqdpd`), Edge-Function-Deploys, Auth-/Dashboard-Einstellungen, Secrets. Jede Aktion einzeln bestätigen lassen; ein OK gilt nur für das, was benannt wurde. Lesen (Advisors, Logs, `select`) ist erlaubt.
+1. **Produktion ohne ausdrückliches OK von Jali ändern.** Das betrifft: SQL/Migrationen gegen das Prod-Projekt (`delftllxvzpkbdarqdpd`), Edge-Function-Deploys, Auth-/Dashboard-Einstellungen, Secrets, Store-Uploads und Store-Veröffentlichungen. Jede Aktion einzeln bestätigen lassen; ein OK gilt nur für das, was benannt wurde. Lesen (Advisors, Logs, `select`) ist erlaubt.
 2. **Nutzerdaten zerstören oder umschreiben.** Kein Löschen, kein Massen-Update, kein Umbau gespeicherter Formate in `localStorage` oder Supabase. Alte Formate werden beim **Lesen** übersetzt (Vorbild: `normalizeMuscleMap`), nie in den Daten.
 3. **Nutzertexte unescaped ins HTML.** Alles, was von Nutzern, Claude (MCP) oder externen APIs (Open Food Facts) kommt, geht durch `esc()`; Werte in Inline-Handlern durch `jsArg()` (beide in `js/escape.js`). Lieber `textContent` verwenden.
-4. **Secrets committen.** Erlaubt sind nur Supabase-URL und Anon-/Publishable-Key in `js/config.js`. Service-Role-Key, DB-Passwort, Signing-Keys: nie ins Repo, nie in Logs.
+4. **Secrets committen.** Erlaubt sind nur Supabase-URL und Anon-/Publishable-Key (Web: `js/config.js`). Service-Role-Key, DB-Passwort, Signing-Keys, Apple-/Google-Zertifikate und -Profile: nie ins Repo, nie in Logs.
 5. **Neue Tracker, Analytics, Werbe-SDKs oder Drittanbieter-Skripte** ohne Rücksprache einbauen (Datenschutz, Gesundheitsdaten).
 6. **KI-Kosten verursachen.** Kein eingebauter KI-Coach mit API-Key, kein Gemini. Nutzer verbinden ihr eigenes Claude über den MCP-Connector (`supabase/functions/mcp`).
 7. **Löschfunktionen im MCP-Connector.** Der Connector legt an und ändert, er löscht nie. Konto-Löschung nur über `delete-account` mit Passwort; OAuth-Tokens (Claim `client_id`) dürfen dort nie durch.
@@ -27,17 +35,17 @@ DSCPLN ist eine Trainings-/Mobility-Tracking-PWA: vanilla HTML/CSS/JS **ohne Bui
 - PR-Beschreibung: **Was & warum · Wie getestet (inkl. Agent-Reviews, siehe unten) · Prod-Schritte** (Migration, Function-Deploy, Dashboard). Keine Prod-Schritte → „Keine“.
 - Kleine, fokussierte PRs. Sicherheits-/Datenänderungen in eigene PRs.
 
-### Versionsbump (jeder PR, der App-Dateien ändert)
+### Versionsbump Web-App (jeder PR, der Dateien der Web-App ändert)
 Eine Minor-Stufe hoch (z. B. 5.46 → 5.47), an **allen** Stellen:
 - `CACHE_VERSION` in `sw.js`
 - `CURRENT_VERSION` in `js/app.js`
 - **alle** `?v=`-Query-Strings in `index.html`
 - neue JS-/CSS-Dateien zusätzlich in `ASSETS_TO_CACHE` (`sw.js`) und als `<script>` in `index.html` an der richtigen Stelle (Reihenfolge = Abhängigkeiten; `js/escape.js` zuerst)
 
-Reine Doku-/SQL-/Function-PRs brauchen keinen Bump.
+Reine Doku-/SQL-/Function-PRs und PRs, die nur `mobile/` ändern, brauchen keinen Web-Bump.
 
 ### Datenmodell
-- Änderungen **additiv**: neue Felder optional, alte bleiben lesbar. Alte App-Versionen laufen tagelang weiter (Service Worker) und syncen gegen dieselbe DB.
+- Änderungen **additiv**: neue Felder optional, alte bleiben lesbar. Alte App-Versionen laufen weiter und syncen gegen dieselbe DB: die Web-App tagelang (Service Worker), native Versionen monatelang.
 - Jede Schemaänderung als Migration in `supabase/migrations/` (Zeitstempel-Name, idempotent mit `if not exists`), `supabase/schema.sql` angleichen.
 - **Neue Tabelle = `enable row level security` + Policies (`using` und `with check` auf `auth.uid()`) in derselben Migration.**
 - `security definer`-Funktionen immer mit `set search_path = ''` und voll qualifizierten Namen.
@@ -45,17 +53,18 @@ Reine Doku-/SQL-/Function-PRs brauchen keinen Bump.
 - Zusatzfelder in `weekStatus` (`absences`, `comeback`, `lastPause` …) müssen `setWeekMode` und den Wochenwechsel überleben. Supplement-Extras kommen in den `weekdays`-jsonb-Blob.
 
 ### Testen vor dem PR
-- `node --check js/*.js`.
-- UI mit Playwright bei **390×844** (Handy) prüfen; `file:///…/index.html` funktioniert. Keine Konsolenfehler, Kernfluss: Workout starten → Satz eintragen → beenden → Historie.
+- **Web:** `node --check` für jede Datei in `js/`, dazu `node tools/check-version.mjs` und `node tools/check-sync.mjs`.
+- **Native App:** siehe [Native App](#native-app-mobile).
+- **Web-UI** mit Playwright bei **390×844** (Handy) prüfen; `file:///…/index.html` funktioniert. Keine Konsolenfehler, Kernfluss: Workout starten → Satz eintragen → beenden → Historie.
 - Bei Escaping-/Sicherheitsänderungen einen Test mit bösartigen Namen (`<img src=x onerror=…>`, Kategorie mit `'`) laufen lassen.
 - SQL/Migrationen lokal gegen Postgres 16 testen (im Container unter `/usr/lib/postgresql/16/bin`, Supabase-Rollen `anon`/`authenticated`/`service_role` und `auth.uid()` nachbauen).
 - Edge Functions: `deno check` + `deno lint` (Deno per `npm i --prefix /tmp/x deno`).
 - Im PR ehrlich schreiben, was **nicht** getestet wurde.
 
 ### UX
-- Mobile first, wenig Scrollen, primäre Aktionen immer erreichbar (sticky Modal-Footer `.modal-sticky-footer`, schwebender „+ Übung“-Button, sticky Workout-Header, Helfer in `js/ux.js`).
+- Mobile first, wenig Scrollen, primäre Aktionen immer erreichbar (Web: sticky Modal-Footer `.modal-sticky-footer`, schwebender „+ Übung“-Button, sticky Workout-Header, Helfer in `js/ux.js`).
 - Touch-Ziele ≥ 44 px, Icon-Buttons mit `aria-label`, Information nie nur über Farbe.
-- `.page.active`-Animation darf kein bleibendes `transform` hinterlassen (`animation-fill-mode: backwards`), sonst brechen `position: fixed`-Kinder.
+- Web: `.page.active`-Animation darf kein bleibendes `transform` hinterlassen (`animation-fill-mode: backwards`), sonst brechen `position: fixed`-Kinder.
 
 ### Edge Functions & MCP
 - `mcp` läuft ohne Gateway-JWT (`--no-verify-jwt`), weil es das Token selbst prüft und `401` mit `WWW-Authenticate` liefern muss. Alle anderen Functions **mit** JWT-Prüfung.
@@ -63,26 +72,60 @@ Reine Doku-/SQL-/Function-PRs brauchen keinen Bump.
 - `js/muscleData.js` ist absichtlich ohne `import`/`export` (App lädt es als `<script>`, Deno importiert es); `supabase/functions/mcp/muscles.ts` spiegelt die JS-Logik, beides synchron halten.
 - Schreib-Tools: Eingaben validieren (Länge, Typ, Bereich), Fehler ohne interne Details, nie Gesundheitsdaten loggen.
 
+## Native App (`mobile/`)
+
+### Bereich nachbauen: erst prüfen, dann bauen
+Die native App ist **keine 1:1-Kopie**. Bevor ein Bereich (z. B. Training, Historie, Ernährung) nachgebaut wird:
+
+1. Die passenden Agents sehen sich die **alte Version** dieses Bereichs an: Was ist doppelt, überladen, umständlich oder unnötig? Das gilt für Funktionen, Bedienung, Technik und Fachinhalte. Üblich sind `frontend-ux` und `architect`, bei Trainingsinhalten `personal-trainer`, bei Ernährung `nutritionist`, bei Datenflüssen `database-engineer`.
+2. Die Session fasst das zu **einer kurzen Vorschlagsliste** zusammen: Vorschlag, Nutzen, Empfehlung, in einfacher Sprache und ohne Doppeltes.
+3. **Jali entscheidet.** Funktionen weglassen oder die Bedienung deutlich ändern erst nach seiner Antwort. Bis dahin an dem weiterarbeiten, was nicht davon abhängt.
+4. Umsetzen, danach die Agent-Reviews vor dem PR (unten). Was später noch als bessere Lösung auffällt, Jali sagen.
+
+Weglassen heißt: nicht anzeigen. Gespeicherte Daten des Bereichs bleiben unangetastet.
+
+### Dev und Prod getrennt
+- Es gibt zwei Apps: **„DSCPLN Dev“** (eigenes Icon, eigene App-ID, eigenes Supabase-Dev-Projekt mit Testdaten) und die **Store-App** (Prod). Beide lassen sich nebeneinander installieren.
+- **Dev-Builds sprechen nie mit Prod.** Sie müssen die Prod-Projekt-ID im Code ablehnen, nicht nur anders konfiguriert sein. Solange es kein Dev-Projekt gibt, laufen sie nur lokal.
+- Das Dev-Projekt anzulegen braucht Jalis OK. Nie Prod-Daten nach Dev kopieren.
+- Weg jeder Änderung: Branch und automatische Tests → Jali probiert die Dev-App → TestFlight → Store mit gestaffeltem Rollout, Stopp bei Problemen. Datenbankänderungen erst in Dev, dann mit OK in Prod.
+
+### Daten
+- Kein Cloud-Zugriff vor der Einwilligung für Gesundheitsdaten.
+- In der ersten Ausbaustufe liest die App Übungen, Vorlagen, Programme, Workouts und Profil und **legt nur eigene neue Workouts an**. Sie löscht nichts und schreibt `profiles` nicht: Das Profil wird als ganze Zeile überschrieben, ein unvollständiger Stand würde Daten der Web-App vernichten. Mehr Schreibrechte nur in einem eigenen PR mit Review durch `database-engineer`.
+- Beide Apps nutzen dieselben Tabellen. Unbekannte Felder in JSON-Blobs beim Schreiben erhalten.
+- Login-Tokens gehören in den sicheren Speicher des Geräts (Keychain/Keystore), nicht in unverschlüsselten Speicher. Keine Gesundheitsdaten in Logs oder in Mitteilungen auf dem Sperrbildschirm.
+
+### Technik und Tests
+- TypeScript strikt. Echte native Bedienelemente und Gesten, keine WebView-Oberfläche.
+- `esc()`/`jsArg()` betreffen die Web-App. In React Native Nutzertexte in `<Text>` rendern; falls doch HTML, eine WebView oder Links aus Nutzerdaten vorkommen, gilt Verbot 3 genauso.
+- Vor dem PR: Typprüfung, Lint und Tests aus `mobile/package.json`, dazu Build und Kernfluss im iPhone-Simulator über GitHub Actions (macOS-Runner; Jali hat keinen Mac, der Container kann nicht für iOS bauen). Playwright gegen einen Web-Export ersetzt den Simulator nicht.
+- Im PR getrennt angeben: im Simulator getestet, auf echtem iPhone getestet, nicht getestet.
+- Eigene Version nach SemVer mit steigender Build-Nummer, unabhängig von der Web-Version.
+
+### Entscheidet nur Jali
+Endgültige App-ID/Bundle-ID (nach dem ersten Store-Upload nicht mehr änderbar), alles, was Geld kostet, jeder TestFlight- oder Store-Upload sowie Updates an den Stores vorbei (Over-the-Air).
+
 ## Agent-Reviews (Pflicht)
 
 **Ablauf:** Eine Session mit vollem Kontext setzt die Aufgabe um (kein Aufteilen jeder Aufgabe auf Agents im Voraus; das kostet Kontext und Tokens und führt zu widersprüchlichen Änderungen). **Bevor der PR als fertig gemeldet wird**, prüfen die passenden Agents aus `.claude/agents/` den fertigen Diff:
 
-1. Für jeden Bereich, den der Diff berührt (Tabelle unten), den Agent starten. Mehrere Bereiche = mehrere Agents, gern parallel. `qa-engineer` bei jedem PR mit App-Code, `release-manager` bei jedem PR mit Prod-Schritten oder Versionsbump.
+1. Für jeden Bereich, den der Diff berührt (Tabelle unten), den Agent starten. Mehrere Bereiche = mehrere Agents, gern parallel. `qa-engineer` bei jedem PR mit App-Code (Web oder `mobile/`), `release-manager` bei jedem PR mit Prod-Schritten, Versionsbump oder Store-/TestFlight-Build.
 2. Befunde beheben oder begründet ablehnen.
 3. In der PR-Beschreibung unter **Wie getestet** je Agent eine Zeile: Agent · Urteil · was geändert/abgelehnt wurde.
 4. Reine Doku-PRs ohne Regel-, Datenschutz- oder Rechtstext-Bezug brauchen kein Review; das im PR so vermerken.
 
-Diese Regel ist eine ausdrückliche Anweisung des Inhabers, Agents zu verwenden. Für Fachfragen (Training, Ernährung, Architektur) kann der passende Agent auch **vor** der Umsetzung befragt werden.
+Diese Regel ist eine ausdrückliche Anweisung des Inhabers, Agents zu verwenden. Für Fachfragen (Training, Ernährung, Architektur) kann der passende Agent auch **vor** der Umsetzung befragt werden. Vor dem Nachbau eines Bereichs in `mobile/` ist das Pflicht (siehe [Native App](#native-app-mobile)).
 
 | Änderung betrifft | Agent |
 |---|---|
-| Auth, RLS, Escaping, Secrets, MCP/OAuth, Edge Functions | `security-reviewer` |
-| neue Datenarten, Export/Löschung, Drittanbieter, Texte zu Datenschutz | `privacy-officer` |
-| Schema, Migrationen, Sync, localStorage-Format | `database-engineer` |
-| UI, Modals, Formulare, Barrierefreiheit | `frontend-ux` |
-| Tests, Playwright, Bugfixes | `qa-engineer` |
-| Versionen, Service Worker, Deploy, CI, Prod-Schritte | `release-manager` |
+| Auth, RLS, Escaping, Secrets, Token-Speicher, Deep Links, MCP/OAuth, Edge Functions | `security-reviewer` |
+| neue Datenarten, Geräte-Berechtigungen, Export/Löschung, Drittanbieter und SDKs, Texte zu Datenschutz | `privacy-officer` |
+| Schema, Migrationen, Sync, lokales Datenformat (Web und `mobile/`) | `database-engineer` |
+| UI, Modals, Formulare, Barrierefreiheit (Web und `mobile/`) | `frontend-ux` |
+| Tests, Playwright, Simulator, Bugfixes | `qa-engineer` |
+| Versionen, Service Worker, Deploy, CI, Dev/Prod-Trennung, Prod-Schritte | `release-manager` |
 | Struktur, große Dateien, Refactorings | `architect` |
-| Native Apps, App Stores | `mobile-release` |
+| Expo-/Native-Konfiguration, native Module, Berechtigungen, App Stores | `mobile-release` |
 | Trainingsinhalte, Muskeln, Progression, Coach-Tipps | `personal-trainer` |
 | Ernährung, Kalorien/Makros, Supplements | `nutritionist` |
