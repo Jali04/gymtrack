@@ -14,6 +14,11 @@ async function clear() {
   await Promise.all(planned
     .filter((n) => n.identifier.startsWith(PREFIX))
     .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)));
+  // Bei gesperrtem Handy sammeln sie sich sonst in der Mitteilungszentrale.
+  const shown = await Notifications.getPresentedNotificationsAsync();
+  await Promise.all(shown
+    .filter((n) => n.request.identifier.startsWith(PREFIX))
+    .map((n) => Notifications.dismissNotificationAsync(n.request.identifier)));
 }
 
 export const clearIntervals = () => enqueue(clear);

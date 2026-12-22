@@ -25,6 +25,13 @@ export const clampPlan = (p: IntervalPlan): IntervalPlan => {
   return { workSec: clamp('workSec'), restSec: clamp('restSec'), rounds: clamp('rounds') };
 };
 
+/** Kurze Zeiten fein, lange in größeren Schritten. */
+export function stepSec(sec: number, direction: -1 | 1): number {
+  const from = direction > 0 ? sec : sec - 1;
+  const step = from < 60 ? 5 : from < 180 ? 15 : 30;
+  return direction > 0 ? (Math.floor(sec / step) + 1) * step : (Math.ceil(sec / step) - 1) * step;
+}
+
 /** Nach der letzten Runde kommt keine Pause mehr. */
 export const workoutSec = ({ workSec, restSec, rounds }: IntervalPlan) => rounds * workSec + (rounds - 1) * restSec;
 

@@ -1,4 +1,4 @@
-import { clampPlan, cuesAfter, intervalSet, positionAt, PRESETS, PREPARE_SEC, roundsDone, workoutSec } from '../src/core/intervals';
+import { clampPlan, cuesAfter, intervalSet, positionAt, PRESETS, PREPARE_SEC, roundsDone, stepSec, workoutSec } from '../src/core/intervals';
 import { finishWorkout, stopHold } from '../src/core/workout';
 import { library, NOW, workout } from './fixtures';
 
@@ -43,4 +43,9 @@ it('gestoppte Zeit landet im Satz, eine vergessene nicht', () => {
   expect(stopHold({ secs: 30, holdAt: NOW - 5 * 3_600_000 }, 'time', NOW)).toEqual({ secs: 30 });
   const running = workout({ exercises: [{ exId: 'e10', sets: [{ minutes: 2, holdAt }] }] });
   expect(finishWorkout(library(), running).exercises[0].sets[0]).toEqual({ minutes: 2 });
+});
+
+it('Schritte passen zur Länge und gehen auch wieder zurück', () => {
+  expect([40, 60, 180, 62].map((s) => stepSec(s, 1))).toEqual([45, 75, 210, 75]);
+  expect([45, 60, 75, 180, 210, 62].map((s) => stepSec(s, -1))).toEqual([40, 55, 60, 165, 180, 60]);
 });
