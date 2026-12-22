@@ -23,7 +23,7 @@ Sie ersetzen keine Rechtsberatung. Bei Datenschutz und Recht sind sie eine Check
 | 07 | [Monitoring, Logging & Incidents](07-monitoring-logging-incidents.md) | Fehler sammeln, Uptime, 72-h-Meldepflicht, Support | Frontend-Fehler-Monitoring |
 | 08 | [Performance & Offline](08-performance-offline.md) | Ladezeit, localStorage-Limits, Sync, Service Worker | Speicherlimit abfangen |
 | 09 | [Accessibility](09-accessibility.md) | WCAG 2.2 AA, Screenreader, Kontrast, Touch-Ziele | Labels für Icon-Buttons, Modal-Fokus |
-| 10 | [Native Apps & App Stores](10-native-apps-app-stores.md) | Capacitor vs. React Native, Apple/Google-Anforderungen | Entscheidung Capacitor, 12-Tester-Phase |
+| 10 | [Native Apps & App Stores](10-native-apps-app-stores.md) | React Native in `mobile/`, Apple/Google-Anforderungen | Herzstück bauen, Dev/Prod trennen |
 | 11 | [Rechtliches](11-rechtliches.md) | Impressum, AGB, Medizin-Abgrenzung, Lizenzen, Marke | Impressum + Repo-Lizenz |
 | 12 | [Code-Qualität & Architektur](12-code-qualitaet-architektur.md) | Struktur ohne Rewrite, Typen, Doku, ADRs | Escape-Helfer, Logik von UI trennen |
 
@@ -35,7 +35,7 @@ Sie ersetzen keine Rechtsberatung. Bei Datenschutz und Recht sind sie eine Check
 4. **Automatisieren, was man vergisst** (Versionsbump, Checks, Backups).
 5. **Datensparsam:** nur erheben, was die App wirklich braucht; kein Tracking.
 6. **Transparent:** Nutzer wissen, wo ihre Daten liegen, und können sie mitnehmen oder löschen.
-7. **Schrittweise statt Rewrite.** Jede Änderung hinterlässt den Code ein bisschen besser.
+7. **Schrittweise statt Rewrite.** Die native App entsteht Bereich für Bereich, die Web-App läuft weiter. Jede Änderung hinterlässt den Code ein bisschen besser.
 
 ## Pflege
 
