@@ -381,3 +381,30 @@ it('unlesbare Daten auf dem Gerät werden beiseitegelegt, nicht überschrieben',
   train(app, 'x');
   expect(mockDisk.get('broken:local:guest')).toBe('{kaputt');
 });
+
+it('Anstrengung gehört zu genau diesen Werten', () => {
+  const { sets, updateSet, checkSet, uncheckSet } = withHistory();
+  checkSet(0, 0);
+  updateSet(0, 0, { rpe: 7 });
+  updateSet(0, 0, { weight: 70 });
+  expect(sets()[0].rpe).toBeNull();
+  updateSet(0, 0, { rpe: 7 });
+  uncheckSet(0, 0);
+  expect(sets()[0].rpe).toBeNull();
+});
+
+it('Pause: eigene Zeit geht vor und lässt sich zurücknehmen, im Supersatz zählt die längste', () => {
+  const app = boot();
+  const { start, completeSet, setRest } = app.workoutActions;
+  const pause = () => app.getState().rest?.totalSec;
+  start({ id: 'x', date: 1, startTime: Date.now(), exercises: [{ exId: 'e1', sets: [], supersetGroup: 'a' }, { exId: 'e6', sets: [], supersetGroup: 'a' }] });
+  completeSet(0, 0, { type: 'N', weight: 80, reps: 8 });
+  completeSet(1, 0, { type: 'N', weight: 10, reps: 8 });
+  expect(pause()).toBe(150);
+  setRest(0, 60);
+  completeSet(1, 0, { type: 'N', weight: 10, reps: 8 });
+  expect(pause()).toBe(90);
+  setRest(0, null);
+  completeSet(1, 0, { type: 'N', weight: 10, reps: 8 });
+  expect(pause()).toBe(150);
+});

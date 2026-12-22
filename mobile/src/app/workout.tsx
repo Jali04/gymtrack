@@ -1,7 +1,8 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { InputAccessoryView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../core/format';
@@ -12,7 +13,7 @@ import { checkSet } from '../features/check-set';
 import { ExerciseCard } from '../features/ExerciseCard';
 import { ACCESSORY_ID, inputRegistry } from '../features/input-registry';
 import { RestBar } from '../features/RestBar';
-import type { RowSettings } from '../features/SetRow';
+import { RevealContext, type RowSettings } from '../features/SetRow';
 import { Toast, type Message, type ShowMessage } from '../features/Toast';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
@@ -44,7 +45,18 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const easeIn = easeInHint(library, workout);
 
   // Nach dem Hinzufügen zur neuen Übung rollen.
-  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const area = useRef<ComponentRef<typeof View>>(null);
+  const offset = useRef(0);
+  const reduceMotion = useReducedMotion();
+  const reveal = useCallback((view: ComponentRef<typeof View>) => {
+    view.measureInWindow((_x, y, _w, height) =>
+      area.current?.measureInWindow((_ax, top, _aw, visible) => {
+        const hidden = y + height + space.m - (top + visible);
+        if (hidden > 0) scroll.current?.scrollTo({ y: offset.current + hidden, animated: !reduceMotion });
+      }),
+    );
+  }, [reduceMotion]);
   const count = workout.exercises.length;
   const before = useRef(count);
   useEffect(() => {
@@ -60,33 +72,41 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
       <Header workout={workout} />
       <View style={{ flex: 1 }}>
         <Toast message={message} onDone={hide} />
-        <ScrollView
-          ref={scroll}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          automaticallyAdjustKeyboardInsets
-          contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>
-          {easeIn && workout.exercises.length > 0 && (
-            <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
-          )}
-          {!workout.exercises.length && <Empty title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
-          {workout.exercises.map((e, i) => (
-            <ExerciseCard
-              key={e.key ?? i}
-              library={library}
-              workout={workout}
-              index={i}
-              settings={settings}
-              onMessage={show}
-            />
-          ))}
-          <Button
-            label={t('addExercise')}
-            icon="plus"
-            kind={workout.exercises.length ? 'secondary' : 'primary'}
-            onPress={addExercise}
-          />
-        </ScrollView>
+        <RevealContext value={reveal}>
+          <View ref={area} collapsable={false} style={{ flex: 1 }}>
+            <ScrollView
+              ref={scroll}
+              onScroll={(e) => {
+                offset.current = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={32}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              automaticallyAdjustKeyboardInsets
+              contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>
+              {easeIn && workout.exercises.length > 0 && (
+                <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
+              )}
+              {!workout.exercises.length && <Empty title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
+              {workout.exercises.map((e, i) => (
+                <ExerciseCard
+                  key={e.key ?? i}
+                  library={library}
+                  workout={workout}
+                  index={i}
+                  settings={settings}
+                  onMessage={show}
+                />
+              ))}
+              <Button
+                label={t('addExercise')}
+                icon="plus"
+                kind={workout.exercises.length ? 'secondary' : 'primary'}
+                onPress={addExercise}
+              />
+            </ScrollView>
+          </View>
+        </RevealContext>
         <RestBar />
       </View>
       {Platform.OS === 'ios' && <KeyboardBar onMessage={show} />}

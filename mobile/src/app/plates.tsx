@@ -7,7 +7,7 @@ import { BARS, equipment, platesPerSide } from '../core/loading';
 import { ghostSet, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { fullLibrary, langOf, unitOf, updatePrefs, useApp } from '../state/store';
+import { barKey, barOf, fullLibrary, getState, langOf, unitOf, updatePrefs, useApp } from '../state/store';
 import { Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 
@@ -18,12 +18,11 @@ export default function PlatesScreen() {
   const library = useApp(fullLibrary);
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
-  const chosen = useApp((s) => s.prefs.bar);
   const entry = workout?.exercises[index];
+  const bar = useApp((s) => (entry ? barOf(s, entry) : 0));
   if (!workout || !entry) return null;
 
   const own = equipment(library.profile.settings, unit);
-  const bar = chosen?.unit === unit ? chosen.value : own.bar;
   const bars = [...new Set([...BARS[unit], own.bar])].sort((a, b) => b - a);
   const last = lastTime(library, workout, entry);
   const weights = [...new Set(entry.sets.map((s, k) => Number(s.weight ?? ghostSet(entry.sets, k, last)?.weight) || 0))]
@@ -42,13 +41,14 @@ export default function PlatesScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: space.l, gap: space.l }}>
       <View style={styles.bars}>
-        <Text variant="headline" style={{ flex: 1 }}>{t('bar')}</Text>
+        <Text variant="headline" style={{ flexGrow: 1 }}>{t('bar')}</Text>
         {bars.map((value) => (
           <Tap
             key={value}
             onPress={() => {
               haptic.tap();
-              updatePrefs({ bar: { unit, value } });
+              const state = getState();
+              updatePrefs({ bars: { ...state.prefs.bars, [barKey(state, entry)]: value } });
             }}
             accessibilityLabel={`${t('bar')} ${text(value)} ${unit}`}
             accessibilityState={{ selected: value === bar }}
@@ -73,7 +73,7 @@ export default function PlatesScreen() {
 }
 
 const styles = StyleSheet.create({
-  bars: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  bars: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s },
   bar: { minWidth: 56, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.l, borderBottomWidth: StyleSheet.hairlineWidth },
 });

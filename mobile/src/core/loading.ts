@@ -9,15 +9,15 @@ const WARMUP_STEPS = [
   { share: 0.8, reps: 3 },
 ];
 
-/** Steigerung bis kurz vor das Arbeitsgewicht. Leichte Gewichte brauchen nur einen Aufwärmsatz. */
-export function warmupSets(topKg: number, unit: Unit): WorkoutSet[] {
+/** Steigerung bis kurz vor das Arbeitsgewicht, nie unter `min` (Stange). Leichte Gewichte brauchen nur einen Aufwärmsatz. */
+export function warmupSets(topKg: number, unit: Unit, min = 0): WorkoutSet[] {
   const top = weightIn(topKg, unit);
   const step = unit === 'lbs' ? 5 : 2.5;
   const steps = top < (unit === 'lbs' ? 45 : 20) ? [{ share: 0.5, reps: 8 }] : WARMUP_STEPS;
   const weights = new Set<number>();
   const sets: WorkoutSet[] = [];
   for (const { share, reps } of steps) {
-    const value = Math.round((top * share) / step) * step;
+    const value = Math.max(min, Math.round((top * share) / step) * step);
     if (value <= 0 || value >= top || weights.has(value)) continue;
     weights.add(value);
     sets.push({ type: 'W', weight: toKg(String(value), unit), reps, rpe: null, done: false });

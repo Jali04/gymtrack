@@ -1,16 +1,16 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
-import { emptyLibrary, entryName, entryType } from '../core/exercises';
+import { emptyLibrary, entryName, entryType, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import type { ExType, Library, SetKind, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
-  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, setHasData, uid, valuesAreOld,
+  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, setHasData, uid, valuesAreOld, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
-import { warmupSets } from '../core/loading';
+import { equipment, warmupSets } from '../core/loading';
 import { deviceLang, setLang } from '../lib/i18n';
 import { clearRestEnd, scheduleRestEnd } from '../lib/rest-notification';
 import { GUEST, storage, type Prefs } from './storage';
@@ -100,6 +100,10 @@ export function ownRestSecOf(s: AppState): number | null {
 export function restSecFor(s: AppState, entry: WorkoutEntry, kind: SetKind = 'N'): number {
   return entry.restSec ?? ownRestSecOf(s) ?? autoRestSec(entryName(s.library, entry), entryType(s.library, entry), kind);
 }
+/** Gewicht der Stange für diese Übung, in der angezeigten Einheit. */
+export const barKey = (s: AppState, entry: WorkoutEntry) => `${unitOf(s)}:${entry.isCustom ? 'frei' : entry.exId}`;
+export const barOf = (s: AppState, entry: WorkoutEntry): number =>
+  s.prefs.bars?.[barKey(s, entry)] ?? equipment(s.library.profile.settings, unitOf(s)).bar;
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
 export const restEnabledOf = (s: AppState) => s.library.profile.settings.restTimer?.enabled !== false;
 /** Im Konto erst loslegen, wenn dessen Übungen geladen sind; sonst passen die IDs nicht. */
@@ -166,25 +170,28 @@ export const workoutActions = {
   },
 
   setNote: (index: number, note: string) => editEntry(index, (e) => ({ ...e, note })),
-  setRest: (index: number, sec: number) => editEntry(index, (e) => ({ ...e, restSec: clampRest(sec) })),
+  /** null = wieder passend zur Übung */
+  setRest: (index: number, sec: number | null) =>
+    editEntry(index, ({ restSec: _old, ...e }) => (sec == null ? e : { ...e, restSec: clampRest(sec) })),
 
   addSet: (index: number, type: ExType) =>
     editEntry(index, (e) => ({ ...e, sets: [...e.sets, keyedSet(blankSet(type, e.sets.at(-1)))] })),
 
-  /** Aufwärmsätze zum heutigen Arbeitsgewicht, sonst zum letzten. false, wenn beides fehlt. */
-  addWarmup(index: number): boolean {
+  /** Aufwärmsätze zum heutigen Arbeitsgewicht, sonst zum letzten. */
+  addWarmup(index: number): 'added' | 'noWeight' | 'tooLight' {
     const { current } = state;
     const entry = current?.exercises[index];
-    if (!current || !entry) return false;
+    if (!current || !entry) return 'noWeight';
     const library = fullLibrary(state);
     const last = lastTime(library, current, entry);
     const top = (sets: WorkoutSet[]) =>
       Math.max(0, ...sets.filter((s) => (s.type ?? 'N') === 'N').map((s) => Number(s.weight) || 0));
     const target = top(entry.sets) || (last && !valuesAreOld(library, current, last.date) ? top(last.sets) : 0);
-    const warmups = warmupSets(target, unitOf(state));
-    if (!warmups.length) return false;
+    if (!target) return 'noWeight';
+    const warmups = warmupSets(target, unitOf(state), usesBarbell(library, entry) ? barOf(state, entry) : 0);
+    if (!warmups.length) return 'tooLight';
     editEntry(index, (e) => ({ ...e, sets: [...warmups.map(keyedSet), ...e.sets] }));
-    return true;
+    return 'added';
   },
 
   removeSet: (index: number, k: number) =>
@@ -197,9 +204,11 @@ export const workoutActions = {
   updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
     editEntry(index, (e) => {
       const { pr, ...old } = e.sets[k] ?? {};
-      const next = { ...old, ...patch };
-      // Ein Rekord gilt nur für die Werte, mit denen er gemeldet wurde.
-      if (pr && next.weight === old.weight && next.reps === old.reps && next.type === old.type) next.pr = pr;
+      let next: WorkoutSet = { ...old, ...patch };
+      // Rekord und Anstrengung gelten nur für die Werte, mit denen sie eingetragen wurden.
+      if (next.weight === old.weight && next.reps === old.reps && next.type === old.type) {
+        if (pr) next.pr = pr;
+      } else if (!('rpe' in patch)) next = withoutEffort(next);
       const sets = e.sets.map((s, i) => (i === k ? next : s));
       // Ohne Werte ist der Satz nicht mehr erledigt; sonst fiele er beim Beenden still weg.
       return { ...e, sets: next.done && !setHasData(next) ? markUndone(sets, k) : sets };
@@ -245,7 +254,11 @@ export const workoutActions = {
     const partner = nextInSuperset(current.exercises, index);
     if (partner) return { kind: 'done', next: entryName(library, partner), record };
     const rests = restEnabledOf(state) && entryType(library, entry) !== 'stretch';
-    if (rests) workoutActions.startRest(restSecFor(state, entry, filled.type));
+    if (rests) {
+      // Nach dem Supersatz geht es wieder vorne los: Die längste Pause der Gruppe zählt.
+      const group = entry.supersetGroup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];
+      workoutActions.startRest(Math.max(...group.map((e) => restSecFor(state, e, filled.type))));
+    }
     return { kind: 'done', next: null, record };
   },
 

@@ -3,7 +3,7 @@ import { moreWeightHint, repsLeft, rpeFromLeft, setToRate } from '../src/core/ef
 import { equipment, platesPerSide, warmupSets } from '../src/core/loading';
 import { autoRestSec } from '../src/core/rest';
 import { bestOf, previousBest, recordIn } from '../src/core/workout';
-import { library, strength, workout } from './fixtures';
+import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const entry = (exId: string, ...sets: ReturnType<typeof strength>[]) => ({ exId, sets });
 const day = (daysAgo: number, ...sets: ReturnType<typeof strength>[]) => workout({ daysAgo, exercises: [entry('e1', ...sets)] });
@@ -33,6 +33,23 @@ describe('Anstrengung', () => {
     expect(hint(day(3, rated(6, 12)))).toEqual({ weightKg: null });
     expect(hint(day(3, rated(6, 120)))).toEqual({ weightKg: 125 });
   });
+  it('rät nicht dagegen an: Deload, sonst üblich schwerer, Unterstützung', () => {
+    const easy = strength(80, 8, { rpe: 6 });
+    const today = new Date(NOW).toISOString().slice(0, 10);
+    const from = new Date(NOW - 4 * DAY).toISOString().slice(0, 10);
+    const lib = (weekStatus: object, name = 'Bankdrücken') => library({
+      exercises: [{ id: 'e1', name, category: '' }], workouts: [day(3, easy)], profile: { ...library().profile, weekStatus },
+    });
+    const ask = (l: ReturnType<typeof lib>) => moreWeightHint(l, workout(), entry('e1'), 'kg');
+    expect(ask(lib({}))).not.toBeNull();
+    expect(ask(lib({ absences: [{ mode: 'deload', from: today, to: null }] }))).toBeNull();
+    expect(ask(lib({ absences: [{ mode: 'deload', from, to: from.slice(0, 8) + String(Number(from.slice(8)) + 1).padStart(2, '0') }] }))).toBeNull();
+    expect(ask(lib({}, 'Klimmzüge assistiert'))).toBeNull();
+    expect(hint(day(3, strength(55, 8, { rpe: 6 })), day(7, strength(80, 8)))).toBeNull();
+  });
+  it('schlägt glatte Stufen vor', () => {
+    expect(hint(day(3, strength(61.23, 8, { rpe: 6 })))).toEqual({ weightKg: 62.5 });
+  });
   it('rät nach einer Trainingspause nicht zu mehr', () => {
     expect(hint(day(30, strength(80, 8, { rpe: 6 })))).toBeNull();
   });
@@ -43,6 +60,8 @@ it.each([
   ['Langhantelrudern', 150], ['Romanian Deadlift', 150], ['Pull-Ups', 150], ['Schulterdrücken', 150],
   ['Bizeps Curls', 90], ['Schrägbank Curls', 90], ['Trizepsdrücken am Kabel', 90], ['Seitheben', 90],
   ['Wadenheben an der Beinpresse', 90], ['Leg Curl', 90], ['Beinstrecker', 90], ['Mein Ding', 90],
+  ['Latziehen', 150], ['Hackenschmidt', 150], ['RDLs', 150], ['Glute Bridge', 150], ['Barrendips', 150], ['OHP', 150], ['Hip Thrust', 150],
+  ['Stirndrücken', 90], ['French Press', 90], ['Sit-ups Schrägbank', 90], ['Bauchpresse', 90], ['Flies Schrägbank', 90], ['Straight Arm Pulldown', 90],
 ])('Pause bei %s: %i s', (name, sec) => expect(autoRestSec(name, 'strength')).toBe(sec));
 
 it('Pause nach Aufwärmsätzen und anderen Übungstypen ist kürzer', () => {
@@ -72,6 +91,22 @@ describe('Rekorde', () => {
     expect(recordIn([strength(5, 10)], before, 'x')).toBeNull();
     expect(recordIn([strength(10, 3)], before, 'x')).toMatchObject({ kind: 'weight', value: 10 });
   });
+  it('erkennt Klimmzüge und Dips auch ohne Markierung', () => {
+    const lib = library({ workouts: [workout({ daysAgo: 7, exercises: [entry('e5', strength(5, 5), strength(0, 8))] })] });
+    const before = previousBest(lib, workout(), entry('e5'))!;
+    expect(recordIn([strength(5, 8)], before, 'x')).toBeNull();
+    expect(recordIn([strength(0, 9)], before, 'x')).toMatchObject({ kind: 'reps' });
+  });
+  it('hält einen schwächeren Satz nach langen Sätzen nicht für einen Rekord', () => {
+    const lib = library({ workouts: [day(7, strength(80, 12), strength(60, 8, { type: 'D' }))] });
+    const before = previousBest(lib, workout(), entry('e1'))!;
+    expect(recordIn([strength(80, 8)], before, 'x')).toBeNull();
+    expect(recordIn([strength(80, 8)], bestOf({ ...before, e1rm: 76 }, [strength(80, 12)]), 'x')).toBeNull();
+  });
+  it('nimmt bei einer Wiederholung das gehobene Gewicht', () => {
+    const lib = library({ workouts: [day(7, strength(100, 1))] });
+    expect(recordIn([strength(90, 4)], previousBest(lib, workout(), entry('e1')), 'x')).toMatchObject({ kind: 'e1rm', value: 102 });
+  });
   it('hält ein vergessenes Gewicht nicht für einen Rekord', () => {
     const lib = library({ workouts: [day(7, strength(80, 8), strength(0, 5))] });
     expect(recordIn([strength(0, 12)], previousBest(lib, workout(), entry('e1')), 'x')).toBeNull();
@@ -86,6 +121,10 @@ describe('Aufwärmsätze', () => {
     expect(list(12)).toEqual([[5, 8]]);
     expect(list(2.5)).toEqual([]);
     expect(list(0)).toEqual([]);
+  });
+  it('gehen nicht unter die Stange', () => {
+    expect(warmupSets(40, 'kg', 20).map((s) => s.weight)).toEqual([20, 25, 32.5]);
+    expect(warmupSets(20, 'kg', 20)).toEqual([]);
   });
   it('rechnen in lbs mit glatten Pfund', () => {
     const lbs = warmupSets(100 / 2.2046226218 * 2, 'lbs').map((s) => Math.round(Number(s.weight) * 2.2046226218 * 10) / 10);

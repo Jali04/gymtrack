@@ -1,7 +1,7 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { emptyLibrary, entryName, entryType, findExercise, workoutDomain } from './exercises';
+import { emptyLibrary, entryName, entryType, findExercise, isAssisted, isBodyweight, workoutDomain } from './exercises';
 import { paceText } from './format';
 import type { ExType, Library, Program, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
@@ -121,9 +121,12 @@ export function markDone(sets: WorkoutSet[], index: number, now = Date.now()): W
   return sets.map((s, i) => (i === index ? next : s));
 }
 
+/** Die Angabe gehört zu genau diesem Satz mit diesen Werten. */
+export const withoutEffort = (s: WorkoutSet): WorkoutSet => (s.rpe == null ? s : { ...s, rpe: null });
+
 export function markUndone(sets: WorkoutSet[], index: number): WorkoutSet[] {
   const { doneAt: _doneAt, restActualSec: _rest, pr: _pr, ...rest } = sets[index];
-  return sets.map((s, i) => (i === index ? { ...rest, done: false } : s));
+  return sets.map((s, i) => (i === index ? withoutEffort({ ...rest, done: false }) : s));
 }
 
 /** Im Supersatz pausiert man erst nach der letzten Übung, an der noch etwas offen ist. */
@@ -243,6 +246,14 @@ function pauseMode(lib: Library, now: number): string | undefined {
   return PAUSE_MODES.includes(current ?? '') ? current : undefined;
 }
 
+/** Entlastungswoche, als Wochenmodus oder im Kalender eingetragen. */
+export function inDeload(lib: Library, time: number): boolean {
+  const { mode, absences } = lib.profile.weekStatus;
+  const day = dayKey(time);
+  if (absences?.some((a) => a.mode === 'deload' && !!a.from && a.from <= day && day <= (a.to ?? day))) return true;
+  return mode === 'deload' && day === dayKey(Date.now());
+}
+
 /** Den Status beendet nur die Web-App. Abgeschlossene und abgelaufene Wiedereinstiege zählen hier trotzdem nicht mehr. */
 function inComeback(lib: Library, now: number): boolean {
   const { comeback } = lib.profile.weekStatus;
@@ -308,9 +319,13 @@ export interface Best {
 const WEIGHT_TOLERANCE_KG = 0.05;
 /** Darüber wird die Schätzung zu ungenau. */
 const E1RM_MAX_REPS = 10;
-const epley = (weight: number, reps: number) => weight * (1 + reps / 30);
+const epley = (weight: number, reps: number) => (reps === 1 ? weight : weight * (1 + reps / 30));
 
-function best(sets: WorkoutSet[]): Best {
+/**
+ * `past`: Bei früheren langen Sätzen zählen 10 Wiederholungen. So gilt 80 × 8
+ * nach 80 × 12 nicht als Rekord, und zu hoch geschätzt wird auch nichts.
+ */
+function best(sets: WorkoutSet[], past = false): Best {
   let weight = 0;
   let e1rm = 0;
   let reps = 0;
@@ -323,23 +338,22 @@ function best(sets: WorkoutSet[]): Best {
       continue;
     }
     weight = Math.max(weight, w);
-    if (r <= E1RM_MAX_REPS) e1rm = Math.max(e1rm, epley(w, r));
+    if (past || r <= E1RM_MAX_REPS) e1rm = Math.max(e1rm, epley(w, Math.min(r, E1RM_MAX_REPS)));
   }
   return { weight, e1rm, reps };
 }
 
 /** Bestwert der Übung vor dem laufenden Training, sonst null (der erste Satz ist kein Rekord). */
 export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry): Best | null {
-  if (entry.isCustom || !entry.exId || entryType(lib, entry) !== 'strength') return null;
+  if (entry.isCustom || !entry.exId || entryType(lib, entry) !== 'strength' || isAssisted(lib, entry)) return null;
   const sets = lib.workouts
     .filter((w) => w.id !== current.id && started(w) < started(current))
     .flatMap((w) => w.exercises)
     .filter((e) => !e.isCustom && e.exId === entry.exId && entryType(lib, e) === 'strength')
     .flatMap((e) => e.sets);
-  const result = best(sets);
+  const result = best(sets, true);
   // Beim Körpergewicht zählt nur, was dazukommt: daraus lässt sich kein Maximum schätzen.
-  const bodyweight = !!lib.profile.exerciseFlags[entry.exId]?.bodyweight;
-  if (bodyweight) result.e1rm = 0;
+  if (isBodyweight(lib, entry)) result.e1rm = 0;
   // Fehlt sonst das Gewicht, wurde es wohl nur vergessen.
   else if (result.weight > 0) result.reps = 0;
   return result.weight > 0 || result.reps > 0 ? result : null;
@@ -347,7 +361,7 @@ export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry
 
 /** Bestwerte zusammengefasst: früher und heute. */
 export function bestOf(before: Best, sets: WorkoutSet[]): Best {
-  const now = best(sets);
+  const now = best(sets, true);
   // Ohne früheren Wert bleibt es bei 0: Der erste Satz ist kein Rekord.
   const top = (key: keyof Best) => (before[key] ? Math.max(before[key], now[key]) : 0);
   return { weight: top('weight'), e1rm: top('e1rm'), reps: top('reps') };
@@ -424,7 +438,7 @@ export function finishWorkout(
 }
 
 export function summarize(lib: Library, workout: Workout): Summary {
-  const bodyweight = workout.exercises.some((e) => e.exId && lib.profile.exerciseFlags[e.exId]?.bodyweight);
+  const bodyweight = workout.exercises.some((e) => entryType(lib, e) === 'strength' && isBodyweight(lib, e));
   const all = workout.exercises.flatMap((e) => e.sets);
   const sets = all.filter((s) => s.type !== 'W');
   const volume = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);

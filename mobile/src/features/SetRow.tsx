@@ -1,7 +1,7 @@
 // Eine Satz-Zeile: Satzart, Werte, Haken. Graue Zahlen sind die Werte vom
 // letzten Mal; der Haken übernimmt sie, wenn man nichts anderes einträgt.
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { clock, numberText, paceText, parseDuration, parseNum, runTimeText, toKg, weightText, type Lang, type Unit } from '../core/format';
@@ -23,6 +23,8 @@ export interface RowSettings {
 
 interface FieldDef {
   key: string;
+  /** Breite im Verhältnis zu den anderen Feldern */
+  flex?: number;
   label: string;
   keyboard: 'decimal-pad' | 'number-pad' | 'numbers-and-punctuation';
   show: (s: WorkoutSet) => string;
@@ -42,7 +44,7 @@ export function fieldsFor(type: ExType, { unit, lang }: RowSettings): FieldDef[]
     },
   });
   const weight: FieldDef = {
-    key: 'weight', label: unit, keyboard: 'decimal-pad',
+    key: 'weight', flex: 1.25, label: unit, keyboard: 'decimal-pad',
     show: (s) => weightText(s.weight, unit, lang),
     parse: (text) => {
       const value = toKg(text, unit);
@@ -83,10 +85,10 @@ export function fieldsFor(type: ExType, { unit, lang }: RowSettings): FieldDef[]
 }
 
 export function SetRow({
-  entry, index, number, set, ghost, type, fields, effort, onEffort, onToggle, onRemove,
+  entry, index, number, set, ghost, type, fields, effort, asking, onEffort, onToggle, onRemove,
 }: {
   entry: number; index: number; number: number; set: WorkoutSet; ghost?: WorkoutSet; type: ExType;
-  fields: FieldDef[]; effort: boolean; onEffort: () => void; onToggle: () => void; onRemove: () => void;
+  fields: FieldDef[]; effort: boolean; asking: boolean; onEffort: () => void; onToggle: () => void; onRemove: () => void;
 }) {
   const c = useColors();
   const kind: SetKind = set.type ?? 'N';
@@ -95,9 +97,11 @@ export function SetRow({
   const left = repsLeft(set);
   const kindName = { N: t('kindN'), W: t('kindW'), D: t('kindD') }[kind];
 
+  const setName = kind === 'N' ? `${t('set')} ${number}` : `${kindName} ${number}`;
+
   const openMenu = () => {
     const kinds: SetKind[] = hasKinds ? ['N', 'W', 'D'] : [];
-    menu(`${t('set')} ${index + 1}`, [
+    menu(setName, [
       ...kinds.filter((x) => x !== kind).map((x) => ({
         label: { N: t('kindN'), W: t('kindW'), D: t('kindD') }[x],
         onPress: () => workoutActions.updateSet(entry, index, { type: x }),
@@ -117,18 +121,19 @@ export function SetRow({
         </Tap>
       )}>
       <View style={[styles.row, { backgroundColor: set.done ? c.accentSoft : c.card }]}>
-        <Tap onPress={openMenu} accessibilityLabel={`${t('set')} ${index + 1}, ${kindName}`} style={styles.kind}>
+        <Tap onPress={openMenu} accessibilityLabel={kind === 'N' ? `${setName}, ${kindName}` : setName} style={styles.kind}>
           <Text variant="headline" color={kind === 'N' ? 'muted' : 'warn'}>
             {kind === 'N' ? number : t(kind === 'W' ? 'warmupShort' : 'dropShort')}
           </Text>
         </Tap>
         {fields.map((f, column) => (
-          <Field key={f.key} def={f} column={column} entry={entry} index={index} set={set} ghost={ghost} />
+          <Field key={f.key} def={f} name={setName} column={column} entry={entry} index={index} set={set} ghost={ghost} />
         ))}
         {effort && (kind === 'W' ? <View style={styles.effort} /> : (
           <Tap
             onPress={onEffort}
-            accessibilityLabel={`${t('effortAsk')} ${t('set')} ${index + 1}: ${left == null ? t('effortNone') : effortText(left, lang)}`}
+            accessibilityLabel={`${setName}, ${t('effortColumn')}: ${left == null ? t('effortNone') : effortText(left, lang)}`}
+            accessibilityState={{ expanded: asking }}
             style={[styles.effort, { backgroundColor: set.done ? 'transparent' : c.field }]}>
             <Text variant="headline" color={left == null ? 'muted' : 'text'} maxFontSizeMultiplier={1.4}>
               {left == null ? '–' : effortText(left, lang)}
@@ -139,7 +144,7 @@ export function SetRow({
           onPress={onToggle}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: !!set.done }}
-          accessibilityLabel={`${t('set')} ${index + 1} ${t('done')}`}
+          accessibilityLabel={`${setName} ${t('done')}`}
           style={styles.checkArea}>
           <View style={[styles.check, set.done ? { backgroundColor: c.accent } : { borderWidth: 2, borderColor: c.muted }]}>
             {set.done && <Icon name="checkmark" size={15} color="onAccent" />}
@@ -151,8 +156,8 @@ export function SetRow({
 }
 
 function Field({
-  def, column, entry, index, set, ghost,
-}: { def: FieldDef; column: number; entry: number; index: number; set: WorkoutSet; ghost?: WorkoutSet }) {
+  def, name, column, entry, index, set, ghost,
+}: { def: FieldDef; name: string; column: number; entry: number; index: number; set: WorkoutSet; ghost?: WorkoutSet }) {
   const c = useColors();
   // Beim Tippen zählt der eigene Text; sonst der gespeicherte Wert ("82," soll nicht zu "82" werden).
   const [draft, setDraft] = useState<string | null>(null);
@@ -168,7 +173,7 @@ function Field({
       selectTextOnFocus
       maxLength={8}
       maxFontSizeMultiplier={1.4}
-      accessibilityLabel={`${def.label}, ${t('set')} ${index + 1}`}
+      accessibilityLabel={`${def.label}, ${name}`}
       onFocus={() => {
         setDraft(def.show(set));
         inputRegistry.focused({ entry, index, column });
@@ -180,19 +185,36 @@ function Field({
       }}
       onBlur={() => setDraft(null)}
       onSubmitEditing={() => inputRegistry.next()}
-      style={[styles.input, { backgroundColor: set.done ? 'transparent' : c.field, color: c.text }]}
+      style={[styles.input, { flex: def.flex ?? 1, backgroundColor: set.done ? 'transparent' : c.field, color: c.text }]}
     />
   );
 }
 
 const effortText = (left: number, lang: Lang) => (left >= 4 ? '4+' : numberText(left, lang));
 
+/** Rollt eine Ansicht ins Bild, falls sie unter der Pausenleiste läge. */
+export const RevealContext = createContext<(view: ComponentRef<typeof View>) => void>(() => {});
+
+/** So lange zählt kein Tipp: Wer gerade den nächsten Kreis antippen wollte, träfe sonst eine Zahl. */
+const GUARD_MS = 300;
+
 /** Frage unter dem Satz, eine Berührung genügt. Nochmal auf den gewählten Wert löscht ihn. */
-export function EffortPicker({ entry, index, set, onDone }: { entry: number; index: number; set: WorkoutSet; onDone: () => void }) {
+export function EffortPicker({
+  entry, index, set, onDone,
+}: { entry: number; index: number; set: WorkoutSet; onDone: (cleared: boolean) => void }) {
   const c = useColors();
   const left = repsLeft(set);
+  const reveal = useContext(RevealContext);
+  const view = useRef<ComponentRef<typeof View>>(null);
+  const [shownAt] = useState(Date.now);
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(t('effortAsk'));
+    // Erst nach dem Umbau messen: Gleichzeitig erscheint die Pausenleiste.
+    const timer = setTimeout(() => view.current && reveal(view.current), 80);
+    return () => clearTimeout(timer);
+  }, [reveal]);
   return (
-    <View style={[styles.picker, { backgroundColor: c.accentSoft }]}>
+    <View ref={view} collapsable={false} style={[styles.picker, { backgroundColor: c.accentSoft }]}>
       <Text variant="small">{t('effortAsk')}</Text>
       <View style={{ flexDirection: 'row', gap: space.s }}>
         {REPS_LEFT.map((n) => {
@@ -201,11 +223,12 @@ export function EffortPicker({ entry, index, set, onDone }: { entry: number; ind
             <Tap
               key={n}
               onPress={() => {
+                if (Date.now() - shownAt < GUARD_MS) return;
                 haptic.tap();
                 workoutActions.updateSet(entry, index, { rpe: chosen ? null : rpeFromLeft(n) });
-                onDone();
+                onDone(chosen);
               }}
-              accessibilityLabel={t('effortLeft', { n: n === 4 ? '4+' : n })}
+              accessibilityLabel={t('effortChoice', { n: n === 4 ? '4+' : n })}
               accessibilityState={{ selected: chosen }}
               style={[styles.choice, { backgroundColor: chosen ? c.accent : c.field }]}>
               <Text variant="headline" color={chosen ? 'onAccent' : 'text'} maxFontSizeMultiplier={1.4}>{n === 4 ? '4+' : n}</Text>
@@ -224,7 +247,7 @@ export const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 54, paddingHorizontal: space.s },
   kind: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   input: {
-    flex: 1, minWidth: 0, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', textAlign: 'center',
+    minWidth: 0, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', textAlign: 'center',
     fontSize: 19, fontWeight: '600', fontVariant: ['tabular-nums'], padding: 0,
   },
   checkArea: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },

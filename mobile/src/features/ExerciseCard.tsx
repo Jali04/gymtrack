@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { moreWeightHint, setToRate } from '../core/effort';
-import { entryName, entryType } from '../core/exercises';
+import { entryName, entryType, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import type { Library, Workout, WorkoutSet } from '../core/types';
 import { ghostSet, isEmpty, lastTime, setHasData } from '../core/workout';
@@ -32,9 +32,14 @@ export function ExerciseCard({
   const rest = useApp((s) => restSecFor(s, entry));
   const effort = settings.effort && type === 'strength';
   const toRate = effort ? setToRate(workout) : null;
-  const [rating, setRating] = useState<string | null>(null);
+  // Gefragt wird automatisch nach dem letzten Satz. Von Hand geöffnet oder
+  // geschlossen gilt nur, bis der nächste Satz abgehakt ist.
+  const auto = toRate?.key ?? null;
+  const [manual, setManual] = useState<{ during: string | null; open: string | null } | null>(null);
+  const asked = manual?.during === auto ? manual.open : auto;
   const hint = moreWeightHint(library, workout, entry, settings.unit);
-  const hasWarmup = entry.sets.some((s) => s.type === 'W');
+  const canWarmUp = type === 'strength' && !entry.sets.some((s) => s.type === 'W') &&
+    !isBodyweight(library, entry) && !isAssisted(library, entry);
 
   const removeSet = (k: number) => {
     const set = entry.sets[k];
@@ -56,8 +61,8 @@ export function ExerciseCard({
   const openMenu = () =>
     menu(name, [
       { label: t('note'), onPress: () => router.push({ pathname: '/note', params: { index } }) },
-      ...(type === 'strength' && !hasWarmup ? [{ label: t('addWarmup'), onPress: addWarmup }] : []),
-      ...(type === 'strength' ? [{ label: t('plates'), onPress: () => router.push({ pathname: '/plates', params: { index } }) }] : []),
+      ...(canWarmUp ? [{ label: t('addWarmup'), onPress: addWarmup }] : []),
+      ...(type === 'strength' && usesPlates(library, entry) ? [{ label: t('plates'), onPress: () => router.push({ pathname: '/plates', params: { index } }) }] : []),
       ...(type === 'stretch' ? [] : [{ label: `${t('restLength')}: ${clock(rest)}`, onPress: chooseRest }]),
       ...(index > 0 ? [{ label: t('moveUp'), onPress: () => workoutActions.moveExercise(index, -1) }] : []),
       ...(index < workout.exercises.length - 1
@@ -67,17 +72,21 @@ export function ExerciseCard({
     ]);
   const addWarmup = () => {
     inputRegistry.close();
-    if (workoutActions.addWarmup(index)) haptic.tap();
-    else onMessage(t('warmupNoWeight'));
+    const result = workoutActions.addWarmup(index);
+    if (result === 'added') haptic.tap();
+    else onMessage(t(result === 'noWeight' ? 'warmupNoWeight' : 'warmupTooLight'));
   };
   const chooseRest = () =>
     // Zwei Menüs nacheinander: iOS muss das erste erst schließen.
     setTimeout(
-      () => menu(t('restLength'), REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => workoutActions.setRest(index, sec) }))),
+      () => menu(t('restLength'), [
+        { label: t('restAuto'), onPress: () => workoutActions.setRest(index, null) },
+        ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => workoutActions.setRest(index, sec) })),
+      ]),
       350,
     );
 
-  let workSets = 0;
+  const counts = { N: 0, W: 0, D: 0 };
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
@@ -101,32 +110,43 @@ export function ExerciseCard({
         <View style={styles.columns}>
           <View style={{ width: TOUCH }} />
           {fields.map((f) => (
-            <Text key={f.key} variant="label" color="muted" style={styles.column}>{f.label}</Text>
+            <Text key={f.key} variant="label" color="muted" maxFontSizeMultiplier={1.3} style={[styles.column, { flex: f.flex ?? 1 }]}>{f.label}</Text>
           ))}
-          {effort && <Text variant="label" color="muted" numberOfLines={1} style={styles.effortColumn}>{t('effortColumn')}</Text>}
+          {effort && <Text variant="label" color="muted" numberOfLines={1} maxFontSizeMultiplier={1.1} style={styles.effortColumn}>{t('effortColumn')}</Text>}
           <View style={{ width: 52 }} />
         </View>
       )}
       {entry.sets.map((set: WorkoutSet, k: number) => {
-        if ((set.type ?? 'N') === 'N') workSets++;
+        const number = ++counts[set.type ?? 'N'];
+        const asking = effort && set.type !== 'W' && !!set.key && asked === set.key;
         return (
           <Fragment key={set.key ?? k}>
-          <SetRow
-            entry={index}
-            index={k}
-            number={workSets}
-            set={set}
-            ghost={ghostSet(entry.sets, k, last)}
-            type={type}
-            fields={fields}
-            effort={effort}
-            onEffort={() => setRating(rating === set.key ? null : set.key ?? null)}
-            onToggle={() => toggleSet(index, k, onMessage)}
-            onRemove={() => removeSet(k)}
-          />
-          {effort && set.type !== 'W' && (rating ? rating === set.key : toRate === set) && (
-            <EffortPicker entry={index} index={k} set={set} onDone={() => setRating(null)} />
-          )}
+            <SetRow
+              entry={index}
+              index={k}
+              number={number}
+              set={set}
+              ghost={ghostSet(entry.sets, k, last)}
+              type={type}
+              fields={fields}
+              effort={effort}
+              asking={asking}
+              onEffort={() => {
+                inputRegistry.close();
+                setManual({ during: auto, open: asking ? null : set.key ?? null });
+              }}
+              onToggle={() => toggleSet(index, k, onMessage)}
+              onRemove={() => removeSet(k)}
+            />
+            {asking && (
+              <EffortPicker
+                entry={index}
+                index={k}
+                set={set}
+                // Gelöscht heißt: nicht gleich wieder fragen.
+                onDone={(cleared) => setManual(cleared ? { during: set.key!, open: null } : null)}
+              />
+            )}
           </Fragment>
         );
       })}
@@ -160,7 +180,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: space.l, paddingRight: space.s, paddingBottom: space.s },
   note: { paddingHorizontal: space.l, paddingBottom: space.s },
   columns: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.s, paddingBottom: space.xs },
-  column: { flex: 1, textAlign: 'center' },
+  column: { textAlign: 'center' },
   effortColumn: { width: TOUCH, textAlign: 'center' },
   addSet: {
     height: TOUCH, marginHorizontal: space.l, marginTop: space.s, borderRadius: radius.field, borderCurve: 'continuous',

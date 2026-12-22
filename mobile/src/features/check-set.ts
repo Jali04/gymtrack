@@ -3,12 +3,15 @@
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { getState, workoutActions } from '../state/store';
+import { inputRegistry } from './input-registry';
 import type { ShowMessage } from './Toast';
 
 const isDone = (entry: number, index: number) => !!getState().current?.exercises[entry]?.sets[index]?.done;
 
 export function checkSet(entry: number, index: number, show: ShowMessage) {
   if (isDone(entry, index)) return;
+  // Tastatur zu, damit Pause und Frage nach der Anstrengung zu sehen sind.
+  inputRegistry.close();
   const result = workoutActions.checkSet(entry, index);
   if (result.kind === 'empty') {
     haptic.warning();

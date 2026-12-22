@@ -12,8 +12,8 @@ export interface Prefs {
   unit?: Unit;
   /** Eigene Pause für alle Übungen; null = passend zur Übung */
   restSec?: number | null;
-  /** Gewicht der Stange, in der Einheit, in der es gewählt wurde */
-  bar?: { unit: Unit; value: number };
+  /** Gewählte Stange je Übung, Schlüssel "kg:<Übung>" oder "lbs:<Übung>" */
+  bars?: Record<string, number>;
   restSound?: boolean;
   /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;
