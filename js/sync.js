@@ -472,17 +472,30 @@ function _syncConsentOk() {
   return typeof hasHealthConsent !== 'function' || hasHealthConsent(window.currentSession && window.currentSession.user);
 }
 
-async function syncAll() {
+// One full sync at a time: a second caller gets the running one (after an
+// account switch it waits and then runs its own).
+let _syncAllRunning = null; // { user, promise }
+function syncAll() {
+  const user = window.currentSession ? window.currentSession.user.id : null;
+  if (_syncAllRunning && _syncAllRunning.user === user) return _syncAllRunning.promise;
+  const before = _syncAllRunning ? _syncAllRunning.promise.catch(() => {}) : Promise.resolve();
+  const run = { user };
+  run.promise = before.then(_runSyncAll).finally(() => { if (_syncAllRunning === run) _syncAllRunning = null; });
+  _syncAllRunning = run;
+  return run.promise;
+}
+
+async function _runSyncAll() {
   if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
   const user = window.currentSession.user;
   console.log('[Sync] Starting full sync cycle');
 
   // 1. Sync User Profile (Active Program + Week Status)
-  await syncUserProfile(user.id);
-  await syncNutritionGoals(user.id);
+  const failed = [];
+  if (!await syncUserProfile(user.id)) failed.push('profiles');
+  if (!await syncNutritionGoals(user.id)) failed.push('nutrition_goals');
 
   // 2. Sync regular DB tables
-  const failed = [];
   for (const table in SYNC_MAPPINGS) {
     try {
       if (table === 'ai_chats') {
@@ -559,12 +572,19 @@ function _adoptRemoteCurrentWorkout(remoteProfile) {
   return true;
 }
 
+// Set while this account's settings only ever came from this device, so an
+// import may still replace them (js/modals.js). Cleared once the cloud wins.
+const NEW_PROFILE_KEY = 'dscpln_new_profile';
+
 // A profile row nobody has written to since sign-up created it (database
-// trigger, all defaults, but updated_at = now). Every app push carries at least
-// `settings`, so an empty row is never a real state of another device.
+// trigger, all defaults, but updated_at = now). App pushes carry `settings`;
+// the connector and very old app versions may have written only week_status.
 function _isUntouchedProfile(p) {
   const empty = m => !m || Object.keys(m).length === 0;
-  return !p.active_program_id && !p.current_workout &&
+  const ws = p.week_status || {};
+  const defaultWeek = !ws.weekKey && (!ws.mode || ws.mode === 'normal') &&
+    Object.keys(ws).every(k => k === 'weekKey' || k === 'mode');
+  return defaultWeek && !p.active_program_id && !p.current_workout &&
     empty(p.settings) && empty(p.exercise_flags) && empty(p.custom_categories);
 }
 
@@ -587,6 +607,7 @@ async function syncUserProfile(userId) {
       const remoteUpdatedAt = Number(remoteProfile.updated_at);
       if (_isUntouchedProfile(remoteProfile)) {
         localNeedsPush = true; // new account: must not blank out this device's settings, muscles, program
+        localStorage.setItem(NEW_PROFILE_KEY, userId);
       } else if (remoteUpdatedAt > localUpdatedAt) {
         remoteNeedsPull = true;
       } else if (localUpdatedAt > remoteUpdatedAt) {
@@ -598,6 +619,7 @@ async function syncUserProfile(userId) {
 
     if (remoteNeedsPull && remoteProfile) {
       console.log('[Sync] Pulling profile updates from remote');
+      localStorage.removeItem(NEW_PROFILE_KEY);
       db.activeProgram = remoteProfile.active_program_id ? { id: remoteProfile.active_program_id } : null;
       db.weekStatus = remoteProfile.week_status;
       // Local-only maps now live on the profile. Only apply when the remote
@@ -631,8 +653,10 @@ async function syncUserProfile(userId) {
       if (upsertError) throw upsertError;
       localStorage.setItem('gym_profile_updated_at', String(now));
     }
+    return true;
   } catch (e) {
     console.error('[Sync] Failed to sync user profile:', e);
+    return false;
   }
 }
 
@@ -688,8 +712,10 @@ async function syncNutritionGoals(userId) {
       if (upsertError) throw upsertError;
       localStorage.setItem('gym_nutrition_goals_updated_at', String(now));
     }
+    return true;
   } catch (e) {
     console.error('[Sync] Failed to sync nutrition goals:', e);
+    return false;
   }
 }
 

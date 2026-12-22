@@ -56,12 +56,6 @@ function initUI() {
   }
 
   try {
-    if (typeof renderMoveNotice === 'function') renderMoveNotice();
-  } catch (e) {
-    console.error("Error in renderMoveNotice:", e);
-  }
-
-  try {
     if (typeof initUIEffects === 'function') initUIEffects();
   } catch (e) {
     console.error("Error in initUIEffects:", e);

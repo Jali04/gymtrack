@@ -359,9 +359,14 @@ function _photoDbOpen() {
 function _photoStore(mode) {
   return _photoDbOpen().then(idb => idb.transaction('photos', mode).objectStore('photos'));
 }
+// Resolves only after the transaction is committed: a put can still be rolled
+// back (storage full), and callers drop the inline copy once this resolves.
 function _photoPut(rec) {
   return _photoStore('readwrite').then(store => new Promise((res, rej) => {
-    const r = store.put(rec); r.onsuccess = () => res(); r.onerror = () => rej(r.error);
+    const tx = store.transaction;
+    tx.oncomplete = () => res();
+    tx.onabort = tx.onerror = () => rej(tx.error || new Error('idb-put-failed'));
+    store.put(rec);
   }));
 }
 function _photoDelete(id) {
@@ -1298,18 +1303,18 @@ function _renderSetBadges(sets, type) {
   if (!sets || sets.length === 0) return '';
   if (type === 'cardio') {
     return sets.map(s => {
-      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${s.type}</span>` : '';
-      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${s.rpe}</span>` : '';
-      return `<span class="set-badge">${tBadge}${s.km}km ${s.time} (${s.pace})${rBadge}</span>`;
+      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${esc(s.type)}</span>` : '';
+      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${esc(s.rpe)}</span>` : '';
+      return `<span class="set-badge">${tBadge}${esc(s.km)}km ${esc(s.time)} (${esc(s.pace)})${rBadge}</span>`;
     }).join('');
   }
   if (type === 'stretch') {
-    return sets.map(s => `<span class="set-badge">${s.minutes} ${typeof t === 'function' ? t('colMin') : 'min'}</span>`).join('');
+    return sets.map(s => `<span class="set-badge">${esc(s.minutes)} ${typeof t === 'function' ? t('colMin') : 'min'}</span>`).join('');
   }
   if (type === 'isometric') {
     return sets.map(s => {
-      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${s.type}</span>` : '';
-      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${s.rpe}</span>` : '';
+      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${esc(s.type)}</span>` : '';
+      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${esc(s.rpe)}</span>` : '';
       return `<span class="set-badge">${tBadge}${_fmtIsoSet(s)}${rBadge}</span>`;
     }).join('');
   }
@@ -1317,8 +1322,8 @@ function _renderSetBadges(sets, type) {
     return sets.map(s => `<span class="set-badge">⏱ ${fmtDurSec(s.secs)}</span>`).join('');
   }
   return sets.map(s => {
-    const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${s.type}</span>` : '';
-    const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${s.rpe}</span>` : '';
-    return `<span class="set-badge">${tBadge}${fmtWeight(s.weight)} × ${s.reps}${rBadge}</span>`;
+    const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${esc(s.type)}</span>` : '';
+    const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${esc(s.rpe)}</span>` : '';
+    return `<span class="set-badge">${tBadge}${fmtWeight(s.weight)} × ${esc(s.reps)}${rBadge}</span>`;
   }).join('');
 }

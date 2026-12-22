@@ -274,7 +274,7 @@ function openSettingsHub() {
     set('lblAutoBackup', 'Backup on this device');
     set('btnCreateBackup', '💾 Back up now');
     set('btnRestoreAutoBackup', 'Restore');
-    set('lblBackupHint', 'Switching phones: with an account, the new phone gets all your data automatically after signing in. To be safe, tap "Back up now" first and also "Save as file".');
+    set('lblBackupHint', 'Switching phones: with an account, the new phone gets your data after signing in, except progress photos and the calorie calculator details. Save a file for those with "Save as file".');
   }
   if (typeof _refreshAutoBackupUI === 'function') _refreshAutoBackupUI();
   openModal('settingsHubModal');
@@ -455,6 +455,7 @@ function openImportModal() {
   document.getElementById('importText').value = '';
   const fi = document.getElementById('importFileInput');
   if (fi) fi.value = '';
+  if (!_importRunning) document.getElementById('importStatus').textContent = '';
   openModal('importModal');
 }
 
@@ -490,91 +491,103 @@ function _adoptImportedExercise(ex, imported) {
   db.exerciseFlags[ex.id] = Object.assign({}, db.exerciseFlags[ex.id], patch);
 }
 
+// Unchanged built-in entry (id and name as shipped)?
+const _isBuiltIn = defaults => x => !!x && defaults.some(d => d.id === x.id && d.name === x.name);
+const _isBuiltInExercise = x => _isBuiltIn(DEFAULT_EXERCISES)(x) || (!!x && x.id === 'e11' && x.name === 'Seilspringen'); // e11: migration 3
+const _isBuiltInFood = x => _isBuiltIn(DEFAULT_FOODS)(x);
+
 // True on a device nobody has used yet (only the built-in defaults). Only then
 // may an import take over settings and defaults instead of just filling gaps.
-// Signed in, the first sync must be done, otherwise "empty" only means "not loaded yet".
 function _isFreshDevice() {
-  if (window.currentSession && !localStorage.getItem('dscpln_last_cloud_sync')) return false;
   const used = ['workouts', 'templates', 'programs', 'measurements', 'progressPics', 'supplements',
     'supplementLog', 'nutritionLog', 'mealPlans', 'achievements'].some(k => db[k] && db[k].length);
-  const builtIn = [...DEFAULT_EXERCISES, { id: 'e11', name: 'Seilspringen' }]; // e11: added by migration 3
-  const isOwn = defaults => x => !defaults.some(d => d.id === x.id && d.name === x.name);
-  const ownExercise = (db.exercises || []).some(isOwn(builtIn));
-  const ownFood = (db.foodLibrary || []).some(isOwn(DEFAULT_FOODS));
-  return !used && !ownExercise && !ownFood && !db.currentWorkout;
+  return !used && !db.currentWorkout &&
+    (db.exercises || []).every(_isBuiltInExercise) && (db.foodLibrary || []).every(_isBuiltInFood);
 }
 
 const _isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
-// Copies keys from src that dst does not have yet (nested maps included).
-function _fillGaps(dst, src) {
-  Object.keys(src).forEach(k => {
-    if (k === '__proto__') return;
-    if (dst[k] === undefined || dst[k] === null) dst[k] = src[k];
-    else if (_isMap(dst[k]) && _isMap(src[k])) _fillGaps(dst[k], src[k]);
-  });
+// Copies whole entries that dst lacks. Never mixes two versions of one entry.
+function _addMissing(dst, src) {
+  Object.keys(src).forEach(k => { if (dst[k] === undefined || dst[k] === null) dst[k] = src[k]; });
   return dst;
 }
 
-/* Everything of a full backup besides exercises, workouts, plans, body data and
-   supplements: nutrition, achievements, settings, muscle/type flags, week status,
-   active program, running workout. Records are only added, never replaced. */
-function _mergeImportedExtras(imported, fresh) {
-  const addById = key => {
-    if (!Array.isArray(imported[key])) return;
-    if (!Array.isArray(db[key])) db[key] = [];
-    const known = new Set(db[key].map(x => x && String(x.id)));
-    imported[key].forEach(x => {
-      if (!x || x.id == null || known.has(String(x.id))) return;
-      known.add(String(x.id));
-      db[key].push(x);
-    });
-  };
-  addById('nutritionLog');
-  addById('foodLibrary');
-  addById('achievements');
+const _IMPORT_LISTS = ['exercises', 'workouts', 'templates', 'programs', 'measurements', 'progressPics', 'supplements',
+  'nutritionLog', 'foodLibrary', 'mealPlans', 'achievements'];
 
-  // Only one meal plan can be active; the one already active here stays it.
-  const hadActivePlan = (db.mealPlans || []).some(p => p && p.active);
-  const knownPlans = new Set((db.mealPlans || []).map(p => p && p.id));
-  addById('mealPlans');
-  if (hadActivePlan) db.mealPlans.forEach(p => { if (p && !knownPlans.has(p.id)) p.active = false; });
-  // Very old backups: plan text, turned into a plan by migration 5.
-  if (!(db.mealPlans || []).length && typeof imported.mealPlanText === 'string' && !db.mealPlanText) db.mealPlanText = imported.mealPlanText;
-
-  const mergeMap = key => {
-    if (!_isMap(imported[key])) return;
-    db[key] = fresh ? Object.assign({}, db[key], imported[key]) : _fillGaps(db[key] || {}, imported[key]);
-  };
-  mergeMap('settings');
-  mergeMap('exerciseFlags');
-  if (fresh && _isMap(imported.nutritionGoals)) db.nutritionGoals = imported.nutritionGoals;
-  if (_isMap(imported.weekStatus)) {
-    if (fresh) db.weekStatus = imported.weekStatus;
-    else if (!(db.weekStatus && db.weekStatus.absences) && imported.weekStatus.absences) {
-      db.weekStatus = Object.assign({}, db.weekStatus, { absences: imported.weekStatus.absences });
-    }
-  }
-
-  const ap = imported.activeProgram;
-  if (!db.activeProgram && ap && (db.programs || []).some(p => String(p.id) === String(ap.id))) db.activeProgram = ap;
-
-  // Running workout: same rules as taking it over from the cloud (js/sync.js).
-  if (imported.currentWorkout && typeof _adoptRemoteCurrentWorkout === 'function') {
-    _adoptRemoteCurrentWorkout({ current_workout: imported.currentWorkout });
-  }
-
-  if (fresh) {
-    if (db.settings.lang === 'de' || db.settings.lang === 'en') {
-      lang = db.settings.lang;
-      localStorage.setItem('gymLang', lang);
-    }
-    if (db.settings.theme) localStorage.setItem('gymtrack_theme', db.settings.theme);
-    if (typeof applyStoredTheme === 'function') applyStoredTheme();
-  }
+function _dropProtoKeys(o) {
+  Object.keys(o).forEach(k => {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') delete o[k];
+    else if (o[k] && typeof o[k] === 'object') _dropProtoKeys(o[k]);
+  });
 }
 
-async function _mergeImportedDb(imported) {
+/* A backup file can come from anywhere. Cleans the parsed file in place: broken
+   records are skipped, values that are markup-free by nature are enforced.
+   Output is escaped as well; this is the second line of defence. */
+function _cleanBackup(data) {
+  _dropProtoKeys(data);
+  _IMPORT_LISTS.forEach(k => {
+    if (data[k] === undefined) return;
+    data[k] = Array.isArray(data[k]) ? data[k].filter(x => _isMap(x) && x.id != null && x.id !== '') : [];
+  });
+  data.supplementLog = Array.isArray(data.supplementLog) ? data.supplementLog.filter(x => _isMap(x) && x.supId != null) : [];
+
+  const cleanEntries = w => {
+    w.exercises = Array.isArray(w.exercises) ? w.exercises.filter(_isMap) : [];
+    w.exercises.forEach(e => {
+      if (e.exType && !EX_TYPES.includes(e.exType)) delete e.exType;
+      e.sets = Array.isArray(e.sets) ? e.sets.filter(_isMap) : [];
+      e.sets.forEach(st => Object.keys(st).forEach(f => {
+        if (typeof st[f] === 'string') st[f] = st[f].replace(/[<>"'`&]/g, '');
+        else if (st[f] && typeof st[f] === 'object') delete st[f];
+      }));
+    });
+  };
+  (data.workouts || []).forEach(cleanEntries);
+  if (_isMap(data.currentWorkout)) cleanEntries(data.currentWorkout); else data.currentWorkout = null;
+
+  if (data.progressPics) data.progressPics = data.progressPics.filter(p => !p.dataUrl || /^data:image\/[\w.+-]+;base64,/.test(p.dataUrl));
+  const toNumbers = (o, fields) => fields.forEach(f => {
+    if (o[f] == null || typeof o[f] === 'number') return;
+    const n = Number(o[f]);
+    if (Number.isFinite(n)) o[f] = n; else delete o[f];
+  });
+  [...(data.foodLibrary || []), ...(data.nutritionLog || [])].forEach(f => toNumbers(f, ['calories', 'protein', 'carbs', 'fat', 'servingSize', 'grams']));
+  if (_isMap(data.nutritionGoals)) toNumbers(data.nutritionGoals, ['calories', 'protein', 'carbs', 'fat', 'weight', 'height', 'age']);
+
+  if (_isMap(data.weekStatus)) {
+    const ws = data.weekStatus;
+    if (ws.mode !== 'normal' && !ABSENCE_MODES.includes(ws.mode)) ws.mode = 'normal';
+    ws.absences = (Array.isArray(ws.absences) ? ws.absences : []).filter(a =>
+      _isMap(a) && a.id != null && ABSENCE_MODES.includes(a.mode) && _abValidIso(a.from) && (a.to == null || _abValidIso(a.to)));
+    if (_isMap(ws.comeback) && ws.comeback.units !== undefined) {
+      ws.comeback.units = (Array.isArray(ws.comeback.units) ? ws.comeback.units : []).filter(u => _isMap(u) && Array.isArray(u.exercises));
+      if (!ws.comeback.units.length) delete ws.comeback;
+    }
+  } else delete data.weekStatus;
+  return data;
+}
+
+// Adds records of a list by id. Existing records are never touched.
+function _addById(key, records) {
+  if (!Array.isArray(records)) return;
+  if (!Array.isArray(db[key])) db[key] = [];
+  const known = new Set(db[key].map(x => x && String(x.id)));
+  records.forEach(x => {
+    if (known.has(String(x.id))) return;
+    known.add(String(x.id));
+    db[key].push(x);
+  });
+}
+
+/* Merges a full backup into `db`. Synchronous on purpose: nothing else (sync,
+   sign-in, a tap) can run in between. The caller hands in shallow copies. */
+function _mergeBackup(imported, signedIn) {
+  // Settings that came from the account are not defaults, even if there is no training yet.
+  const fresh = _isFreshDevice() &&
+    (!signedIn || localStorage.getItem(NEW_PROFILE_KEY) === window.currentSession.user.id);
   // Alte Backups: die Typ-Tabelle ihrer Kategorien wird nur ergänzt (nie
   // überschrieben), damit ihre frei eingetragenen Workout-Einträge ihren Typ behalten.
   if (imported.customCategories && typeof imported.customCategories === 'object') {
@@ -583,6 +596,145 @@ async function _mergeImportedDb(imported) {
       if (db.customCategories[k] == null && EX_TYPES.includes(v)) db.customCategories[k] = v;
     });
   }
+
+  // Untouched built-in entries make room for the imported version (renamed
+  // exercises, own values). Signed in, the cloud already decided on them.
+  const replaceBuiltIn = (key, isBuiltIn) => {
+    const ids = new Set((imported[key] || []).map(x => String(x.id)));
+    if (!ids.size || (signedIn && !fresh)) return;
+    db[key] = (db[key] || []).filter(x => !isBuiltIn(x) ||
+      (key === 'exercises' && !fresh && db.exerciseFlags && db.exerciseFlags[x.id]) ||
+      (!fresh && !ids.has(String(x.id))));
+  };
+  replaceBuiltIn('exercises', _isBuiltInExercise);
+  replaceBuiltIn('foodLibrary', _isBuiltInFood);
+
+  imported.exercises.forEach(ex => _adoptImportedExercise(ex, imported));
+  ['workouts', 'templates', 'programs', 'measurements', 'supplements', 'nutritionLog', 'foodLibrary', 'achievements']
+    .forEach(k => _addById(k, imported[k]));
+  if (!db.supplementLog) db.supplementLog = [];
+  imported.supplementLog.forEach(l => {
+    if (db.supplementLog.find(x => x.date === l.date && x.supId === l.supId)) return;
+    if (!l.id) l.id = 'suplog_' + uid();
+    db.supplementLog.push(l);
+  });
+
+  // Photos: an entry that lost its image gets it back from the file.
+  (imported.progressPics || []).forEach(p => {
+    const have = (db.progressPics || []).find(x => String(x.id) === String(p.id));
+    if (have && !have.dataUrl && p.dataUrl) have.dataUrl = p.dataUrl;
+  });
+  _addById('progressPics', imported.progressPics);
+  if (db.progressPics) db.progressPics.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  // Only one meal plan can be active; the one already active here stays it.
+  if ((db.mealPlans || []).some(p => p && p.active)) (imported.mealPlans || []).forEach(p => { p.active = false; });
+  _addById('mealPlans', imported.mealPlans);
+  // Very old backups: plan text, turned into a plan by migration 5.
+  if (!(db.mealPlans || []).length && typeof imported.mealPlanText === 'string' && !db.mealPlanText) db.mealPlanText = imported.mealPlanText;
+
+  if (!db.exerciseFlags) db.exerciseFlags = {};
+  if (_isMap(imported.exerciseFlags)) _addMissing(db.exerciseFlags, imported.exerciseFlags);
+
+  if (_isMap(imported.settings)) {
+    const src = imported.settings, dst = db.settings;
+    // Own muscles and their category mapping are data, not preferences: always bring them along.
+    if (!fresh && Array.isArray(src.customMuscles) && Array.isArray(dst.customMuscles)) {
+      const known = new Set(dst.customMuscles.map(m => m && m.id));
+      dst.customMuscles = dst.customMuscles.concat(src.customMuscles.filter(m => _isMap(m) && !known.has(m.id)));
+    }
+    if (!fresh && _isMap(src.categoryMuscles) && _isMap(dst.categoryMuscles)) dst.categoryMuscles = _addMissing(Object.assign({}, dst.categoryMuscles), src.categoryMuscles);
+    if (fresh) Object.assign(dst, src); else _addMissing(dst, src);
+  }
+  if (!db.settings.restTimer && _isMap(imported.restTimer)) db.settings.restTimer = imported.restTimer;
+
+  // Body details of the calorie calculator exist on the device only.
+  if (_isMap(imported.nutritionGoals)) {
+    db.nutritionGoals = fresh ? imported.nutritionGoals : _addMissing(Object.assign({}, db.nutritionGoals), imported.nutritionGoals);
+  }
+
+  if (imported.weekStatus) {
+    if (fresh) db.weekStatus = imported.weekStatus;
+    else {
+      const ws = db.weekStatus = Object.assign({}, db.weekStatus);
+      const known = new Set((ws.absences || []).map(a => a && String(a.id)));
+      ws.absences = (ws.absences || []).concat(imported.weekStatus.absences.filter(a => !known.has(String(a.id))));
+      if (!ws.lastPause && imported.weekStatus.lastPause) ws.lastPause = imported.weekStatus.lastPause;
+    }
+  }
+
+  const ap = imported.activeProgram;
+  if (!db.activeProgram && _isMap(ap) && (db.programs || []).some(p => String(p.id) === String(ap.id))) db.activeProgram = ap;
+
+  // Running workout: same rules as taking it over from the cloud (js/sync.js).
+  if (imported.currentWorkout) _adoptRemoteCurrentWorkout({ current_workout: imported.currentWorkout });
+  runMigrations(db, true);
+  return fresh;
+}
+
+const _withTimeout = (promise, ms) => Promise.race([promise, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+
+// An error whose message is meant for the person.
+function _importError(key) { const e = new Error(key); e.userKey = key; return e; }
+
+async function _importBackup(raw) {
+  const imported = _cleanBackup(raw);
+
+  // With an account the cloud comes first: otherwise the save below would push
+  // this device's still empty profile over the real one.
+  const signedIn = !!(window.supabaseClient && window.currentSession) && _syncConsentOk();
+  if (signedIn) {
+    let r = null;
+    try { r = await syncAll(); } catch (e) { console.warn('[Import] sync failed:', e && e.message); }
+    if (!r || r.failed.length) throw _importError('importNeedsSync');
+  }
+
+  // Images go to IndexedDB first; inline they could exceed the localStorage quota.
+  try { await _withTimeout(_ensurePhotosReady(), 4000); } catch (e) { /* no IndexedDB: photos stay inline */ }
+  const newPhotos = [];
+  for (const p of imported.progressPics || []) {
+    if (p.dataUrl && !_idbPhotoIds.has(p.id)) {
+      newPhotos.push(p.id);
+      try { await _withTimeout(photoStorePut(p), 15000); } catch (e) { break; }
+    }
+  }
+
+  // Merge into a copy. Only a stored result counts, otherwise everything stays as it was.
+  const before = db;
+  const copy = Object.assign({}, before);
+  Object.keys(copy).forEach(k => {
+    if (k === 'currentWorkout' || !copy[k] || typeof copy[k] !== 'object') return;
+    copy[k] = Array.isArray(copy[k]) ? copy[k].map(x => _isMap(x) ? Object.assign({}, x) : x) : Object.assign({}, copy[k]);
+  });
+  let fresh;
+  try {
+    db = copy;
+    fresh = _mergeBackup(imported, signedIn);
+    if (!_persistDb()) throw _importError('importStorageFull');
+  } catch (e) {
+    db = before;
+    newPhotos.forEach(id => photoStoreDelete(id)); // nothing refers to them
+    throw e;
+  }
+
+  if (fresh) {
+    if (db.settings.lang === 'de' || db.settings.lang === 'en') {
+      lang = db.settings.lang;
+      localStorage.setItem('gymLang', lang);
+    }
+    if (db.settings.theme) localStorage.setItem('gymtrack_theme', db.settings.theme);
+    applyStoredTheme();
+  }
+  save(); // pushes to the cloud when signed in
+  closeModal('importModal');
+  applyTranslations();
+  initUI(); renderStats(); renderHistory();
+  if (typeof moveSide === 'function' && moveSide() === 'new') { await moveImportDone(true); return; }
+  showToast(t(fresh ? 'importSuccess' : 'importSuccessKept'));
+}
+
+async function _mergeImportedDb(imported) {
+  if (_isMap(imported) && Array.isArray(imported.exercises) && Array.isArray(imported.workouts)) return _importBackup(imported);
 
   // Template-share format: {v:'t', t:{...}, e:[...]}
   if (imported.v === 't' && imported.t && imported.e) {
@@ -623,91 +775,51 @@ async function _mergeImportedDb(imported) {
     showToast(lang==='en'?'✓ Program imported!':'✓ Programm importiert!');
     return;
   }
-  if (!Array.isArray(imported.exercises) || !Array.isArray(imported.workouts)) throw new Error('invalid');
-  if (typeof _ensurePhotosReady === 'function') await _ensurePhotosReady();
-  const fresh = _isFreshDevice();
-  // Untouched defaults make room for the imported versions (renamed exercises, notes, own values).
-  if (fresh && imported.exercises.length) db.exercises = [];
-  if (fresh && Array.isArray(imported.foodLibrary) && imported.foodLibrary.length) db.foodLibrary = [];
-  imported.exercises.forEach(ex => _adoptImportedExercise(ex, imported));
-  imported.workouts.forEach(w  => { if (!db.workouts.find(x  => x.id === w.id))  db.workouts.push(w); });
-  if (imported.templates) {
-    imported.templates.forEach(tmpl => { if (!db.templates.find(x => x.id === tmpl.id)) db.templates.push(tmpl); });
+  throw new Error('invalid');
+}
+
+let _importRunning = false;
+// One import at a time, visible while it runs, readable message when it fails.
+async function _runImport(read) {
+  if (_importRunning) return;
+  _importRunning = true;
+  const btn = document.getElementById('btnDoImport');
+  const input = document.getElementById('importFileInput');
+  const status = document.getElementById('importStatus');
+  btn.disabled = input.disabled = true;
+  status.textContent = t('importRunning');
+  try {
+    await _mergeImportedDb(await read());
+    status.textContent = '';
+  } catch (e) {
+    console.warn('[Import] failed:', e && e.message);
+    status.textContent = t((e && e.userKey) || 'importError');
+  } finally {
+    _importRunning = false;
+    btn.disabled = input.disabled = false;
   }
-  if (imported.programs) {
-    if (!db.programs) db.programs = [];
-    imported.programs.forEach(p => { if (!db.programs.find(x => x.id === p.id)) db.programs.push(p); });
-  }
-  if (imported.measurements) {
-    if (!db.measurements) db.measurements = [];
-    imported.measurements.forEach(m => { if (!db.measurements.find(x => x.id === m.id)) db.measurements.push(m); });
-  }
-  // Progress photos: restore image bytes into IndexedDB so they survive and
-  // don't bloat the localStorage blob. (Previously photos were dropped on import.)
-  if (imported.progressPics) {
-    if (!db.progressPics) db.progressPics = [];
-    // Wait for IndexedDB: a photo still inline at save() can exceed the
-    // localStorage quota, and then nothing of the import would be stored.
-    for (const p of imported.progressPics) {
-      if (!p || db.progressPics.find(x => x.id === p.id)) continue;
-      if (p.dataUrl && typeof photoStorePut === 'function') await photoStorePut(p);
-      db.progressPics.push(p);
-    }
-    db.progressPics.sort((a, b) => new Date(b.date) - new Date(a.date));
-  }
-  if (imported.supplements) {
-    if (!db.supplements) db.supplements = [];
-    imported.supplements.forEach(s => { if (!db.supplements.find(x => x.id === s.id)) db.supplements.push(s); });
-  }
-  if (imported.supplementLog) {
-    if (!db.supplementLog) db.supplementLog = [];
-    imported.supplementLog.forEach(l => {
-      if (!db.supplementLog.find(x => x.date === l.date && x.supId === l.supId)) {
-        if (!l.id) l.id = 'suplog_' + uid();
-        db.supplementLog.push(l);
-      }
-    });
-  }
-  _mergeImportedExtras(imported, fresh);
-  if (typeof runMigrations === 'function') runMigrations(db, true);
-  save();
-  const stored = _persistDb(); // save() does not report a full storage
-  closeModal('importModal');
-  if (typeof applyTranslations === 'function') applyTranslations();
-  if (typeof initUI === 'function') initUI();
-  renderStats(); renderHistory();
-  if (stored && typeof moveSide === 'function' && moveSide() === 'new') moveImportDone();
-  if (stored) showToast(t('importSuccess'));
-  else showAlert(t('importStorageFull'));
 }
 
 async function doImport() {
   const raw = document.getElementById('importText').value.trim();
   if (!raw) { showAlert(t('enterExportCode')); return; }
-  try {
-    const imported = await decompressPayload(raw);
-    await _mergeImportedDb(imported);
-  } catch(e) { showAlert(t('importError')); }
+  await _runImport(() => decompressPayload(raw));
 }
 
 async function importFromFile(event) {
   const file = event.target.files[0];
   if (!file) return;
-  try {
+  await _runImport(async () => {
     let text;
     if (file.name.endsWith('.gz') && typeof DecompressionStream !== 'undefined') {
-      const buf = await file.arrayBuffer();
-      const ds = new DecompressionStream('gzip');
-      const stream = new Blob([buf]).stream().pipeThrough(ds);
+      const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
       text = await new Response(stream).text();
     } else {
       text = await file.text();
     }
-    let imported;
-    try { imported = JSON.parse(text); }
-    catch { imported = JSON.parse(decodeURIComponent(escape(atob(text.trim())))); }
-    await _mergeImportedDb(imported);
-  } catch(e) { showAlert(t('importError')); }
+    try { return JSON.parse(text); }
+    catch { return JSON.parse(decodeURIComponent(escape(atob(text.trim())))); }
+  });
   event.target.value = '';
 }
 

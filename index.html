@@ -1219,7 +1219,7 @@
           <button class="btn btn-primary" id="btnCreateBackup" onclick="createManualBackup()">💾 Jetzt sichern</button>
           <button class="btn btn-secondary" id="btnRestoreAutoBackup" onclick="restoreAutoBackup()" style="color:var(--accent);">Wiederherstellen</button>
         </div>
-        <div class="settings-row-desc" id="lblBackupHint" style="margin-top:8px;">Handywechsel: Mit Konto bekommt das neue Handy nach der Anmeldung automatisch alle Daten. Zur Sicherheit vorher „Jetzt sichern“ tippen und zusätzlich „Als Datei sichern“.</div>
+        <div class="settings-row-desc" id="lblBackupHint" style="margin-top:8px;">Handywechsel: Mit Konto bekommt das neue Handy deine Daten nach der Anmeldung, außer Fortschrittsfotos und Angaben im Kalorienrechner. Dafür vorher „Als Datei sichern“ tippen.</div>
       </div>
 
       <!-- Export section -->
@@ -1387,6 +1387,7 @@
         <input type="file" id="importFileInput" accept=".gymdata,.gymdata.gz,.gz,.json" style="display:none;"
           onchange="importFromFile(event)">
       </label>
+      <p id="importStatus" role="status" style="font-size:13px;line-height:1.45;color:var(--text);margin:0 0 12px;"></p>
       <!-- Code import -->
       <textarea id="importText" placeholder="Export-Code hier einfügen..."
         style="width:100%;height:100px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-size:12px;font-family:monospace;resize:none;outline:none;"></textarea>
@@ -1743,13 +1744,14 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
       <div class="modal-handle"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <div class="modal-title" id="moveTitle"></div>
-        <button type="button" class="close-btn" id="btnMoveClose" onclick="closeModal('moveModal')">✕</button>
+        <h2 class="modal-title" id="moveTitle" tabindex="-1" style="margin:0;outline:none;"></h2>
+        <button type="button" class="close-btn" id="btnMoveClose" onclick="closeMoveModal()">✕</button>
       </div>
       <p class="account-delete-text" id="moveIntro"></p>
       <ol class="move-steps" id="moveSteps"></ol>
       <p class="account-delete-text" id="moveFileHint"></p>
       <p class="account-delete-text" id="moveStatus" role="status"></p>
+      <button type="button" class="account-delete-link" id="btnMoveWipe" onclick="wipeAfterMove()" style="display:none;"></button>
       <div class="modal-sticky-footer">
         <button type="button" class="btn btn-primary" id="btnMoveSave" onclick="saveMoveFile()"></button>
         <a class="btn btn-secondary" id="lnkMoveOpen" target="_blank" rel="noopener"></a>

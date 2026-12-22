@@ -420,7 +420,7 @@ function renderProgressPics() {
       // dataUrl may still be loading from IndexedDB — show a placeholder tile
       // (the gallery re-renders once hydration finishes).
       const inner = p.dataUrl
-        ? `<img src="${p.dataUrl}" style="width:100%;height:100%;object-fit:cover;">`
+        ? `<img src="${esc(p.dataUrl)}" style="width:100%;height:100%;object-fit:cover;">`
         : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px;">⏳</div>`;
       return `
         <div style="position:relative;width:100%;aspect-ratio:3/4;border-radius:8px;overflow:hidden;cursor:pointer;background:var(--surface2);" onclick="openPic(${jsArg(p.id)})">
@@ -851,9 +851,9 @@ function _buildExCard(ex, type, locale, catClass) {
   // Build the last sets detail
   let setsHtml = '';
   if (type === 'cardio') {
-    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${s.km}km ${s.time} (${s.pace})</span>`).join('');
+    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${esc(s.km)}km ${esc(s.time)} (${esc(s.pace)})</span>`).join('');
   } else if (type === 'stretch') {
-    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${s.minutes} ${t('colMin')}</span>`).join('');
+    setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${esc(s.minutes)} ${t('colMin')}</span>`).join('');
   } else if (type === 'isometric') {
     setsHtml = lastEntry.sets.map(s => `<span class="set-badge">${_fmtIsoSet(s)}</span>`).join('');
   } else if (type === 'time') {
@@ -876,7 +876,7 @@ function _buildExCard(ex, type, locale, catClass) {
         diff = `<span style="color:var(--accent);font-size:11px;margin-left:4px;">${t('newBadge')}</span>`;
       }
       return `<div style="display:inline-flex;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
-        <span style="color:var(--muted);font-size:11px;margin-right:4px;">S${i + 1}</span>${fmtWeight(s.weight)} × ${s.reps}${diff}
+        <span style="color:var(--muted);font-size:11px;margin-right:4px;">S${i + 1}</span>${fmtWeight(s.weight)} × ${esc(s.reps)}${diff}
       </div>`;
     }).join('');
   }
