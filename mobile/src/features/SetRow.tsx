@@ -1,7 +1,7 @@
 // Eine Satz-Zeile: Satzart, Werte, Haken. Graue Zahlen sind die Werte vom
 // letzten Mal; der Haken übernimmt sie, wenn man nichts anderes einträgt.
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, TextInput, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { clock, numberText, paceText, parseDuration, parseNum, runTimeText, toKg, weightText, type Lang, type Unit } from '../core/format';
@@ -174,7 +174,9 @@ function Field({
       placeholder={(ghost && def.show(ghost)) || '–'}
       placeholderTextColor={c.muted}
       keyboardType={def.keyboard}
-      returnKeyType="next"
+      // Auf dem iPhone setzt React Native sonst eine zweite Leiste über die Ziffern.
+      returnKeyType={Platform.OS === 'ios' && def.keyboard !== 'numbers-and-punctuation' ? undefined : 'next'}
+      submitBehavior="submit"
       selectTextOnFocus
       maxLength={8}
       maxFontSizeMultiplier={1.4}
