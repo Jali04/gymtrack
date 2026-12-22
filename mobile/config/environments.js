@@ -16,6 +16,12 @@ const PROD_SUPABASE = {
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRlbGZ0bGx4dnpwa2JkYXJxZHBkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyNTQ4MDcsImV4cCI6MjA5NTgzMDgwN30.oxVl_W9AMn5Iu21tqUHpyNZMxFsKczSpDplHXXa2SAM',
 };
 
+// Test-Datenbank "DSCPLN Dev" mit reinen Testdaten. Neue Datenbankänderungen kommen zuerst hierhin.
+const DEV_SUPABASE = {
+  url: 'https://dbvmnxbwzvuqbptfjaeu.supabase.co',
+  anonKey: 'sb_publishable_ru0YTYEmbaEqUXnp5HqT7Q_MFKORGlW',
+};
+
 const PROD_WEB_URL = 'https://jali04.github.io/gymtrack/';
 
 /** Projekt-Ref und Rolle aus einem Supabase-JWT-Key; {} bei neuen sb_…-Keys. */
@@ -41,8 +47,7 @@ function resolveEnvironment(env) {
 
   const url = (env.DSCPLN_DEV_SUPABASE_URL || '').trim();
   const anonKey = (env.DSCPLN_DEV_SUPABASE_ANON_KEY || '').trim();
-  // Ohne Dev-Projekt läuft die Entwicklungs-App rein lokal auf dem Gerät.
-  if (!url && !anonKey) return { variant, supabase: null, webUrl: null };
+  if (!url && !anonKey) return { variant, supabase: DEV_SUPABASE, webUrl: null };
   if (!url || !anonKey) {
     throw new Error('DSCPLN_DEV_SUPABASE_URL und DSCPLN_DEV_SUPABASE_ANON_KEY müssen beide gesetzt sein.');
   }
@@ -63,4 +68,4 @@ function resolveEnvironment(env) {
   return { variant, supabase: { url, anonKey }, webUrl: null };
 }
 
-module.exports = { resolveEnvironment, PROD_SUPABASE_REF, PROD_SUPABASE };
+module.exports = { resolveEnvironment, PROD_SUPABASE_REF, PROD_SUPABASE, DEV_SUPABASE };

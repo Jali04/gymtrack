@@ -1,9 +1,10 @@
-import { PROD_SUPABASE, PROD_SUPABASE_REF, resolveEnvironment } from '../config/environments';
+import { DEV_SUPABASE, PROD_SUPABASE, PROD_SUPABASE_REF, resolveEnvironment } from '../config/environments';
 
 const devUrl = 'https://abcdefghijklmnopqrst.supabase.co';
 
-it('ohne Angaben: Entwicklungs-App ganz ohne Datenbank', () => {
-  expect(resolveEnvironment({})).toEqual({ variant: 'development', supabase: null, webUrl: null });
+it('ohne Angaben: Entwicklungs-App mit der Test-Datenbank, nie mit der echten', () => {
+  expect(resolveEnvironment({})).toEqual({ variant: 'development', supabase: DEV_SUPABASE, webUrl: null });
+  expect(JSON.stringify(DEV_SUPABASE)).not.toContain(PROD_SUPABASE_REF);
 });
 
 it('nur production bekommt die Produktiv-Datenbank', () => {

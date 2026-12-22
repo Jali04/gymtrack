@@ -16,7 +16,7 @@ Ein iPhone-Build braucht einen Mac. Den übernimmt GitHub (`.github/workflows/mo
 
 ## Auf dem eigenen iPhone testen (Windows, ohne Kosten)
 
-**Die Testversion speichert nur auf dem Handy.** Wird sie gelöscht, sind ihre Trainings weg. Echte Trainings bis dahin weiter in der Web-App führen.
+**Die Testversion ist mit der Test-Datenbank verbunden, nicht mit deinem echten Konto.** Ohne Test-Konto speichert sie nur auf dem Handy. Echte Trainings weiter in der Web-App führen.
 
 1. Auf GitHub unter „Actions“ den letzten grünen Lauf von „Mobile App“ öffnen, das Artefakt `DSCPLN-Dev-iPhone` laden und entpacken. Darin liegt `DSCPLN-Dev.ipa`. Artefakte bleiben 14 Tage; neu bauen geht dort mit „Run workflow“.
 2. [Sideloadly](https://sideloadly.io) installieren. Findet es das iPhone nicht, iTunes von der Apple-Seite statt aus dem Microsoft Store nehmen.
@@ -32,8 +32,10 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. U
 |---|---|---|
 | `APP_VARIANT` | nicht gesetzt oder `development` | `production` |
 | App-ID | `app.dscpln.dev` | `DSCPLN_APP_ID` (noch nicht entschieden) |
-| Datenbank | keine, oder Dev-Projekt über `DSCPLN_DEV_SUPABASE_URL` und `DSCPLN_DEV_SUPABASE_ANON_KEY` | Prod |
+| Datenbank | Supabase-Projekt „DSCPLN Dev“ (anderes über `DSCPLN_DEV_SUPABASE_URL` und `DSCPLN_DEV_SUPABASE_ANON_KEY`) | Prod |
 | Erkennbar an | gelbem DEV im Icon und in der App | |
+
+Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt). Dort nur Testdaten verwenden, nie echte kopieren.
 
 Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
 
