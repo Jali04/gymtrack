@@ -1,0 +1,106 @@
+name: Mobile App
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['mobile/**', 'js/auth.js', 'js/config.js', 'js/db.js', '.github/workflows/mobile.yml']
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/mobile.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+env:
+  # Immer die Entwicklungs-App, ohne Datenbank. Hier wird nie gegen Prod gebaut.
+  APP_VARIANT: development
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  check:
+    name: Typen + Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+
+  ios:
+    name: iPhone (Build + Ablauf im Simulator)
+    needs: check
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: npm ci
+      - name: Xcode-Projekt erzeugen
+        run: npx expo prebuild -p ios
+      - name: Für den Simulator bauen
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Simulator starten (Deutsch)
+        run: |
+          UDID=$(xcrun simctl create DSCPLN 'iPhone 17')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl spawn "$UDID" defaults write 'Apple Global Domain' AppleLanguages -array de-DE
+          xcrun simctl spawn "$UDID" defaults write 'Apple Global Domain' AppleLocale de_DE
+          xcrun simctl shutdown "$UDID"
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/*.app
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Ablauf durchspielen
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
+        run: |
+          curl -fsSL -o /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/v2.14.0/maestro.zip
+          unzip -q /tmp/maestro.zip -d /tmp
+          mkdir -p shots && cd shots
+          /tmp/maestro/bin/maestro --device "$UDID" test --debug-output debug ../e2e/workout.yaml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-bilder
+          path: mobile/shots
+          if-no-files-found: ignore
+
+      - name: Unsignierte Test-App fürs iPhone
+        run: |
+          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
+          mkdir -p ipa/Payload && cp -R build/Build/Products/Release-iphoneos/*.app ipa/Payload/
+          (cd ipa && zip -qry DSCPLN-Dev.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DSCPLN-Dev-iPhone
+          path: mobile/ipa/DSCPLN-Dev.ipa

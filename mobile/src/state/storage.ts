@@ -1,0 +1,60 @@
+// Lokale Ablage. Jedes Konto hat einen eigenen Bereich ("scope"), damit sich
+// Daten verschiedener Konten auf einem Gerät nie mischen.
+import type { Library, Workout } from '../core/types';
+import type { RestTimer } from '../core/rest';
+import type { Lang, Unit } from '../core/format';
+import { kv } from '../lib/kv';
+
+export const GUEST = 'guest';
+
+export interface Prefs {
+  lang?: Lang;
+  unit?: Unit;
+  restSec?: number;
+  restSound?: boolean;
+  /** Anstrengung (RPE oder RIR) je Satz eintragen */
+  effort?: boolean;
+}
+
+function read<T>(key: string, fallback: T): T {
+  const raw = kv.get(key);
+  if (raw == null) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    // Nicht lesbar: beiseitelegen statt überschreiben, damit nichts verloren geht.
+    // Die Kontokopie ist ausgenommen, sie lässt sich neu laden.
+    if (!key.startsWith('library:')) kv.set(`broken:${key}`, raw);
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown) {
+  if (value == null) kv.remove(key);
+  else kv.set(key, JSON.stringify(value));
+}
+
+export const storage = {
+  scope: () => read<string>('scope', GUEST),
+  saveScope: (scope: string) => write('scope', scope),
+
+  prefs: () => read<Prefs>('prefs', {}),
+  savePrefs: (prefs: Prefs) => write('prefs', prefs),
+
+  /** Kopie der Daten aus dem Konto. Darf jederzeit gelöscht werden. */
+  library: (scope: string) => read<Library | null>(`library:${scope}`, null),
+  saveLibrary: (scope: string, library: Library | null) => write(`library:${scope}`, library),
+
+  /** Trainings, die nur auf diesem Gerät liegen (ohne Konto oder noch nicht hochgeladen). */
+  localWorkouts: (scope: string) => read<Workout[]>(`local:${scope}`, []),
+  saveLocalWorkouts: (scope: string, workouts: Workout[]) => write(`local:${scope}`, workouts),
+
+  current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
+  saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),
+
+  rest: () => read<RestTimer | null>('rest', null),
+  saveRest: (rest: RestTimer | null) => write('rest', rest),
+
+  lastSync: (scope: string) => read<number | null>(`sync:${scope}`, null),
+  saveLastSync: (scope: string, at: number | null) => write(`sync:${scope}`, at),
+};

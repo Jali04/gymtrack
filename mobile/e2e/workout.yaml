@@ -1,0 +1,58 @@
+# Kernablauf im iPhone-Simulator (Maestro). Die App läuft ohne Datenbank.
+appId: app.dscpln.dev
+name: Training von Anfang bis Ende
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Freies Training'
+- takeScreenshot: 01-start
+- tapOn: 'Freies Training'
+- tapOn: 'Übung hinzufügen'
+- tapOn: 'Bankdrücken'
+- tapOn: 'Laufen'
+- takeScreenshot: 02-auswahl
+- tapOn: '2 hinzufügen'
+- tapOn: 'kg, Satz 1'
+- inputText: '82,5'
+- takeScreenshot: 03-tastatur
+- tapOn: 'Weiter'
+- inputText: '8'
+- tapOn: 'Abhaken'
+# Erste Pause: iOS fragt nach Mitteilungen.
+- tapOn:
+    text: 'Erlauben|Allow'
+    optional: true
+- assertVisible: 'Überspringen'
+- takeScreenshot: 04-pause
+# Neustart mitten im Training: nichts darf verloren gehen.
+- stopApp
+- launchApp
+- assertVisible: 'Bankdrücken'
+- assertVisible: 'Überspringen'
+- takeScreenshot: 05-nach-neustart
+# Pause verkürzen, App verlassen und auf die Mitteilung warten.
+- repeat:
+    times: 5
+    commands:
+      - tapOn: '15 Sekunden weniger'
+- pressKey: Home
+- extendedWaitUntil:
+    visible: '.*Pause beendet.*'
+    timeout: 40000
+    optional: true
+- takeScreenshot: 06-mitteilung
+- launchApp:
+    stopApp: false
+- tapOn: 'Fertig'
+- takeScreenshot: 07-beenden
+- tapOn:
+    text: 'Fertig'
+    index: 1
+- assertVisible: 'Geschafft'
+- takeScreenshot: 08-zusammenfassung
+- tapOn: 'Schließen'
+- tapOn: 'Verlauf'
+- assertVisible: 'Freies Training'
+- takeScreenshot: 09-verlauf
+- tapOn: 'Einstellungen'
+- takeScreenshot: 10-einstellungen

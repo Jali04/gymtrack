@@ -1,0 +1,369 @@
+// Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
+// Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
+
+import { emptyLibrary, entryName, entryType, findExercise, workoutDomain } from './exercises';
+import { paceText } from './format';
+import type { ExType, Library, Program, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
+
+export const uid = (): string =>
+  Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+/* ---- Starten ---- */
+
+export function newWorkout(now = Date.now()): Workout {
+  return { id: uid(), date: now, startTime: now, exercises: [] };
+}
+
+export function workoutFromTemplate(tmpl: Template, now = Date.now()): Workout {
+  return {
+    ...newWorkout(now),
+    templateId: tmpl.id,
+    // Der Name wird mitgespeichert, damit der Verlauf lesbar bleibt, wenn die
+    // Vorlage später umbenannt oder gelöscht wird.
+    templateName: tmpl.name,
+    exercises: tmpl.exerciseIds.map((exId) => ({ exId, sets: [] })),
+  };
+}
+
+/** Gleiche Übungen wie im letzten Training, ohne dessen Sätze. */
+export function repeatWorkout(lib: Library, last: Workout, now = Date.now()): Workout {
+  return {
+    ...newWorkout(now),
+    templateId: last.templateId ?? null,
+    templateName: last.templateName ?? null,
+    exercises: last.exercises.map((e) => {
+      const entry: WorkoutEntry = { exId: e.exId, sets: [] };
+      if (e.isCustom) {
+        entry.isCustom = true;
+        entry.customName = e.customName;
+        entry.exType = entryType(lib, e);
+        if (e.customCategory != null) entry.customCategory = e.customCategory;
+      }
+      if (e.supersetGroup) entry.supersetGroup = e.supersetGroup;
+      if (e.restSec) entry.restSec = e.restSec;
+      return entry;
+    }),
+  };
+}
+
+export type Today =
+  | { kind: 'none' }
+  | { kind: 'rest'; program: Program }
+  | { kind: 'template'; program: Program; template: Template };
+
+export function todaysPlan(lib: Library, now = new Date()): Today {
+  const program = lib.programs.find((p) => p.id === lib.profile.activeProgramId);
+  if (!program) return { kind: 'none' };
+  const templateId = program.schedule[String(now.getDay())];
+  if (!templateId) return { kind: 'rest', program };
+  const template = lib.templates.find((x) => x.id === String(templateId));
+  if (!template) return { kind: 'none' }; // Vorlage gelöscht
+  if (template.type === 'rest' || template.type === 'couch') return { kind: 'rest', program };
+  return { kind: 'template', program, template };
+}
+
+/* ---- Sätze ---- */
+
+export function blankSet(type: ExType, prev?: WorkoutSet): WorkoutSet {
+  const kind = prev?.type ?? 'N';
+  switch (type) {
+    case 'cardio':
+      return { type: kind, km: null, time: '', pace: '', rpe: null, done: false };
+    case 'stretch':
+      return { minutes: null, done: false };
+    case 'isometric':
+      return { type: kind, weight: null, secs: null, rpe: null, done: false };
+    case 'time':
+      return { secs: null, done: false };
+    default:
+      return { type: kind, weight: null, reps: null, rpe: null, done: false };
+  }
+}
+
+export function setHasData(s: WorkoutSet): boolean {
+  if ('secs' in s) return Number(s.secs) > 0;
+  if (s.minutes != null) return Number(s.minutes) > 0;
+  if ('km' in s || 'pace' in s || (s.time != null && !('reps' in s))) {
+    return Number(s.km) > 0 || !!String(s.time ?? '').trim();
+  }
+  return Number(s.reps) > 0;
+}
+
+const VALUE_FIELDS: Record<ExType, (keyof WorkoutSet & string)[]> = {
+  strength: ['weight', 'reps'],
+  cardio: ['km', 'time'],
+  stretch: ['minutes'],
+  isometric: ['weight', 'secs'],
+  time: ['secs'],
+};
+
+const isEmpty = (v: unknown) => v == null || v === '';
+
+/**
+ * Füllt leere Felder mit den Werten vom letzten Mal, die als graue Zahlen im
+ * Satz stehen. Eigene Eingaben bleiben unverändert.
+ */
+export function fillFromGhost(set: WorkoutSet, ghost: WorkoutSet | undefined, type: ExType): WorkoutSet {
+  if (!ghost) return set;
+  const next = { ...set };
+  for (const f of VALUE_FIELDS[type]) if (isEmpty(next[f]) && !isEmpty(ghost[f])) next[f] = ghost[f];
+  if (type === 'cardio') next.pace = paceText(next.km, next.time);
+  return next;
+}
+
+/** Hakt einen Satz ab und hält die tatsächliche Pause zum vorigen Satz fest. */
+export function markDone(sets: WorkoutSet[], index: number, now = Date.now()): WorkoutSet[] {
+  const next: WorkoutSet = { ...sets[index], done: true, doneAt: now };
+  const prevDone = sets[index - 1]?.doneAt;
+  if (prevDone) next.restActualSec = Math.round((now - prevDone) / 1000);
+  return sets.map((s, i) => (i === index ? next : s));
+}
+
+export function markUndone(sets: WorkoutSet[], index: number): WorkoutSet[] {
+  const { doneAt: _doneAt, restActualSec: _rest, pr: _pr, ...rest } = sets[index];
+  return sets.map((s, i) => (i === index ? { ...rest, done: false } : s));
+}
+
+/** Im Supersatz pausiert man erst nach der letzten Übung, an der noch etwas offen ist. */
+export function nextInSuperset(entries: WorkoutEntry[], index: number): WorkoutEntry | undefined {
+  const group = entries[index]?.supersetGroup;
+  if (!group) return undefined;
+  const open = (e: WorkoutEntry) => !e.sets.length || e.sets.some((s) => !s.done);
+  return entries.find((e, i) => i > index && e.supersetGroup === group && open(e));
+}
+
+/** Ein Supersatz mit nur noch einer Übung ist keiner mehr. */
+export function dropLoneSupersets(entries: WorkoutEntry[]): WorkoutEntry[] {
+  return entries.map((e) => {
+    if (!e.supersetGroup || entries.filter((x) => x.supersetGroup === e.supersetGroup).length > 1) return e;
+    const { supersetGroup: _group, ...rest } = e;
+    return rest;
+  });
+}
+
+/* ---- Letztes Mal ---- */
+
+export interface LastTime {
+  sets: WorkoutSet[];
+  note?: string;
+  date: number;
+  /** Name des Trainingstags, wenn die Werte von einem anderen Tag stammen ('' = freies Training). */
+  otherDay: string | null;
+  restSec?: number;
+}
+
+const started = (w: Workout) => w.startTime || w.date || 0;
+
+export function isSameDay(a: Workout, b: Workout): boolean {
+  if (a.templateId && a.templateId === b.templateId) return true;
+  if (a.templateName && b.templateName) return a.templateName === b.templateName;
+  return !a.templateId && !b.templateId;
+}
+
+/**
+ * Letzte Werte einer Übung. Der gleiche Trainingstag (z. B. "Upper") zählt
+ * zuerst; nur wenn die Übung dort noch nie dran war, das neueste Training überhaupt.
+ */
+export function lastTime(lib: Library, current: Workout, entry: WorkoutEntry): LastTime | null {
+  const type = entryType(lib, entry);
+  const matches = (e: WorkoutEntry) =>
+    (entry.isCustom ? !!e.isCustom && e.customName === entry.customName : !e.isCustom && e.exId === entry.exId) &&
+    entryType(lib, e) === type &&
+    e.sets.length > 0;
+
+  const candidates = lib.workouts
+    .filter((w) => w.id !== current.id && w.exercises.some(matches))
+    .sort((a, b) => started(b) - started(a));
+  if (!candidates.length) return null;
+
+  const sameDay = candidates.find((w) => isSameDay(w, current));
+  const source = sameDay ?? candidates[0];
+  const found = source.exercises.find(matches)!;
+  return {
+    sets: found.sets,
+    note: found.note,
+    date: started(source),
+    otherDay: sameDay ? null : (source.templateName ?? ''),
+    restSec: found.restSec,
+  };
+}
+
+/** Vergleichssatz: der erste Arbeitssatz gehört zum ersten Arbeitssatz, nicht zum ersten Aufwärmsatz. */
+export function ghostSet(sets: WorkoutSet[], index: number, last: LastTime | null): WorkoutSet | undefined {
+  const kind = (s: WorkoutSet) => s.type ?? 'N';
+  const own = kind(sets[index]);
+  const position = sets.slice(0, index).filter((s) => kind(s) === own).length;
+  return last?.sets.filter((s) => kind(s) === own)[position];
+}
+
+/** Leere Sätze wie beim letzten Mal, damit man nur noch eintragen oder abhaken muss. */
+export function preparedSets(lib: Library, current: Workout, entry: WorkoutEntry): WorkoutSet[] {
+  const type = entryType(lib, entry);
+  const last = lastTime(lib, current, entry);
+  return last ? last.sets.map((s) => blankSet(type, s)) : [blankSet(type)];
+}
+
+/** Bereitet ein frisch gestartetes Training oder eine neue Übung vor. */
+export function prepareEntry(lib: Library, current: Workout, entry: WorkoutEntry): WorkoutEntry {
+  const restSec = entry.restSec ?? lastTime(lib, current, entry)?.restSec;
+  return { ...entry, sets: preparedSets(lib, current, entry), ...(restSec ? { restSec } : {}) };
+}
+
+/* ---- Nach einer Pause ---- */
+
+const PAUSE_MODES = ['sick', 'vacation', 'travel'];
+const LONG_GAP_DAYS = 14;
+
+/**
+ * Krank, im Urlaub, im Wiedereinstieg oder lange nicht trainiert: Dann trägt
+ * die App die alten Gewichte nicht per Haken ein, man wählt sie selbst.
+ */
+export function shouldEaseIn(lib: Library, current: Workout): boolean {
+  const { mode, comeback } = lib.profile.weekStatus;
+  if (PAUSE_MODES.includes(mode ?? '') || comeback?.status === 'active') return true;
+  const latest = Math.max(0, ...lib.workouts.filter((w) => w.id !== current.id).map(started));
+  return latest > 0 && started(current) - latest > LONG_GAP_DAYS * 86_400_000;
+}
+
+/* ---- Rekorde ---- */
+
+export interface PersonalRecord {
+  name: string;
+  kind: 'weight' | 'e1rm';
+  value: number;
+}
+
+const epley = (weight: number, reps: number) => weight * (1 + reps / 30);
+
+function best(sets: WorkoutSet[]) {
+  let weight = 0;
+  let e1rm = 0;
+  for (const s of sets) {
+    const w = Number(s.weight) || 0;
+    const r = Number(s.reps) || 0;
+    if (s.type === 'W' || w <= 0 || r <= 0) continue;
+    weight = Math.max(weight, w);
+    e1rm = Math.max(e1rm, epley(w, r));
+  }
+  return { weight, e1rm };
+}
+
+/** Bestwert der Übung vor dem laufenden Training, sonst null (der erste Satz ist kein Rekord). */
+export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry) {
+  if (entry.isCustom || !entry.exId || entryType(lib, entry) !== 'strength') return null;
+  const sets = lib.workouts
+    .filter((w) => w.id !== current.id && started(w) < started(current))
+    .flatMap((w) => w.exercises)
+    .filter((e) => !e.isCustom && e.exId === entry.exId && entryType(lib, e) === 'strength')
+    .flatMap((e) => e.sets);
+  const result = best(sets);
+  return result.e1rm > 0 ? result : null;
+}
+
+/** Bestwerte zusammengefasst: früher und heute. */
+export function bestOf(before: { weight: number; e1rm: number }, sets: WorkoutSet[]) {
+  const now = best(sets);
+  return { weight: Math.max(before.weight, now.weight), e1rm: Math.max(before.e1rm, now.e1rm) };
+}
+
+export function recordIn(sets: WorkoutSet[], before: { weight: number; e1rm: number } | null, name: string): PersonalRecord | null {
+  if (!before) return null;
+  const now = best(sets);
+  if (now.weight > before.weight) return { name, kind: 'weight', value: now.weight };
+  if (now.e1rm > before.e1rm * 1.001) return { name, kind: 'e1rm', value: Math.round(now.e1rm) };
+  return null;
+}
+
+/* ---- Beenden ---- */
+
+export interface Summary {
+  minutes: number;
+  exercises: number;
+  /** Arbeitssätze; Aufwärmsätze zählen getrennt. */
+  sets: number;
+  warmups: number;
+  /** null, wenn Körpergewichtsübungen dabei sind: ihr Gewicht kennt diese App noch nicht. */
+  volumeKg: number | null;
+  records: PersonalRecord[];
+}
+
+const entryHasData = (e: WorkoutEntry) =>
+  e.sets.some(setHasData) || Number(e.timerSec) > 0 || (e.hiitSets?.length ?? 0) > 0;
+
+/** Zählt, was beim Beenden wegfällt oder noch nicht abgehakt ist. */
+export function openItems(workout: Workout) {
+  return {
+    hasData: workout.exercises.some(entryHasData),
+    emptyExercises: workout.exercises.filter((e) => !entryHasData(e)).length,
+    checkedSets: workout.exercises.flatMap((e) => e.sets).filter((s) => setHasData(s) && s.done).length,
+    uncheckedSets: workout.exercises.flatMap((e) => e.sets).filter((s) => setHasData(s) && !s.done).length,
+  };
+}
+
+const FORGOTTEN_MS = 6 * 3_600_000;
+
+/** Ende des Trainings. Wer vergessen hat zu beenden, bekommt die Zeit des letzten Satzes. */
+export function endTimeOf(workout: Workout, now = Date.now()): number {
+  if (now - started(workout) < FORGOTTEN_MS) return now;
+  const lastDone = Math.max(0, ...workout.exercises.flatMap((e) => e.sets.map((s) => Number(s.doneAt) || 0)));
+  return lastDone || now;
+}
+
+/**
+ * Leere Sätze und Übungen fallen weg; Typ und Name der Übung werden im Eintrag
+ * festgehalten. `keepUnchecked: false` lässt auch nicht abgehakte Sätze weg.
+ */
+export function finishWorkout(
+  lib: Library, workout: Workout, { keepUnchecked = true, now = Date.now() } = {},
+): Workout {
+  const keep = (s: WorkoutSet) => setHasData(s) && (keepUnchecked || !!s.done);
+  const exercises = workout.exercises
+    .map((e) => ({
+      ...e,
+      exType: entryType(lib, e),
+      ...(e.isCustom ? {} : { exName: entryName(lib, e) }),
+      sets: e.sets.filter(keep),
+    }))
+    .filter(entryHasData);
+  const done: Workout = { ...workout, exercises, endTime: endTimeOf(workout, now), updated_at: now };
+  done.domain = workoutDomain(lib, done);
+  return done;
+}
+
+export function summarize(lib: Library, workout: Workout): Summary {
+  const bodyweight = workout.exercises.some((e) => e.exId && lib.profile.exerciseFlags[e.exId]?.bodyweight);
+  const all = workout.exercises.flatMap((e) => e.sets);
+  const sets = all.filter((s) => s.type !== 'W');
+  const volume = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
+  return {
+    minutes: Math.max(1, Math.round(((workout.endTime ?? started(workout)) - started(workout)) / 60000)),
+    exercises: workout.exercises.length,
+    sets: sets.length,
+    warmups: all.length - sets.length,
+    volumeKg: bodyweight || volume === 0 ? null : volume,
+    records: workout.exercises
+      .map((e) => recordIn(e.sets, previousBest(lib, workout, e), entryName(lib, e)))
+      .filter((r): r is PersonalRecord => r !== null),
+  };
+}
+
+/* ---- Ins Konto übernehmen ---- */
+
+/**
+ * Training ohne Konto → Konto. Die Standardübungen haben feste IDs. Heißt die
+ * Übung im Konto anders oder fehlt sie, wird der Eintrag eine freie Übung mit
+ * ihrem Namen, damit er nicht unter einer fremden Übung landet.
+ */
+export function adoptWorkout(workout: Workout, account: Library): Workout {
+  const guest = emptyLibrary();
+  return {
+    ...workout,
+    exercises: workout.exercises.map((e) => {
+      if (e.isCustom) return e;
+      const name = findExercise(guest, e.exId)?.name;
+      if (!name || findExercise(account, e.exId)?.name === name) return e;
+      const { exId: _exId, ...rest } = e;
+      return { ...rest, isCustom: true, customName: name, exType: entryType(guest, e) };
+    }),
+  };
+}

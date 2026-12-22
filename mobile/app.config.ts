@@ -1,0 +1,52 @@
+import type { ExpoConfig } from 'expo/config';
+
+import { resolveEnvironment } from './config/environments';
+
+const environment = resolveEnvironment(process.env);
+const isProduction = environment.variant === 'production';
+
+// Die endgültige App-ID ist nach dem ersten Store-Upload nicht mehr änderbar
+// und noch nicht entschieden. Bis dahin lässt sich keine Store-App bauen.
+function appId(): string {
+  if (!isProduction) return 'app.dscpln.dev';
+  const id = process.env.DSCPLN_APP_ID;
+  if (!id) throw new Error('DSCPLN_APP_ID fehlt: Die endgültige App-ID ist noch nicht festgelegt.');
+  return id;
+}
+
+const config: ExpoConfig = {
+  name: isProduction ? 'DSCPLN' : 'DSCPLN Dev',
+  slug: 'dscpln',
+  version: '0.1.0',
+  orientation: 'portrait',
+  icon: isProduction ? './assets/icon.png' : './assets/icon-dev.png',
+  scheme: isProduction ? 'dscpln' : 'dscpln-dev',
+  userInterfaceStyle: 'automatic',
+  ios: {
+    bundleIdentifier: appId(),
+    supportsTablet: false,
+    config: { usesNonExemptEncryption: false },
+    infoPlist: { CFBundleAllowMixedLocalizations: true },
+  },
+  android: {
+    package: appId(),
+    // Keine Gesundheitsdaten in die Google-Sicherung.
+    allowBackup: false,
+    adaptiveIcon: { backgroundColor: '#09090b', foregroundImage: './assets/icon-maskable.png' },
+  },
+  web: { output: 'single' },
+  plugins: [
+    'expo-router',
+    'expo-sqlite',
+    'expo-localization',
+    ['expo-secure-store', { faceIDPermission: false }],
+    // Nur lokale Mitteilungen (Pausentimer). Ohne Push-Berechtigung lässt sich
+    // die App auch mit einer kostenlosen Apple-ID signieren.
+    ['expo-notifications', { enableRemoteNotifications: false }],
+    ['expo-splash-screen', { backgroundColor: '#09090b', image: './assets/icon.png', imageWidth: 120 }],
+  ],
+  experiments: { typedRoutes: true, reactCompiler: true },
+  extra: { environment },
+};
+
+export default config;

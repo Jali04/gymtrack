@@ -1,0 +1,30 @@
+import { entryType } from '../core/exercises';
+import { clock, numberText, weightText, type Lang, type Unit } from '../core/format';
+import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import { locale, t } from '../lib/i18n';
+
+export const dayText = (w: Workout) =>
+  new Date(w.startTime).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'long' });
+
+export const monthText = (w: Workout) =>
+  new Date(w.startTime).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+
+export const minutesOf = (w: Workout) =>
+  w.endTime ? Math.max(1, Math.round((w.endTime - w.startTime) / 60000)) : null;
+
+export function setText(library: Library, entry: WorkoutEntry, s: WorkoutSet, unit: Unit, lang: Lang): string {
+  const load = s.weight ? `${weightText(s.weight, unit, lang)} ${unit}` : '';
+  switch (entryType(library, entry)) {
+    case 'cardio':
+      return [s.km ? `${numberText(Number(s.km), lang)} km` : '', s.time ?? '', s.pace ? `${s.pace} /km` : '']
+        .filter(Boolean).join(' · ');
+    case 'stretch':
+      return `${numberText(Number(s.minutes) || 0, lang)} ${t('minutesShort')}`;
+    case 'isometric':
+      return [load, clock(Number(s.secs) || 0)].filter(Boolean).join(' · ');
+    case 'time':
+      return clock(Number(s.secs) || 0);
+    default:
+      return load ? `${load} × ${s.reps ?? 0}` : `${s.reps ?? 0} ${t('reps')}`;
+  }
+}
