@@ -12,11 +12,25 @@ const _authArrivedViaEmailLink = /(?:^|[#&?])(access_token|code|token_hash)=|typ
 // The account whose data this device last merged with the cloud.
 const LAST_ACCOUNT_KEY = 'dscpln_last_account';
 
+// A request that never answers would keep the sync (one run at a time) blocked
+// until the next app start, so every request, body included, ends after 60 s.
+const SUPABASE_TIMEOUT_MS = 60000;
+function _fetchWithTimeout(input, init) {
+  const ctrl = new AbortController();
+  const outer = init && init.signal;
+  if (outer) {
+    if (outer.aborted) ctrl.abort(outer.reason);
+    else outer.addEventListener('abort', () => ctrl.abort(outer.reason), { once: true });
+  }
+  setTimeout(() => ctrl.abort(), SUPABASE_TIMEOUT_MS);
+  return fetch(input, Object.assign({}, init, { signal: ctrl.signal }));
+}
+
 function initSupabase() {
   if (SUPABASE_CONFIG.url && SUPABASE_CONFIG.url !== 'YOUR_SUPABASE_URL' &&
       SUPABASE_CONFIG.anonKey && SUPABASE_CONFIG.anonKey !== 'YOUR_SUPABASE_ANON_KEY') {
     try {
-      window.supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+      window.supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, { global: { fetch: _fetchWithTimeout } });
       console.log('[Supabase] Initialized client successfully');
     } catch (e) {
       console.error('[Supabase] Failed to initialize client:', e);

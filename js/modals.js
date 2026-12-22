@@ -516,6 +516,9 @@ function _addMissing(dst, src) {
 const _IMPORT_LISTS = ['exercises', 'workouts', 'templates', 'programs', 'measurements', 'progressPics', 'supplements',
   'nutritionLog', 'foodLibrary', 'mealPlans', 'achievements'];
 
+// Ids end up in HTML attributes and handlers; no real one contains markup characters.
+const _isSafeId = id => id != null && id !== '' && !/[<>"'&`]/.test(String(id));
+
 function _dropProtoKeys(o) {
   Object.keys(o).forEach(k => {
     if (k === '__proto__' || k === 'constructor' || k === 'prototype') delete o[k];
@@ -530,9 +533,12 @@ function _cleanBackup(data) {
   _dropProtoKeys(data);
   _IMPORT_LISTS.forEach(k => {
     if (data[k] === undefined) return;
-    data[k] = Array.isArray(data[k]) ? data[k].filter(x => _isMap(x) && x.id != null && x.id !== '') : [];
+    data[k] = Array.isArray(data[k]) ? data[k].filter(x => _isMap(x) && _isSafeId(x.id)) : [];
   });
-  data.supplementLog = Array.isArray(data.supplementLog) ? data.supplementLog.filter(x => _isMap(x) && x.supId != null) : [];
+  data.supplementLog = Array.isArray(data.supplementLog) ? data.supplementLog.filter(x => _isMap(x) && _isSafeId(x.supId) && (x.id == null || _isSafeId(x.id))) : [];
+  ['exercises', 'templates', 'programs', 'supplements', 'foodLibrary', 'nutritionLog'].forEach(k => (data[k] || []).forEach(x => {
+    x.name = x.name == null || x.name === '' ? '?' : String(x.name);
+  }));
 
   const cleanEntries = w => {
     w.exercises = Array.isArray(w.exercises) ? w.exercises.filter(_isMap) : [];
@@ -546,15 +552,29 @@ function _cleanBackup(data) {
     });
   };
   (data.workouts || []).forEach(cleanEntries);
+  // History and sync need both times; one can stand in for the other.
+  data.workouts = (data.workouts || []).filter(w => {
+    const start = _toMs(w.startTime), date = _toMs(w.date);
+    w.startTime = start || date;
+    w.date = date || start;
+    return w.date != null;
+  });
   if (_isMap(data.currentWorkout)) cleanEntries(data.currentWorkout); else data.currentWorkout = null;
 
   if (data.progressPics) data.progressPics = data.progressPics.filter(p => !p.dataUrl || /^data:image\/[\w.+-]+;base64,/.test(p.dataUrl));
   const toNumbers = (o, fields) => fields.forEach(f => {
     if (o[f] == null || typeof o[f] === 'number') return;
-    const n = Number(o[f]);
+    const n = Number(typeof o[f] === 'string' ? o[f].replace(',', '.') : o[f]);
     if (Number.isFinite(n)) o[f] = n; else delete o[f];
   });
   [...(data.foodLibrary || []), ...(data.nutritionLog || [])].forEach(f => toNumbers(f, ['calories', 'protein', 'carbs', 'fat', 'servingSize', 'grams']));
+  (data.measurements || []).forEach(m => toNumbers(m, ['weight', 'bf']));
+  (data.supplements || []).forEach(s => {
+    toNumbers(s, ['frequencyValue', 'supplySize', 'lastRefillTakenCount']);
+    if (!['capsule', 'powder', 'liquid', 'tablet'].includes(s.form)) delete s.form;
+    if (!['morgens', 'mittags', 'abends', 'vor_training', 'nach_training', 'egal'].includes(s.timeOfDay)) delete s.timeOfDay;
+    if (s.frequencyDays != null) s.frequencyDays = (Array.isArray(s.frequencyDays) ? s.frequencyDays : []).filter(d => Number.isInteger(d) && d >= 0 && d <= 6);
+  });
   if (_isMap(data.nutritionGoals)) toNumbers(data.nutritionGoals, ['calories', 'protein', 'carbs', 'fat', 'weight', 'height', 'age']);
 
   if (_isMap(data.weekStatus)) {
@@ -584,7 +604,7 @@ function _addById(key, records) {
 
 /* Merges a full backup into `db`. Synchronous on purpose: nothing else (sync,
    sign-in, a tap) can run in between. The caller hands in shallow copies. */
-function _mergeBackup(imported, signedIn) {
+function _mergeBackup(imported, signedIn, photosReady) {
   // Settings that came from the account are not defaults, even if there is no training yet.
   const fresh = _isFreshDevice() &&
     (!signedIn || localStorage.getItem(NEW_PROFILE_KEY) === window.currentSession.user.id);
@@ -622,7 +642,7 @@ function _mergeBackup(imported, signedIn) {
   // Photos: an entry that lost its image gets it back from the file.
   (imported.progressPics || []).forEach(p => {
     const have = (db.progressPics || []).find(x => String(x.id) === String(p.id));
-    if (have && !have.dataUrl && p.dataUrl) have.dataUrl = p.dataUrl;
+    if (photosReady && have && !have.dataUrl && p.dataUrl) have.dataUrl = p.dataUrl;
   });
   _addById('progressPics', imported.progressPics);
   if (db.progressPics) db.progressPics.sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -682,22 +702,41 @@ async function _importBackup(raw) {
 
   // With an account the cloud comes first: otherwise the save below would push
   // this device's still empty profile over the real one.
-  const signedIn = !!(window.supabaseClient && window.currentSession) && _syncConsentOk();
-  if (signedIn) {
-    let r = null;
-    try { r = await syncAll(); } catch (e) { console.warn('[Import] sync failed:', e && e.message); }
-    if (!r || r.failed.length) throw _importError('importNeedsSync');
-  }
+  const account = () => window.supabaseClient && window.currentSession && _syncConsentOk() ? window.currentSession.user.id : null;
+  let syncedFor = null;
+  const syncFirst = async () => {
+    for (let i = 0; i < 3 && account() !== syncedFor; i++) {
+      const user = account();
+      if (user) {
+        let r = null;
+        try { r = await syncAll(); } catch (e) { console.warn('[Import] sync failed:', e && e.message); }
+        if (!r || r.failed.length) throw _importError('importNeedsSync');
+      }
+      syncedFor = user;
+    }
+    if (account() !== syncedFor) throw _importError('importNeedsSync');
+  };
+  await syncFirst();
 
   // Images go to IndexedDB first; inline they could exceed the localStorage quota.
-  try { await _withTimeout(_ensurePhotosReady(), 4000); } catch (e) { /* no IndexedDB: photos stay inline */ }
+  let photosReady = false;
+  try { await _withTimeout(_ensurePhotosReady(), 4000); photosReady = true; } catch (e) { /* no IndexedDB: photos stay inline */ }
   const newPhotos = [];
+  const ownPhoto = id => (db.progressPics || []).some(x => x && String(x.id) === String(id));
   for (const p of imported.progressPics || []) {
-    if (p.dataUrl && !_idbPhotoIds.has(p.id)) {
+    // Until the store has been read, an own photo may be in there: never overwrite it.
+    if (p.dataUrl && !_idbPhotoIds.has(p.id) && (photosReady || !ownPhoto(p.id))) {
       newPhotos.push(p.id);
       try { await _withTimeout(photoStorePut(p), 15000); } catch (e) { break; }
     }
   }
+
+  // Photos nothing refers to, after a failed import. Own ones always stay.
+  const dropNewPhotos = () => newPhotos.filter(id => !ownPhoto(id)).forEach(id => photoStoreDelete(id));
+
+  // Signed in (or switched account) while the photos were written? No await
+  // after this until the merge is stored.
+  try { await syncFirst(); } catch (e) { dropNewPhotos(); throw e; }
 
   // Merge into a copy. Only a stored result counts, otherwise everything stays as it was.
   const before = db;
@@ -709,11 +748,11 @@ async function _importBackup(raw) {
   let fresh;
   try {
     db = copy;
-    fresh = _mergeBackup(imported, signedIn);
+    fresh = _mergeBackup(imported, !!syncedFor, photosReady);
     if (!_persistDb()) throw _importError('importStorageFull');
   } catch (e) {
     db = before;
-    newPhotos.forEach(id => photoStoreDelete(id)); // nothing refers to them
+    dropNewPhotos();
     throw e;
   }
 
@@ -735,6 +774,14 @@ async function _importBackup(raw) {
 
 async function _mergeImportedDb(imported) {
   if (_isMap(imported) && Array.isArray(imported.exercises) && Array.isArray(imported.workouts)) return _importBackup(imported);
+
+  // Share codes come from other people: same id and key rules as for backups.
+  if (!_isMap(imported)) throw new Error('invalid');
+  _dropProtoKeys(imported);
+  const shared = list => (Array.isArray(list) ? list : []).filter(x => _isMap(x) && _isSafeId(x.id));
+  if (imported.e) imported.e = shared(imported.e);
+  if (imported.v === 'p' && imported.t) imported.t = shared(imported.t);
+  if ([imported.v === 't' && imported.t, imported.v === 'p' && imported.p].some(x => x && !_isSafeId(x.id))) throw new Error('invalid');
 
   // Template-share format: {v:'t', t:{...}, e:[...]}
   if (imported.v === 't' && imported.t && imported.e) {

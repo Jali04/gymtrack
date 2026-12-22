@@ -232,9 +232,9 @@ function _renderTmplExPickerList(query) {
         const alreadyIn = tmplExercises.includes(e.id);
         const isPending = tmplPickerPending.includes(e.id);
         const isSelected = alreadyIn || isPending;
-        return `<div class="picker-item${isSelected ? ' selected' : ''}" id="pickerItem_${e.id}" onclick="toggleTmplPickerItem(${jsArg(e.id)}, ${alreadyIn})">
+        return `<div class="picker-item${isSelected ? ' selected' : ''}" id="pickerItem_${esc(e.id)}" onclick="toggleTmplPickerItem(${jsArg(e.id)}, ${alreadyIn})">
           <div class="exercise-list-name" style="flex:1;">${esc(e.name)}</div>
-          <div class="picker-check" id="pickerCheck_${e.id}">${isSelected ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</div>
+          <div class="picker-check" id="pickerCheck_${esc(e.id)}">${isSelected ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}</div>
         </div>`;
       }).join('');
   }).filter(Boolean).join('<div class="divider"></div>');
