@@ -39,7 +39,7 @@ Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passier
    Lokal und auf Preview-URLs läuft damit automatisch Dev. Zusätzlich ein sichtbares „DEV"-Badge in der Ecke, wenn `ENV !== 'prod'`, damit man nie verwechselt, wo man gerade ist.
 4. **Auth-Einstellungen in beiden Projekten pflegen**: Site URL, Redirect-URLs, OAuth-Server, E-Mail-Templates. Liste in einer Checkliste festhalten (die Dashboard-Einstellungen sind nicht im Repo!).
 5. **Edge Functions in beiden Projekten deployen**, immer zuerst Dev, dort testen (z. B. MCP mit Claude gegen Dev verbinden), dann Prod.
-6. **Testaccounts nur in Dev.** In Prod nur dein eigener echter Account.
+6. **Testaccounts nur in Dev.** In Prod nur dein eigener echter Account. Ausnahme: ein Demo-Account mit erfundenen Daten für das Store-Review, Anlage nur mit OK, Zugangsdaten nie ins Repo.
 7. **Service-Worker-Cache-Namen** enthalten die Umgebung nicht; das ist okay, weil die Origins verschieden sind.
 
 ## Regeln
@@ -51,7 +51,7 @@ Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passier
 
 ## Native App
 
-Die Dev-App („DSCPLN Dev“) hat eine eigene App-ID und nutzt nur das Dev-Projekt; sie lehnt die Prod-Projekt-ID im Code ab. Nur der Store-Build kennt Prod. Bis es das Dev-Projekt gibt, läuft sie rein lokal. Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), Ablauf in [10](10-native-apps-app-stores.md).
+Die Dev-App („DSCPLN Dev“) hat eine eigene App-ID und nutzt nur das Dev-Projekt; sie lehnt die Prod-Projekt-ID im Code ab. Nur Builds der Store-App (TestFlight und Store) kennen Prod. Bis es das Dev-Projekt gibt, läuft sie rein lokal. Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), Ablauf in [10](10-native-apps-app-stores.md).
 
 ## Eigene Domain
 

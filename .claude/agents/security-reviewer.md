@@ -22,12 +22,13 @@ Grundlage: `CLAUDE.md` und `docs/best-practices/01-security.md`.
 - **MCP/OAuth:** Tools arbeiten mit dem Nutzer-Token (RLS greift), löschen nie, validieren Längen/Typen. Gefährliche Aktionen lehnen OAuth-Tokens (Claim `client_id`) ab. Prompt-Injection bedenken: alles, was Claude schreibt, ist untrusted Input.
 - **Abhängigkeiten:** Neue CDN-Skripte gepinnt (Version, besser SRI oder lokal vendored).
 - **Native App (`mobile/`):**
-  - Login-Tokens nur im sicheren Gerätespeicher (Keychain/Keystore), nicht in AsyncStorage, Logs oder Fehlerberichten.
+  - Login-Tokens nur im sicheren Gerätespeicher oder verschlüsselt mit dem Schlüssel im Keychain/Keystore. Nie im Klartext, in Logs oder Fehlerberichten, auch nicht als Fallback. Nach einer Neuinstallation alte Keychain-Einträge verwerfen.
+  - Lokale Gesundheitsdaten nur im privaten App-Speicher und je Konto getrennt; Kontowechsel, Abmelden und Konto-Löschung durchspielen.
   - Alles im App-Paket ist auslesbar: nur Supabase-URL und Publishable-Key, keine weiteren Schlüssel, auch nicht über `EXPO_PUBLIC_*`.
-  - Dev-Builds lehnen die Prod-Projekt-ID im Code ab.
+  - Dev-Builds lehnen die Prod-Projekt-ID im Code ab; fehlende oder unbekannte Konfiguration bedeutet kein Netzwerk.
   - Deep Links sind untrusted: Ziel und Parameter prüfen, keine Aktion und kein Login allein durch einen Link. Links aus Nutzerdaten nur mit erlaubtem Schema (`https`) öffnen.
   - Keine WebView mit Nutzerinhalten; nur HTTPS, keine Ausnahmen in App Transport Security.
-  - Neue Pakete: Herkunft, Pflege, Lockfile und Install-Skripte ansehen. CI-Secrets nicht für Fork-PRs (öffentliches Repo).
+  - Neue Pakete: Herkunft, Pflege, Lockfile und Install-Skripte ansehen. CI-Regeln für Secrets: siehe `release-manager`.
 - **Auth-Flows:** Redirect-URLs, Passwort-Reset, Konto-Löschung mit Re-Authentifizierung.
 
 ## Ausgabe

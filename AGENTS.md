@@ -15,7 +15,7 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 | [`qa-engineer`](.claude/agents/qa-engineer.md) | Testing & QA | vor jedem PR, nach jedem Bugfix | ja (Tests) |
 | [`release-manager`](.claude/agents/release-manager.md) | Release & DevOps | Versionen, Merge-Check, Deploys, Dev/Prod-Trennung, Rollback, CI | nein, nur Prüfung/Plan |
 | [`architect`](.claude/agents/architect.md) | Architektur & Code-Qualität | größere Features, Refactorings, „wo gehört das hin?“ | nein, nur Plan |
-| [`mobile-release`](.claude/agents/mobile-release.md) | Native Apps & Stores | React Native/Expo in `mobile/`, App Store, Google Play | nein, nur Plan |
+| [`mobile-release`](.claude/agents/mobile-release.md) | Native Apps & Stores | React Native/Expo in `mobile/`, App Store, Google Play | nein, nur Befunde/Plan |
 | [`personal-trainer`](.claude/agents/personal-trainer.md) | Fachwissen Training | Übungen, Muskeln, Progression, Coach-Tipps, Comeback | nein, nur Befunde |
 | [`nutritionist`](.claude/agents/nutritionist.md) | Fachwissen Ernährung | Kalorien/Makros, Lebensmitteldaten, Supplements | nein, nur Befunde |
 
@@ -32,7 +32,7 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 2. Die Hauptsession macht daraus eine kurze Vorschlagsliste, Jali entscheidet.
 3. Umsetzung in `mobile/` durch die Hauptsession.
 4. Reviews vor dem PR: `qa-engineer` immer, dazu je nach Diff `frontend-ux`, `database-engineer`, `security-reviewer`, `privacy-officer`, `mobile-release`.
-5. `release-manager`, sobald ein Build an TestFlight oder einen Store geht.
+5. `release-manager` bei Änderungen an CI, Version, Dev/Prod-Trennung oder Prod-Schritten und vor jedem TestFlight-/Store-Build.
 
 Verbindlich ist die Beschreibung in [`CLAUDE.md`](CLAUDE.md#native-app-mobile).
 
