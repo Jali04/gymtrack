@@ -55,4 +55,5 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 - Gleich bleiben müssen Einwilligungstext, Produktiv-Adresse und Standardübungen. `tests/web-parity.test.ts` vergleicht sie mit den Dateien der Web-App.
 - Restfall: Geht die Bestätigung nach dem Hochladen verloren und wird das Training vor dem nächsten Abgleich im Web gelöscht, legt die App es noch einmal an. Ganz lösbar ist das erst mit Lösch-Markierungen.
 - Vom Profil landen nur die Felder auf dem Gerät, die diese App braucht (`toProfile`).
+- Die Datenbank auf dem Gerät ist von der iCloud- und Google-Sicherung ausgenommen (`modules/no-backup`, `allowBackup: false`). Trainings ohne Konto überstehen deshalb keinen Handywechsel.
 - Gewichte immer in kg, Anstrengung immer als RPE, Übungstyp an jedem Eintrag.
