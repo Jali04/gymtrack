@@ -1,0 +1,52 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { t } from '../lib/i18n';
+import { startAccount } from '../state/account';
+import { langOf, useApp } from '../state/store';
+import { useColors } from '../ui/theme';
+
+void SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const c = useColors();
+  const lang = useApp(langOf);
+  const base = useColorScheme() === 'light' ? DefaultTheme : DarkTheme;
+  const theme = {
+    ...base,
+    colors: { ...base.colors, primary: c.accentText, background: c.bg, card: c.bg, text: c.text, border: c.line },
+  };
+
+  useEffect(() => {
+    startAccount();
+    void SplashScreen.hideAsync();
+  }, []);
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(c.bg);
+  }, [c.bg]);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <StatusBar style="auto" />
+        {/* key: Nach einem Sprachwechsel werden alle Texte neu gesetzt. */}
+        <Stack key={lang} screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '' }} />
+          {/* Seitenblatt: nach unten wischen legt das Training beiseite, es läuft weiter. */}
+          <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />
+          <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise') }} />
+          <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="note" options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
+          <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn') }} />
+          <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle'), gestureEnabled: false }} />
+          <Stack.Screen name="history/[id]" options={{ title: '' }} />
+        </Stack>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
