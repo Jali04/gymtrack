@@ -11,7 +11,7 @@ import { notificationsAllowed } from '../../lib/rest-notification';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import {
-  adoptGuestWorkouts, guestWorkouts, langOf, restSecOf, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
+  adoptGuestWorkouts, guestWorkouts, langOf, ownRestSecOf, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
 } from '../../state/store';
 import { confirm, menu } from '../../ui/dialogs';
 import { DevBadge } from '../../ui/DevBadge';
@@ -25,10 +25,9 @@ export default function SettingsScreen() {
   const c = useColors();
   const lang = useApp(langOf);
   const unit = useApp(unitOf);
-  const rest = useApp(restSecOf);
+  const rest = useApp(ownRestSecOf);
   const sound = useApp(restSoundOf);
   const effort = useApp(showsEffort);
-  const rir = useApp((s) => !!s.library.profile.settings.rir);
   const [allowed, setAllowed] = useState(true);
   useFocusEffect(useCallback(() => void notificationsAllowed().then(setAllowed), []));
 
@@ -44,13 +43,16 @@ export default function SettingsScreen() {
         <Row
           first
           title={t('restLength')}
-          right={value(clock(rest))}
-          onPress={() => menu(t('restLength'), REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => updatePrefs({ restSec: sec }) })))}
+          right={value(rest ? clock(rest) : t('restAuto'))}
+          onPress={() => menu(t('restLength'), [
+            { label: t('restAuto'), onPress: () => updatePrefs({ restSec: null }) },
+            ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => updatePrefs({ restSec: sec }) })),
+          ])}
         />
         <Row title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
         <Row
-          title={t(rir ? 'effortRir' : 'effort')}
-          right={toggle(effort, t(rir ? 'effortRir' : 'effort'), (v) => updatePrefs({ effort: v }))}
+          title={t('effort')}
+          right={toggle(effort, t('effort'), (v) => updatePrefs({ effort: v }))}
         />
         <Row title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
         {!allowed && (

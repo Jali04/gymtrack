@@ -1,12 +1,36 @@
 // Pausentimer. Gespeichert wird nur der Endzeitpunkt; so stimmt die Restzeit
 // auch, wenn das Handy gesperrt war oder die App neu gestartet wurde.
 
+import type { ExType, SetKind } from './types';
+
 export interface RestTimer {
   endAt: number;
   totalSec: number;
 }
 
-export const DEFAULT_REST_SEC = 90;
+/** Vorgabe der Web-App. Steht sie noch da, hat niemand eine eigene Zeit gewählt. */
+export const WEB_DEFAULT_REST_SEC = 90;
+
+const COMPOUND_SEC = 150;
+const SMALL_SEC = 90;
+const WARMUP_SEC = 60;
+
+// Von oben nach unten, der erste Treffer zählt: "Trizeps Dips" ist eine große
+// Übung, "Trizepsdrücken" und "Schrägbank Curls" sind kleine.
+const BY_NAME: [RegExp, number][] = [
+  [/wade|calf|calves|adduk|abduk|adduct|abduct/, SMALL_SEC],
+  [/kniebeuge|squat|kreuzheben|deadlift|\brdl\b|bankdrück|bench press|\bdips?\b/, COMPOUND_SEC],
+  [/curl|beinbeuger|trizeps|triceps|push ?down|butterfly|fliegende|\bfl(y|ys|yes)\b|heben (vorne|seitlich)|seitheben|frontheben|raise|face pull|pullover|beinstrecker|extension|kickback|shrug|crunch/, SMALL_SEC],
+  [/drücken|press|rudern|\brow|klimmz|pull ?up|chin ?up|latzug|pull ?down|bank|bench|ausfallschritt|lunge|hip thrust|good morning|liegestütz|push ?up|step ?up|clean|snatch/, COMPOUND_SEC],
+];
+
+/** Passende Pause, wenn keine eigene Zeit eingestellt ist. */
+export function autoRestSec(name: string, type: ExType, kind: SetKind = 'N'): number {
+  if (type !== 'strength') return SMALL_SEC;
+  if (kind === 'W') return WARMUP_SEC;
+  const text = name.toLowerCase().normalize('NFC').replace(/-/g, ' ');
+  return BY_NAME.find(([pattern]) => pattern.test(text))?.[1] ?? SMALL_SEC;
+}
 
 export const clampRest = (sec: number) => Math.max(15, Math.min(600, Math.round(sec)));
 

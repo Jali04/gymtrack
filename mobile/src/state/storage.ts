@@ -10,9 +10,12 @@ export const GUEST = 'guest';
 export interface Prefs {
   lang?: Lang;
   unit?: Unit;
-  restSec?: number;
+  /** Eigene Pause für alle Übungen; null = passend zur Übung */
+  restSec?: number | null;
+  /** Gewicht der Stange, in der Einheit, in der es gewählt wurde */
+  bar?: { unit: Unit; value: number };
   restSound?: boolean;
-  /** Anstrengung (RPE oder RIR) je Satz eintragen */
+  /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;
 }
 

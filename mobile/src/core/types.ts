@@ -100,7 +100,8 @@ export interface Profile {
   };
   settings: {
     unit?: 'kg' | 'lbs';
-    rir?: boolean;
+    barWeight?: number;
+    plates?: number[];
     restTimer?: { enabled?: boolean; sec?: number; sound?: boolean };
   };
 }

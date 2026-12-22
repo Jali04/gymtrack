@@ -50,6 +50,7 @@ export default function RootLayout() {
           <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: cancel }} />
           <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="note" options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
+          <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
           <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: cancel }} />
           <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
           <Stack.Screen name="history/[id]" options={{ title: '' }} />

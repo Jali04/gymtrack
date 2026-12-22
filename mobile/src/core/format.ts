@@ -17,6 +17,10 @@ export function toKg(v: string, unit: Unit): number | null {
   return unit === 'lbs' ? n / LB_PER_KG : n;
 }
 
+/** kg → Zahl in der Anzeige-Einheit, ohne Umrechnungsreste. */
+export const weightIn = (kg: number, unit: Unit) =>
+  parseFloat(unit === 'lbs' ? (kg * LB_PER_KG).toFixed(1) : kg.toFixed(2));
+
 export function numberText(n: number, lang: Lang, digits = 2): string {
   const text = String(parseFloat(n.toFixed(digits)));
   return lang === 'de' ? text.replace('.', ',') : text;

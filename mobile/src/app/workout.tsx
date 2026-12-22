@@ -37,8 +37,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
   const effort = useApp(showsEffort);
-  const rir = useApp((s) => !!s.library.profile.settings.rir);
-  const settings: RowSettings = { unit, lang, effort, rir };
+  const settings: RowSettings = { unit, lang, effort };
   const [message, setMessage] = useState<Message | null>(null);
   const show = useCallback<ShowMessage>((text, action) => setMessage({ id: Date.now(), text, action }), []);
   const hide = useCallback(() => setMessage(null), []);

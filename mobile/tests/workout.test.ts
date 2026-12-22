@@ -171,8 +171,8 @@ it('alte Laufzeit wird nicht zu einer neuen Strecke übernommen', () => {
 });
 
 it('Rundung in lbs ist kein Rekord', () => {
-  expect(recordIn([strength(80.0137, 8)], { weight: 80, e1rm: 101.4 }, 'x')).toBeNull();
-  expect(recordIn([strength(80.5, 8)], { weight: 80, e1rm: 101.4 }, 'x')).toMatchObject({ kind: 'weight' });
+  expect(recordIn([strength(80.0137, 8)], { weight: 80, e1rm: 101.4, reps: 0 }, 'x')).toBeNull();
+  expect(recordIn([strength(80.5, 8)], { weight: 80, e1rm: 101.4, reps: 0 }, 'x')).toMatchObject({ kind: 'weight' });
 });
 
 describe('Starten', () => {

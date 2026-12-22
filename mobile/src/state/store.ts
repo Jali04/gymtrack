@@ -3,13 +3,14 @@ import { useSyncExternalStore } from 'react';
 
 import { emptyLibrary, entryName, entryType } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
-import { clampRest, DEFAULT_REST_SEC, shiftRest, startRest, type RestTimer } from '../core/rest';
-import type { ExType, Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
+import type { ExType, Library, SetKind, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, setHasData, uid, valuesAreOld,
   type PersonalRecord,
 } from '../core/workout';
+import { warmupSets } from '../core/loading';
 import { deviceLang, setLang } from '../lib/i18n';
 import { clearRestEnd, scheduleRestEnd } from '../lib/rest-notification';
 import { GUEST, storage, type Prefs } from './storage';
@@ -90,11 +91,16 @@ export function fullLibrary(s: AppState): Library {
 
 export const unitOf = (s: AppState): Unit => s.prefs.unit ?? (s.library.profile.settings.unit === 'lbs' ? 'lbs' : 'kg');
 export const langOf = (s: AppState): Lang => s.prefs.lang ?? deviceLang();
-export const restSecOf = (s: AppState) =>
-  clampRest(s.prefs.restSec ?? (Number(s.library.profile.settings.restTimer?.sec) || DEFAULT_REST_SEC));
-/** RPE-Spalte: wie eingestellt, sonst sichtbar, wenn früher schon RPE eingetragen wurde. */
-export const showsEffort = (s: AppState) =>
-  s.prefs.effort ?? s.library.workouts.some((w) => w.exercises.some((e) => e.sets.some((x) => x.rpe != null)));
+/** Selbst gewählte Pause für alle Übungen, sonst null: Dann richtet sie sich nach der Übung. */
+export function ownRestSecOf(s: AppState): number | null {
+  if (s.prefs.restSec !== undefined) return s.prefs.restSec && clampRest(s.prefs.restSec);
+  const web = Number(s.library.profile.settings.restTimer?.sec);
+  return web && web !== WEB_DEFAULT_REST_SEC ? clampRest(web) : null;
+}
+export function restSecFor(s: AppState, entry: WorkoutEntry, kind: SetKind = 'N'): number {
+  return entry.restSec ?? ownRestSecOf(s) ?? autoRestSec(entryName(s.library, entry), entryType(s.library, entry), kind);
+}
+export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
 export const restEnabledOf = (s: AppState) => s.library.profile.settings.restTimer?.enabled !== false;
 /** Im Konto erst loslegen, wenn dessen Übungen geladen sind; sonst passen die IDs nicht. */
 export const isReady = (s: AppState) => s.scope === GUEST || s.lastSync != null;
@@ -165,6 +171,22 @@ export const workoutActions = {
   addSet: (index: number, type: ExType) =>
     editEntry(index, (e) => ({ ...e, sets: [...e.sets, keyedSet(blankSet(type, e.sets.at(-1)))] })),
 
+  /** Aufwärmsätze zum heutigen Arbeitsgewicht, sonst zum letzten. false, wenn beides fehlt. */
+  addWarmup(index: number): boolean {
+    const { current } = state;
+    const entry = current?.exercises[index];
+    if (!current || !entry) return false;
+    const library = fullLibrary(state);
+    const last = lastTime(library, current, entry);
+    const top = (sets: WorkoutSet[]) =>
+      Math.max(0, ...sets.filter((s) => (s.type ?? 'N') === 'N').map((s) => Number(s.weight) || 0));
+    const target = top(entry.sets) || (last && !valuesAreOld(library, current, last.date) ? top(last.sets) : 0);
+    const warmups = warmupSets(target, unitOf(state));
+    if (!warmups.length) return false;
+    editEntry(index, (e) => ({ ...e, sets: [...warmups.map(keyedSet), ...e.sets] }));
+    return true;
+  },
+
   removeSet: (index: number, k: number) =>
     editEntry(index, (e) => ({ ...e, sets: e.sets.filter((_, i) => i !== k) })),
 
@@ -223,7 +245,7 @@ export const workoutActions = {
     const partner = nextInSuperset(current.exercises, index);
     if (partner) return { kind: 'done', next: entryName(library, partner), record };
     const rests = restEnabledOf(state) && entryType(library, entry) !== 'stretch';
-    if (rests) workoutActions.startRest(entry.restSec ?? restSecOf(state));
+    if (rests) workoutActions.startRest(restSecFor(state, entry, filled.type));
     return { kind: 'done', next: null, record };
   },
 
