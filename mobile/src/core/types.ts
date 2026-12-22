@@ -23,7 +23,18 @@ export interface WorkoutSet {
   pr?: boolean;
   /** Nur im laufenden Training: feste Kennung der Zeile. Wird beim Beenden entfernt. */
   key?: string;
+  /** Nur im laufenden Training: seit wann die Zeit dieses Satzes läuft. */
+  holdAt?: number;
   [key: string]: unknown;
+}
+
+/** Absolvierte Intervalle (Web-App: hiitSets). */
+export interface IntervalSet {
+  mode?: string;
+  workSec?: number;
+  restSec?: number;
+  rounds?: number;
+  totalSec?: number;
 }
 
 export interface WorkoutEntry {
@@ -39,7 +50,7 @@ export interface WorkoutEntry {
   restSec?: number;
   supersetGroup?: string;
   timerSec?: number;
-  hiitSets?: unknown[];
+  hiitSets?: IntervalSet[];
   /** Wie bei WorkoutSet: nur im laufenden Training. */
   key?: string;
   [key: string]: unknown;

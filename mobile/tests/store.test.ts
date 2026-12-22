@@ -408,3 +408,27 @@ it('Pause: eigene Zeit geht vor und lässt sich zurücknehmen, im Supersatz zäh
   completeSet(1, 0, { type: 'N', weight: 10, reps: 8 });
   expect(pause()).toBe(150);
 });
+
+it('Zeit im Satz: es läuft nur eine, und Abhaken trägt sie ein', () => {
+  const app = boot();
+  const { start, startHold, checkSet, addIntervals } = app.workoutActions;
+  start({ id: 'x', date: 1, startTime: Date.now(), exercises: [{ exId: 'e10', sets: [] }, { exId: 'e10', sets: [] }] });
+  const at = (i: number) => app.getState().current!.exercises[i].sets[0];
+  const clock = jest.spyOn(Date, 'now');
+  const begin = Date.now();
+  startHold(0, 0);
+  clock.mockReturnValue(begin + 60_000);
+  startHold(1, 0);
+  expect(at(0)).toMatchObject({ minutes: 1, done: false });
+  expect(at(0)).not.toHaveProperty('holdAt');
+  clock.mockReturnValue(begin + 90_000);
+  expect(checkSet(1, 0)).toMatchObject({ kind: 'done' });
+  expect(at(1)).toMatchObject({ minutes: 0.5, done: true });
+  clock.mockRestore();
+
+  addIntervals({ mode: 'tabata', rounds: 8 }, 0);
+  addIntervals({ mode: 'tabata', rounds: 4 }, null);
+  const entries = app.getState().current!.exercises;
+  expect(entries[0].hiitSets).toEqual([{ mode: 'tabata', rounds: 8 }]);
+  expect(entries[2]).toMatchObject({ isCustom: true, exType: 'cardio', sets: [], hiitSets: [{ rounds: 4 }] });
+});

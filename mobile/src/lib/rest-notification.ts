@@ -7,7 +7,7 @@ import { Platform } from 'react-native';
 import { t } from './i18n';
 
 const ID = 'rest-timer';
-const CHANNEL = 'rest';
+export const CHANNEL = 'rest';
 
 Notifications.setNotificationHandler({
   // In der offenen App zeigt der Timer selbst das Ende; hier zählt nur der Ton.
@@ -21,7 +21,7 @@ Notifications.setNotificationHandler({
 
 // Aufrufe nacheinander, damit ein schnelles "Start, Überspringen" nicht überholt wird.
 let queue: Promise<unknown> = Promise.resolve();
-function enqueue(job: () => Promise<unknown>) {
+export function enqueue(job: () => Promise<unknown>) {
   queue = queue.then(job).catch(() => {});
   return queue;
 }
@@ -31,20 +31,20 @@ export async function notificationsAllowed(): Promise<boolean> {
 }
 
 /** Fragt nur beim ersten Mal; danach merkt sich iOS die Antwort. */
-async function askOnce(): Promise<boolean> {
+export async function askOnce(): Promise<boolean> {
   const current = await Notifications.getPermissionsAsync();
   if (current.granted || !current.canAskAgain) return current.granted;
   return (await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true } })).granted;
 }
 
+export const ensureChannel = () =>
+  Notifications.setNotificationChannelAsync(CHANNEL, { name: t('restTimer'), importance: Notifications.AndroidImportance.HIGH });
+
 export function scheduleRestEnd(endAt: number, sound: boolean) {
   return enqueue(async () => {
     await Notifications.cancelScheduledNotificationAsync(ID);
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(CHANNEL, {
-        name: t('restTimer'),
-        importance: Notifications.AndroidImportance.HIGH,
-      });
+      await ensureChannel();
     }
     if (!(await askOnce())) return;
     // Erst jetzt rechnen: Die Frage nach der Erlaubnis kann gedauert haben.

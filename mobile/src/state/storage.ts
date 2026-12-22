@@ -1,5 +1,6 @@
 // Lokale Ablage. Jedes Konto hat einen eigenen Bereich ("scope"), damit sich
 // Daten verschiedener Konten auf einem Gerät nie mischen.
+import type { IntervalPlan } from '../core/intervals';
 import type { Library, Workout } from '../core/types';
 import type { RestTimer } from '../core/rest';
 import type { Lang, Unit } from '../core/format';
@@ -14,6 +15,8 @@ export interface Prefs {
   restSec?: number | null;
   /** Gewählte Stange je Übung, Schlüssel "kg:<Übung>" oder "lbs:<Übung>" */
   bars?: Record<string, number>;
+  /** Zuletzt selbst eingestellte Intervalle */
+  intervals?: IntervalPlan;
   restSound?: boolean;
   /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;

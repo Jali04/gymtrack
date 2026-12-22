@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 
 import { entryName } from '../../core/exercises';
 import type { WorkoutSet } from '../../core/types';
-import { dayText, minutesOf, setText } from '../../features/history';
+import { dayText, intervalText, minutesOf, setText } from '../../features/history';
 import { t } from '../../lib/i18n';
 import { fullLibrary, langOf, unitOf, useApp } from '../../state/store';
 import { Card, Icon, Text } from '../../ui/kit';
@@ -48,6 +48,7 @@ export default function WorkoutDetail() {
               )}
             </View>
           ))}
+          {e.hiitSets?.map((done, k) => <Text key={k}>{intervalText(done)}</Text>)}
         </Card>
       ))}
     </ScrollView>

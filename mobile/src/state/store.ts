@@ -4,14 +4,14 @@ import { useSyncExternalStore } from 'react';
 import { emptyLibrary, entryName, entryType, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import type { ExType, Library, SetKind, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExType, IntervalSet, Library, SetKind, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
-  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, setHasData, uid, valuesAreOld, withoutEffort,
+  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
 import { equipment, warmupSets } from '../core/loading';
-import { deviceLang, setLang } from '../lib/i18n';
+import { deviceLang, setLang, t } from '../lib/i18n';
 import { clearRestEnd, scheduleRestEnd } from '../lib/rest-notification';
 import { GUEST, storage, type Prefs } from './storage';
 
@@ -214,8 +214,43 @@ export const workoutActions = {
       return { ...e, sets: next.done && !setHasData(next) ? markUndone(sets, k) : sets };
     }),
 
+  /** Stoppt die Zeit für diesen Satz. Es läuft immer nur eine. */
+  startHold(index: number, k: number) {
+    workoutActions.stopHolds();
+    workoutActions.skipRest();
+    editEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? { ...s, holdAt: Date.now() } : s)) }));
+  },
+  /** Beendet laufende Zeiten und trägt sie ein. */
+  stopHolds() {
+    const { current } = state;
+    if (!current?.exercises.some((e) => e.sets.some((s) => s.holdAt))) return;
+    const library = fullLibrary(state);
+    setCurrent({
+      ...current,
+      exercises: current.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => stopHold(s, entryType(library, e))) })),
+    });
+  },
+
+  /** Intervalle zu einer Übung oder, ohne `index`, als eigener Eintrag. */
+  addIntervals(done: IntervalSet, index: number | null) {
+    const { current } = state;
+    if (!current) return;
+    if (index != null && current.exercises[index]) {
+      editEntry(index, (e) => ({ ...e, hiitSets: [...(e.hiitSets ?? []), done] }));
+      return;
+    }
+    // Kategorie: Ältere Versionen der Web-App erkennen den Typ nur daran.
+    const entry: WorkoutEntry = {
+      isCustom: true, customName: t('intervals'), customCategory: 'Cardio', exType: 'cardio', sets: [], hiitSets: [done], key: uid(),
+    };
+    setCurrent({ ...current, exercises: [...current.exercises, entry] });
+  },
+  removeIntervals: (index: number, k: number) =>
+    editEntry(index, (e) => ({ ...e, hiitSets: e.hiitSets?.filter((_, i) => i !== k) })),
+
   /** Hakt ab und übernimmt dabei die Werte vom letzten Mal, sofern sie noch frisch sind. */
   checkSet(index: number, k: number): DoneResult {
+    if (state.current?.exercises[index]?.sets[k]?.holdAt) workoutActions.stopHolds();
     const { current } = state;
     const entry = current?.exercises[index];
     const set = entry?.sets[k];

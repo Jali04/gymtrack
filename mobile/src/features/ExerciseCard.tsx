@@ -14,6 +14,8 @@ import { confirm, menu } from '../ui/dialogs';
 import { Card, Icon, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { toggleSet } from './check-set';
+import { intervalText } from './history';
+import { toggleHold } from './hold';
 import { inputRegistry } from './input-registry';
 import { EffortPicker, fieldsFor, SetRow, type RowSettings } from './SetRow';
 import type { ShowMessage } from './Toast';
@@ -63,6 +65,7 @@ export function ExerciseCard({
       { label: t('note'), onPress: () => router.push({ pathname: '/note', params: { index } }) },
       ...(canWarmUp ? [{ label: t('addWarmup'), onPress: addWarmup }] : []),
       ...(type === 'strength' && usesPlates(library, entry) ? [{ label: t('plates'), onPress: () => router.push({ pathname: '/plates', params: { index } }) }] : []),
+      ...(type === 'cardio' || type === 'time' ? [{ label: t('intervals'), onPress: () => router.push({ pathname: '/intervals', params: { index } }) }] : []),
       ...(type === 'stretch' ? [] : [{ label: `${t('restLength')}: ${clock(rest)}`, onPress: chooseRest }]),
       ...(index > 0 ? [{ label: t('moveUp'), onPress: () => workoutActions.moveExercise(index, -1) }] : []),
       ...(index < workout.exercises.length - 1
@@ -112,6 +115,7 @@ export function ExerciseCard({
           {fields.map((f) => (
             <Text key={f.key} variant="label" color="muted" maxFontSizeMultiplier={1.3} style={[styles.column, { flex: f.flex ?? 1 }]}>{f.label}</Text>
           ))}
+          {(type === 'isometric' || type === 'time' || type === 'stretch') && <View style={{ width: TOUCH }} />}
           {effort && <Text variant="label" color="muted" numberOfLines={1} maxFontSizeMultiplier={1.1} style={styles.effortColumn}>{t('effortColumn')}</Text>}
           <View style={{ width: 52 }} />
         </View>
@@ -135,6 +139,7 @@ export function ExerciseCard({
                 inputRegistry.close();
                 setManual({ during: auto, open: asking ? null : set.key ?? null });
               }}
+              onHold={() => toggleHold(index, k, !!set.holdAt, onMessage)}
               onToggle={() => toggleSet(index, k, onMessage)}
               onRemove={() => removeSet(k)}
             />
@@ -150,6 +155,17 @@ export function ExerciseCard({
           </Fragment>
         );
       })}
+
+      {entry.hiitSets?.map((done, k) => (
+        <View key={k} style={styles.intervals}>
+          <Text style={{ flex: 1 }}>{intervalText(done)}</Text>
+          <IconButton
+            icon="trash.fill"
+            label={t('intervalRemove')}
+            onPress={() => confirm(t('intervalRemove'), intervalText(done), t('remove'), () => workoutActions.removeIntervals(index, k), true)}
+          />
+        </View>
+      ))}
 
       <Tap
         onPress={() => {
@@ -181,6 +197,7 @@ const styles = StyleSheet.create({
   note: { paddingHorizontal: space.l, paddingBottom: space.s },
   columns: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.s, paddingBottom: space.xs },
   column: { textAlign: 'center' },
+  intervals: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', paddingLeft: space.l, paddingRight: space.s },
   effortColumn: { width: TOUCH, textAlign: 'center' },
   addSet: {
     height: TOUCH, marginHorizontal: space.l, marginTop: space.s, borderRadius: radius.field, borderCurve: 'continuous',
