@@ -101,6 +101,7 @@ jobs:
           name: DSCPLN-Dev-iPhone
           path: mobile/ipa/DSCPLN-Dev.ipa
           retention-days: 14
+          overwrite: true
       - name: Simulator starten (Deutsch)
         run: |
           UDID=$(xcrun simctl create DSCPLN 'iPhone 17')
@@ -138,6 +139,7 @@ jobs:
           path: mobile/shots
           if-no-files-found: ignore
           retention-days: 14
+          overwrite: true
       - id: finish
         run: echo "ok=true" >> "$GITHUB_OUTPUT"
 
@@ -188,7 +190,7 @@ jobs:
   ios-result:
     name: iPhone-Ergebnis
     needs: [check, ios1, ios2, ios3, ios4, ios5]
-    if: ${{ !cancelled() && needs.check.outputs.build == 'true' }}
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.check.outputs.build == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
