@@ -116,19 +116,19 @@ function getProgressSummary(exId) {
   const type = getEntryType(last);
   if (type === 'cardio') {
     const maxKm = Math.max(...last.sets.map(s => s.km));
-    return `${t('lastTime')}: ${maxKm}km max`;
+    return `${t('lastTime')}: ${esc(maxKm)}km max`;
   } else if (type === 'stretch') {
     const total = last.sets.reduce((a, s) => a + s.minutes, 0);
-    return `${t('lastTime')}: ${total} ${t('colMin')}`;
+    return `${t('lastTime')}: ${esc(total)} ${t('colMin')}`;
   } else if (type === 'isometric') {
     const maxSecs = Math.max(0, ...last.sets.map(s => Number(s.secs) || 0));
-    return `${t('lastTime')}: ${maxSecs}s max`;
+    return `${t('lastTime')}: ${esc(maxSecs)}s max`;
   } else if (type === 'time') {
     const total = last.sets.reduce((a, s) => a + (Number(s.secs) || 0), 0);
     return `${t('lastTime')}: ${fmtDurSec(total)}`;
   } else {
     const maxW = Math.max(...last.sets.map(s => s.weight));
-    return `${t('lastTime')}: ${maxW}kg max`;
+    return `${t('lastTime')}: ${esc(maxW)}kg max`;
   }
 }
 

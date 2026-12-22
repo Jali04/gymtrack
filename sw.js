@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v5.55';
+const CACHE_VERSION = 'v5.56';
 const CACHE_NAME = `dscpln-static-${CACHE_VERSION}`;
 
 const ASSETS_TO_CACHE = [
@@ -66,6 +66,7 @@ const ASSETS_TO_CACHE = [
   './js/claudeConnect.js',
   './js/coach.js',
   './js/guide.js',
+  './js/move.js',
   'https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.6',
   'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'

@@ -304,7 +304,7 @@ const DEFAULT_FOODS = [
   { id: 'f7', name: 'Erdnussbutter', calories: 620, protein: 25, carbs: 13, fat: 50, servingSize: 100, isCustom: false },
   { id: 'f8', name: 'Banane', calories: 90, protein: 1.1, carbs: 20, fat: 0.2, servingSize: 100, isCustom: false }
 ];
-if (!db.foodLibrary || db.foodLibrary.length === 0) db.foodLibrary = DEFAULT_FOODS;
+if (!db.foodLibrary || db.foodLibrary.length === 0) db.foodLibrary = DEFAULT_FOODS.map(f => ({ ...f }));
 
 const DEFAULT_EXERCISES = [
   { id: 'e1',  name: 'Bankdrücken',     category: 'Brust' },
@@ -318,7 +318,7 @@ const DEFAULT_EXERCISES = [
   { id: 'e9',  name: 'Laufen',          category: 'Cardio' },
   { id: 'e10', name: 'Hüftbeuger',      category: 'Dehnen' },
 ];
-if (db.exercises.length === 0) { db.exercises = DEFAULT_EXERCISES; }
+if (db.exercises.length === 0) { db.exercises = DEFAULT_EXERCISES.map(e => ({ ...e })); }
 
 /* =============================================
    A7 — Media store (IndexedDB) + quota-safe persistence
@@ -338,6 +338,7 @@ let _quotaWarned   = false;
 let _photoDbPromise = null;
 let _photosReadyResolve;
 const _photosReady = new Promise(res => { _photosReadyResolve = res; });
+let _photosRead = false; // the store was read successfully, so _idbPhotoIds is complete
 function _ensurePhotosReady() { return _photosReady; }
 
 function _photoDbOpen() {
@@ -359,9 +360,14 @@ function _photoDbOpen() {
 function _photoStore(mode) {
   return _photoDbOpen().then(idb => idb.transaction('photos', mode).objectStore('photos'));
 }
+// Resolves only after the transaction is committed: a put can still be rolled
+// back (storage full), and callers drop the inline copy once this resolves.
 function _photoPut(rec) {
   return _photoStore('readwrite').then(store => new Promise((res, rej) => {
-    const r = store.put(rec); r.onsuccess = () => res(); r.onerror = () => rej(r.error);
+    const tx = store.transaction;
+    tx.oncomplete = () => res();
+    tx.onabort = tx.onerror = () => rej(tx.error || new Error('idb-put-failed'));
+    store.put(rec);
   }));
 }
 function _photoDelete(id) {
@@ -383,7 +389,8 @@ function photoStorePut(entry) {
 }
 function photoStoreDelete(id) {
   _idbPhotoIds.delete(id);
-  return _photoDelete(id).catch(e => console.warn('[Photos] IDB delete failed:', e && e.message));
+  // Again afterwards: a late put may have confirmed the id in the meantime.
+  return _photoDelete(id).then(() => { _idbPhotoIds.delete(id); }).catch(e => console.warn('[Photos] IDB delete failed:', e && e.message));
 }
 
 // Copy any not-yet-confirmed inline photos (fresh uploads, sync pulls, imports)
@@ -450,7 +457,7 @@ async function _initPhotoStore() {
       } catch (e) { /* ignore */ }
     }
     let stored = [];
-    try { stored = await _photoGetAll(); }
+    try { stored = await _photoGetAll(); _photosRead = true; }
     catch (e) { _photoDbPromise = null; stored = []; }
     const map = new Map(stored.map(r => [r.id, r]));
     stored.forEach(r => _idbPhotoIds.add(r.id));
@@ -1298,18 +1305,18 @@ function _renderSetBadges(sets, type) {
   if (!sets || sets.length === 0) return '';
   if (type === 'cardio') {
     return sets.map(s => {
-      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${s.type}</span>` : '';
-      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${s.rpe}</span>` : '';
-      return `<span class="set-badge">${tBadge}${s.km}km ${s.time} (${s.pace})${rBadge}</span>`;
+      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${esc(s.type)}</span>` : '';
+      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${esc(s.rpe)}</span>` : '';
+      return `<span class="set-badge">${tBadge}${esc(s.km)}km ${esc(s.time)} (${esc(s.pace)})${rBadge}</span>`;
     }).join('');
   }
   if (type === 'stretch') {
-    return sets.map(s => `<span class="set-badge">${s.minutes} ${typeof t === 'function' ? t('colMin') : 'min'}</span>`).join('');
+    return sets.map(s => `<span class="set-badge">${esc(s.minutes)} ${typeof t === 'function' ? t('colMin') : 'min'}</span>`).join('');
   }
   if (type === 'isometric') {
     return sets.map(s => {
-      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${s.type}</span>` : '';
-      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${s.rpe}</span>` : '';
+      const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${esc(s.type)}</span>` : '';
+      const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${esc(s.rpe)}</span>` : '';
       return `<span class="set-badge">${tBadge}${_fmtIsoSet(s)}${rBadge}</span>`;
     }).join('');
   }
@@ -1317,8 +1324,8 @@ function _renderSetBadges(sets, type) {
     return sets.map(s => `<span class="set-badge">⏱ ${fmtDurSec(s.secs)}</span>`).join('');
   }
   return sets.map(s => {
-    const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${s.type}</span>` : '';
-    const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${s.rpe}</span>` : '';
-    return `<span class="set-badge">${tBadge}${fmtWeight(s.weight)} × ${s.reps}${rBadge}</span>`;
+    const tBadge = (s.type && s.type !== 'N') ? `<span style="color:${TYPE_COLORS[s.type]};font-weight:700;margin-right:4px;">${esc(s.type)}</span>` : '';
+    const rBadge = s.rpe ? `<span style="opacity:0.6;margin-left:4px;">@${esc(s.rpe)}</span>` : '';
+    return `<span class="set-badge">${tBadge}${fmtWeight(s.weight)} × ${esc(s.reps)}${rBadge}</span>`;
   }).join('');
 }
