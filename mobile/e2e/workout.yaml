@@ -47,16 +47,24 @@ name: Training von Anfang bis Ende
           text: '15 Sekunden weniger'
           optional: true
 - pressKey: Home
+# Countdown in der Dynamic Island, danach auf dem Sperrbildschirm. Die
+# Mitteilungszentrale zeigt dasselbe wie der Sperrbildschirm. Geprüft wird am Bild.
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 06a-dynamic-island
+- swipe:
+    start: '25%,1%'
+    end: '25%,85%'
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 06b-sperrbildschirm
 - extendedWaitUntil:
     visible: '.*Pause beendet.*'
     timeout: 90000
     optional: true
-- takeScreenshot: 06-mitteilung
-# Sonst liegt das Banner über „Fertig“.
-- extendedWaitUntil:
-    notVisible: '.*Pause beendet.*'
-    timeout: 15000
-    optional: true
+- takeScreenshot: 06c-pause-beendet
+- pressKey: Home
 - launchApp:
     stopApp: false
 - tapOn: 'Fertig'

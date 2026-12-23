@@ -24,6 +24,8 @@ Ein iPhone-Build braucht einen Mac. Den übernimmt GitHub (`.github/workflows/mo
 4. Die `.ipa` in Sideloadly ziehen und mit einer Apple-ID signieren. Sideloadly ist kein Programm von Apple und fragt nach dem Passwort, darum am besten eine eigene Apple-ID nur dafür anlegen.
 5. Auf dem iPhone unter „Einstellungen → Allgemein → VPN und Geräteverwaltung“ dem Profil vertrauen und unter „Datenschutz & Sicherheit“ den Entwicklermodus einschalten.
 
+Fragt Sideloadly nach App-Erweiterungen („App Extensions“), diese **behalten**: Darin steckt der Pausen-Countdown für den Sperrbildschirm (`modules/rest-activity`). Ohne sie läuft die App trotzdem, nur der Countdown fehlt.
+
 Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. Updates immer mit **derselben Apple-ID** darüber installieren, dann bleiben die Trainings erhalten.
 
 ## Test und Produktion

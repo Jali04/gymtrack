@@ -16,6 +16,7 @@ jest.mock('../src/lib/kv', () => ({
   },
 }));
 jest.mock('../src/lib/rest-notification', () => ({ scheduleRestEnd: jest.fn(), clearRestEnd: jest.fn() }));
+jest.mock('../src/lib/rest-activity', () => ({ syncRestActivity: jest.fn() }));
 jest.mock('../src/lib/supabase', () => {
   const from = (table: string) => {
     const result = async () => {
@@ -449,4 +450,20 @@ it('Fehltipp und vergessene Zeit haken nichts ab', () => {
     clock.mockRestore();
     expect(app.getState().current!.exercises[0].sets[0].done).toBe(false);
   }
+});
+
+it('Sperrbildschirm folgt der Pause: Start, Verschieben, Überspringen, Ablauf', () => {
+  const app = boot();
+  const { syncRestActivity } = require('../src/lib/rest-activity');
+  const { startRest, shiftRest, skipRest, endRest } = app.workoutActions;
+  syncRestActivity.mockClear();
+  startRest(90);
+  shiftRest(15);
+  expect(syncRestActivity).toHaveBeenLastCalledWith(app.getState().rest);
+  skipRest();
+  expect(syncRestActivity).toHaveBeenLastCalledWith(null);
+  startRest(90);
+  endRest();
+  expect(syncRestActivity).toHaveBeenLastCalledWith(null);
+  expect(syncRestActivity).toHaveBeenCalledTimes(5);
 });
