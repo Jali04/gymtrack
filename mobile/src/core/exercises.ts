@@ -20,9 +20,14 @@ export const DEFAULT_EXERCISES: Exercise[] = [
   { id: 'e10', name: 'Hüftbeuger', category: 'Dehnen' },
 ];
 
+/** Dieselben, mit dem Bereich, den auch die Web-App dazu speichert. */
+export const START_EXERCISES: Exercise[] = DEFAULT_EXERCISES.map((x) => ({
+  ...x, notes: null, domain: LEGACY_MOBILITY_CATEGORIES.includes(x.category) ? 'mobility' : 'gym',
+}));
+
 export function emptyLibrary(): Library {
   return {
-    exercises: DEFAULT_EXERCISES,
+    exercises: START_EXERCISES,
     templates: [],
     programs: [],
     profile: { activeProgramId: null, exerciseFlags: {}, customCategories: {}, weekStatus: {}, settings: {} },
@@ -34,7 +39,7 @@ function isExType(v: unknown): v is ExType {
   return EX_TYPES.includes(v as ExType);
 }
 
-function categoryType(lib: Library, category: string | undefined): ExType {
+export function categoryType(lib: Library, category: string | undefined): ExType {
   const own = category ? lib.profile.customCategories[category] : undefined;
   if (isExType(own)) return own;
   return (category && LEGACY_CATEGORY_TYPE[category]) || 'strength';
@@ -61,16 +66,19 @@ export function entryName(lib: Library, entry: WorkoutEntry): string {
   return findExercise(lib, entry.exId)?.name ?? entry.exName ?? '?';
 }
 
-const nameOf = (lib: Library, entry: WorkoutEntry) =>
-  entryName(lib, entry).toLowerCase().normalize('NFC').replace(/-/g, ' ');
+const plainName = (name: string) => name.toLowerCase().normalize('NFC').replace(/-/g, ' ');
+const nameOf = (lib: Library, entry: WorkoutEntry) => plainName(entryName(lib, entry));
 
 /** Hier bedeutet mehr Gewicht mehr Hilfe, also leichter. */
-export const isAssisted = (lib: Library, entry: WorkoutEntry) => /assist|unterstützt|gravitron/.test(nameOf(lib, entry));
+const ASSISTED = /assist|unterstützt|gravitron/;
+export const isAssisted = (lib: Library, entry: WorkoutEntry) => ASSISTED.test(nameOf(lib, entry));
+
+export const isBodyweightName = (name: string): boolean =>
+  /klimmz|pull ?ups?\b|chin ?ups?\b|dips?\b|liegestütz|push ?ups?\b/.test(plainName(name)) && !ASSISTED.test(plainName(name));
 
 /** Eingetragen wird nur Zusatzgewicht: laut Einstellung der Übung oder am Namen erkannt. */
 export const isBodyweight = (lib: Library, entry: WorkoutEntry): boolean =>
-  !!(entry.exId && lib.profile.exerciseFlags[entry.exId]?.bodyweight) ||
-  (/klimmz|pull ?ups?\b|chin ?ups?\b|dips?\b|liegestütz|push ?ups?\b/.test(nameOf(lib, entry)) && !isAssisted(lib, entry));
+  (entry.exId ? lib.profile.exerciseFlags[entry.exId]?.bodyweight : undefined) ?? isBodyweightName(entryName(lib, entry));
 
 /** Mit freier Stange: Leichter als die Stange geht nicht. */
 export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {
@@ -83,6 +91,9 @@ export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {
 export const usesPlates = (lib: Library, entry: WorkoutEntry): boolean =>
   !isBodyweight(lib, entry) && !isAssisted(lib, entry) &&
   !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|kabel|cable/.test(nameOf(lib, entry));
+
+export const categoryDomain = (lib: Library, category: string): 'gym' | 'mobility' =>
+  categoryType(lib, category) === 'stretch' || LEGACY_MOBILITY_CATEGORIES.includes(category) ? 'mobility' : 'gym';
 
 export function exerciseDomain(lib: Library, ex: Exercise): 'gym' | 'mobility' {
   if (exerciseType(lib, ex) === 'stretch') return 'mobility';
@@ -130,18 +141,21 @@ export function templateDomain(lib: Library, template: Template): Domain {
 export type Area = 'all' | 'gym' | 'mobility';
 export const inArea = (domain: Domain, area: Area) => area === 'all' || domain === area || domain === 'mixed';
 
-/** Übungen für die Auswahl: archivierte fehlen, häufig benutzte stehen oben. */
-export function pickerExercises(lib: Library, query: string, area: Area = 'all'): Exercise[] {
+export const isArchived = (lib: Library, id: string) => !!lib.profile.exerciseFlags[id]?.archived;
+
+/** Häufig benutzte stehen oben. Archivierte kommen nur mit `archived`, dann ausschließlich. */
+export function findExercises(lib: Library, query: string, area: Area = 'all', archived = false): Exercise[] {
   const usage = new Map<string, number>();
   for (const w of lib.workouts) {
     for (const e of w.exercises) if (e.exId) usage.set(e.exId, (usage.get(e.exId) ?? 0) + 1);
   }
   const q = fold(query);
   return lib.exercises
-    .filter((e) => !lib.profile.exerciseFlags[e.id]?.archived && fold(e.name).includes(q) && inArea(exerciseDomain(lib, e), area))
+    .filter((e) => isArchived(lib, e.id) === archived && fold(e.name).includes(q) && inArea(exerciseDomain(lib, e), area))
     .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 }
 
-function fold(s: string): string {
+/** Für Vergleiche: ohne Groß- und Kleinschreibung und Akzente. */
+export function fold(s: string): string {
   return s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }

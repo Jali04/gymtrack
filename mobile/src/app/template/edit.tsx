@@ -16,7 +16,7 @@ import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 
 function cancel() {
-  if (draftActions.changed()) confirm(t('discardChanges'), '', t('discard'), () => router.back(), true, t('keepEditing'));
+  if (draftActions.changed()) confirm(t('discardChanges'), '', t('intervalDiscard'), () => router.back(), true, t('keepEditing'));
   else router.back();
 }
 

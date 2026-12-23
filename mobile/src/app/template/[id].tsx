@@ -7,6 +7,7 @@ import { templateExercises } from '../../core/exercises';
 import { targetOf } from '../../core/targets';
 import { lastTime, workoutFromTemplate } from '../../core/workout';
 import { setText, targetText } from '../../features/history';
+import { exerciseIcon } from '../../features/icons';
 import { templateMenu } from '../../features/template-menu';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
@@ -60,7 +61,7 @@ export default function TemplatePreview() {
         {!exercises.length && <Text color="muted">{t('templateEmpty')}</Text>}
         <Group>
           {exercises.map((ex, i) => (
-            <Row key={`${ex.id}-${i}`} first={i === 0} title={ex.name} detail={details(ex.id)} />
+            <Row key={`${ex.id}-${i}`} first={i === 0} icon={exerciseIcon(library, ex)} title={ex.name} detail={details(ex.id)} />
           ))}
         </Group>
       </ScrollView>

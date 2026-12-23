@@ -85,13 +85,19 @@ export function fieldsFor(type: ExType, { unit, lang }: RowSettings): FieldDef[]
   }
 }
 
+/** Wohin die Eingaben gehen: ins laufende Training oder in ein gespeichertes. */
+export const SetActions = createContext<Pick<typeof workoutActions, 'updateSet' | 'settleSet'>>(workoutActions);
+
 export function SetRow({
   entry, index, number, set, ghost, type, fields, effort, asking, onEffort, onHold, onToggle, onRemove,
 }: {
   entry: number; index: number; number: number; set: WorkoutSet; ghost?: WorkoutSet; type: ExType;
-  fields: FieldDef[]; effort: boolean; asking: boolean; onEffort: () => void; onHold: () => void; onToggle: () => void; onRemove: () => void;
+  fields: FieldDef[]; effort: boolean; asking: boolean; onEffort: () => void; onRemove: () => void;
+  /** Nur im laufenden Training: Zeit stoppen und abhaken */
+  onHold?: () => void; onToggle?: () => void;
 }) {
   const c = useColors();
+  const { updateSet } = useContext(SetActions);
   const kind: SetKind = set.type ?? 'N';
   const hasKinds = type === 'strength' || type === 'cardio' || type === 'isometric';
   const lang = getLang();
@@ -105,7 +111,7 @@ export function SetRow({
     menu(setName, [
       ...kinds.filter((x) => x !== kind).map((x) => ({
         label: { N: t('kindN'), W: t('kindW'), D: t('kindD') }[x],
-        onPress: () => workoutActions.updateSet(entry, index, { type: x }),
+        onPress: () => updateSet(entry, index, { type: x }),
       })),
       { label: t('deleteSet'), onPress: onRemove, danger: true },
     ]);
@@ -130,7 +136,7 @@ export function SetRow({
         {fields.map((f, column) => (
           <Field key={f.key} def={f} name={setName} column={column} entry={entry} index={index} set={set} ghost={ghost} />
         ))}
-        {TIMED[type] && <HoldButton set={set} target={holdTarget(ghost, type)} name={setName} onPress={onHold} />}
+        {onHold && TIMED[type] && <HoldButton set={set} target={holdTarget(ghost, type)} name={setName} onPress={onHold} />}
         {effort && (kind === 'W' ? <View style={styles.effort} /> : (
           <Tap
             onPress={onEffort}
@@ -142,16 +148,18 @@ export function SetRow({
             </Text>
           </Tap>
         ))}
-        <Tap
-          onPress={onToggle}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: !!set.done }}
-          accessibilityLabel={`${setName} ${t('done')}`}
-          style={styles.checkArea}>
-          <View style={[styles.check, set.done ? { backgroundColor: c.accent } : { borderWidth: 2, borderColor: c.muted }]}>
-            {set.done && <Icon name="checkmark" size={15} color="onAccent" />}
-          </View>
-        </Tap>
+        {onToggle && (
+          <Tap
+            onPress={onToggle}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!set.done }}
+            accessibilityLabel={`${setName} ${t('done')}`}
+            style={styles.checkArea}>
+            <View style={[styles.check, set.done ? { backgroundColor: c.accent } : { borderWidth: 2, borderColor: c.muted }]}>
+              {set.done && <Icon name="checkmark" size={15} color="onAccent" />}
+            </View>
+          </Tap>
+        )}
       </View>
     </ReanimatedSwipeable>
   );
@@ -166,6 +174,7 @@ function Field({
   const running = !!set.holdAt && (def.key === 'secs' || def.key === 'minutes');
   const now = useNow(running);
   const reveal = useContext(RevealContext);
+  const { updateSet, settleSet } = useContext(SetActions);
   return (
     <TextInput
       ref={(node) => inputRegistry.set(entry, index, column, node)}
@@ -190,11 +199,11 @@ function Field({
       onChangeText={(text) => {
         setDraft(text);
         const patch = def.parse(text, set);
-        if (patch) workoutActions.updateSet(entry, index, patch);
+        if (patch) updateSet(entry, index, patch);
       }}
       onBlur={() => {
         setDraft(null);
-        workoutActions.settleSet(entry, index);
+        settleSet(entry, index);
       }}
       onSubmitEditing={() => inputRegistry.next()}
       style={[styles.input, { flex: def.flex ?? 1, backgroundColor: set.done ? 'transparent' : c.field, color: c.text }]}
@@ -240,6 +249,7 @@ export function EffortPicker({
   const c = useColors();
   const left = repsLeft(set);
   const reveal = useContext(RevealContext);
+  const { updateSet } = useContext(SetActions);
   const view = useRef<ComponentRef<typeof View>>(null);
   const [shownAt] = useState(Date.now);
   useEffect(() => {
@@ -260,7 +270,7 @@ export function EffortPicker({
               onPress={() => {
                 if (Date.now() - shownAt < GUARD_MS) return;
                 haptic.tap();
-                workoutActions.updateSet(entry, index, { rpe: chosen ? null : rpeFromLeft(n) });
+                updateSet(entry, index, { rpe: chosen ? null : rpeFromLeft(n) });
                 onDone(chosen);
               }}
               accessibilityLabel={t('effortChoice', { n: n === 4 ? '4+' : n })}

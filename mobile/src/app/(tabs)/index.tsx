@@ -4,9 +4,11 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { inArea, templateDomain, templateExercises, type Area } from '../../core/exercises';
 import { clock } from '../../core/format';
-import type { Library, Template, Workout } from '../../core/types';
-import { newWorkout, repeatWorkout, thisWeek, todaysPlan, workoutFromTemplate } from '../../core/workout';
+import { todaysPlan } from '../../core/program';
+import type { Library, Program, Template, Workout } from '../../core/types';
+import { newWorkout, repeatWorkout, thisWeek, workoutFromTemplate } from '../../core/workout';
 import { mobilityText } from '../../features/history';
+import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
@@ -16,7 +18,7 @@ import { GUEST } from '../../state/storage';
 import { fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
-import { Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
+import { Badge, Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { space, TOUCH, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
@@ -48,6 +50,7 @@ export default function TrainingScreen() {
   const [chosen, setArea] = useState<Area>('all');
   const date = useToday();
   const today = todaysPlan(library, date);
+  const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
   const others = library.templates
     .filter((x) => x.type === 'training' && !(today.kind === 'template' && x.id === today.template.id))
     .map((template) => ({ template, domain: templateDomain(library, template) }));
@@ -68,11 +71,14 @@ export default function TrainingScreen() {
       {ready && <SyncProblem />}
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
-          {today.kind === 'template' && <TodayCard library={library} template={today.template} />}
+          {today.kind === 'template' && <TodayCard library={library} {...today} />}
           {today.kind === 'rest' && (
             <Card>
               <Text variant="label" color="accentText">{t('today')}</Text>
-              <Text variant="title">{t('restDay')}</Text>
+              <View style={styles.line}>
+                <Icon name="moon.zzz.fill" size={22} color="accentText" />
+                <Text variant="title" style={{ flex: 1 }}>{t('restDay')}</Text>
+              </View>
               <Text color="muted">{t('restDayBody')}</Text>
             </Card>
           )}
@@ -97,11 +103,15 @@ export default function TrainingScreen() {
       {!current && ready && (
         <View style={{ gap: space.m }}>
           {filters && <AreaFilter value={area} onChange={setArea} />}
-          <Group title={t('templates')} right={library.templates.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
+          <Group title={t('templates')} right={others.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
             {templates.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
-            {!library.templates.length && (
-              <Row first title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
+            {!others.length && (
+              <Row first icon="plus" title={t('newTemplate')} detail={library.templates.length ? undefined : t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
             )}
+          </Group>
+          <Group>
+            <Row first icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
+            <Row icon="calendar" title={t('programs')} detail={active ? t('activeNamed', { name: active.name }) : t('programsHint')} onPress={() => router.push('/program/list')} />
           </Group>
         </View>
       )}
@@ -132,8 +142,11 @@ function TemplateRow({ library, template, first }: { library: Library; template:
         accessibilityActions={[{ name: 'longpress', label: t('more') }]}
         onAccessibilityAction={() => templateMenu(template)}
         style={styles.templateName}>
-        <Text>{template.name}</Text>
-        <Text variant="small" color="muted">{count(exercises)}</Text>
+        <Badge icon={templateIcon(library, template)} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text>{template.name}</Text>
+          <Text variant="small" color="muted">{count(exercises)}</Text>
+        </View>
       </Tap>
       {exercises > 0 && <Tap
         onPress={() => begin(workoutFromTemplate(library, template))}
@@ -145,18 +158,28 @@ function TemplateRow({ library, template, first }: { library: Library; template:
   );
 }
 
-function TodayCard({ library, template }: { library: Library; template: Template }) {
+function TodayCard({ library, program, template, done }: { library: Library; program: Program; template: Template; done: boolean }) {
+  // Der Reihe nach steht hier schon das nächste Training, an festen Tagen das von heute.
+  const label = done && !program.inOrder ? 'doneToday' : program.inOrder ? 'upNext' : 'today';
   return (
     <Card style={{ gap: space.l }}>
+      {done && program.inOrder && (
+        <View style={styles.line}>
+          <Icon name="checkmark" color="accentText" />
+          <Text color="muted" style={{ flex: 1 }}>{t('doneTodayBody')}</Text>
+        </View>
+      )}
       <Tap onPress={() => preview(template)} accessibilityHint={t('previewHint')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
         <View style={{ flex: 1, gap: space.xs }}>
-          <Text variant="label" color="accentText">{t('today')}</Text>
-          <Text variant="hero">{template.name}</Text>
+          <Text variant="label" color="accentText">{t(label)}</Text>
+          <Text variant={done ? 'title' : 'hero'}>{template.name}</Text>
           <Text color="muted">{count(templateExercises(library, template).length)}</Text>
         </View>
-        <Icon name="chevron.right" size={14} color="muted" />
+        <Icon name={done && !program.inOrder ? 'checkmark' : 'chevron.right'} size={done && !program.inOrder ? 22 : 14} color={done && !program.inOrder ? 'accentText' : 'muted'} />
       </Tap>
-      <Button label={t('start')} icon="play.fill" onPress={() => begin(workoutFromTemplate(library, template))} />
+      {!(done && !program.inOrder) && (
+        <Button label={t('start')} icon="play.fill" kind={done ? 'secondary' : 'primary'} onPress={() => begin(workoutFromTemplate(library, template))} />
+      )}
     </Card>
   );
 }
@@ -196,7 +219,8 @@ function LoadingCard() {
 }
 
 const styles = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   template: { flexDirection: 'row', alignItems: 'stretch' },
-  templateName: { flex: 1, minHeight: 60, justifyContent: 'center', gap: 2, paddingLeft: space.l, paddingVertical: space.m },
+  templateName: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingLeft: space.l, paddingVertical: space.m },
   templateStart: { minWidth: TOUCH, justifyContent: 'center', paddingHorizontal: space.l },
 });

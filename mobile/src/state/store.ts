@@ -1,13 +1,19 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
-import { addEdit, applyEdits, mergeItem, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
-import { emptyLibrary, entryDomain, entryName, entryType, templateDomain, usesBarbell } from '../core/exercises';
+import { addEdit, applyEdits, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
+import {
+  adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
+} from '../core/exercise-edit';
+import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import type { ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import { editedWorkout, withKeys } from '../core/past';
+import { programOf, type ProgramForm } from '../core/program';
+import { fromExercise, fromProgram, PROFILE_ID } from '../core/rows';
+import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
-  adoptTemplate, adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
+  bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
@@ -31,14 +37,35 @@ export interface AppState {
   draft: Template | null;
   /** Stand beim Öffnen, null bei einer neuen */
   draftBase: Template | null;
+  /** Gespeichertes Training, das gerade bearbeitet wird, und sein Stand beim Öffnen */
+  past: Workout | null;
+  pastBase: Workout | null;
+  /** Zuletzt geändertes oder gelöschtes Training, solange es sich zurücknehmen lässt */
+  pastUndo: { id: number; before: Workout; after: Workout | null } | null;
+  /** Gerade angelegte Übung, auf die die Auswahl wartet */
+  created: string | null;
   current: Workout | null;
   rest: RestTimer | null;
   prefs: Prefs;
   sync: SyncStatus;
   lastSync: number | null;
-  /** Trainings und Vorlagen ohne Konto, die sich ins angemeldete übernehmen lassen */
+  /** Trainings, Vorlagen und Übungen ohne Konto, die sich ins angemeldete übernehmen lassen */
   guestWaiting: number;
 }
+
+/** Startübungen, zu denen jemand ohne Konto etwas angegeben hat. Archiviertes allein zählt nicht. */
+const guestFlagged = (edits: Edit[]) => {
+  const { exercises, profile } = applyEdits(emptyLibrary(), edits);
+  return exercises.map((x) => x.id).filter((id) => {
+    const { archived: _archived, ...own } = profile.exerciseFlags[id] ?? {};
+    return Object.keys(own).length > 0;
+  });
+};
+
+/** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */
+const guestItems = (edits: Edit[]) => new Set([
+  ...edits.filter((e) => e.item && e.table !== 'profiles').map((e) => e.id), ...guestFlagged(edits),
+]).size;
 
 function load(scope: string) {
   const library = storage.library(scope);
@@ -54,14 +81,16 @@ function load(scope: string) {
     current: finished ? null : current,
     // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
     lastSync: library ? storage.lastSync(scope) : null,
-    guestWaiting: scope === GUEST ? 0 : storage.localWorkouts(GUEST).length + storage.edits(GUEST).length,
+    guestWaiting: scope === GUEST ? 0 : storage.localWorkouts(GUEST).length + guestItems(storage.edits(GUEST)),
   };
 }
+
+const NO_DRAFTS = { draft: null, draftBase: null, past: null, pastBase: null, pastUndo: null, created: null };
 
 function initialState(): AppState {
   const prefs = storage.prefs();
   setLang(prefs.lang ?? deviceLang());
-  return { ...load(storage.scope()), draft: null, draftBase: null, email: null, rest: storage.rest(), prefs, sync: 'idle' };
+  return { ...load(storage.scope()), ...NO_DRAFTS, email: null, rest: storage.rest(), prefs, sync: 'idle' };
 }
 
 let state = initialState();
@@ -91,14 +120,16 @@ export function useApp<T>(select: (s: AppState) => T): T {
 
 let mergedFor: { library: Library; local: Workout[]; edits: Edit[]; result: Library } | null = null;
 
+function withLocal({ library, localWorkouts }: AppState): Library {
+  const localIds = new Set(localWorkouts.map((w) => w.id));
+  return { ...library, workouts: [...localWorkouts, ...library.workouts.filter((w) => !localIds.has(w.id))] };
+}
+
 /** Kontodaten plus alles, was nur auf diesem Gerät liegt. Trainings neueste zuerst. */
 export function fullLibrary(s: AppState): Library {
   if (mergedFor?.library === s.library && mergedFor.local === s.localWorkouts && mergedFor.edits === s.edits) return mergedFor.result;
-  const localIds = new Set(s.localWorkouts.map((w) => w.id));
-  const workouts = [...s.localWorkouts, ...s.library.workouts.filter((w) => !localIds.has(w.id))].sort(
-    (a, b) => b.startTime - a.startTime,
-  );
-  const result = { ...applyEdits(s.library, s.edits), workouts };
+  const result = applyEdits(withLocal(s), s.edits);
+  result.workouts = [...result.workouts].sort((a, b) => b.startTime - a.startTime);
   mergedFor = { library: s.library, local: s.localWorkouts, edits: s.edits, result };
   return result;
 }
@@ -112,7 +143,7 @@ export function ownRestSecOf(s: AppState): number | null {
   return web && web !== WEB_DEFAULT_REST_SEC ? clampRest(web) : null;
 }
 export function restSecFor(s: AppState, entry: WorkoutEntry, kind: SetKind = 'N'): number {
-  return entry.restSec ?? ownRestSecOf(s) ?? autoRestSec(entryName(s.library, entry), entryType(s.library, entry), kind);
+  return entry.restSec ?? ownRestSecOf(s) ?? autoRestSec(entryName(fullLibrary(s), entry), entryType(fullLibrary(s), entry), kind);
 }
 /** Mobility läuft ohne Pause weiter, außer man hat für die Übung selbst eine eingestellt. */
 export const hasRest = (library: Library, workout: Workout, entry: WorkoutEntry): boolean =>
@@ -127,6 +158,13 @@ export const restEnabledOf = (s: AppState) => s.library.profile.settings.restTim
 export const isReady = (s: AppState) => s.scope === GUEST || s.lastSync != null;
 export const restSoundOf = (s: AppState) =>
   s.prefs.restSound ?? s.library.profile.settings.restTimer?.sound !== false;
+
+/** Eine Übung ändert oft auch das Profil. Das zählt nicht als zweite Änderung. */
+export function pendingEdits({ edits, localWorkouts }: AppState): number {
+  // Ein Training, das selbst noch wartet, zählt auch mit Änderung nur einmal.
+  const local = new Set(localWorkouts.map((w) => w.id));
+  return edits.filter((e) => e.table !== 'profiles' && !local.has(e.id)).length || Math.min(edits.filter((e) => e.table === 'profiles').length, 1);
+}
 
 /* ---- Laufendes Training ---- */
 
@@ -144,6 +182,13 @@ function editEntry(index: number, edit: (e: WorkoutEntry) => WorkoutEntry) {
 /** Feste Kennungen, damit beim Löschen und Verschieben jede Zeile ihre eigene bleibt. */
 const keyedSet = (s: WorkoutSet): WorkoutSet => ({ ...s, key: uid() });
 const keyed = (e: WorkoutEntry): WorkoutEntry => ({ ...e, key: uid(), sets: e.sets.map(keyedSet) });
+
+/** Rekord und Anstrengung gelten nur für die Werte, mit denen sie eingetragen wurden. */
+function patchedSet({ pr, ...old }: WorkoutSet, patch: Partial<WorkoutSet>): WorkoutSet {
+  const next: WorkoutSet = { ...old, ...patch };
+  if (next.weight === old.weight && next.reps === old.reps && next.type === old.type) return pr ? { ...next, pr } : next;
+  return 'rpe' in patch ? next : withoutEffort(next);
+}
 
 export type DoneResult =
   | { kind: 'empty'; reason: 'fillFirst' | 'easeInFill' | 'holdUnclear' }
@@ -219,15 +264,7 @@ export const workoutActions = {
     editEntry(entryKey ? state.current?.exercises.findIndex((e) => e.key === entryKey) ?? -1 : -1, (e) => ({ ...e, sets: [...e.sets.slice(0, k), set, ...e.sets.slice(k)] })),
 
   updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
-    editEntry(index, (e) => {
-      const { pr, ...old } = e.sets[k] ?? {};
-      let next: WorkoutSet = { ...old, ...patch };
-      // Rekord und Anstrengung gelten nur für die Werte, mit denen sie eingetragen wurden.
-      if (next.weight === old.weight && next.reps === old.reps && next.type === old.type) {
-        if (pr) next.pr = pr;
-      } else if (!('rpe' in patch)) next = withoutEffort(next);
-      return { ...e, sets: e.sets.map((s, i) => (i === k ? next : s)) };
-    }),
+    editEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? patchedSet(s, patch) : s)) })),
 
   /**
    * Feld verlassen: Ohne Werte ist der Satz nicht mehr erledigt, sonst fiele er
@@ -377,15 +414,170 @@ function setEdits(edits: Edit[]) {
   set({ edits });
 }
 
-export function saveItem<K extends EditTable>(table: K, item: EditableTypes[K]) {
-  if (isReady(state)) setEdits(addEdit(state.edits, state.library, table, item.id, item));
+type Change = { [K in EditTable]: [K, EditableTypes[K]] }[EditTable];
+
+/** Mehrere zusammengehörige Änderungen auf einmal. */
+function saveItems(changes: Change[]) {
+  if (!isReady(state) || !changes.length) return;
+  const library = withLocal(state);
+  setEdits(changes.reduce((edits, [table, item]) => addEdit(edits, library, table, item.id, item), state.edits));
 }
 
-export function deleteItem(table: EditTable, id: string) {
+export function saveItem<K extends EditTable>(table: K, item: EditableTypes[K]) {
+  saveItems([[table, item] as Change]);
+}
+
+export function deleteItem(table: Exclude<EditTable, 'profiles' | 'workouts'>, id: string) {
   if (!isReady(state)) return;
   const inAccount = state.scope !== GUEST || state.library[table].some((x) => x.id === id);
   // Ohne Konto gibt es niemanden, dem man das Löschen mitteilen müsste.
   setEdits(inAccount ? addEdit(state.edits, state.library, table, id, null) : state.edits.filter((e) => e.table !== table || e.id !== id));
+}
+
+/* ---- Gespeicherte Trainings ---- */
+
+/** null = löschen */
+function writeWorkout(id: string, item: Workout | null) {
+  if (state.scope === GUEST) {
+    const others = state.localWorkouts.filter((w) => w.id !== id);
+    setLocalWorkouts(item ? [...others, { ...item, updated_at: Math.max(Date.now(), (item.updated_at ?? 0) + 1) }] : others);
+  } else if (item) saveItem('workouts', item);
+  // Auch wenn es noch nicht hochgeladen ist: Vielleicht ist es gerade unterwegs.
+  else if (isReady(state)) setEdits(addEdit(state.edits, withLocal(state), 'workouts', id, null));
+}
+
+const workoutById = (id: string) => fullLibrary(state).workouts.find((w) => w.id === id);
+
+function editPast(edit: (exercises: WorkoutEntry[]) => WorkoutEntry[]) {
+  if (state.past) set({ past: { ...state.past, exercises: edit(state.past.exercises) } });
+}
+const editPastEntry = (index: number, edit: (e: WorkoutEntry) => WorkoutEntry) =>
+  editPast((exercises) => exercises.map((e, i) => (i === index ? edit(e) : e)));
+
+export const pastActions = {
+  open(id: string) {
+    const saved = workoutById(id) ?? null;
+    set({ past: saved && withKeys(saved), pastBase: saved });
+  },
+  addExercises: (entries: WorkoutEntry[]) =>
+    editPast((exercises) => [
+      ...exercises, ...entries.map((e) => keyed({ ...e, sets: [blankSet(entryType(fullLibrary(state), e))] })),
+    ]),
+  removeExercise: (index: number) => editPast((exercises) => dropLoneSupersets(exercises.filter((_, i) => i !== index))),
+  setNote: (index: number, note: string) => editPastEntry(index, (e) => ({ ...e, note })),
+  addSet: (index: number, type: ExType) =>
+    editPastEntry(index, (e) => ({ ...e, sets: [...e.sets, keyedSet(blankSet(type, e.sets.at(-1)))] })),
+  removeSet: (index: number, k: number) => editPastEntry(index, (e) => ({ ...e, sets: e.sets.filter((_, i) => i !== k) })),
+  /** Macht `removeSet` rückgängig, auch wenn die Übung inzwischen woanders steht. */
+  restoreSet: (entryKey: string | undefined, k: number, set: WorkoutSet) =>
+    editPast((exercises) => exercises.map((e) => (e.key === entryKey ? { ...e, sets: [...e.sets.slice(0, k), set, ...e.sets.slice(k)] } : e))),
+  updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
+    editPastEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? patchedSet(s, patch) : s)) })),
+  settleSet() {},
+  removeIntervals: (index: number, k: number) =>
+    editPastEntry(index, (e) => ({ ...e, hiitSets: e.hiitSets?.filter((_, i) => i !== k) })),
+  changed: (): boolean =>
+    !!state.past && !!state.pastBase && !same(editedWorkout(fullLibrary(state), state.pastBase, state.past), state.pastBase),
+  save() {
+    const { past, pastBase } = state;
+    if (!past || !pastBase || !pastActions.changed()) return;
+    const edited = editedWorkout(fullLibrary(state), pastBase, past);
+    // Ein Abgleich kann das Training geändert haben, während es hier offen war.
+    const now = workoutById(past.id);
+    writeWorkout(past.id, now ? mergeItem(pastBase, edited, now) : edited);
+    set({ pastUndo: { id: Date.now(), before: now ?? pastBase, after: workoutById(past.id)! } });
+  },
+  remove(id: string) {
+    const before = workoutById(id);
+    if (!before) return;
+    writeWorkout(id, null);
+    set({ pastUndo: { id: Date.now(), before, after: null } });
+  },
+  undo() {
+    const { pastUndo } = state;
+    if (!pastUndo) return;
+    const { before, after } = pastUndo;
+    const now = workoutById(before.id);
+    // Was seither von einem anderen Gerät kam, bleibt: auch eine Löschung oder ein Training, das dort geändert und deshalb nicht gelöscht wurde.
+    if (!after === !now) writeWorkout(before.id, after && now ? mergeItem(after, before, now) : before);
+    set({ pastUndo: null });
+  },
+  forgetUndo: () => set({ pastUndo: null }),
+};
+
+/* ---- Übungen ---- */
+
+/** Trainiert, oder schon im Konto und damit vielleicht auf einem anderen Gerät trainiert. */
+export const keepsType = (s: AppState, id: string): boolean =>
+  (s.scope !== GUEST && s.library.exercises.some((x) => x.id === id)) || isTrained(fullLibrary(s), s.current, id);
+
+const withFlags = (library: Library, flags: Record<string, ExerciseFlags>): Change[] => {
+  const fields = profileFields(library);
+  const exerciseFlags = { ...fields.exerciseFlags, ...flags };
+  return same(exerciseFlags, fields.exerciseFlags) ? [] : [['profiles', { ...fields, id: PROFILE_ID, exerciseFlags }]];
+};
+const inTemplates = (library: Library, from: string, to: string | null): Change[] =>
+  library.templates.filter((x) => x.exerciseIds.includes(from)).map((x) => ['templates', swapExercise(x, from, to)]);
+
+export const exerciseActions = {
+  /**
+   * Speichert das Formular und gibt die Kennung der Übung zurück. Bekommt eine schon
+   * trainierte Übung einen anderen Typ, entsteht eine neue und die alte geht ins
+   * Archiv: Sonst würden aus Kilos im Verlauf plötzlich Sekunden. Steht sie schon im
+   * Konto, kann sie auf einem anderen Gerät trainiert sein, dann gilt dasselbe.
+   */
+  save(id: string | null, before: ExerciseForm, form: ExerciseForm): string {
+    const library = fullLibrary(state);
+    const old = findExercise(library, id ?? undefined);
+    const newType = !!old && before.type !== form.type && exerciseType(library, old) !== form.type;
+    const replaces = newType && keepsType(state, old.id);
+    const target = old && !replaces ? old.id : uid();
+    const { exercise, flags } = editedExercise(library, old, target, before, form);
+    const changed = !old || replaces || !same(fromExercise(exercise), fromExercise(old));
+    saveItems([
+      ...(changed ? [['exercises', exercise] as Change] : []),
+      ...withFlags(library, {
+        ...(Object.keys(flags).length || library.profile.exerciseFlags[target] ? { [target]: flags } : {}),
+        ...(replaces ? { [old.id]: { ...library.profile.exerciseFlags[old.id], archived: true } } : {}),
+      }),
+      ...(newType ? inTemplates(library, old.id, target) : []),
+    ]);
+    if (newType) refreshCurrent(old.id, target);
+    return target;
+  },
+  setArchived(id: string, on: boolean) {
+    const library = fullLibrary(state);
+    const { archived: _old, ...flags } = library.profile.exerciseFlags[id] ?? {};
+    saveItems(withFlags(library, { [id]: on ? { ...flags, archived: true } : flags }));
+  },
+  /** Nur für Übungen, die noch nie trainiert wurden. */
+  remove(id: string) {
+    const library = fullLibrary(state);
+    if (isTrained(library, state.current, id)) return;
+    if (state.current) setCurrent({ ...state.current, exercises: dropLoneSupersets(state.current.exercises.filter((e) => e.exId !== id)) });
+    saveItems(inTemplates(library, id, null));
+    deleteItem('exercises', id);
+  },
+};
+
+/** Beim Abgleich stellt sich heraus, dass eine gelöschte Übung anderswo trainiert wurde: Dann kommt sie ins Archiv. */
+export function keepTrained(id: string) {
+  setEdits(state.edits.filter((e) => e.table !== 'exercises' || e.id !== id || e.item));
+  exerciseActions.setArchived(id, true);
+}
+
+export const pickCreated = (created: string | null) => set({ created });
+
+/** Leere Sätze im laufenden Training passen nach einem neuen Typ nicht mehr. */
+function refreshCurrent(from: string, to: string) {
+  const { current } = state;
+  if (!current) return;
+  const library = fullLibrary(state);
+  setCurrent({
+    ...current,
+    exercises: current.exercises.map((e) =>
+      e.exId === from && !isStarted(e) ? keyed(prepareEntry(library, current, { ...e, exId: to, sets: [] })) : e),
+  });
 }
 
 const templateById = (id: string) => fullLibrary(state).templates.find((x) => x.id === id);
@@ -427,10 +619,33 @@ export const draftActions = {
   },
 };
 
+export const programActions = {
+  /** Speichert das Formular. Geschrieben wird nur, was seit `before` geändert wurde. */
+  save(id: string | null, before: ProgramForm, form: ProgramForm) {
+    const library = fullLibrary(state);
+    const old = library.programs.find((x) => x.id === id);
+    const key = id ?? uid();
+    const next = old ? mergeItem(programOf(before, key, old), programOf(form, key, old), old) : programOf(form, key);
+    const active = library.profile.activeProgramId;
+    saveItems([
+      ...(old && same(fromProgram(next), fromProgram(old)) ? [] : [['programs', next] as Change]),
+      ...(form.active === before.active ? [] : activate(library, form.active ? key : active === key ? null : active)),
+    ]);
+  },
+  remove(id: string) {
+    const library = fullLibrary(state);
+    if (library.profile.activeProgramId === id) saveItems(activate(library, null));
+    deleteItem('programs', id);
+  },
+};
+
+const activate = (library: Library, activeProgramId: string | null): Change[] =>
+  library.profile.activeProgramId === activeProgramId ? [] : [['profiles', { ...profileFields(library), id: PROFILE_ID, activeProgramId }]];
+
 /** Zielwerte entfernter Übungen fallen weg, der Bereich folgt aus den Übungen. */
 function tidy(x: Template): Template {
   const targets = Object.fromEntries(Object.entries(x.targets ?? {}).filter(([id]) => x.exerciseIds.includes(id)));
-  return { ...x, name: x.name.trim(), targets: Object.keys(targets).length ? targets : null, domain: templateDomain(state.library, x) };
+  return { ...x, name: x.name.trim(), targets: Object.keys(targets).length ? targets : null, domain: templateDomain(fullLibrary(state), x) };
 }
 
 /* ---- Konto (benutzt von account.ts) ---- */
@@ -443,6 +658,16 @@ export function editSending(edit: Edit, sent: Edit['sent']) {
 /** Erst in die Kontokopie übernehmen, dann aus der Warteschlange nehmen. */
 export function editSaved(sent: Edit, saved: Edit['item']) {
   saveLibrary(withSaved(state.library, sent.table, sent.id, saved), state.lastSync);
+  if (sent.table === 'workouts') {
+    // Der Stand im Konto zählt jetzt auch dann, wenn das Training selbst noch auf das Hochladen gewartet hat.
+    setLocalWorkouts(state.localWorkouts.filter((w) => w.id !== sent.id));
+    // Zurückgeholt wird es nur mit einem neueren Stempel als dem im Konto.
+    const { pastUndo } = state;
+    if (saved && pastUndo?.before.id === sent.id) {
+      const updated_at = Math.max(pastUndo.before.updated_at ?? 0, saved.updated_at ?? 0);
+      set({ pastUndo: { ...pastUndo, before: { ...pastUndo.before, updated_at } } });
+    }
+  }
   setEdits(settleEdit(state.edits, sent, saved));
 }
 
@@ -474,30 +699,39 @@ export function switchScope(scope: string) {
   if (scope === state.scope) return;
   workoutActions.skipRest();
   storage.saveScope(scope);
-  set({ ...load(scope), draft: null, draftBase: null, sync: 'idle' });
+  set({ ...load(scope), ...NO_DRAFTS, sync: 'idle' });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
 export const guestWorkouts = () => (state.scope === GUEST ? [] : storage.localWorkouts(GUEST));
 
-/**
- * Übernimmt sie auf Wunsch ins angemeldete Konto. Gibt zurück, wie viele Vorlagen
- * hier bleiben, weil es ihre Übungen im Konto nicht gibt.
- */
-export function adoptGuestWorkouts(): number {
-  const guest = guestWorkouts();
+/** Übernimmt auf Wunsch alles, was ohne Konto entstanden ist, ins angemeldete Konto. */
+export function adoptGuest() {
+  const workouts = guestWorkouts();
   const edits = state.scope === GUEST ? [] : storage.edits(GUEST);
-  if (!(guest.length || edits.length) || !isReady(state)) return 0;
-  const known = new Set(fullLibrary(state).workouts.map((w) => w.id));
-  const adopted = guest.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, state.library));
-  setLocalWorkouts([...state.localWorkouts, ...adopted]);
+  if (!(workouts.length || edits.length) || !isReady(state)) return;
+  const guest = applyEdits(emptyLibrary(), edits);
+  const account = fullLibrary(state);
+  const used = new Set([
+    ...edits.filter((e) => e.table === 'exercises').map((e) => e.id),
+    ...guestFlagged(edits),
+    ...guest.templates.flatMap((x) => x.exerciseIds),
+    ...workouts.flatMap((w) => w.exercises.flatMap((e) => e.exId ?? [])),
+  ]);
+  const { ids, added, filled } = adoptExercises(guest, used, account);
+  // Erst die Übungen: Bricht es hier ab, findet der nächste Versuch sie am Namen.
+  saveItems([
+    ...added.map(({ exercise }): Change => ['exercises', exercise]),
+    ...filled.filter(({ exercise }) => !same(exercise.notes || null, findExercise(account, exercise.id)?.notes || null)).map(({ exercise }): Change => ['exercises', exercise]),
+    ...withFlags(account, Object.fromEntries([...added, ...filled].filter((x) => Object.keys(x.flags).length).map((x) => [x.exercise.id, x.flags]))),
+    ...guest.templates.map((x): Change => ['templates', adoptTemplate(x, ids)]),
+    // Vorlagen behalten ihre Kennung, der Plan passt also unverändert.
+    ...guest.programs.map((x): Change => ['programs', x]),
+  ]);
+  if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
+  const known = new Set(account.workouts.map((w) => w.id));
+  setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);
   storage.saveLocalWorkouts(GUEST, []);
-  const left = edits.filter((e) => {
-    const template = e.table === 'templates' && e.item && adoptTemplate(e.item as Template, state.library);
-    if (template) saveItem('templates', template);
-    return !template;
-  });
-  storage.saveEdits(GUEST, left);
-  set({ guestWaiting: left.length });
-  return left.length;
+  storage.saveEdits(GUEST, []);
+  set({ guestWaiting: 0 });
 }

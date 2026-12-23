@@ -108,6 +108,7 @@ create table public.programs (
   user_id uuid references auth.users on delete cascade not null,
   name text not null,
   schedule jsonb not null, -- JSON object mapping day-of-week strings to template IDs
+  in_order boolean not null default false, -- true: work through schedule in order instead of by weekday
   updated_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
   primary key (id, user_id)
 );

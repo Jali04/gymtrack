@@ -1,10 +1,10 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { emptyLibrary, entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
+import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
 import { paceText, parseDuration, runTimeText } from './format';
 import { entryTarget } from './targets';
-import type { ExType, Library, Program, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { ExType, Library, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
 export const uid = (): string =>
   Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -45,22 +45,6 @@ export function repeatWorkout(lib: Library, last: Workout, now = Date.now()): Wo
       return entry;
     }),
   };
-}
-
-export type Today =
-  | { kind: 'none' }
-  | { kind: 'rest'; program: Program }
-  | { kind: 'template'; program: Program; template: Template };
-
-export function todaysPlan(lib: Library, now = new Date()): Today {
-  const program = lib.programs.find((p) => p.id === lib.profile.activeProgramId);
-  if (!program) return { kind: 'none' };
-  const templateId = program.schedule[String(now.getDay())];
-  if (!templateId) return { kind: 'rest', program };
-  const template = lib.templates.find((x) => x.id === String(templateId));
-  if (!template) return { kind: 'none' }; // Vorlage gelöscht
-  if (template.type === 'rest' || template.type === 'couch') return { kind: 'rest', program };
-  return { kind: 'template', program, template };
 }
 
 /* ---- Sätze ---- */
@@ -527,46 +511,5 @@ export function summarize(lib: Library, workout: Workout): Summary {
     records: workout.exercises
       .map((e) => recordIn(e.sets, previousBest(lib, workout, e), entryName(lib, e)))
       .filter((r): r is PersonalRecord => r !== null),
-  };
-}
-
-/* ---- Ins Konto übernehmen ---- */
-
-/**
- * Vorlage ohne Konto → Konto. Ohne Konto gibt es nur die Standardübungen, im Konto
- * werden sie am Namen wiedererkannt. null, wenn dort eine fehlt.
- */
-export function adoptTemplate(template: Template, account: Library): Template | null {
-  const guest = emptyLibrary();
-  const ids = new Map<string, string>();
-  for (const id of template.exerciseIds) {
-    const name = findExercise(guest, id)?.name;
-    const found = findExercise(account, id)?.name === name ? id : account.exercises.find((e) => e.name === name)?.id;
-    if (!name || !found) return null;
-    ids.set(id, found);
-  }
-  const targets = Object.entries(template.targets ?? {}).flatMap(([id, target]) => (ids.has(id) ? [[ids.get(id)!, target]] : []));
-  return { ...template, exerciseIds: template.exerciseIds.map((id) => ids.get(id)!), targets: Object.fromEntries(targets) };
-}
-
-/**
- * Training ohne Konto → Konto. Die Standardübungen haben feste IDs. Heißt die
- * Übung im Konto anders oder fehlt sie, wird der Eintrag eine freie Übung mit
- * ihrem Namen, damit er nicht unter einer fremden Übung landet.
- */
-export function adoptWorkout(workout: Workout, account: Library): Workout {
-  const guest = emptyLibrary();
-  return {
-    ...workout,
-    exercises: workout.exercises.map((e) => {
-      if (e.isCustom) return e;
-      const name = findExercise(guest, e.exId)?.name;
-      if (!name || findExercise(account, e.exId)?.name === name) return e;
-      const { exId: _exId, ...rest } = e;
-      const exType = entryType(guest, e);
-      // Ältere Versionen der Web-App erkennen den Typ nur an der Kategorie.
-      const customCategory = { cardio: 'Cardio', stretch: 'Dehnen' }[exType as string];
-      return { ...rest, isCustom: true, customName: name, exType, ...(customCategory ? { customCategory } : {}) };
-    }),
   };
 }

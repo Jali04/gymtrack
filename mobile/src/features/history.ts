@@ -8,6 +8,11 @@ import { locale, t } from '../lib/i18n';
 export const dayText = (w: Workout) =>
   new Date(w.startTime).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'long' });
 
+// Irgendein Montag. Die Wochentage zählen hier ab Montag = 0.
+const weekday = (day: number, style: 'short' | 'long') => new Date(2024, 0, 1 + day).toLocaleDateString(locale(), { weekday: style });
+export const shortDay = (day: number) => weekday(day, 'short');
+export const longDay = (day: number) => weekday(day, 'long');
+
 export const monthText = (w: Workout) =>
   new Date(w.startTime).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
 

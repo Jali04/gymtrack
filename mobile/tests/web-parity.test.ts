@@ -4,9 +4,13 @@ import { join } from 'path';
 
 import { PROD_SUPABASE } from '../config/environments';
 import { HEALTH_CONSENT_TEXT, HEALTH_CONSENT_VERSION, hasHealthConsent } from '../src/core/consent';
-import { DEFAULT_EXERCISES } from '../src/core/exercises';
+import { editedExercise, formOf, withType } from '../src/core/exercise-edit';
+import { DEFAULT_EXERCISES, exerciseDomain, exerciseType, START_EXERCISES } from '../src/core/exercises';
+import { CATEGORY_MUSCLES, LEGACY_GROUPS, MUSCLE_GROUPS, MUSCLE_KEYWORDS, SPECIFIC_MUSCLES } from '../src/core/muscle-data';
+import { detectedMuscles, groupShares, ownMuscles } from '../src/core/muscles';
 import { fromWorkout, toWorkout } from '../src/core/rows';
 import { finishWorkout } from '../src/core/workout';
+import { EX_TYPES } from '../src/core/types';
 import { library, strength, workout } from './fixtures';
 
 const web = (file: string) => readFileSync(join(__dirname, '../../js', file), 'utf8');
@@ -48,4 +52,70 @@ it('die Web-App liest und schreibt ein Training aus dieser App unverändert', ()
   const inWeb = mapping.toLocal(row);
   expect(inWeb.exercises).toEqual(mine.exercises);
   expect(toWorkout(mapping.toDb(inWeb))).toEqual(toWorkout(row));
+});
+
+describe('Muskeln', () => {
+  const data = new Function(`const globalThis = {}; ${web('muscleData.js')}; return globalThis.DSCPLN_MUSCLE_DATA`)();
+
+  it('gleiche Gruppen, Schlagwörter und Einzelmuskeln', () => {
+    expect(MUSCLE_GROUPS).toEqual(data.groups);
+    expect(LEGACY_GROUPS).toEqual(data.legacy);
+    expect(MUSCLE_KEYWORDS).toEqual(data.keywords);
+    expect(CATEGORY_MUSCLES).toEqual(data.categoryDefaults);
+    const specific = Object.entries(SPECIFIC_MUSCLES).flatMap(([group, ids]) => ids.map((id) => [id, group]));
+    expect(specific.sort()).toEqual(data.catalog.map((m: string[]) => m.slice(0, 2)).sort());
+  });
+
+  it('gleiche Zuordnung wie in der Web-App', () => {
+    const settings = {
+      categoryMuscles: { Eigene: { back: 1, m_soleus: 0.5 } },
+      customMuscles: [{ id: 'c_1', name: 'Hals', group: 'upper_back' }, { id: 'c_2', name: 'X', group: 'weg' }],
+    };
+    const exercises = [
+      ['a', 'Reverse-Butterfly', 'Schultern', { shoulders: 1 }], ['b', 'Schulterpresse X', '', { shoulders: 1 }],
+      ['c', 'Leg-Curls-Machine', ''], ['d', 'Unbekannt', 'Eigene'], ['e', 'Unbekannt', 'Beine'], ['f', 'Unbekannt', 'Rear Delts'],
+      ['g', 'Bankdrücken', 'Brust', { c_1: 0.5, c_2: 1, m_brachialis: 1, biceps: 0.5 }], ['h', 'Bankdrücken', '', { weg: 1 }], ['i', 'Nichts', ''],
+      ['j', 'Dips (Maschine)', ''], ['k', 'Rudern', 'Eigene', { chest: 0 }],
+    ].map(([id, name, category, muscles]) => ({ ex: { id, name, category } as any, muscles }));
+    const flags = Object.fromEntries(exercises.map(({ ex, muscles }) => [ex.id, muscles ? { muscles } : {}])) as any;
+    const inWeb = new Function('db', 'DSCPLN_MUSCLE_DATA',
+      `const window = {}; ${web('muscles.js')}; ${web('muscleCatalog.js')}; return getExerciseMuscles`)({ settings, exerciseFlags: flags }, data);
+    const lib = library();
+    lib.profile = { ...lib.profile, settings, exerciseFlags: flags };
+    for (const { ex } of exercises) {
+      expect([ex.id, groupShares(lib, ownMuscles(lib, ex) ?? detectedMuscles(lib, ex))]).toEqual([ex.id, inWeb(ex)]);
+    }
+  });
+});
+
+it('Übung ändern: gleicher Typ, Bereich und gleiche Kategorie wie in der Web-App', () => {
+  const code = web('db.js');
+  const part = (from: string, to: string) => code.slice(code.indexOf(from), code.indexOf(to, code.indexOf(from)));
+  const saved = web('exercises.js').match(/function _domainForSavedExercise[\s\S]*?\n}/)![0];
+  const names = 'getExType, getExerciseDomain, legacyCategoryForType, legacyCategoryMatches, _domainForSavedExercise';
+  const inWeb = new Function('db', `const window = {};
+    ${part('const EX_TYPES', 'function refreshExerciseDomains').replace(/\/\*[^*]*$/, '')}; ${saved}; return { ${names} }`);
+  let compared = 0;
+  for (const category of ['', 'Brust', 'Cardio', 'Dehnen', 'Mobility', 'Eigene Zeit']) {
+    for (const oldType of [undefined, ...EX_TYPES]) for (const oldDomain of [undefined, 'gym', 'mobility'] as const) for (const type of EX_TYPES) {
+      const ex = { id: 'a', name: 'X', category };
+      const flags: any = { a: { ...(oldType && { type: oldType }), ...(oldDomain && { domain: oldDomain }) } };
+      const customCategories = { 'Eigene Zeit': 'time' };
+      const w = inWeb({ exerciseFlags: flags, customCategories, exercises: [ex] });
+      const lib = library({ exercises: [ex] });
+      lib.profile = { ...lib.profile, exerciseFlags: flags, customCategories };
+      const before = formOf(lib, ex);
+      expect([before.type, before.domain]).toEqual([w.getExType(ex), w.getExerciseDomain(ex)]);
+      // Kraft in Mobility kennt das Formular der Web-App nicht. Hier bleibt sie, solange man den Typ nicht ändert.
+      if (type === before.type && type === 'strength' && before.domain === 'mobility') continue;
+      const { exercise, flags: next } = editedExercise(lib, ex, 'a', before, { ...withType(before, type, before), name: 'Y' });
+      const domain = w._domainForSavedExercise(type, before.domain);
+      const after = { ...lib, exercises: [exercise], profile: { ...lib.profile, exerciseFlags: { a: next } } };
+      expect([exerciseType(after, exercise), exerciseDomain(after, exercise), exercise.domain, exercise.category]).toEqual(
+        [type, domain, domain, w.legacyCategoryMatches(category, type, domain) ? category : w.legacyCategoryForType(type, domain)]);
+      compared++;
+    }
+  }
+  expect(compared).toBeGreaterThan(400);
+  expect(START_EXERCISES.map((x) => x.domain)).toEqual(DEFAULT_EXERCISES.map((x) => inWeb({}).getExerciseDomain(x)));
 });

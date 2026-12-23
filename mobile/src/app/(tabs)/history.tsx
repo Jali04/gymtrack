@@ -7,12 +7,14 @@ import { inArea, workoutDomain, type Area } from '../../core/exercises';
 import type { Library, Workout } from '../../core/types';
 import { mobilityOf, workSets } from '../../core/workout';
 import { dayText, minutesOf, mobilityText, monthText } from '../../features/history';
+import { workoutIcon } from '../../features/icons';
+import { PastUndo } from '../../features/PastUndo';
 import { t } from '../../lib/i18n';
 import { GUEST } from '../../state/storage';
 import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
-import { Button, Empty, Icon, Tap, Text } from '../../ui/kit';
+import { Badge, Button, Empty, Icon, Tap, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
 
 export default function HistoryScreen() {
@@ -21,7 +23,8 @@ export default function HistoryScreen() {
   const [chosen, setArea] = useState<Area>('all');
   const local = useApp((s) => s.localWorkouts);
   const guest = useApp((s) => s.scope === GUEST);
-  const pending = new Set(guest ? [] : local.map((w) => w.id));
+  const edits = useApp((s) => s.edits);
+  const pending = new Set(guest ? [] : [...local, ...edits.filter((e) => e.table === 'workouts')].map((w) => w.id));
 
   const domains = new Map(library.workouts.map((w) => [w.id, workoutDomain(library, w)]));
   // Wer nur Kraft trainiert, braucht keinen Filter.
@@ -37,31 +40,35 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SectionList
-      sections={sections}
-      keyExtractor={(w) => w.id}
-      stickySectionHeadersEnabled={false}
-      contentContainerStyle={{ paddingTop: insets.top + space.l, paddingBottom: insets.bottom + 100, flexGrow: 1 }}
-      ListHeaderComponent={
-        <View style={{ paddingHorizontal: space.l, gap: space.l }}>
-          <View style={styles.header}>
-            <Text variant="hero" accessibilityRole="header">{t('tabHistory')}</Text>
-            <DevBadge />
+    <View style={{ flex: 1 }}>
+      <SectionList
+        sections={sections}
+        keyExtractor={(w) => w.id}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingTop: insets.top + space.l, paddingBottom: insets.bottom + 100, flexGrow: 1 }}
+        ListHeaderComponent={
+          <View style={{ paddingHorizontal: space.l, gap: space.l }}>
+            <View style={styles.header}>
+              <Text variant="hero" accessibilityRole="header">{t('tabHistory')}</Text>
+              <DevBadge />
+            </View>
+            {filters && <AreaFilter value={area} onChange={setArea} />}
           </View>
-          {filters && <AreaFilter value={area} onChange={setArea} />}
-        </View>
-      }
-      ListEmptyComponent={area === 'all' ? <Empty title={t('noHistory')} body={t('noHistoryBody')} /> : (
-        <View style={{ padding: space.l, gap: space.m }}>
-          <Text color="muted">{t('noneInArea')}</Text>
-          <Button label={t('showAll')} kind="secondary" onPress={() => setArea('all')} />
-        </View>
-      )}
-      renderSectionHeader={({ section }) => (
-        <Text variant="label" color="muted" accessibilityRole="header" style={styles.month}>{section.title}</Text>
-      )}
-      renderItem={({ item }) => <Item library={library} workout={item} pending={pending.has(item.id)} />}
-    />
+        }
+        ListEmptyComponent={area === 'all' ? <Empty icon="clock.arrow.circlepath" title={t('noHistory')} body={t('noHistoryBody')} /> : (
+          <View style={{ padding: space.l, gap: space.m }}>
+            <Text color="muted">{t('noneInArea')}</Text>
+            <Button label={t('showAll')} kind="secondary" onPress={() => setArea('all')} />
+          </View>
+        )}
+        renderSectionHeader={({ section }) => (
+          <Text variant="label" color="muted" accessibilityRole="header" style={styles.month}>{section.title}</Text>
+        )}
+        renderItem={({ item }) => <Item library={library} workout={item} pending={pending.has(item.id)} />}
+      />
+      {/* Hinter der Liste im Code: iOS sucht für Kopf und Tab-Leiste nur in der ersten Ansicht nach der Liste. */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top, left: 0, right: 0 }}><PastUndo /></View>
+    </View>
   );
 }
 
@@ -74,6 +81,7 @@ function Item({ library, workout, pending }: { library: Library; workout: Workou
     <Tap
       onPress={() => router.push({ pathname: '/history/[id]', params: { id: workout.id } })}
       style={[styles.item, { borderBottomColor: c.line }]}>
+      <Badge icon={workoutIcon(library, workout)} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="headline">{workout.templateName ?? t('freeWorkout')}</Text>
         <Text variant="small" color="muted">{details.filter(Boolean).join(' · ')}</Text>
@@ -88,7 +96,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   month: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.s },
   item: {
-    flexDirection: 'row', alignItems: 'center', minHeight: 64, marginHorizontal: space.l, paddingVertical: space.m,
+    flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 64, marginHorizontal: space.l, paddingVertical: space.m,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
 });
