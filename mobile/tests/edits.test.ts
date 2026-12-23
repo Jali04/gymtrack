@@ -183,6 +183,33 @@ describe('Die Antwort fehlte', () => {
     await send(db, back);
     expect(stored()).toMatchObject({ name: 'Push', exercise_ids: ['e1', 'e7'] });
   });
+  it('Zielwerte zurückgestellt, während woanders andere dazukamen', async () => {
+    const db = fakeDb({ profiles: [{ id: 'anna' }], templates: [row({ targets: { e1: { sets: 3 } } })] });
+    const base = toTemplate(row({ targets: { e1: { sets: 3 } } }));
+    const lib = library({ templates: [base] });
+    db.tables.templates[0] = row({ targets: { e1: { sets: 3 }, e7: { sets: 4 } }, updated_at: 150 });
+    const edit = await lose(db, addEdit([], lib, 'templates', 't', { ...base, targets: { e1: { sets: 5 } } }, 200)[0]);
+    await send(db, addEdit([edit], lib, 'templates', 't', base, 300)[0]);
+    expect(db.tables.templates[0].targets).toEqual({ e1: { sets: 3 }, e7: { sets: 4 } });
+  });
+  it('zweimal: eine spätere Änderung im Web bleibt', async () => {
+    const { db, change, stored } = setup();
+    const first = await lose(db, change({ name: 'A' })[0]);
+    const second = await lose(db, change({ name: 'B' }, 300, [first])[0]);
+    Object.assign(stored(), { name: 'A', updated_at: 500 });
+    await send(db, second);
+    expect(stored().name).toBe('A');
+  });
+  it('zweimal beim Anlegen: ein neuer Name aus dem Web bleibt, wenn hier nur eine Übung dazukommt', async () => {
+    const db = fakeDb({ profiles: [{ id: 'anna' }] });
+    const neu = { id: 'n', name: 'Neu', type: 'training', exerciseIds: ['e1'] };
+    const add = (edits: Edit[], patch: object, at: number) => addEdit(edits, library(), 'templates', 'n', { ...neu, ...patch }, at)[0];
+    const first = await lose(db, add([], {}, 200));
+    const second = await lose(db, add([first], { name: 'Neu 2' }, 300));
+    Object.assign(db.tables.templates[0], { name: 'Web', updated_at: 350 });
+    await send(db, add([second], { name: 'Neu 2', exerciseIds: ['e1', 'e4'] }, 400));
+    expect(db.tables.templates).toMatchObject([{ name: 'Web', exercise_ids: ['e1', 'e4'] }]);
+  });
   it('kam nie an: Löschen trifft keine ungesehene fremde Änderung', async () => {
     const { db, change, stored } = setup();
     const edit = await lose(db, change({ name: 'A' })[0], false);
