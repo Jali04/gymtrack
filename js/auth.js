@@ -11,7 +11,8 @@ const _authArrivedViaEmailLink = /(?:^|[#&?])(access_token|code|token_hash)=|typ
   .test((location.hash || '') + '&' + (location.search || ''));
 // The account whose data this device last merged with the cloud.
 const LAST_ACCOUNT_KEY = 'dscpln_last_account';
-// Signed in, but the question in runPostSignInSync is not answered yet.
+// Signed in through an email link, the question in runPostSignInSync is not
+// answered with yes yet. Survives a reload.
 const UNCONFIRMED_ACCOUNT_KEY = 'dscpln_unconfirmed_account';
 
 // A request that never answers would keep the sync (one run at a time) blocked
@@ -61,6 +62,10 @@ function setupAuthListeners() {
     const user = session?.user;
     updateSettingsAccountButton(user);
     updateAuthModalUI(user);
+
+    if (user && _authArrivedViaEmailLink && localStorage.getItem(LAST_ACCOUNT_KEY) !== user.id) {
+      localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id);
+    }
 
     // The user opened the reset link from the email: the client is now signed
     // in with a short-lived recovery session. Only ask for the new password
@@ -133,7 +138,6 @@ async function runPostSignInSync(user) {
       ? `Du bist jetzt als ${email} angemeldet. Die Daten auf diesem Gerät mit diesem Konto zusammenführen? Nur bestätigen, wenn das dein Konto ist.`
       : `You are now signed in as ${email}. Merge the data on this device with this account? Only confirm if this is your account.`,
       { confirmText: de ? 'Ja, mein Konto' : 'Yes, my account' });
-    localStorage.removeItem(UNCONFIRMED_ACCOUNT_KEY);
     if (!ok) {
       try { await window.supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) { /* stays local anyway */ }
       showToast(de ? 'Abgemeldet. Deine Daten bleiben auf diesem Gerät.' : 'Signed out. Your data stays on this device.');
@@ -161,6 +165,7 @@ async function runPostSignInSync(user) {
   // redundant re-sync loses no data.
   if (typeof syncAll === 'function' && window._syncedUserId !== user?.id) {
     window._syncedUserId = user?.id;
+    localStorage.removeItem(UNCONFIRMED_ACCOUNT_KEY);
     try { localStorage.setItem(LAST_ACCOUNT_KEY, user.id); } catch (e) { /* storage full */ }
     try {
       await syncAll();

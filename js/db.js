@@ -619,17 +619,19 @@ async function restoreAutoBackup() {
   catch (e) { if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'Backup corrupted.':'Backup beschädigt.'); return; }
 
   pauseSync();
-  db = imported;
   // Move restored photos into IndexedDB first so the slim blob fits the quota.
+  // `db` stays the current data until then: a save in between must not store a
+  // backup the sync does not know about.
   _idbPhotoIds = new Set();
-  if (Array.isArray(db.progressPics)) {
-    for (const p of db.progressPics) {
+  if (Array.isArray(imported.progressPics)) {
+    for (const p of imported.progressPics) {
       if (p && p.dataUrl && typeof photoStorePut === 'function') {
         try { await photoStorePut(p); } catch (e) { /* keeps inline */ }
       }
     }
   }
-  try { runMigrations(db, true); } catch (e) {}
+  try { runMigrations(imported, true); } catch (e) {}
+  db = imported;
   const en = (typeof lang !== 'undefined' && lang === 'en');
   if (_persistDb()) {
     confirmRestoreForSync();
