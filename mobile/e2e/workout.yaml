@@ -232,6 +232,28 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09i-muskeln
 - tapOn:
     point: '8%,9%'
+# Körpergewicht eintragen und die Seite dazu ansehen.
+- scrollUntilVisible:
+    element: 'Gewicht eintragen'
+    centerElement: true
+- tapOn: 'Gewicht eintragen'
+- assertVisible: 'Gewicht in kg'
+- inputText: '80,5'
+- takeScreenshot: 09j-gewicht
+- tapOn: 'Speichern'
+- tapOn: '80,5 kg.*'
+- assertVisible: 'Schnitt der letzten 7 Tage'
+- takeScreenshot: 09k-koerpergewicht
+- tapOn:
+    point: '8%,9%'
+- scrollUntilVisible:
+    element: 'Ziel ändern'
+    direction: UP
+- tapOn: 'Ziel ändern'
+- tapOn: '4 pro Woche'
+- takeScreenshot: 09l-wochenziel
+- tapOn: 'Fertig'
+- assertVisible: '1 von 4 Trainings'
 # Nach oben, damit die Tab-Leiste wieder ganz zu sehen ist.
 - swipe:
     start: '50%,35%'
