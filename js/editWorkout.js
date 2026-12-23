@@ -92,7 +92,8 @@ function openExercisePickerForEdit() {
 
 function saveEditWorkout() {
   const idx = db.workouts.findIndex(x => x.id === editingWorkoutId); if (idx === -1) return;
-  editingWorkoutCopy.exercises = editingWorkoutCopy.exercises.filter(e => e.sets.length > 0 || e.timerSec > 0);
+  // Entries with only intervals or stopwatch time count too.
+  editingWorkoutCopy.exercises = editingWorkoutCopy.exercises.filter(_entryHasData);
   db.workouts[idx] = editingWorkoutCopy;
   save();
   closeModal('editWorkoutModal');
