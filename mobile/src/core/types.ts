@@ -50,6 +50,10 @@ export interface WorkoutEntry {
   restSec?: number;
   supersetGroup?: string;
   timerSec?: number;
+  /** Bewusst leichter trainiert: Anteil an Gewicht und Sätzen. Gilt später nicht als letzter Stand. */
+  eased?: { weight?: number; sets: number };
+  /** Nur im laufenden Training: die leichteren Sätze für heute */
+  goal?: WorkoutSet[];
   hiitSets?: IntervalSet[];
   /** Wie bei WorkoutSet: nur im laufenden Training. */
   key?: string;
@@ -67,6 +71,8 @@ export interface Workout {
   notes?: string | null;
   domain?: Domain;
   updated_at?: number;
+  /** Nur im laufenden Training: nach einer Pause trotzdem normal trainieren */
+  normal?: boolean;
 }
 
 export interface Exercise {
@@ -115,17 +121,30 @@ export interface ExerciseFlags {
   muscles?: Record<string, number>;
 }
 
+export type AbsenceMode = 'sick' | 'vacation' | 'travel' | 'deload';
+export interface Absence {
+  id: string;
+  mode: AbsenceMode;
+  /** Tage wie 2026-12-23 */
+  from: string;
+  /** null = läuft noch */
+  to: string | null;
+}
+/** Wird als Ganzes behalten: Hier steht auch, was nur die Web-App oder Claude braucht. */
+export interface WeekStatus {
+  mode?: string;
+  absences?: Absence[];
+  comeback?: { status?: string; startedAt?: number; sessions?: number; expiresAt?: number };
+  [key: string]: unknown;
+}
+
 export interface Profile {
   activeProgramId: string | null;
   exerciseFlags: Record<string, ExerciseFlags>;
   updated_at?: number;
   customCategories: Record<string, string>;
   /** Krank/Urlaub/Unterwegs und Wiedereinstieg (js/absences.js, js/comeback.js) */
-  weekStatus: {
-    mode?: string;
-    absences?: { mode?: string; from?: string; to?: string | null }[];
-    comeback?: { status?: string; startedAt?: number; sessions?: number; expiresAt?: number };
-  };
+  weekStatus: WeekStatus;
   settings: {
     unit?: 'kg' | 'lbs';
     barWeight?: number;

@@ -8,13 +8,14 @@ import {
 import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
+import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
 import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { fromExercise, fromProgram, PROFILE_ID } from '../core/rows';
-import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
-  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
+  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, isOld, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
 import { equipment, warmupSets } from '../core/loading';
@@ -62,6 +63,7 @@ const guestFlagged = (edits: Edit[]) => {
 /** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */
 const guestItems = (edits: Edit[]) => new Set([
   ...edits.filter((e) => e.item && e.table !== 'profiles').map((e) => e.id), ...guestFlagged(edits),
+  ...absencesOf(applyEdits(emptyLibrary(), edits)).map((a) => a.id),
 ]).size;
 
 function load(scope: string) {
@@ -196,8 +198,20 @@ export const workoutActions = {
   start(workout: Workout): boolean {
     if (state.current || !isReady(state)) return false;
     const library = fullLibrary(state);
-    setCurrent({ ...workout, exercises: workout.exercises.map((e) => keyed(prepareEntry(library, workout, e))) });
+    setCurrent({ ...workout, exercises: workout.exercises.map((e) => keyed(prepareEntry(library, workout, e, unitOf(state)))) });
     return true;
+  },
+
+  /** Nach einer Pause oder im Deload trotzdem wie sonst. Angefangene Übungen bleiben, wie sie sind. */
+  trainNormally() {
+    const { current } = state;
+    if (!current) return;
+    const library = fullLibrary(state);
+    const next = { ...current, normal: true };
+    setCurrent({
+      ...next,
+      exercises: current.exercises.map((e) => (e.eased && !isStarted(e) ? keyed(prepareEntry(library, next, { ...e, sets: [] }, unitOf(state))) : e)),
+    });
   },
 
   discard() {
@@ -209,7 +223,7 @@ export const workoutActions = {
     const { current } = state;
     if (!current) return;
     const library = fullLibrary(state);
-    const prepared = entries.map((e) => keyed(prepareEntry(library, current, e)));
+    const prepared = entries.map((e) => keyed(prepareEntry(library, current, e, unitOf(state))));
     setCurrent({ ...current, exercises: [...current.exercises, ...prepared] });
   },
 
@@ -245,7 +259,7 @@ export const workoutActions = {
     const last = lastTime(library, current, entry);
     const top = (sets: WorkoutSet[]) =>
       Math.max(0, ...sets.filter((s) => (s.type ?? 'N') === 'N').map((s) => Number(s.weight) || 0));
-    const target = top(entry.sets) || (last && !valuesAreOld(library, current, last.date) ? top(last.sets) : 0);
+    const target = top(entry.sets) || (last && !isOld(library, current, entry, last) ? top(last.sets) : 0);
     if (!target) return 'noWeight';
     const warmups = warmupSets(target, unitOf(state), usesBarbell(library, entry) ? barOf(state, entry) : 0);
     if (!warmups.length) return 'tooLight';
@@ -322,7 +336,7 @@ export const workoutActions = {
     const library = fullLibrary(state);
     const last = lastTime(library, current, entry);
     const ghost = ghostSet(entry.sets, k, last);
-    const old = !!last && valuesAreOld(library, current, last.date);
+    const old = isOld(library, current, entry, last);
     const filled = old ? set : fillFromGhost(set, ghost, entryType(library, entry));
     // Das graue Gewicht steht noch da, zählt aber nicht: nicht ohne Gewicht speichern.
     const weightOpen = old && Number(ghost?.weight) > 0 && isEmpty(set.weight);
@@ -563,6 +577,20 @@ export function keepTrained(id: string) {
   exerciseActions.setArchived(id, true);
 }
 
+/* ---- Krank, Urlaub, Deload ---- */
+
+const saveWeekStatus = (change: (ws: WeekStatus) => WeekStatus) => {
+  const fields = profileFields(fullLibrary(state));
+  const weekStatus = change(fields.weekStatus);
+  if (!same(weekStatus, fields.weekStatus)) saveItems([['profiles', { ...fields, id: PROFILE_ID, weekStatus }]]);
+};
+export const absenceActions = {
+  save: (entry: Parameters<typeof putAbsence>[1]) => saveWeekStatus((ws) => putAbsence(ws, entry, uid)),
+  remove: (id: string) => saveWeekStatus((ws) => dropAbsence(ws, id)),
+  /** Wieder da: Der Eintrag endet gestern. */
+  end: (id: string) => saveWeekStatus((ws) => endAbsence(ws, id)),
+};
+
 export const pickCreated = (created: string | null) => set({ created });
 
 /** Leere Sätze im laufenden Training passen nach einem neuen Typ nicht mehr. */
@@ -573,7 +601,7 @@ function refreshCurrent(from: string, to: string) {
   setCurrent({
     ...current,
     exercises: current.exercises.map((e) =>
-      e.exId === from && !isStarted(e) ? keyed(prepareEntry(library, current, { ...e, exId: to, sets: [] })) : e),
+      e.exId === from && !isStarted(e) ? keyed(prepareEntry(library, current, { ...e, exId: to, sets: [] }, unitOf(state))) : e),
   });
 }
 
@@ -726,6 +754,7 @@ export function adoptGuest() {
     ...guest.programs.map((x): Change => ['programs', x]),
   ]);
   if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
+  saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest)));
   const known = new Set(account.workouts.map((w) => w.id));
   setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);
   storage.saveLocalWorkouts(GUEST, []);

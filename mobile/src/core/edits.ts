@@ -48,7 +48,7 @@ const MAPPING = {
 };
 
 export const profileFields = ({ profile }: Library): ProfileFields => ({
-  id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, updated_at: profile.updated_at,
+  id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, weekStatus: profile.weekStatus, updated_at: profile.updated_at,
 });
 
 const itemsOf = (library: Library, table: EditTable): Item[] => (table === 'profiles' ? [profileFields(library)] : library[table]);
@@ -90,6 +90,12 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer
     const [from, mine, theirs] = [base, local, remote] as Row[][];
     const own = sent.filter((x) => sameExercises(base, x)) as Row[][];
     return mine.map((e, i) => mergeValue(from[i], e, theirs[i], localIsNewer, own.map((x) => x[i]), 'exercise'));
+  }
+  // Zwei Geräte können je einen Zeitraum eingetragen haben (wie _withMergedAbsences in js/sync.js).
+  if (name === 'absences' && Array.isArray(local) && Array.isArray(remote)) {
+    const byId = (v: unknown) => Object.fromEntries((Array.isArray(v) ? v : []).filter(isMap).map((a) => [a.id, a]));
+    const merged = mergeValue(byId(base), byId(local), byId(remote), localIsNewer, sent.map(byId)) as Row;
+    return Object.values(merged).sort((a, b) => (a.from + a.id < b.from + b.id ? -1 : 1));
   }
   // Zielwerte und Angaben zu Übungen einzeln vergleichen.
   if (maps) {

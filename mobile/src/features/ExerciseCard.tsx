@@ -103,6 +103,11 @@ export function ExerciseCard({
           {!!exercise?.notes && <Text variant="small" color="muted" numberOfLines={3}>{exercise.notes}</Text>}
           {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
           {last && <LastTimeLine text={lastTimeText(last)} />}
+          {entry.eased && (
+            <Text variant="small" color="accentText">
+              {entry.eased.weight ? t('easedWeight', { p: Math.round(entry.eased.weight * 100) }) : t(entry.goal ? 'easedSets' : 'easedOpen')}
+            </Text>
+          )}
           {hint && (
             <Text variant="small" color="accentText">
               {hint.weightKg == null

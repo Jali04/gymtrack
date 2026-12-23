@@ -1,9 +1,10 @@
 // Vorlagen von der Bearbeitung bis ins Konto, mit echtem Speicher-Code.
+import { dayKey } from '../src/core/ease';
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { moreWeightHint } from '../src/core/effort';
 import { stepTarget, targetOf } from '../src/core/targets';
 import type { Template } from '../src/core/types';
-import { preparedSets, workoutFromTemplate } from '../src/core/workout';
+import { prepareEntry, preparedSets, workoutFromTemplate } from '../src/core/workout';
 import { fakeDb } from './fake-db';
 import { library, strength, workout } from './fixtures';
 
@@ -174,15 +175,17 @@ describe('Zielwerte', () => {
     const lib = library({ templates: [tmpl({ e1: { sets: 3 } })] });
     expect(preparedSets(lib, workoutFromTemplate(lib, lib.templates[0]), { exId: 'e1', sets: [] })).toHaveLength(3);
   });
-  it('füllen Sätze vor dem Dropsatz auf, im Deload gar nicht', () => {
+  it('füllen Sätze vor dem Dropsatz auf, der Deload richtet sich nach dem letzten Mal, ohne Dropsatz', () => {
     const lib = library({
       templates: [tmpl({ e1: { sets: 3 } })],
       workouts: [workout({ daysAgo: 3, exercises: [{ exId: 'e1', sets: [strength(80, 8), { ...strength(60, 8), type: 'D' }] }] })],
     });
     const kinds = (l: typeof lib) => preparedSets(l, workoutFromTemplate(l, l.templates[0]), { exId: 'e1', sets: [] }).map((s) => s.type ?? 'N');
     expect(kinds(lib)).toEqual(['N', 'N', 'N', 'D']);
-    const weekStatus = { absences: [{ mode: 'deload', from: '2000-01-01', to: null }] };
-    expect(kinds({ ...lib, profile: { ...lib.profile, weekStatus: weekStatus as any } })).toEqual(['N', 'D']);
+    const weekStatus = { absences: [{ id: 'd', mode: 'deload', from: dayKey(Date.now()), to: null }] };
+    const inDeload = { ...lib, profile: { ...lib.profile, weekStatus: weekStatus as any } };
+    const entry = prepareEntry(inDeload, workoutFromTemplate(inDeload, lib.templates[0]), { exId: 'e1', sets: [] });
+    expect(entry.goal!.map((s) => s.weight)).toEqual([72.5]);
   });
   it('schwere Bereiche brauchen eine Angabe, zu schwere Gewichte steigen nicht', () => {
     const hint = (target: object, set: object) => {

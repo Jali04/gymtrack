@@ -128,7 +128,12 @@ it('leere Felder übernehmen die Werte vom letzten Mal, aber keine alten', () =>
   expect(fresh.sets()[0]).toMatchObject({ weight: 80, reps: 8, done: true });
 
   mockDisk.clear();
-  const old = withHistory(40);
+  const eased = withHistory(40);
+  expect(eased.checkSet(0, 0)).toMatchObject({ kind: 'done' });
+  expect(eased.sets()[0]).toMatchObject({ weight: 52.5, reps: 8 });
+
+  mockDisk.clear();
+  const old = withHistory(200);
   expect(old.checkSet(0, 0)).toEqual({ kind: 'empty', reason: 'easeInFill' });
   old.updateSet(0, 0, { reps: 8 }); // die graue 80 steht noch da
   expect(old.checkSet(0, 0)).toEqual({ kind: 'empty', reason: 'easeInFill' });
@@ -307,7 +312,7 @@ it('vom Profil kommt nur aufs Gerät, was die App braucht', async () => {
   expect(app.getState().library.profile).toMatchObject({
     settings: { unit: 'lbs' }, weekStatus: { mode: 'sick', absences: [{ mode: 'sick', from: '2026-12-01', to: null }] },
   });
-  expect(mockDisk.get('library:anna')).not.toMatch(/kcalGoal|lastPause/);
+  expect(mockDisk.get('library:anna')).not.toMatch(/kcalGoal/);
 });
 
 it('offline bleibt alles auf dem Gerät und wird später hochgeladen', async () => {
