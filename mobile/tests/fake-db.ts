@@ -6,7 +6,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
   const markers = new Map<string, number>();
   const calls: { table: string; op: string; values?: any }[] = [];
   /** Läuft vor der Antwort auf einen Schreibvorgang, `fail` lässt die Antwort danach verloren gehen. */
-  const hooks: { before?: (op: string, table: string) => void; loseAnswer?: boolean; reject?: any } = {};
+  const hooks: { before?: (op: string, table: string) => void; loseAnswer?: boolean; offline?: boolean; reject?: any } = {};
   const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
   const from = (table: string) => {
@@ -25,6 +25,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
     const run = async () => {
       if (op === 'select') return { data: copy(matching()), error: null };
       hooks.before?.(op, table);
+      if (hooks.offline) return { data: null, error: { message: 'offline' } };
       calls.push({ table, op, values: copy(values) });
       if (hooks.reject) return { data: null, error: hooks.reject };
       const hit = matching();
@@ -45,6 +46,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
       delete: () => ((op = 'delete'), query),
       upsert: async (added: Row[]) => {
         hooks.before?.('insert', table);
+        if (hooks.offline) return { error: { message: 'offline' } };
         calls.push({ table, op: 'insert', values: copy(added) });
         if (hooks.reject) return { error: hooks.reject };
         for (const r of added) {

@@ -86,6 +86,14 @@ describe('Im Konto', () => {
 });
 
 describe('Löschen', () => {
+  it('löscht auch, wenn die Kontokopie noch keinen Stempel hat', async () => {
+    const { db, base, stored } = setup();
+    const old = (name: string) => library({ templates: [{ ...base, name, updated_at: undefined }] });
+    await send(db, addEdit([], old('Veraltet'), 'templates', 't', null, 300)[0]);
+    expect(stored().name).toBe('Push');
+    await send(db, addEdit([], old('Push'), 'templates', 't', null, 300)[0]);
+    expect(db.tables.templates).toEqual([]);
+  });
   it('löscht, aber nicht, was woanders danach geändert wurde', async () => {
     const a = setup();
     expect(await send(a.db, a.change(null)[0])).toBeNull();
@@ -128,10 +136,13 @@ it('was beim Hochladen von anderen dazukam, bleibt bei einer Änderung währendd
 });
 
 describe('Die Antwort fehlte', () => {
-  const lose = async (db: ReturnType<typeof fakeDb>, edit: Edit): Promise<Edit> => {
-    let sent: Edit['sent'];
-    db.hooks.loseAnswer = true;
+  /** `arrived`: Das Schreiben kam an, nur die Antwort nicht. */
+  const lose = async (db: ReturnType<typeof fakeDb>, edit: Edit, arrived = true): Promise<Edit> => {
+    let sent = edit.sent;
+    db.hooks.loseAnswer = arrived;
+    db.hooks.offline = !arrived;
     await expect(sendEdit(db.client, 'anna', edit, () => true, (x) => (sent = x))).rejects.toBeTruthy();
+    db.hooks.offline = false;
     return { ...edit, sent };
   };
   it('danach zurückgeändert: der alte Name kommt wieder', async () => {
@@ -148,6 +159,36 @@ describe('Die Antwort fehlte', () => {
     Object.assign(db.tables.templates[0], { name: 'Web', updated_at: 500 });
     await send(db, again);
     expect(db.tables.templates).toMatchObject([{ name: 'Web', updated_at: 500 }]);
+  });
+  it('nach dem Vereinen: die fremde Übung bleibt', async () => {
+    const { db, change, stored } = setup();
+    Object.assign(stored(), { exercise_ids: ['e1', 'e7'], updated_at: 150 });
+    const edit = await lose(db, change({ name: 'A' })[0]);
+    await send(db, edit);
+    expect(stored()).toMatchObject({ name: 'A', exercise_ids: ['e1', 'e7'] });
+  });
+  it('beim Anlegen, und die Änderung danach kam gar nicht an', async () => {
+    const db = fakeDb({ profiles: [{ id: 'anna' }] });
+    const neu = { id: 'n', name: 'Neu', type: 'training', exerciseIds: ['e1'] };
+    const edit = await lose(db, addEdit([], library(), 'templates', 'n', neu, 200)[0]);
+    const second = await lose(db, addEdit([edit], library(), 'templates', 'n', { ...neu, name: 'Neu 2' }, 300)[0], false);
+    await send(db, second);
+    expect(db.tables.templates).toMatchObject([{ name: 'Neu 2' }]);
+  });
+  it('danach zurückgeändert, auch mit Fehlversuch oder fremder Änderung dazwischen', async () => {
+    const { db, change, stored } = setup();
+    const edit = await lose(db, change({ name: 'A' })[0]);
+    const back = await lose(db, change({ name: 'Push' }, 300, [edit])[0], false);
+    Object.assign(stored(), { exercise_ids: ['e1', 'e7'], updated_at: 250 });
+    await send(db, back);
+    expect(stored()).toMatchObject({ name: 'Push', exercise_ids: ['e1', 'e7'] });
+  });
+  it('kam nie an: Löschen trifft keine ungesehene fremde Änderung', async () => {
+    const { db, change, stored } = setup();
+    const edit = await lose(db, change({ name: 'A' })[0], false);
+    Object.assign(stored(), { name: 'Web', updated_at: 150 });
+    await send(db, change(null, 300, [edit])[0]);
+    expect(stored().name).toBe('Web');
   });
   it('danach gelöscht, auch wenn die Uhr im Konto vorging', async () => {
     const { db, change, stored } = setup();
