@@ -56,6 +56,12 @@ Ein Backup, das nie zurückgespielt wurde, ist kein Backup. Einmal pro Quartal: 
 ### Logische Wiederherstellung einzelner Nutzer
 Häufigster echter Fall: „Ich habe aus Versehen alles gelöscht." Da RLS-Tabellen `updated_at` haben, aber gelöschte Zeilen weg sind, überlegen: **Soft Delete** (`deleted_at`) für Workouts. Das hilft auch beim Sync (Löschungen sauber auf andere Geräte übertragen).
 
+## Abgleich zwischen Geräten (Web, seit v5.58)
+- Jedes Gerät merkt sich je Konto, welche Einträge es zuletzt in der Cloud gesehen hat und was es selbst gelöscht hat (`dscpln_sync_memory`), dazu den letzten Stand von Profil und Zielen (`dscpln_sync_profile`). So lässt sich „anderswo gelöscht“ von „hier neu“ unterscheiden, und beim Profil wird Feld für Feld zusammengeführt.
+- Verliert die Cloud Einträge, entfernen die Geräte sie ebenfalls, außer es fehlt fast alles auf einmal. **Nach dem Einspielen eines Supabase-Backups** fehlen die Einträge seit dem Backup: vorher den Schlüsselnamen in `js/sync.js` ändern und ausliefern, dann laden die Geräte sie wieder hoch.
+- Löschungen stehen nicht in der Datenbank. Eine App-Version vor v5.58 kann Gelöschtes deshalb kurz zurückholen, das löschende Gerät räumt es beim nächsten Abgleich wieder weg.
+- Tests: `node tools/test-sync.mjs` (mehrere Geräte gegen eine nachgebaute Cloud).
+
 ## Performance der DB
 - Indizes auf `(user_id, …)` für alle großen Tabellen (teilweise vorhanden: `*_user_domain_idx`). Supabase Performance Advisor prüfen.
 - In RLS-Policies `(select auth.uid())` statt `auth.uid()` schreiben; dann wird die Funktion einmal pro Query statt pro Zeile ausgewertet (offizielle Supabase-Empfehlung).
