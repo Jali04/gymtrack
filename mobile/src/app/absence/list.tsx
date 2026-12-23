@@ -31,7 +31,7 @@ export default function AbsenceList() {
                 title={t(ABSENCE_NAME[a.mode])}
                 detail={rangeText(a)}
                 right={isRunning(a) ? <Text variant="label" color="accentText">{t('today')}</Text> : undefined}
-                onPress={() => open(a.id)}
+                onPress={a.id ? () => open(a.id) : undefined}
               />
             ))}
           </Group>

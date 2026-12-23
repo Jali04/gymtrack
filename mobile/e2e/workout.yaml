@@ -227,6 +227,15 @@ name: Training von Anfang bis Ende
     direction: UP
 - takeScreenshot: 09d-start-deload
 - tapOn: 'Deload beenden'
+# Der Knopf heißt in der Rückfrage gleich. Die Reihenfolge ist nicht fest.
+- assertVisible: 'Deload beenden\?'
+- tapOn:
+    text: 'Deload beenden'
+    index: 1
+    optional: true
+- tapOn:
+    text: 'Deload beenden'
+    optional: true
 - assertNotVisible: 'Deload beenden'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen

@@ -4,8 +4,8 @@ import { entryDomain, entryType, isAssisted } from './exercises';
 import { entryTarget } from './targets';
 import { toKg, type Unit, weightIn } from './format';
 import type { Library, Target, Workout, WorkoutEntry, WorkoutSet } from './types';
-import { inDeload } from './ease';
-import { easeInHint, fullEntries, isOld, isSameDay, lastTime } from './workout';
+import { inDeload, pausedSince } from './ease';
+import { easeInHint, fullEntries, isOld, isSameDay, lastTime, wasEased } from './workout';
 
 /** 4 steht für "4 oder mehr". */
 export const REPS_LEFT = [0, 1, 2, 3, 4] as const;
@@ -68,7 +68,8 @@ export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEnt
   const past = fullEntries(lib, current, entry);
   const sameDay = past.filter((p) => isSameDay(p.workout, current));
   const [last, ...earlierOnes] = sameDay.length ? sameDay : past;
-  if (!last || inDeload(lib, last.workout.startTime) || isOld(lib, current, entry, lastTime(lib, current, entry))) return null;
+  // Nach einer Pause erst einmal wieder auf das alte Gewicht kommen.
+  if (!last || wasEased(lib, last) || pausedSince(lib, last.workout.startTime, current.startTime) || isOld(lib, current, entry, lastTime(lib, current, entry))) return null;
   const target = entryTarget(lib, current, entry);
   const reached = reachedTarget(last.entry, target);
   const now = reached ?? reserve(last.entry, target?.repsMin);

@@ -590,8 +590,8 @@ const saveWeekStatus = (change: (ws: WeekStatus) => WeekStatus) => {
 export const absenceActions = {
   save: (entry: Parameters<typeof putAbsence>[1]) => saveWeekStatus((ws) => putAbsence(ws, entry, uid)),
   remove: (id: string) => saveWeekStatus((ws) => dropAbsence(ws, id)),
-  /** Wieder da: Der Eintrag endet gestern. */
-  end: (id: string) => saveWeekStatus((ws) => endAbsence(ws, id)),
+  /** Wieder da: Was heute gilt, endet gestern. */
+  end: () => saveWeekStatus((ws) => endAbsence(ws)),
 };
 
 export const pickCreated = (created: string | null) => set({ created });
@@ -757,7 +757,7 @@ export function adoptGuest() {
     ...guest.programs.map((x): Change => ['programs', x]),
   ]);
   if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
-  saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest)));
+  saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));
   const known = new Set(account.workouts.map((w) => w.id));
   setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);
   storage.saveLocalWorkouts(GUEST, []);

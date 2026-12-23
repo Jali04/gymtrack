@@ -24,6 +24,13 @@ import type { ShowMessage } from './Toast';
 
 const REST_CHOICES = [60, 90, 120, 150, 180, 240];
 
+function easedText({ eased, goal }: WorkoutEntry): string {
+  if (!eased) return '';
+  if (!goal) return t('easedOpen');
+  if (eased.weight) return t(eased.sets < 1 ? 'easedWeightSets' : 'easedWeight', { p: Math.round(eased.weight * 100) });
+  return eased.reps ? t(eased.sets < 1 ? 'easedRepsSets' : 'easedReps') : t('easedSets');
+}
+
 export function ExerciseCard({
   library, workout, index, settings, onMessage,
 }: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: ShowMessage }) {
@@ -103,9 +110,9 @@ export function ExerciseCard({
           {!!exercise?.notes && <Text variant="small" color="muted" numberOfLines={3}>{exercise.notes}</Text>}
           {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
           {last && <LastTimeLine text={lastTimeText(last)} />}
-          {entry.eased && (
+          {entry.eased && easedText(entry) !== '' && (
             <Text variant="small" color="accentText">
-              {entry.eased.weight ? t('easedWeight', { p: Math.round(entry.eased.weight * 100) }) : t(entry.goal ? 'easedSets' : 'easedOpen')}
+              {easedText(entry)}
             </Text>
           )}
           {hint && (

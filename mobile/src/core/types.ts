@@ -50,8 +50,11 @@ export interface WorkoutEntry {
   restSec?: number;
   supersetGroup?: string;
   timerSec?: number;
-  /** Bewusst leichter trainiert: Anteil an Gewicht und Sätzen. Gilt später nicht als letzter Stand. */
-  eased?: { weight?: number; sets: number };
+  /**
+   * Bewusst leichter trainiert: Anteil an Gewicht (`weight`) oder Wiederholungen (`reps`) und Sätzen.
+   * Gilt später nicht als letzter Stand. false = trotz Pause oder Deload mit voller Last.
+   */
+  eased?: { weight?: number; reps?: number; sets: number; why: 'break' | 'deload' } | false;
   /** Nur im laufenden Training: die leichteren Sätze für heute */
   goal?: WorkoutSet[];
   hiitSets?: IntervalSet[];
