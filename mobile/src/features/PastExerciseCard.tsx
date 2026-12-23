@@ -1,0 +1,82 @@
+import { router } from 'expo-router';
+import { Fragment, useState } from 'react';
+import { View } from 'react-native';
+
+import { entryName, entryType } from '../core/exercises';
+import type { Library, Workout } from '../core/types';
+import { entryHasData } from '../core/workout';
+import { haptic } from '../lib/haptics';
+import { t } from '../lib/i18n';
+import { pastActions } from '../state/store';
+import { confirm, menu } from '../ui/dialogs';
+import { Card, IconButton, Text } from '../ui/kit';
+import { AddSet, Columns, IntervalRows, styles } from './ExerciseCard';
+import { inputRegistry } from './input-registry';
+import { EffortPicker, fieldsFor, SetRow, type RowSettings } from './SetRow';
+
+/** Eine Übung in einem gespeicherten Training: wie im Training, aber ohne Abhaken, Pause und Vorschläge. */
+export function PastExerciseCard({ library, workout, index, settings }: { library: Library; workout: Workout; index: number; settings: RowSettings }) {
+  const entry = workout.exercises[index];
+  const type = entryType(library, entry);
+  const name = entryName(library, entry);
+  const fields = fieldsFor(type, settings);
+  const effort = settings.effort && type === 'strength';
+  const [asked, setAsked] = useState<string | null>(null);
+
+  const remove = () => {
+    const drop = () => pastActions.removeExercise(index);
+    if (entryHasData(entry)) confirm(t('removeExercise'), t('removeExerciseBody'), t('remove'), drop, true);
+    else drop();
+  };
+  const openMenu = () => {
+    inputRegistry.close();
+    menu(name, [
+      { label: t('note'), onPress: () => router.push({ pathname: '/note', params: { index, for: 'past' } }) },
+      // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
+      { label: t('removeExercise'), danger: true, onPress: () => setTimeout(remove, 350) },
+    ]);
+  };
+
+  const counts = { N: 0, W: 0, D: 0 };
+  return (
+    <Card style={styles.card}>
+      <View style={styles.head}>
+        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{name}</Text>
+        <IconButton icon="ellipsis" label={`${t('more')}: ${name}`} onPress={openMenu} />
+      </View>
+      {!!entry.note && <Text variant="small" color="muted" style={styles.note}>{entry.note}</Text>}
+      {entry.sets.length > 0 && <Columns fields={fields} effort={effort} />}
+      {entry.sets.map((set, k) => {
+        const number = ++counts[set.type ?? 'N'];
+        const asking = effort && set.type !== 'W' && asked === set.key;
+        return (
+          <Fragment key={set.key}>
+            <SetRow
+              entry={index}
+              index={k}
+              number={number}
+              // Hier ist jeder Satz erledigt, das muss nicht hervorstechen.
+              set={{ ...set, done: false }}
+              type={type}
+              fields={fields}
+              effort={effort}
+              asking={asking}
+              onEffort={() => {
+                inputRegistry.close();
+                setAsked(asking ? null : set.key ?? null);
+              }}
+              onRemove={() => {
+                haptic.warning();
+                inputRegistry.close();
+                pastActions.removeSet(index, k);
+              }}
+            />
+            {asking && <EffortPicker entry={index} index={k} set={set} onDone={() => setAsked(null)} />}
+          </Fragment>
+        );
+      })}
+      <IntervalRows entry={entry} onRemove={(k) => pastActions.removeIntervals(index, k)} />
+      <AddSet name={name} onPress={() => pastActions.addSet(index, type)} />
+    </Card>
+  );
+}

@@ -3,7 +3,7 @@ import { AppState as NativeAppState } from 'react-native';
 
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
-import { sendEdit, type Edit, type EditTable } from '../core/edits';
+import { editFor, sendEdit, type Edit, type EditTable } from '../core/edits';
 import { ConsentMissing, downloadLibrary, ensureStartExercises, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
@@ -35,10 +35,11 @@ export function syncNow(): Promise<void> {
  * Eine Vorlage darin darf dafür kurz fehlen.
  * Das Profil vor den Übungen: Dort steht der Typ einer Übung. Käme nach der Übung die
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
- * Gelöscht wird zuletzt, wenn keine Vorlage mehr darauf zeigt.
+ * Gelöscht wird zuletzt und andersherum: eine Übung erst, wenn kein Training und keine Vorlage mehr darauf zeigt.
  */
-const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates'];
-const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => Number(!a.item) - Number(!b.item) || ORDER.indexOf(a.table) - ORDER.indexOf(b.table));
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts'];
+const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
+const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => rank(a) - rank(b));
 
 async function runSync() {
   const { scope } = getState();
@@ -50,7 +51,9 @@ async function runSync() {
     await requireConsent(supabase, scope);
     if (!stillHere()) return;
 
-    const saved = new Set(await uploadWorkouts(supabase, scope, getState().localWorkouts));
+    // Was vor dem Hochladen schon wieder gelöscht wurde, verlässt das Gerät nicht.
+    const { localWorkouts, edits } = getState();
+    const saved = new Set(await uploadWorkouts(supabase, scope, localWorkouts.filter((w) => editFor(edits, 'workouts', w.id)?.item !== null)));
     if (!stillHere()) return;
     // Bestätigt gespeichert: ab jetzt zählt das Konto. So wird ein dort später
     // gelöschtes Training nicht noch einmal hochgeladen.

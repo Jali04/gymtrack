@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
-import type { Library, Workout, WorkoutSet } from '../core/types';
+import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { entryTarget } from '../core/targets';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
@@ -27,7 +27,6 @@ const REST_CHOICES = [60, 90, 120, 150, 180, 240];
 export function ExerciseCard({
   library, workout, index, settings, onMessage,
 }: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: ShowMessage }) {
-  const c = useColors();
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
   const name = entryName(library, entry);
@@ -117,15 +116,7 @@ export function ExerciseCard({
       {!!entry.note && <Text variant="small" color="muted" style={styles.note}>{entry.note}</Text>}
 
       {entry.sets.length > 0 && (
-        <View style={styles.columns}>
-          <View style={{ width: TOUCH }} />
-          {fields.map((f) => (
-            <Text key={f.key} variant="label" color="muted" maxFontSizeMultiplier={1.3} style={[styles.column, { flex: f.flex ?? 1 }]}>{f.label}</Text>
-          ))}
-          {(type === 'isometric' || type === 'time' || type === 'stretch') && <View style={{ width: TOUCH }} />}
-          {effort && <Text variant="label" color="muted" numberOfLines={1} maxFontSizeMultiplier={1.1} style={styles.effortColumn}>{t('effortColumn')}</Text>}
-          <View style={{ width: 52 }} />
-        </View>
+        <Columns fields={fields} effort={effort} timed={type === 'isometric' || type === 'time' || type === 'stretch'} checkable />
       )}
       {entry.sets.map((set: WorkoutSet, k: number) => {
         const number = ++counts[set.type ?? 'N'];
@@ -163,28 +154,54 @@ export function ExerciseCard({
         );
       })}
 
-      {entry.hiitSets?.map((done, k) => (
-        <View key={k} style={styles.intervals}>
-          <Text style={{ flex: 1 }}>{intervalText(done)}</Text>
-          <IconButton
-            icon="trash.fill"
-            label={t('intervalRemove')}
-            onPress={() => confirm(t('intervalRemove'), intervalText(done), t('remove'), () => workoutActions.removeIntervals(index, k), true)}
-          />
-        </View>
-      ))}
-
-      <Tap
-        onPress={() => {
-          haptic.tap();
-          workoutActions.addSet(index, type);
-        }}
-        accessibilityLabel={`${t('addSet')}: ${name}`}
-        style={[styles.addSet, { backgroundColor: c.field }]}>
-        <Icon name="plus" size={15} />
-        <Text variant="headline">{t('addSet')}</Text>
-      </Tap>
+      <IntervalRows entry={entry} onRemove={(k) => workoutActions.removeIntervals(index, k)} />
+      <AddSet name={name} onPress={() => workoutActions.addSet(index, type)} />
     </Card>
+  );
+}
+
+export function Columns({
+  fields, effort, timed, checkable,
+}: { fields: ReturnType<typeof fieldsFor>; effort: boolean; timed?: boolean; checkable?: boolean }) {
+  return (
+    <View style={styles.columns}>
+      <View style={{ width: TOUCH }} />
+      {fields.map((f) => (
+        <Text key={f.key} variant="label" color="muted" maxFontSizeMultiplier={1.3} style={[styles.column, { flex: f.flex ?? 1 }]}>{f.label}</Text>
+      ))}
+      {timed && <View style={{ width: TOUCH }} />}
+      {effort && <Text variant="label" color="muted" numberOfLines={1} maxFontSizeMultiplier={1.1} style={styles.effortColumn}>{t('effortColumn')}</Text>}
+      {checkable && <View style={{ width: 52 }} />}
+    </View>
+  );
+}
+
+export function IntervalRows({ entry, onRemove }: { entry: WorkoutEntry; onRemove: (k: number) => void }) {
+  return entry.hiitSets?.map((done, k) => (
+    <View key={k} style={styles.intervals}>
+      <Text style={{ flex: 1 }}>{intervalText(done)}</Text>
+      <IconButton
+        icon="trash.fill"
+        label={t('intervalRemove')}
+        onPress={() => confirm(t('intervalRemove'), intervalText(done), t('remove'), () => onRemove(k), true)}
+      />
+    </View>
+  ));
+}
+
+export function AddSet({ name, onPress }: { name: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Tap
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      accessibilityLabel={`${t('addSet')}: ${name}`}
+      style={[styles.addSet, { backgroundColor: c.field }]}>
+      <Icon name="plus" size={15} />
+      <Text variant="headline">{t('addSet')}</Text>
+    </Tap>
   );
 }
 
@@ -198,7 +215,7 @@ function lastTimeText(last: { date: number; otherDay: string | null }): string {
   return `${t('lastTime')}: ${date}${day}`;
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   card: { paddingHorizontal: 0, paddingBottom: space.m, gap: 0, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: space.l, paddingRight: space.s, paddingBottom: space.s },
   note: { paddingHorizontal: space.l, paddingBottom: space.s },

@@ -8,6 +8,7 @@ import {
 import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
+import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { fromExercise, fromProgram, PROFILE_ID } from '../core/rows';
 import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
@@ -36,6 +37,11 @@ export interface AppState {
   draft: Template | null;
   /** Stand beim Öffnen, null bei einer neuen */
   draftBase: Template | null;
+  /** Gespeichertes Training, das gerade bearbeitet wird, und sein Stand beim Öffnen */
+  past: Workout | null;
+  pastBase: Workout | null;
+  /** Zuletzt geändertes oder gelöschtes Training, solange es sich zurücknehmen lässt */
+  pastUndo: { id: number; before: Workout; after: Workout | null } | null;
   /** Gerade angelegte Übung, auf die die Auswahl wartet */
   created: string | null;
   current: Workout | null;
@@ -76,10 +82,12 @@ function load(scope: string) {
   };
 }
 
+const NO_DRAFTS = { draft: null, draftBase: null, past: null, pastBase: null, pastUndo: null, created: null };
+
 function initialState(): AppState {
   const prefs = storage.prefs();
   setLang(prefs.lang ?? deviceLang());
-  return { ...load(storage.scope()), draft: null, draftBase: null, created: null, email: null, rest: storage.rest(), prefs, sync: 'idle' };
+  return { ...load(storage.scope()), ...NO_DRAFTS, email: null, rest: storage.rest(), prefs, sync: 'idle' };
 }
 
 let state = initialState();
@@ -109,14 +117,16 @@ export function useApp<T>(select: (s: AppState) => T): T {
 
 let mergedFor: { library: Library; local: Workout[]; edits: Edit[]; result: Library } | null = null;
 
+function withLocal({ library, localWorkouts }: AppState): Library {
+  const localIds = new Set(localWorkouts.map((w) => w.id));
+  return { ...library, workouts: [...localWorkouts, ...library.workouts.filter((w) => !localIds.has(w.id))] };
+}
+
 /** Kontodaten plus alles, was nur auf diesem Gerät liegt. Trainings neueste zuerst. */
 export function fullLibrary(s: AppState): Library {
   if (mergedFor?.library === s.library && mergedFor.local === s.localWorkouts && mergedFor.edits === s.edits) return mergedFor.result;
-  const localIds = new Set(s.localWorkouts.map((w) => w.id));
-  const workouts = [...s.localWorkouts, ...s.library.workouts.filter((w) => !localIds.has(w.id))].sort(
-    (a, b) => b.startTime - a.startTime,
-  );
-  const result = { ...applyEdits(s.library, s.edits), workouts };
+  const result = applyEdits(withLocal(s), s.edits);
+  result.workouts = [...result.workouts].sort((a, b) => b.startTime - a.startTime);
   mergedFor = { library: s.library, local: s.localWorkouts, edits: s.edits, result };
   return result;
 }
@@ -147,7 +157,11 @@ export const restSoundOf = (s: AppState) =>
   s.prefs.restSound ?? s.library.profile.settings.restTimer?.sound !== false;
 
 /** Eine Übung ändert oft auch das Profil. Das zählt nicht als zweite Änderung. */
-export const pendingEdits = ({ edits }: AppState) => edits.filter((e) => e.table !== 'profiles').length || Math.min(edits.length, 1);
+export function pendingEdits({ edits, localWorkouts }: AppState): number {
+  // Ein Training, das selbst noch wartet, zählt auch mit Änderung nur einmal.
+  const local = new Set(localWorkouts.map((w) => w.id));
+  return edits.filter((e) => e.table !== 'profiles' && !local.has(e.id)).length || Math.min(edits.filter((e) => e.table === 'profiles').length, 1);
+}
 
 /* ---- Laufendes Training ---- */
 
@@ -165,6 +179,13 @@ function editEntry(index: number, edit: (e: WorkoutEntry) => WorkoutEntry) {
 /** Feste Kennungen, damit beim Löschen und Verschieben jede Zeile ihre eigene bleibt. */
 const keyedSet = (s: WorkoutSet): WorkoutSet => ({ ...s, key: uid() });
 const keyed = (e: WorkoutEntry): WorkoutEntry => ({ ...e, key: uid(), sets: e.sets.map(keyedSet) });
+
+/** Rekord und Anstrengung gelten nur für die Werte, mit denen sie eingetragen wurden. */
+function patchedSet({ pr, ...old }: WorkoutSet, patch: Partial<WorkoutSet>): WorkoutSet {
+  const next: WorkoutSet = { ...old, ...patch };
+  if (next.weight === old.weight && next.reps === old.reps && next.type === old.type) return pr ? { ...next, pr } : next;
+  return 'rpe' in patch ? next : withoutEffort(next);
+}
 
 export type DoneResult =
   | { kind: 'empty'; reason: 'fillFirst' | 'easeInFill' | 'holdUnclear' }
@@ -240,15 +261,7 @@ export const workoutActions = {
     editEntry(entryKey ? state.current?.exercises.findIndex((e) => e.key === entryKey) ?? -1 : -1, (e) => ({ ...e, sets: [...e.sets.slice(0, k), set, ...e.sets.slice(k)] })),
 
   updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
-    editEntry(index, (e) => {
-      const { pr, ...old } = e.sets[k] ?? {};
-      let next: WorkoutSet = { ...old, ...patch };
-      // Rekord und Anstrengung gelten nur für die Werte, mit denen sie eingetragen wurden.
-      if (next.weight === old.weight && next.reps === old.reps && next.type === old.type) {
-        if (pr) next.pr = pr;
-      } else if (!('rpe' in patch)) next = withoutEffort(next);
-      return { ...e, sets: e.sets.map((s, i) => (i === k ? next : s)) };
-    }),
+    editEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? patchedSet(s, patch) : s)) })),
 
   /**
    * Feld verlassen: Ohne Werte ist der Satz nicht mehr erledigt, sonst fiele er
@@ -403,19 +416,88 @@ type Change = { [K in EditTable]: [K, EditableTypes[K]] }[EditTable];
 /** Mehrere zusammengehörige Änderungen auf einmal. */
 function saveItems(changes: Change[]) {
   if (!isReady(state) || !changes.length) return;
-  setEdits(changes.reduce((edits, [table, item]) => addEdit(edits, state.library, table, item.id, item), state.edits));
+  const library = withLocal(state);
+  setEdits(changes.reduce((edits, [table, item]) => addEdit(edits, library, table, item.id, item), state.edits));
 }
 
 export function saveItem<K extends EditTable>(table: K, item: EditableTypes[K]) {
   saveItems([[table, item] as Change]);
 }
 
-export function deleteItem(table: Exclude<EditTable, 'profiles'>, id: string) {
+export function deleteItem(table: Exclude<EditTable, 'profiles' | 'workouts'>, id: string) {
   if (!isReady(state)) return;
   const inAccount = state.scope !== GUEST || state.library[table].some((x) => x.id === id);
   // Ohne Konto gibt es niemanden, dem man das Löschen mitteilen müsste.
   setEdits(inAccount ? addEdit(state.edits, state.library, table, id, null) : state.edits.filter((e) => e.table !== table || e.id !== id));
 }
+
+/* ---- Gespeicherte Trainings ---- */
+
+/** null = löschen */
+function writeWorkout(id: string, item: Workout | null) {
+  if (state.scope === GUEST) {
+    const others = state.localWorkouts.filter((w) => w.id !== id);
+    setLocalWorkouts(item ? [...others, { ...item, updated_at: Math.max(Date.now(), (item.updated_at ?? 0) + 1) }] : others);
+  } else if (item) saveItem('workouts', item);
+  // Auch wenn es noch nicht hochgeladen ist: Vielleicht ist es gerade unterwegs.
+  else if (isReady(state)) setEdits(addEdit(state.edits, withLocal(state), 'workouts', id, null));
+}
+
+const workoutById = (id: string) => fullLibrary(state).workouts.find((w) => w.id === id);
+
+function editPast(edit: (exercises: WorkoutEntry[]) => WorkoutEntry[]) {
+  if (state.past) set({ past: { ...state.past, exercises: edit(state.past.exercises) } });
+}
+const editPastEntry = (index: number, edit: (e: WorkoutEntry) => WorkoutEntry) =>
+  editPast((exercises) => exercises.map((e, i) => (i === index ? edit(e) : e)));
+
+export const pastActions = {
+  open(id: string) {
+    const saved = workoutById(id) ?? null;
+    set({ past: saved && withKeys(saved), pastBase: saved });
+  },
+  addExercises: (entries: WorkoutEntry[]) =>
+    editPast((exercises) => [
+      ...exercises, ...entries.map((e) => keyed({ ...e, sets: [blankSet(entryType(fullLibrary(state), e))] })),
+    ]),
+  removeExercise: (index: number) => editPast((exercises) => dropLoneSupersets(exercises.filter((_, i) => i !== index))),
+  setNote: (index: number, note: string) => editPastEntry(index, (e) => ({ ...e, note })),
+  addSet: (index: number, type: ExType) =>
+    editPastEntry(index, (e) => ({ ...e, sets: [...e.sets, keyedSet(blankSet(type, e.sets.at(-1)))] })),
+  removeSet: (index: number, k: number) => editPastEntry(index, (e) => ({ ...e, sets: e.sets.filter((_, i) => i !== k) })),
+  updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
+    editPastEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? patchedSet(s, patch) : s)) })),
+  settleSet() {},
+  removeIntervals: (index: number, k: number) =>
+    editPastEntry(index, (e) => ({ ...e, hiitSets: e.hiitSets?.filter((_, i) => i !== k) })),
+  changed: (): boolean =>
+    !!state.past && !!state.pastBase && !same(editedWorkout(fullLibrary(state), state.pastBase, state.past), state.pastBase),
+  save() {
+    const { past, pastBase } = state;
+    if (!past || !pastBase || !pastActions.changed()) return;
+    const edited = editedWorkout(fullLibrary(state), pastBase, past);
+    // Ein Abgleich kann das Training geändert haben, während es hier offen war.
+    const now = workoutById(past.id);
+    writeWorkout(past.id, now ? mergeItem(pastBase, edited, now) : edited);
+    set({ pastUndo: { id: Date.now(), before: now ?? pastBase, after: workoutById(past.id)! } });
+  },
+  remove(id: string) {
+    const before = workoutById(id);
+    if (!before) return;
+    writeWorkout(id, null);
+    set({ pastUndo: { id: Date.now(), before, after: null } });
+  },
+  undo() {
+    const { pastUndo } = state;
+    if (!pastUndo) return;
+    const { before, after } = pastUndo;
+    const now = workoutById(before.id);
+    // Was seither von einem anderen Gerät kam, bleibt.
+    writeWorkout(before.id, after && now ? mergeItem(after, before, now) : before);
+    set({ pastUndo: null });
+  },
+  forgetUndo: () => set({ pastUndo: null }),
+};
 
 /* ---- Übungen ---- */
 
@@ -571,6 +653,10 @@ export function editSending(edit: Edit, sent: Edit['sent']) {
 export function editSaved(sent: Edit, saved: Edit['item']) {
   saveLibrary(withSaved(state.library, sent.table, sent.id, saved), state.lastSync);
   setEdits(settleEdit(state.edits, sent, saved));
+  // Der Stand im Konto zählt jetzt auch dann, wenn das Training selbst noch auf das Hochladen gewartet hat.
+  if (sent.table === 'workouts' && state.localWorkouts.some((w) => w.id === sent.id)) {
+    setLocalWorkouts(state.localWorkouts.filter((w) => w.id !== sent.id));
+  }
 }
 
 export function setLocalWorkouts(localWorkouts: Workout[]) {
@@ -601,7 +687,7 @@ export function switchScope(scope: string) {
   if (scope === state.scope) return;
   workoutActions.skipRest();
   storage.saveScope(scope);
-  set({ ...load(scope), draft: null, draftBase: null, created: null, sync: 'idle' });
+  set({ ...load(scope), ...NO_DRAFTS, sync: 'idle' });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */

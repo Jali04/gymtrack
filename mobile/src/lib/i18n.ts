@@ -42,7 +42,7 @@ const de = {
   newTypeTitle: 'Als neue Übung speichern?', newTypeBody: 'Schon eingetragene Werte passen nicht zum neuen Typ. Deshalb kommt die alte „{name}“ mit ihrem Verlauf ins Archiv, und in deinen Vorlagen steht die neue.', newTypeConfirm: 'Neu anlegen',
   createNamed: '„{name}“ als Übung anlegen',
   reached: 'Ziel erreicht. War die Technik sauber, probier heute {weight}.', reachedOpen: 'Ziel erreicht. War die Technik sauber, probier heute etwas mehr Gewicht.',
-  signOutEdits: 'Änderungen an Vorlagen oder Übungen sind noch nicht hochgeladen. Sie bleiben auf diesem Gerät und werden hochgeladen, wenn du dich hier wieder anmeldest.',
+  signOutEdits: 'Einige Änderungen sind noch nicht hochgeladen. Sie bleiben auf diesem Gerät und werden hochgeladen, wenn du dich hier wieder anmeldest.',
   // Training
   workout: 'Training', finish: 'Fertig', addExercise: 'Übung hinzufügen', addSet: 'Satz',
   emptyWorkout: 'Womit fängst du an?', emptyWorkoutBody: 'Füge deine erste Übung hinzu.',
@@ -86,6 +86,7 @@ const de = {
   savedCloud: 'In deinem Konto gespeichert', savedPending: 'Auf diesem Gerät gespeichert, wird noch hochgeladen',
   savedExpired: 'Auf diesem Gerät gespeichert. Melde dich neu an, um es hochzuladen.',
   savedConsent: 'Auf diesem Gerät gespeichert. Zum Hochladen fehlt deine Einwilligung.',
+  editWorkout: 'Training bearbeiten', deleteWorkout: 'Training löschen', workoutDeleted: 'Training gelöscht', workoutSaved: 'Gespeichert', nothingLeft: 'Kein Satz mehr übrig', nothingLeftBody: 'Willst du das ganze Training löschen?',
   noHistory: 'Noch keine Trainings', noHistoryBody: 'Dein erstes Training erscheint hier.', notUploaded: 'Noch nicht hochgeladen',
   warmupShort: 'W', dropShort: 'D',
   // Konto
@@ -154,7 +155,7 @@ const en: Record<TextKey, string> = {
   newTypeTitle: 'Save as a new exercise?', newTypeBody: 'Values already logged do not fit the new type. So the old “{name}” moves to the archive with its history, and your templates use the new one.', newTypeConfirm: 'Create new',
   createNamed: 'Create exercise “{name}”',
   reached: 'Target reached. If your form was solid, try {weight} today.', reachedOpen: 'Target reached. If your form was solid, try a little more weight today.',
-  signOutEdits: 'Changes to templates or exercises are not uploaded yet. They stay on this device and upload when you sign in here again.',
+  signOutEdits: 'Some changes are not uploaded yet. They stay on this device and upload when you sign in here again.',
   workout: 'Workout', finish: 'Finish', addExercise: 'Add exercise', addSet: 'Set',
   emptyWorkout: 'What are you starting with?', emptyWorkoutBody: 'Add your first exercise.',
   set: 'Set', weight: 'Weight', reps: 'Reps', km: 'km', time: 'Time', minutes: 'Minutes', hold: 'Hold',
@@ -195,6 +196,7 @@ const en: Record<TextKey, string> = {
   savedCloud: 'Saved to your account', savedPending: 'Saved on this device, upload pending',
   savedExpired: 'Saved on this device. Sign in again to upload it.',
   savedConsent: 'Saved on this device. Your consent is needed to upload it.',
+  editWorkout: 'Edit workout', deleteWorkout: 'Delete workout', workoutDeleted: 'Workout deleted', workoutSaved: 'Saved', nothingLeft: 'No sets left', nothingLeftBody: 'Do you want to delete the whole workout?',
   noHistory: 'No workouts yet', noHistoryBody: 'Your first workout will appear here.', notUploaded: 'Not uploaded yet',
   warmupShort: 'W', dropShort: 'D',
   account: 'Account', signIn: 'Sign in', signOut: 'Sign out', email: 'Email', password: 'Password',

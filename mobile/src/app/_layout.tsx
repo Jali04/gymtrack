@@ -70,6 +70,7 @@ function Screens() {
       <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />
       <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
       <Stack.Screen name="history/[id]" options={{ title: '' }} />
+      <Stack.Screen name="history/edit" options={{ presentation: 'modal', title: t('editWorkout'), headerBackVisible: false, gestureEnabled: false }} />
     </Stack>
   );
 }

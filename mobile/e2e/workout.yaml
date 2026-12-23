@@ -189,6 +189,24 @@ name: Training von Anfang bis Ende
 - tapOn: 'Verlauf'
 - assertVisible: 'Freies Training.*'
 - takeScreenshot: 09-verlauf
+# Gespeichertes Training ändern, löschen und zurückholen.
+- tapOn: 'Freies Training.*'
+- tapOn: 'Bearbeiten'
+- tapOn: 'kg, Satz 1'
+- eraseText: 6
+- inputText: '90'
+- assertNotVisible: 'Abhaken'
+- takeScreenshot: 09a-training-bearbeiten
+- tapOn: 'Schließen'
+- tapOn: 'Speichern'
+- assertVisible: '.*90 kg × 8.*'
+- takeScreenshot: 09b-gespeichert
+- scrollUntilVisible:
+    element: 'Training löschen'
+- tapOn: 'Training löschen'
+- takeScreenshot: 09c-geloescht
+- tapOn: 'Rückgängig'
+- assertVisible: 'Freies Training.*'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
 # Nach dem Öffnen der App darf vom Countdown nichts mehr übrig sein.
