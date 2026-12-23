@@ -59,10 +59,11 @@ name: Training von Anfang bis Ende
     visible: '.*Pause beendet.*'
     timeout: 180000
     optional: true
-# iOS schaltet den Countdown erst kurz nach dem Ende um. Der Text kommt nie, das ist nur Wartezeit.
+# iOS schaltet den Countdown frühestens 2 Minuten nach der letzten Änderung um.
+# Der Text kommt nie, das ist nur Wartezeit.
 - extendedWaitUntil:
     visible: 'nur warten'
-    timeout: 20000
+    timeout: 130000
     optional: true
 # Hier müssen beide stehen: die Mitteilung und der umgeschaltete Countdown.
 - takeScreenshot: 06c-pause-beendet

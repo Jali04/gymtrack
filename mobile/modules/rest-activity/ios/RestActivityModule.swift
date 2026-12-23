@@ -13,7 +13,9 @@ public class RestActivityModule: Module {
 
       let content = ActivityContent(
         state: RestAttributes.ContentState(startAt: start, endAt: end, title: title, overTitle: overTitle),
-        // Ab hier zeigt die Erweiterung „Pause beendet“, auch wenn die App schläft.
+        // Danach zeigt die Erweiterung „Pause beendet“, auch wenn die App schläft. iOS
+        // schaltet aber frühestens 2 Minuten nach der letzten Änderung um. Bei kürzeren
+        // Pausen steht bis dahin 0:00 da, den Ton bringt die Mitteilung pünktlich.
         staleDate: end)
 
       if let running = Activity<RestAttributes>.activities.first(where: {
