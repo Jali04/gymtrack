@@ -1230,6 +1230,11 @@ function _latestBodyweight() {
   return best ? (Number(best.weight) || 0) : 0;
 }
 
+// Name of a logged exercise; free ones carry their own name and have no exId.
+function getEntryName(e) {
+  return e.isCustom ? (e.customName || '') : getExName(e.exId);
+}
+
 function getExName(id) {
   const e = db.exercises.find(x => x.id === id);
   return e ? e.name : (typeof lang !== 'undefined' && lang === 'en' ? 'Unknown' : 'Unbekannt');

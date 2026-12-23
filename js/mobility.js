@@ -17,14 +17,14 @@ function getMobilityStats() {
   const sessions = (db.workouts || []).filter(w => workoutMatchesDomain(w, DOMAIN_MOBILITY));
   const last7 = sessions.filter(w => (w.date || 0) >= weekAgo);
 
-  // Gehaltene Zeit: Mobility wird in Sekunden geloggt (Halte- oder Dehnzeit),
-  // nicht in Wiederholungen.
+  // Gehaltene Zeit: Haltezeit in Sekunden oder Dehnen in Minuten. Zählt auch
+  // Dehnen in einer Kraft-Einheit und freie Übungen.
   let heldSeconds = 0;
-  last7.forEach(w => {
+  (db.workouts || []).filter(w => (w.date || 0) >= weekAgo).forEach(w => {
     (w.exercises || []).forEach(e => {
       const ex = (db.exercises || []).find(x => String(x.id) === String(e.exId));
-      if (!ex || getExerciseDomain(ex) !== DOMAIN_MOBILITY) return;
-      (e.sets || []).forEach(st => { heldSeconds += Number(st.secs) || 0; });
+      if (getEntryType(e) !== 'stretch' && (!ex || getExerciseDomain(ex) !== DOMAIN_MOBILITY)) return;
+      (e.sets || []).forEach(st => { heldSeconds += _setSeconds(st); });
     });
   });
 
