@@ -105,15 +105,17 @@ function combine(domains: ('gym' | 'mobility')[]): Domain {
   return mobility ? 'mobility' : 'gym';
 }
 
-/** Mit gelöschten Übungen gilt, was beim Beenden gespeichert wurde. */
+/** Für gelöschte Übungen zählt mit, was beim Beenden gespeichert wurde. */
 export function workoutDomain(lib: Library, workout: Workout): Domain {
   const domains = workout.exercises.map((e) => knownDomain(lib, e));
   const known = domains.filter((d) => d !== undefined);
-  return known.length < domains.length && workout.domain ? workout.domain : combine(known);
+  if (known.length === domains.length || !workout.domain) return combine(known);
+  return workout.domain === 'mixed' ? 'mixed' : combine([...known, workout.domain]);
 }
 
 export const entryDomain = (lib: Library, entry: WorkoutEntry, workout: Workout): 'gym' | 'mobility' =>
-  knownDomain(lib, entry) ?? (workoutDomain(lib, workout) === 'mobility' ? 'mobility' : 'gym');
+  knownDomain(lib, entry) ??
+  ((workout.domain ?? workoutDomain(lib, workout)) === 'mobility' ? 'mobility' : 'gym');
 
 /** Übungen der Vorlage. Gelöschte fallen weg, sie hätten nicht einmal einen Namen. */
 export const templateExercises = (lib: Library, template: Template): Exercise[] =>

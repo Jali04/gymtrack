@@ -1,15 +1,21 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-/** Aktueller Tag. Springt um, wenn man die App an einem neuen Tag wieder öffnet. */
+/** Aktueller Tag. Springt um Mitternacht um, spätestens wenn man die App wieder öffnet. */
 export function useToday(): Date {
   const [today, setToday] = useState(() => new Date());
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
+    const update = () => {
       const now = new Date();
-      if (state === 'active') setToday((old) => (old.toDateString() === now.toDateString() ? old : now));
-    });
-    return () => sub.remove();
-  }, []);
+      setToday((old) => (old.toDateString() === now.toDateString() ? old : now));
+    };
+    const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime();
+    const timer = setTimeout(update, Math.max(0, midnight - Date.now()) + 1000);
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && update());
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [today]);
   return today;
 }
