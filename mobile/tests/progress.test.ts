@@ -1,3 +1,4 @@
+import { isAssisted } from '../src/core/exercises';
 import {
   change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weekStreak,
 } from '../src/core/progress';
@@ -216,6 +217,14 @@ describe('Hinweise', () => {
     expect(stuck([[10, 5], [10, 5], [10, 5], [5, 5], [10, 5], [10, 5]], 'k')).toBe(1);
   });
 
+  it('der Wechsel zu Zusatzgewicht ist Fortschritt und steht in der Kurve', () => {
+    const l = lib([...[40, 33, 26, 19, 12].map((d) => log(d, 'k', [strength(0, 10)])), log(8, 'k', [strength(10, 5)]), log(1, 'k', [strength(10, 5)])]);
+    expect(stuckExercises(l, NOW)).toEqual([]);
+    expect(curve(l, 'k')).toMatchObject({ metric: 'added', points: [{ value: 10 }, { value: 10 }] });
+    // Einmal das Gewicht vergessen: Die Kurve bleibt beim Gewicht.
+    expect(curve(lib([log(9, 'e1', [strength(0, 8)]), log(1, 'e1', [strength(80, 1)])]), 'e1')).toMatchObject({ metric: 'e1rm', points: [{ value: 80 }] });
+  });
+
   it('eine wieder aufgenommene Übung beginnt neu, auch wenn man sonst weiter trainiert hat', () => {
     const other = steady('e2', [70, 60, 50, 40, 30, 20, 10, 2], (i) => 100 + i);
     expect(stuckExercises(lib([...steady('e1', [75, 70, 12, 8, 4, 1], () => 80), ...other]), NOW)).toEqual([]);
@@ -253,4 +262,10 @@ describe('Hinweise', () => {
     expect(needsDeload(lib(both, [away('deload', '2026-12-21', null)]), NOW)).toBe(false);
     expect(needsDeload(lib([]), NOW)).toBe(false);
   });
+});
+
+it('eine gestützte Brust ist keine Hilfe beim Gewicht, eine Klimmzughilfe schon', () => {
+  const assisted = (name: string) => isAssisted(library(), { isCustom: true, customName: name, sets: [] });
+  expect(['Rudern mit Brustunterstützung', 'Brust-unterstütztes Rudern'].map(assisted)).toEqual([false, false]);
+  expect(['Klimmzug mit Unterstützung', 'Unterstützte Dips', 'Assisted Pull-up'].map(assisted)).toEqual([true, true, true]);
 });

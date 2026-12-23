@@ -105,6 +105,8 @@ export interface Curve {
   metric: Metric;
   /** Ein Punkt je Training, älteste zuerst */
   points: Point[];
+  /** Auch Trainings, die zur Messgröße nicht passen: ohne Zusatzgewicht, wenn die Kurve es zeigt, oder umgekehrt */
+  all: Point[];
 }
 
 interface Done {
@@ -148,8 +150,9 @@ function metricOf(lib: Library, done: Done[]): Metric | null {
       return mostly(sets, (x) => VALUE.km(x) > 0) ? 'km' : 'minutes';
     default: {
       if (isAssisted(lib, entry)) return null;
-      if (!mostly(sets, (x) => VALUE.added(x) > 0)) return 'reps';
-      if (isBodyweight(lib, entry)) return 'added';
+      // Beim Körpergewicht zeigt die Kurve, womit zuletzt trainiert wurde. Sonst wurde das Gewicht wohl nur vergessen.
+      if (isBodyweight(lib, entry)) return VALUE.added(sets[sets.length - 1]) > 0 ? 'added' : 'reps';
+      if (!sets.some((x) => VALUE.added(x) > 0)) return 'reps';
       return mostly(sets.flat().filter((s) => num(s.weight) > 0), (s) => num(s.reps) > LONG_SET) ? 'load' : 'e1rm';
     }
   }
@@ -169,17 +172,17 @@ function doneByExercise(lib: Library): Map<string, Done[]> {
   return out;
 }
 
-function curveOf(lib: Library, exId: string, all: Done[]): Curve | null {
+function curveOf(lib: Library, exId: string, history: Done[]): Curve | null {
   // Wurde der Typ der Übung geändert, passen nur die Trainings mit dem heutigen zusammen.
-  const type = entryType(lib, all[all.length - 1].entry);
-  const done = all.filter((d) => entryType(lib, d.entry) === type);
+  const type = entryType(lib, history[history.length - 1].entry);
+  const done = history.filter((d) => entryType(lib, d.entry) === type);
   const metric = metricOf(lib, done);
   if (!metric) return null;
-  const points = perWorkout(done).flatMap(({ workout, sets, entries }) => {
-    const value = VALUE[metric](sets);
-    return value > 0 ? [{ time: started(workout), workoutId: workout.id, value, sets, eased: entries.some((entry) => wasEased(lib, { workout, entry })) }] : [];
-  });
-  return points.length ? { exId, metric, points } : null;
+  const all = perWorkout(done).map(({ workout, sets, entries }): Point => ({
+    time: started(workout), workoutId: workout.id, value: VALUE[metric](sets), sets, eased: entries.some((entry) => wasEased(lib, { workout, entry })),
+  }));
+  const points = all.filter((p) => p.value > 0);
+  return points.length ? { exId, metric, points, all } : null;
 }
 
 /** Steht die Übung zweimal im selben Training, zählt das als einmal. */
@@ -392,7 +395,7 @@ function comparableSince(lib: Library, now: number): number {
 }
 
 function freshPoints(curve: Curve, since: number): Point[] {
-  const full = curve.points.filter((p) => !p.eased && p.time >= since);
+  const full = curve.all.filter((p) => !p.eased && p.time >= since);
   const back = backAfter(OWN_PAUSE_MS, full.map((p) => p.time));
   return full.filter((p) => p.time >= back);
 }
@@ -448,7 +451,7 @@ export function needsDeload(lib: Library, now: number, all = curves(lib)): boole
     if (curve.metric !== 'e1rm') return false;
     const points = freshPoints(curve, since)
       .map((p) => ({ ...p, short: VALUE.e1rm(p.sets.filter((s) => num(s.reps) <= LONG_SET)) }))
-      .filter((p) => p.short >= p.value);
+      .filter((p) => p.value > 0 && p.short >= p.value);
     const recent = points.slice(-2);
     const last = recent[1];
     if (!last || now - last.time >= PAUSE_MS || recent[0].time <= rested) return false;
