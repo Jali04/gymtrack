@@ -1,6 +1,6 @@
 // Übersetzung zwischen Supabase-Zeilen und App-Daten, gleich wie js/sync.js.
 
-import type { Domain, Exercise, Profile, Program, Template, Workout, WorkoutEntry } from './types';
+import type { Domain, Exercise, Measurement, Profile, Program, Template, Workout, WorkoutEntry } from './types';
 
 export type Row = Record<string, any>;
 
@@ -58,17 +58,29 @@ const pick = (v: unknown, keys: string[]): Record<string, any> =>
   isMap(v) ? Object.fromEntries(keys.filter((k) => k in v).map((k) => [k, v[k]])) : {};
 
 /** Die Felder des Profils, die diese App ändern darf. */
-export type ProfileFields = Pick<Profile, 'activeProgramId' | 'exerciseFlags' | 'weekStatus' | 'updated_at'> & { id: string };
+export type ProfileFields = Pick<Profile, 'activeProgramId' | 'exerciseFlags' | 'weekStatus' | 'updated_at'> & { id: string; weeklyGoal?: number };
 
 export const toProfileFields = (r: Row): ProfileFields => ({
   id: PROFILE_ID,
   activeProgramId: idOrNull(r.active_program_id),
   exerciseFlags: isMap(r.exercise_flags) ? r.exercise_flags : {},
   weekStatus: isMap(r.week_status) ? r.week_status : {},
+  weeklyGoal: isMap(r.settings) && typeof r.settings.weeklyGoal === 'number' ? r.settings.weeklyGoal : undefined,
   updated_at: Number(r.updated_at) || 0,
 });
 
-export const fromProfileFields = (x: ProfileFields): Row => ({ active_program_id: x.activeProgramId, exercise_flags: x.exerciseFlags, week_status: x.weekStatus });
+/** `weekly_goal` ist keine Spalte: profileColumns trägt es in die Einstellungen ein. */
+export const fromProfileFields = (x: ProfileFields): Row => ({
+  active_program_id: x.activeProgramId, exercise_flags: x.exerciseFlags, week_status: x.weekStatus, weekly_goal: x.weeklyGoal,
+});
+
+/**
+ * Die Einstellungen sind eine einzige Spalte. Ausgangspunkt ist immer die ganze Zeile aus dem
+ * Konto, sonst wären alle Einstellungen weg, die diese App nicht kennt.
+ */
+export function profileColumns({ weekly_goal, ...changes }: Row, stored: Row): Row {
+  return weekly_goal == null ? changes : { ...changes, settings: { ...(isMap(stored.settings) ? stored.settings : {}), weeklyGoal: weekly_goal } };
+}
 
 /** Nur was diese App braucht. Der Rest des Profils kommt nicht aufs Gerät. */
 export const toProfile = (r: Row | null): Profile => ({
@@ -79,6 +91,17 @@ export const toProfile = (r: Row | null): Profile => ({
   weekStatus: isMap(r?.week_status) ? r.week_status : {},
   settings: pick(r?.settings, ['unit', 'restTimer', 'barWeight', 'plates', 'categoryMuscles', 'customMuscles', 'weeklyGoal']),
 });
+
+export const toMeasurement = (r: Row): Measurement => ({
+  id: String(r.id),
+  date: Number(r.date),
+  weight: Number(r.weight),
+  bf: Number(r.bf) || null,
+  note: r.note || null,
+  updated_at: Number(r.updated_at) || 0,
+});
+
+export const fromMeasurement = (x: Measurement): Row => ({ date: x.date, weight: x.weight, bf: x.bf || null, note: x.note || null });
 
 export const toWorkout = (r: Row): Workout => ({
   id: String(r.id),
