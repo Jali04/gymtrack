@@ -526,8 +526,8 @@ function _deletedHere(m, table) {
   return m.deleted[table] || (m.deleted[table] = {});
 }
 
-// Restoring a backup (js/db.js): pause first, so that neither a running sync nor
-// a save stores or sends anything until the app reloads. Confirm only once the
+// Restoring a backup (js/db.js): pause before replacing `db`, so that neither a
+// running sync nor a save stores or sends anything until the app reloads. Confirm only once the
 // backup is stored.
 let _syncPaused = false;
 function pauseSync() { _syncPaused = true; }
