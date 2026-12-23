@@ -44,6 +44,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 
 ## P1 · Erste Wochen nach Launch
 - [ ] Round-Trip-Tests für jedes Sync-Mapping (`toDb` → `toLocal` ergibt dasselbe Objekt) in CI
+- [ ] Vor der nächsten Einwilligungsversion: Web-App und Connector auf „gleich oder neuer“ umstellen, heute prüfen sie auf exakt gleiche Version
 - [ ] `consent_log`-Tabelle (insert-only) als revisionssicherer Einwilligungsnachweis
 - [ ] CDN-Skripte ins Repo (`vendor/`) oder mit SRI ([01](01-security.md))
 - [ ] Content-Security-Policy per `<meta>`

@@ -66,8 +66,8 @@
 - Ehrliche Beschreibung des Claude-Connectors: optional, benötigt eigenes Claude-Konto.
 
 ## Reihenfolge
-1. Herzstück für das iPhone: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung. Auch hier zuerst die alte Version prüfen. Anmeldung und Abgleich zunächst nur gegen Attrappen.
-2. Supabase-Dev-Projekt (nach OK), Anmeldung und Abgleich echt testen, Test auf Jalis iPhone.
+1. Herzstück für das iPhone (gebaut): Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung.
+2. Anmeldung und Abgleich gegen das Dev-Projekt testen, Test auf Jalis iPhone.
 3. Wenn es gefällt: weitere Bereiche, jeweils mit Prüfung der alten Version und Jalis Entscheidung.
 4. Rechtliches und Store-Unterlagen (Datenschutz, Impressum, Kontolöschung, Privacy Label), endgültige App-ID.
 5. TestFlight, danach App Store.
