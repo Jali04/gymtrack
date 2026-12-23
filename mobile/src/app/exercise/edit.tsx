@@ -4,8 +4,8 @@ import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
-import { fixedDomain, formOf, isTrained, newForm, usesMuscles, type ExerciseForm } from '../../core/exercise-edit';
-import { findExercise, fold, isArchived } from '../../core/exercises';
+import { fixedDomain, formOf, isTrained, newForm, usesMuscles, withType, type ExerciseForm } from '../../core/exercise-edit';
+import { findExercise, fold, isArchived, isBodyweightName } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, detectedMuscles, groupShares } from '../../core/muscles';
 import { EX_TYPES } from '../../core/types';
@@ -13,9 +13,9 @@ import { muscleName, musclesText, TYPE_TEXT } from '../../features/exercise-text
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
-import { exerciseActions, fullLibrary, pickCreated, useApp } from '../../state/store';
+import { exerciseActions, fullLibrary, isReady, pickCreated, useApp } from '../../state/store';
 import { Chip, Chips } from '../../ui/Chip';
-import { confirm } from '../../ui/dialogs';
+import { confirm, menu } from '../../ui/dialogs';
 import { Button, Card, Icon, Tap, Text } from '../../ui/kit';
 import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
@@ -28,6 +28,7 @@ export default function EditExercise() {
   const params = useLocalSearchParams<{ id?: string; name?: string; area?: string; pick?: string }>();
   const library = useApp(fullLibrary);
   const current = useApp((s) => s.current);
+  const ready = useApp(isReady);
   const exercise = findExercise(library, params.id);
   // Stand beim Öffnen: Gespeichert wird nur, was sich seitdem geändert hat.
   const [before] = useState(() => (exercise ? formOf(library, exercise) : newForm(params.name, params.area === 'mobility' ? 'mobility' : 'gym')));
@@ -54,11 +55,15 @@ export default function EditExercise() {
     void syncNow();
     router.back();
   };
-  const cancel = () => {
-    if (saved.current) return;
-    if (!same(form, before)) confirm(t('discardChanges'), '', t('discard'), () => router.back(), true, t('keepEditing'));
-    else router.back();
+  /** Fragt nach, wenn Eingaben verloren gingen. */
+  const unlessEdited = (action: () => void) => {
+    if (same(form, before)) action();
+    else confirm(t('discardChanges'), '', t('intervalDiscard'), action, true, t('keepEditing'));
   };
+  const cancel = () => {
+    if (!saved.current) unlessEdited(() => router.back());
+  };
+  const archive = (on: boolean) => unlessEdited(() => leave(() => exerciseActions.setArchived(exercise!.id, on)));
   const save = () => {
     const name = form.name.trim();
     if (!name) {
@@ -70,14 +75,34 @@ export default function EditExercise() {
       const id = exerciseActions.save(exercise?.id ?? null, before, form);
       if (params.pick) pickCreated(id);
     });
-    const twin = name === before.name && !isNew ? undefined
-      : library.exercises.find((x) => x.id !== exercise?.id && fold(x.name) === fold(name));
-    if (twin) confirm(t('nameTaken', { name: twin.name }), isArchived(library, twin.id) ? t('nameTakenArchive') : '', t('saveAnyway'), write);
-    else if (trained && form.type !== before.type) confirm(t('newTypeTitle'), t('newTypeBody', { name: before.name }), t('newTypeConfirm'), write);
-    else write();
+    const askType = () => {
+      if (trained && form.type !== before.type) confirm(t('newTypeTitle'), t('newTypeBody', { name: before.name }), t('newTypeConfirm'), write);
+      else write();
+    };
+    const twins = !isNew && name === before.name ? [] : library.exercises.filter((x) => x.id !== exercise?.id && fold(x.name) === fold(name));
+    const twin = twins.find((x) => !isArchived(library, x.id)) ?? twins[0];
+    // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
+    const anyway = () => setTimeout(askType, 350);
+    if (!twin) askType();
+    else if (isNew && isArchived(library, twin.id)) {
+      menu(t('nameArchived', { name: twin.name }), [
+        {
+          label: t('unarchive'),
+          onPress: () => leave(() => {
+            exerciseActions.setArchived(twin.id, false);
+            if (params.pick) pickCreated(twin.id);
+          }),
+        },
+        { label: t('saveAnyway'), onPress: anyway },
+      ]);
+    } else confirm(t('nameTaken', { name: twin.name }), '', t('saveAnyway'), anyway);
   };
   const remove = () =>
     confirm(t('deleteTemplateTitle', { name: before.name }), t('deleteExerciseBody'), t('deleteIt'), () => leave(() => exerciseActions.remove(exercise!.id)), true);
+  const strength = form.type === 'strength';
+  const more = [
+    t('notes'), strength && t('bodyweight'), !fixedDomain(form.type) && t('area'), exercise && !archived && t('archive'),
+  ].filter(Boolean).join(', ');
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -95,7 +120,7 @@ export default function EditExercise() {
         {archived && (
           <Card>
             <Text color="muted">{t('archivedBody')}</Text>
-            <Button label={t('unarchive')} kind="secondary" onPress={() => leave(() => exerciseActions.setArchived(exercise!.id, false))} />
+            <Button label={t('unarchive')} kind="secondary" onPress={() => archive(false)} />
           </Card>
         )}
         <TextInput
@@ -105,6 +130,7 @@ export default function EditExercise() {
           placeholder={t('exerciseName')}
           accessibilityLabel={t('exerciseName')}
           placeholderTextColor={c.muted}
+          autoCorrect={false}
           autoFocus={isNew && !form.name}
           maxLength={80}
           returnKeyType="done"
@@ -114,7 +140,7 @@ export default function EditExercise() {
           <Text variant="label" color="muted" accessibilityRole="header">{t('exerciseType')}</Text>
           <Chips>
             {EX_TYPES.map((type) => (
-              <Chip key={type} label={t(TYPE_TEXT[type].name)} on={form.type === type} mark="✓" onPress={() => edit({ type })} />
+              <Chip key={type} label={t(TYPE_TEXT[type].name)} on={form.type === type} mark="✓" onPress={() => setForm((f) => withType(f, type))} />
             ))}
           </Chips>
           <Text variant="small" color="muted">{t(TYPE_TEXT[form.type].hint)}</Text>
@@ -126,7 +152,7 @@ export default function EditExercise() {
             detail={[musclesText(shares) || t('musclesNone'), !form.muscles && Object.keys(shares).length ? t('musclesDetected') : ''].filter(Boolean).join('\n')}
             open={openMuscles}
             onToggle={() => setOpenMuscles(!openMuscles)}>
-            <Text variant="small" color="muted">{t('musclesHint')}</Text>
+            <Text variant="small" color="muted">{[t('musclesHint'), strength && t('musclesCount')].filter(Boolean).join(' ')}</Text>
             <Chips>
               {MUSCLE_GROUPS.map((g) => {
                 const share = shares[g.id] ?? 0;
@@ -147,7 +173,7 @@ export default function EditExercise() {
           </Fold>
         )}
 
-        <Fold title={t('more')} detail={t('moreExercise')} open={openMore} onToggle={() => setOpenMore(!openMore)}>
+        <Fold title={t('more')} detail={more} open={openMore} onToggle={() => setOpenMore(!openMore)}>
           <TextInput
             defaultValue={form.notes}
             onChangeText={(notes) => edit({ notes })}
@@ -158,23 +184,26 @@ export default function EditExercise() {
             maxLength={1000}
             style={[styles.notes, { backgroundColor: c.field, color: c.text }]}
           />
-          {form.type === 'strength' && (
+          {strength && (
             <View style={styles.line}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text>{t('bodyweight')}</Text>
                 <Text variant="small" color="muted">{t('bodyweightHint')}</Text>
               </View>
-              <Switch
-                value={form.bodyweight}
-                onValueChange={(bodyweight) => edit({ bodyweight })}
-                accessibilityLabel={t('bodyweight')}
-                trackColor={{ true: c.accentText }}
-              />
+              {isBodyweightName(form.name) ? <Text variant="small" color="muted">{t('musclesDetected')}</Text> : (
+                <Switch
+                  value={form.bodyweight}
+                  onValueChange={(bodyweight) => edit({ bodyweight })}
+                  accessibilityLabel={t('bodyweight')}
+                  trackColor={{ true: c.accentText }}
+                />
+              )}
             </View>
           )}
           {!fixedDomain(form.type) && (
             <View style={{ gap: space.s }}>
               <Text>{t('area')}</Text>
+              <Text variant="small" color="muted">{t('areaHint')}</Text>
               <Chips>
                 <Chip label={t('areaGym')} on={form.domain === 'gym'} mark="✓" onPress={() => edit({ domain: 'gym' })} />
                 <Chip label={t('areaMobility')} on={form.domain === 'mobility'} mark="✓" onPress={() => edit({ domain: 'mobility' })} />
@@ -183,7 +212,7 @@ export default function EditExercise() {
           )}
           {exercise && !archived && (
             <View>
-              <Button label={t('archive')} kind="secondary" onPress={() => leave(() => exerciseActions.setArchived(exercise.id, true))} />
+              <Button label={t('archive')} kind="secondary" onPress={() => archive(true)} />
               <Text variant="small" color="muted" style={{ marginTop: space.s }}>{t('archiveBody')}</Text>
             </View>
           )}
@@ -191,7 +220,7 @@ export default function EditExercise() {
         </Fold>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: keyboard ? space.m : insets.bottom + space.m, marginBottom: keyboard ?? 0, borderTopColor: c.line }]}>
-        <Button label={t('save')} disabled={!form.name.trim()} onPress={save} />
+        <Button label={t('save')} disabled={!ready || !form.name.trim()} onPress={save} />
       </View>
     </View>
   );

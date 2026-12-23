@@ -20,9 +20,14 @@ export const DEFAULT_EXERCISES: Exercise[] = [
   { id: 'e10', name: 'Hüftbeuger', category: 'Dehnen' },
 ];
 
+/** Dieselben, mit dem Bereich, den auch die Web-App dazu speichert. */
+export const START_EXERCISES: Exercise[] = DEFAULT_EXERCISES.map((x) => ({
+  ...x, notes: null, domain: LEGACY_MOBILITY_CATEGORIES.includes(x.category) ? 'mobility' : 'gym',
+}));
+
 export function emptyLibrary(): Library {
   return {
-    exercises: DEFAULT_EXERCISES,
+    exercises: START_EXERCISES,
     templates: [],
     programs: [],
     profile: { activeProgramId: null, exerciseFlags: {}, customCategories: {}, weekStatus: {}, settings: {} },
@@ -61,16 +66,20 @@ export function entryName(lib: Library, entry: WorkoutEntry): string {
   return findExercise(lib, entry.exId)?.name ?? entry.exName ?? '?';
 }
 
-const nameOf = (lib: Library, entry: WorkoutEntry) =>
-  entryName(lib, entry).toLowerCase().normalize('NFC').replace(/-/g, ' ');
+const plainName = (name: string) => name.toLowerCase().normalize('NFC').replace(/-/g, ' ');
+const nameOf = (lib: Library, entry: WorkoutEntry) => plainName(entryName(lib, entry));
 
 /** Hier bedeutet mehr Gewicht mehr Hilfe, also leichter. */
-export const isAssisted = (lib: Library, entry: WorkoutEntry) => /assist|unterstützt|gravitron/.test(nameOf(lib, entry));
+const ASSISTED = /assist|unterstützt|gravitron/;
+export const isAssisted = (lib: Library, entry: WorkoutEntry) => ASSISTED.test(nameOf(lib, entry));
+
+export const isBodyweightName = (name: string): boolean =>
+  /klimmz|pull ?ups?\b|chin ?ups?\b|dips?\b|liegestütz|push ?ups?\b/.test(plainName(name)) && !ASSISTED.test(plainName(name));
 
 /** Eingetragen wird nur Zusatzgewicht: laut Einstellung der Übung oder am Namen erkannt. */
 export const isBodyweight = (lib: Library, entry: WorkoutEntry): boolean =>
   !!(entry.exId && lib.profile.exerciseFlags[entry.exId]?.bodyweight) ||
-  (/klimmz|pull ?ups?\b|chin ?ups?\b|dips?\b|liegestütz|push ?ups?\b/.test(nameOf(lib, entry)) && !isAssisted(lib, entry));
+  isBodyweightName(entryName(lib, entry));
 
 /** Mit freier Stange: Leichter als die Stange geht nicht. */
 export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {

@@ -12,9 +12,11 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
   const from = (table: string) => {
     const rows = () => (tables[table] ??= []);
     const filters: [string, unknown][] = [];
+    let within: [string, Row[]] | undefined;
     let op: 'select' | 'update' | 'delete' = 'select';
     let values: Row = {};
-    const matching = () => rows().filter((r) => filters.every(([k, v]) => r[k] === v));
+    const matching = () => rows().filter((r) => filters.every(([k, v]) => r[k] === v) &&
+      (!within || within[1].every((x) => r[within![0]]?.some((y: Row) => Object.entries(x).every(([k, v]) => y[k] === v)))));
     const answer = (data: any) => {
       if (hooks.loseAnswer) {
         hooks.loseAnswer = false;
@@ -40,6 +42,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
       select: () => query,
       eq: (k: string, v: unknown) => (filters.push([k, v]), query),
       match: (all: Row) => (filters.push(...Object.entries(all)), query),
+      contains: (k: string, v: string) => ((within = [k, JSON.parse(v)]), query),
       order: () => query,
       range: async (a: number, b: number) => ({ data: copy(matching().slice(a, b + 1)), error: null }),
       maybeSingle: async () => ({ data: copy(matching()[0] ?? null), error: null }),

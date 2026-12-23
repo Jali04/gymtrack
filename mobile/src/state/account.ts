@@ -2,11 +2,11 @@
 import { AppState as NativeAppState } from 'react-native';
 
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
-import { sendEdit } from '../core/edits';
-import { ConsentMissing, downloadLibrary, ensureStartExercises, requireConsent, SignedOut, uploadWorkouts } from '../core/sync';
+import { sendEdit, type Edit, type EditTable } from '../core/edits';
+import { ConsentMissing, downloadLibrary, ensureStartExercises, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
-import { editSaved, editSending, getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { editSaved, editSending, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
 import { GUEST, storage } from './storage';
 
 let running: Promise<void> | null = null;
@@ -29,6 +29,13 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/**
+ * Das Profil zuerst: Dort steht der Typ einer Übung. Käme nach der Übung die
+ * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
+ */
+const ORDER: EditTable[] = ['profiles', 'exercises', 'templates', 'programs'];
+const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => ORDER.indexOf(a.table) - ORDER.indexOf(b.table));
+
 async function runSync() {
   const { scope } = getState();
   if (!supabase || scope === GUEST) return;
@@ -48,9 +55,15 @@ async function runSync() {
     // Lehnt die Datenbank eine Änderung ab, bleibt sie liegen und hält die übrigen nicht auf.
     let rejected = false;
     const firstLoad = getState().lastSync == null;
+    for (const { table, id, item } of firstLoad ? [] : getState().edits) {
+      if (table !== 'exercises' || item || !(await trainedInAccount(supabase, scope, id))) continue;
+      if (!stillHere()) return;
+      keepTrained(id);
+    }
+    if (!stillHere()) return;
     let started = false;
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
-    for (const edit of firstLoad ? [] : getState().edits) {
+    for (const edit of firstLoad ? [] : inOrder(getState().edits)) {
       try {
         if (edit.table === 'exercises' && !started) await ensureStartExercises(supabase, scope);
         if (!stillHere()) return;

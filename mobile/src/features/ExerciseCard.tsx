@@ -31,6 +31,7 @@ export function ExerciseCard({
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
   const name = entryName(library, entry);
+  const exercise = entry.isCustom ? undefined : findExercise(library, entry.exId);
   const fields = fieldsFor(type, settings);
   const last = lastTime(library, workout, entry);
   const rest = useApp((s) => restSecFor(s, entry));
@@ -74,7 +75,7 @@ export function ExerciseCard({
       ...(index < workout.exercises.length - 1
         ? [{ label: t('moveDown'), onPress: () => workoutActions.moveExercise(index, 1) }]
         : []),
-      ...(findExercise(library, entry.exId) ? [{ label: t('editExercise'), onPress: () => router.push({ pathname: '/exercise/edit', params: { id: entry.exId } }) }] : []),
+      ...(exercise ? [{ label: t('editExercise'), onPress: () => router.push({ pathname: '/exercise/edit', params: { id: exercise.id } }) }] : []),
       { label: t('removeExercise'), onPress: remove, danger: true },
     ]);
   const addWarmup = () => {
@@ -100,6 +101,7 @@ export function ExerciseCard({
         <View style={{ flex: 1, gap: 2 }}>
           {entry.supersetGroup && <Text variant="label" color="warn">{t('superset')}</Text>}
           <Text variant="title" accessibilityRole="header">{name}</Text>
+          {!!exercise?.notes && <Text variant="small" color="muted" numberOfLines={3}>{exercise.notes}</Text>}
           {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
           {last && <LastTimeLine text={lastTimeText(last)} />}
           {hint && (

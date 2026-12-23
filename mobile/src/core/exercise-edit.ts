@@ -1,10 +1,10 @@
 // Übungen anlegen, ändern und zwischen Konten übertragen. Typ und Kategorie wie saveExercise in js/exercises.js.
 import { same } from './edits';
-import { categoryDomain, categoryType, exerciseDomain, exerciseType, findExercise, fold } from './exercises';
+import { categoryDomain, categoryType, exerciseDomain, exerciseType, findExercise, fold, isArchived } from './exercises';
 import { detectedMuscles, ownMuscles } from './muscles';
 import type { MuscleShares } from './muscle-data';
-import type { Exercise, ExerciseFlags, ExType, Library, Template, Workout } from './types';
-import { entryHasData, uid } from './workout';
+import type { Exercise, ExerciseFlags, ExType, Library, Template, Workout, WorkoutEntry } from './types';
+import { entryHasData, isEmpty, uid } from './workout';
 
 export interface ExerciseForm {
   name: string;
@@ -33,7 +33,11 @@ export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
 export const fixedDomain = (type: ExType): ExerciseForm['domain'] | null =>
   type === 'stretch' ? 'mobility' : type === 'cardio' ? 'gym' : null;
 
-/** Muskeln zählen in der Web-App nur bei Kraftübungen. */
+/** Neuer Typ im Formular. Kraft gehört wie in der Web-App erst einmal nicht zu Mobility, sonst fehlten Pause und Rekorde. */
+export const withType = (form: ExerciseForm, type: ExType): ExerciseForm =>
+  type === form.type ? form : { ...form, type, domain: fixedDomain(type) ?? (type === 'strength' ? 'gym' : form.domain) };
+
+/** Sätze zählen in der Web-App nur bei Kraft für die Muskeln. Bei Halten und Zeit sind sie eine Angabe. */
 export const usesMuscles = (type: ExType) => type !== 'cardio' && type !== 'stretch';
 
 /** Ältere Versionen der Web-App leiten Typ und Bereich aus der Kategorie ab. */
@@ -66,14 +70,6 @@ export function editedExercise(
 
   const { archived, ...flags }: ExerciseFlags = { ...(old && lib.profile.exerciseFlags[old.id]) };
   if (archived && old?.id === id) (flags as ExerciseFlags).archived = true;
-  let category = old?.category ?? '';
-  if (!old || type !== now.type || domain !== now.domain) Object.assign(flags, { type, domain });
-  if (!categoryFits(lib, category, type, domain)) {
-    // Muskeln, die bisher nur an der Kategorie hingen, sonst mit ihr verloren gingen.
-    const shares = old && !flags.muscles ? detectedMuscles(lib, old) : {};
-    if (Object.keys(shares).length) flags.muscles = shares;
-    category = legacyCategory(type, domain);
-  }
   if (!old || !same(next.bodyweight, now.bodyweight)) {
     if (next.bodyweight) flags.bodyweight = true;
     else delete flags.bodyweight;
@@ -82,13 +78,26 @@ export function editedExercise(
     if (next.muscles && Object.keys(next.muscles).length) flags.muscles = next.muscles;
     else delete flags.muscles;
   }
-  return { exercise: { ...old, id, name: next.name.trim(), category, notes: next.notes.trim() || null, domain }, flags };
+  const name = next.name.trim();
+  let category = old?.category ?? '';
+  const fits = categoryFits(lib, category, type, domain);
+  if (!old || !fits || type !== now.type || domain !== now.domain) Object.assign(flags, { type, domain });
+  if (!fits) {
+    // Was bisher an der Kategorie hing und mit ihr verschwände, bleibt an der Übung stehen.
+    const shown = detectedMuscles(lib, { name, category });
+    category = legacyCategory(type, domain);
+    if (!flags.muscles && !same(shown, detectedMuscles(lib, { name, category }))) flags.muscles = shown;
+  }
+  return { exercise: { ...old, id, name, category, notes: next.notes.trim() || null, domain }, flags };
 }
+
+/** Auch eine laufende Zeit oder ein schon getipptes Gewicht soll nicht verschwinden. */
+export const isStarted = (e: WorkoutEntry) => entryHasData(e) || e.sets.some((s) => s.holdAt || !isEmpty(s.weight));
 
 /** Hat Sätze im Verlauf oder im laufenden Training. */
 export const isTrained = (lib: Library, current: Workout | null, id: string): boolean =>
   lib.workouts.some((w) => w.exercises.some((e) => e.exId === id)) ||
-  !!current?.exercises.some((e) => e.exId === id && entryHasData(e));
+  !!current?.exercises.some((e) => e.exId === id && isStarted(e));
 
 /** Tauscht eine Übung in einer Vorlage aus, `to` null entfernt sie. Zielwerte gelten für den alten Typ und fallen weg. */
 export function swapExercise(template: Template, from: string, to: string | null): Template {
@@ -104,21 +113,32 @@ export function swapExercise(template: Template, from: string, to: string | null
 
 /**
  * Sucht die Übungen ohne Konto im Konto, nach Name und Typ. Was fehlt, wird dort
- * angelegt. `ids` übersetzt die Kennungen.
+ * angelegt (`added`). Was dort an Notiz, Muskeln und Körpergewicht noch fehlt, wird
+ * ergänzt (`filled`), Vorhandenes bleibt. `ids` übersetzt die Kennungen.
  */
 export function adoptExercises(guest: Library, used: Set<string>, account: Library) {
   const ids = new Map<string, string>();
   const added: { exercise: Exercise; flags: ExerciseFlags }[] = [];
+  const filled: typeof added = [];
   const taken = new Set(account.exercises.map((x) => x.id));
   for (const ex of guest.exercises.filter((x) => used.has(x.id))) {
     const type = exerciseType(guest, ex);
     const alike = account.exercises.filter((x) => fold(x.name) === fold(ex.name) && exerciseType(account, x) === type);
-    const found = alike.find((x) => x.id === ex.id) ?? alike[0];
+    const active = alike.filter((x) => !isArchived(account, x.id));
+    const found = active.find((x) => x.id === ex.id) ?? active[0] ?? alike[0];
+    const own = guest.profile.exerciseFlags[ex.id] ?? {};
     const id = found?.id ?? (taken.has(ex.id) ? uid() : ex.id);
     ids.set(ex.id, id);
-    if (!found) added.push({ exercise: { ...ex, id }, flags: { type, domain: exerciseDomain(guest, ex), ...guest.profile.exerciseFlags[ex.id] } });
+    if (!found) added.push({ exercise: { ...ex, id }, flags: { type, domain: exerciseDomain(guest, ex), ...own } });
+    else {
+      const { bodyweight, muscles } = own;
+      filled.push({
+        exercise: { ...found, notes: found.notes || ex.notes },
+        flags: { ...(bodyweight && { bodyweight }), ...(muscles && { muscles }), ...account.profile.exerciseFlags[found.id] },
+      });
+    }
   }
-  return { ids, added };
+  return { ids, added, filled };
 }
 
 export function adoptTemplate(template: Template, ids: Map<string, string>): Template {

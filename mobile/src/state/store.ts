@@ -3,15 +3,15 @@ import { useSyncExternalStore } from 'react';
 
 import { addEdit, applyEdits, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
 import {
-  adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isTrained, swapExercise, type ExerciseForm,
+  adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
 } from '../core/exercise-edit';
-import { emptyLibrary, entryDomain, entryName, entryType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
+import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import { fromExercise, PROFILE_ID } from '../core/rows';
 import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
-  bestOf, blankSet, dropLoneSupersets, entryHasData, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
+  bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
@@ -422,13 +422,16 @@ export const exerciseActions = {
   /**
    * Speichert das Formular und gibt die Kennung der Übung zurück. Bekommt eine schon
    * trainierte Übung einen anderen Typ, entsteht eine neue und die alte geht ins
-   * Archiv: Sonst würden aus Kilos im Verlauf plötzlich Sekunden.
+   * Archiv: Sonst würden aus Kilos im Verlauf plötzlich Sekunden. Steht sie schon im
+   * Konto, kann sie auf einem anderen Gerät trainiert sein. Auch dann entsteht eine
+   * neue; ob die alte weg kann, klärt der Abgleich (keepTrained).
    */
   save(id: string | null, before: ExerciseForm, form: ExerciseForm): string {
     const library = fullLibrary(state);
     const old = findExercise(library, id ?? undefined);
-    const newType = !!old && before.type !== form.type;
-    const replaces = newType && isTrained(library, state.current, old.id);
+    const newType = !!old && before.type !== form.type && exerciseType(library, old) !== form.type;
+    const trained = newType && isTrained(library, state.current, old.id);
+    const replaces = trained || (newType && state.scope !== GUEST && state.library.exercises.some((x) => x.id === old.id));
     const target = old && !replaces ? old.id : uid();
     const { exercise, flags } = editedExercise(library, old, target, before, form);
     const changed = !old || replaces || !same(fromExercise(exercise), fromExercise(old));
@@ -436,11 +439,12 @@ export const exerciseActions = {
       ...(changed ? [['exercises', exercise] as Change] : []),
       ...withFlags(library, {
         ...(Object.keys(flags).length || library.profile.exerciseFlags[target] ? { [target]: flags } : {}),
-        ...(replaces ? { [old.id]: { ...library.profile.exerciseFlags[old.id], archived: true } } : {}),
+        ...(trained ? { [old.id]: { ...library.profile.exerciseFlags[old.id], archived: true } } : {}),
       }),
-      ...(replaces ? inTemplates(library, old.id, target) : []),
+      ...(newType ? inTemplates(library, old.id, target) : []),
     ]);
     if (newType) refreshCurrent(old.id, target);
+    if (replaces && !trained) deleteItem('exercises', old.id);
     return target;
   },
   setArchived(id: string, on: boolean) {
@@ -458,6 +462,12 @@ export const exerciseActions = {
   },
 };
 
+/** Beim Abgleich stellt sich heraus, dass eine gelöschte Übung anderswo trainiert wurde: Dann kommt sie ins Archiv. */
+export function keepTrained(id: string) {
+  setEdits(state.edits.filter((e) => e.table !== 'exercises' || e.id !== id || e.item));
+  exerciseActions.setArchived(id, true);
+}
+
 export const pickCreated = (created: string | null) => set({ created });
 
 /** Leere Sätze im laufenden Training passen nach einem neuen Typ nicht mehr. */
@@ -468,7 +478,7 @@ function refreshCurrent(from: string, to: string) {
   setCurrent({
     ...current,
     exercises: current.exercises.map((e) =>
-      e.exId === from && !entryHasData(e) ? keyed(prepareEntry(library, current, { ...e, exId: to, sets: [] })) : e),
+      e.exId === from && !isStarted(e) ? keyed(prepareEntry(library, current, { ...e, exId: to, sets: [] })) : e),
   });
 }
 
@@ -576,11 +586,12 @@ export function adoptGuest() {
     ...guest.templates.flatMap((x) => x.exerciseIds),
     ...workouts.flatMap((w) => w.exercises.flatMap((e) => e.exId ?? [])),
   ]);
-  const { ids, added } = adoptExercises(guest, used, account);
+  const { ids, added, filled } = adoptExercises(guest, used, account);
   // Erst die Übungen: Bricht es hier ab, findet der nächste Versuch sie am Namen.
   saveItems([
     ...added.map(({ exercise }): Change => ['exercises', exercise]),
-    ...withFlags(account, Object.fromEntries(added.map((x) => [x.exercise.id, x.flags]))),
+    ...filled.filter(({ exercise }) => !same(exercise.notes || null, findExercise(account, exercise.id)?.notes || null)).map(({ exercise }): Change => ['exercises', exercise]),
+    ...withFlags(account, Object.fromEntries([...added, ...filled].filter((x) => Object.keys(x.flags).length).map((x) => [x.exercise.id, x.flags]))),
     ...guest.templates.map((x): Change => ['templates', adoptTemplate(x, ids)]),
   ]);
   const known = new Set(account.workouts.map((w) => w.id));
