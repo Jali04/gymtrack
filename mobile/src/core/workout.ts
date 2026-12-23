@@ -3,6 +3,7 @@
 
 import { emptyLibrary, entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
 import { paceText, parseDuration, runTimeText } from './format';
+import { entryTarget } from './targets';
 import type { ExType, Library, Program, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
 export const uid = (): string =>
@@ -228,7 +229,14 @@ export function ghostSet(sets: WorkoutSet[], index: number, last: LastTime | nul
 export function preparedSets(lib: Library, current: Workout, entry: WorkoutEntry): WorkoutSet[] {
   const type = entryType(lib, entry);
   const last = lastTime(lib, current, entry);
-  return last ? last.sets.map((s) => blankSet(type, s)) : [blankSet(type)];
+  const sets = last ? last.sets.map((s) => blankSet(type, s)) : [blankSet(type)];
+  // Im Deload und beim Wiedereinstieg sind weniger Sätze Absicht.
+  if (inDeload(lib, current.startTime) || easeInHint(lib, current)) return sets;
+  // Sonst mindestens so viele Arbeitssätze wie geplant, vor einem Dropsatz am Ende.
+  const isWork = (s: WorkoutSet) => (s.type ?? 'N') === 'N';
+  const missing = (entryTarget(lib, current, entry)?.sets ?? 0) - sets.filter(isWork).length;
+  const after = sets.findLastIndex(isWork) + 1 || sets.length;
+  return [...sets.slice(0, after), ...Array.from({ length: Math.max(0, missing) }, () => blankSet(type)), ...sets.slice(after)];
 }
 
 /** Bereitet ein frisch gestartetes Training oder eine neue Übung vor. */
@@ -523,6 +531,23 @@ export function summarize(lib: Library, workout: Workout): Summary {
 }
 
 /* ---- Ins Konto übernehmen ---- */
+
+/**
+ * Vorlage ohne Konto → Konto. Ohne Konto gibt es nur die Standardübungen, im Konto
+ * werden sie am Namen wiedererkannt. null, wenn dort eine fehlt.
+ */
+export function adoptTemplate(template: Template, account: Library): Template | null {
+  const guest = emptyLibrary();
+  const ids = new Map<string, string>();
+  for (const id of template.exerciseIds) {
+    const name = findExercise(guest, id)?.name;
+    const found = findExercise(account, id)?.name === name ? id : account.exercises.find((e) => e.name === name)?.id;
+    if (!name || !found) return null;
+    ids.set(id, found);
+  }
+  const targets = Object.entries(template.targets ?? {}).flatMap(([id, target]) => (ids.has(id) ? [[ids.get(id)!, target]] : []));
+  return { ...template, exerciseIds: template.exerciseIds.map((id) => ids.get(id)!), targets: Object.fromEntries(targets) };
+}
 
 /**
  * Training ohne Konto → Konto. Die Standardübungen haben feste IDs. Heißt die

@@ -58,7 +58,9 @@ function Screens() {
       <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: CancelButton }} />
       <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name="template/[id]" options={{ presentation: 'modal', title: t('preview'), headerLeft: CloseButton }} />
-      <Stack.Screen name="note" options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
+      <Stack.Screen name="template/edit" options={{ presentation: 'modal', title: t('template'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="template/target" options={{ presentation: 'formSheet', title: t('target'), sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true }} />
+      <Stack.Screen name="note"  options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
       <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />
       <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />

@@ -2,7 +2,7 @@
 
 import type { Domain, Exercise, Profile, Program, Template, Workout, WorkoutEntry } from './types';
 
-type Row = Record<string, any>;
+export type Row = Record<string, any>;
 
 const isMap = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const idOrNull = (v: unknown) => (v == null || v === '' ? null : String(v));
@@ -21,13 +21,26 @@ export const toTemplate = (r: Row): Template => ({
   type: String(r.type || 'training'),
   exerciseIds: Array.isArray(r.exercise_ids) ? r.exercise_ids.map(String) : [],
   domain: r.domain ?? 'gym',
+  targets: isMap(r.targets) ? r.targets : null,
+  updated_at: Number(r.updated_at) || 0,
+});
+
+export const fromTemplate = (x: Template): Row => ({
+  name: x.name,
+  type: x.type,
+  exercise_ids: x.exerciseIds,
+  domain: x.domain ?? 'gym',
+  targets: x.targets && Object.keys(x.targets).length ? x.targets : null,
 });
 
 export const toProgram = (r: Row): Program => ({
   id: String(r.id),
   name: String(r.name ?? ''),
   schedule: isMap(r.schedule) ? r.schedule : {},
+  updated_at: Number(r.updated_at) || 0,
 });
+
+export const fromProgram = (x: Program): Row => ({ name: x.name, schedule: x.schedule });
 
 const pick = (v: unknown, keys: string[]): Record<string, any> =>
   isMap(v) ? Object.fromEntries(keys.filter((k) => k in v).map((k) => [k, v[k]])) : {};
