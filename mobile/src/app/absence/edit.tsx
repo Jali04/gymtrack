@@ -28,12 +28,14 @@ export default function EditAbsence() {
   const [before] = useState(() => {
     const old = absencesOf(library).find((a) => a.id === id);
     return old
-      ? { mode: old.mode, from: old.from, to: old.mode === 'deload' ? lastDay(old) : old.to }
-      : { mode: 'sick' as AbsenceMode, from: today, to: null as string | null };
+      ? { mode: old.mode, from: old.from, end: old.to, week: old.mode === 'deload' ? lastDay(old) : shiftDay(old.from, 6) }
+      : { mode: 'sick' as AbsenceMode, from: today, end: null as string | null, week: shiftDay(today, 6) };
   });
   const [form, setForm] = useState(before);
   const left = useRef(false);
-  const { mode, from, to } = form;
+  // Der Deload hat sein eigenes Ende, damit beim Wechseln der Art keines verloren geht.
+  const { mode, from } = form;
+  const to = mode === 'deload' ? form.week : form.end;
 
   const leave = (action: () => void) => {
     if (left.current) return;
@@ -48,14 +50,11 @@ export default function EditAbsence() {
     if (changed) confirm(t('discardChanges'), '', t('intervalDiscard'), () => router.back(), true, t('keepEditing'));
     else router.back();
   };
-  const setMode = (next: AbsenceMode) => {
-    // Ein Deload dauert eine Woche. Krank und Urlaub laufen, bis man wieder da ist.
-    const end = next === 'deload' ? shiftDay(from, 6) : mode === 'deload' ? (from > today ? from : null) : to;
-    setForm({ mode: next, from, to: end });
-  };
+  const setTo = (day: string | null) => setForm(mode === 'deload' ? { ...form, week: day ?? form.week } : { ...form, end: day });
   const setFrom = (day: string) => {
-    const end = mode === 'deload' ? shiftDay(day, 6) : to == null ? (day > today ? day : null) : to < day ? day : to;
-    setForm({ mode, from: day, to: end });
+    // Was erst noch beginnt, kann nicht schon laufen.
+    const end = form.end == null ? (day > today ? day : null) : form.end < day ? day : form.end;
+    setForm({ ...form, from: day, end, week: shiftDay(day, 6) });
   };
 
   return (
@@ -70,7 +69,7 @@ export default function EditAbsence() {
         <View style={{ gap: space.s }}>
           <Chips>
             {[...MODES, ...(before.mode === 'travel' ? ['travel' as const] : [])].map((m) => (
-              <Chip key={m} label={t(ABSENCE_NAME[m])} icon={ABSENCE_ICON[m]} on={mode === m} onPress={() => setMode(m)} />
+              <Chip key={m} label={t(ABSENCE_NAME[m])} icon={ABSENCE_ICON[m]} on={mode === m} onPress={() => setForm({ ...form, mode: m, end: form.end ?? (from > today ? from : null) })} />
             ))}
           </Chips>
           <Text variant="small" color="muted">{t(HINT[mode])}</Text>
@@ -83,14 +82,14 @@ export default function EditAbsence() {
               right={
                 <Switch
                   value={to == null}
-                  onValueChange={(on) => setForm({ ...form, to: on ? null : today })}
+                  onValueChange={(on) => setTo(on ? null : today)}
                   accessibilityLabel={t('ongoing')}
                   trackColor={{ true: c.accentText }}
                 />
               }
             />
           )}
-          {to != null && <Row title={t('dateTo')} right={<DateField label={t('dateTo')} value={to} min={from} onChange={(day) => setForm({ ...form, to: day })} />} />}
+          {to != null && <Row title={t('dateTo')} right={<DateField label={t('dateTo')} value={to} min={from} onChange={setTo} />} />}
         </Group>
         {id && (
           <Button
@@ -101,7 +100,7 @@ export default function EditAbsence() {
         )}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.m, borderTopColor: c.line }]}>
-        <Button label={t('save')} disabled={!ready} onPress={() => (id && !changed ? router.back() : leave(() => absenceActions.save({ id, ...form })))} />
+        <Button label={t('save')} disabled={!ready} onPress={() => (id && !changed ? router.back() : leave(() => absenceActions.save({ id, mode, from, to })))} />
       </View>
     </View>
   );

@@ -6,7 +6,9 @@ import type { IconName } from '../ui/kit';
 export const ABSENCE_ICON: Record<AbsenceMode, IconName> = { sick: 'bed.double.fill', vacation: 'sun.max.fill', travel: 'sun.max.fill', deload: 'leaf.fill' };
 export const ABSENCE_NAME: Record<AbsenceMode, TextKey> = { sick: 'sick', vacation: 'vacation', travel: 'travel', deload: 'deload' };
 
-export const dateText = (day: string) => new Date(dayTime(day)).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+export const dateText = (day: string) => new Date(dayTime(day)).toLocaleDateString(locale(), {
+  day: 'numeric', month: 'short', ...(day.slice(0, 4) !== dayKey(Date.now()).slice(0, 4) && { year: 'numeric' }),
+});
 
 /** „3. Dezember bis 9. Dezember · 7 Tage“ oder „Seit 3. Dezember“ */
 export function rangeText(a: Absence): string {

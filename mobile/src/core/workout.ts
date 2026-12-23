@@ -2,7 +2,7 @@
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
 import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
-import { currentBreak, DELOAD, inComeback, inDeload, isGym, isSick, pausedSince, started, type Ease } from './ease';
+import { currentBreak, dayKey, daysBetween, DELOAD, easePlan, inComeback, inDeload, isGym, isSick, lighter, pausedSince, started, type Ease } from './ease';
 import { paceText, parseDuration, runTimeText, toKg, weightIn, type Unit } from './format';
 import { entryTarget } from './targets';
 import type { ExType, Library, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -199,7 +199,7 @@ export function lastTime(lib: Library, current: Workout, entry: WorkoutEntry): L
   const sameDay = past.find((p) => isSameDay(p.workout, current));
   const { workout: source, entry: found } = sameDay ?? past[0];
   // Zwischendurch leichter trainiert: Damit sind die vollen Werte von davor nicht alt.
-  const eased = pastEntries(lib, current, entry).filter((p) => p.entry.eased || inDeload(lib, started(p.workout))).map((p) => started(p.workout));
+  const eased = pastEntries(lib, current, entry).filter((p) => wasEased(lib, p)).map((p) => started(p.workout));
   return {
     sets: entry.goal ?? found.sets,
     note: found.note,
@@ -243,28 +243,48 @@ export function prepareEntry(lib: Library, current: Workout, { goal: _goal, ease
 const OLD_MS = 14 * 86_400_000;
 
 /** Bewusst leichter: ein Schritt nach einer Pause oder ein Deload. Das ist kein neuer Stand. */
-const wasEased = (lib: Library, p: Past) => !!p.entry.eased || inDeload(lib, started(p.workout));
+export const wasEased = (lib: Library, { entry, workout }: Past) => entry.eased !== false && (!!entry.eased || inDeload(lib, started(workout)));
 
-/** Frühere Einträge ohne die bewusst leichteren. Gibt es nur solche, dann eben die. */
+/** Nach einem halben Jahr sagen alte Kilos nichts mehr. */
+const FORGOTTEN_LOAD_MS = 180 * 86_400_000;
+
+/** Frühere Einträge ohne die bewusst leichteren. Gibt es nur solche oder sind die vollen zu alt, zählen alle. */
 export function fullEntries(lib: Library, current: Workout, entry: WorkoutEntry): Past[] {
   const past = pastEntries(lib, current, entry);
   const full = past.filter((p) => !wasEased(lib, p));
-  return full.length ? full : past;
+  return full.length && started(current) - started(full[0].workout) < FORGOTTEN_LOAD_MS ? full : past;
 }
 
+const normalSets = (sets: WorkoutSet[]) => sets.filter((s) => (s.type ?? 'N') === 'N');
+const topWeight = (sets: WorkoutSet[]) => Math.max(0, ...normalSets(sets).map((s) => Number(s.weight) || 0));
+
 /** Wie viel leichter diese Übung heute sein soll. Gezählt wird je Übung: Beine können noch im ersten Schritt sein, wenn Drücken schon im zweiten ist. */
-function easeFor(lib: Library, current: Workout, entry: WorkoutEntry): { ease: Ease; before: number } | null {
+function easeFor(lib: Library, current: Workout, entry: WorkoutEntry): { ease: Ease; why: 'break' | 'deload'; before: number } | null {
   if (current.normal || !['strength', 'isometric'].includes(entryType(lib, entry)) || entryDomain(lib, entry, current) === 'mobility') return null;
   const now = started(current);
   // Einen Plan von Claude soll die App nicht noch einmal kürzen.
   if (inComeback(lib, now)) return null;
-  const pause = currentBreak(lib, current);
-  if (pause) {
-    const past = pastEntries(lib, current, entry).map((p) => started(p.workout));
-    const step = pause.steps[past.filter((time) => time >= pause.back).length];
-    if (step && past.some((time) => time < pause.back)) return { ease: step, before: pause.back };
-  }
-  return inDeload(lib, now) ? { ease: DELOAD, before: now } : null;
+  const deload = inDeload(lib, now) ? DELOAD : undefined;
+  const step = breakStep(lib, current, entry);
+  if (step) return { ease: lighter(step.ease, deload), why: 'break', before: step.back };
+  return deload ? { ease: deload, why: 'deload', before: now } : null;
+}
+
+function breakStep(lib: Library, current: Workout, entry: WorkoutEntry): { ease: Ease; back: number } | null {
+  const past = pastEntries(lib, current, entry).filter((p) => started(p.workout) < started(current));
+  const pause = currentBreak(lib, current, past.map((p) => started(p.workout)));
+  if (!pause) return null;
+  const since = past.filter((p) => started(p.workout) >= pause.back);
+  const before = past[since.length];
+  const step = pause.steps[since.length];
+  if (!before || !step) return null;
+  // War die Übung schon vor der Pause lange nicht dran, zählt ihre eigene Pause.
+  const own = easePlan(daysBetween(dayKey(started(before.workout)), dayKey(pause.back)), null)[since.length];
+  const ease = lighter(step, own);
+  // Wer schon wieder schwerer trainiert hat, braucht keine Stufen mehr.
+  const full = topWeight(fullEntries({ ...lib, workouts: lib.workouts.filter((w) => started(w) < pause.back) }, current, entry)[0]?.entry.sets ?? []);
+  const isBack = since.some(({ entry: e }) => e.eased === false || (!e.eased && !!ease.weight && full > 0 && topWeight(e.sets) >= full * ease.weight));
+  return isBack ? null : { ease, back: pause.back };
 }
 
 function easedWeight(kg: number, share: number, unit: Unit): number {
@@ -276,29 +296,43 @@ function easedWeight(kg: number, share: number, unit: Unit): number {
 /** Die leichteren Sätze für heute, ohne Dropsätze. null = wie sonst auch */
 function easedEntry(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): Pick<WorkoutEntry, 'sets' | 'goal' | 'eased'> | null {
   const found = easeFor(lib, current, entry);
-  const earlier = found && { ...lib, workouts: lib.workouts.filter((w) => started(w) < found.before) };
-  const last = earlier && lastTime(earlier, current, entry);
+  if (!found) return null;
+  const earlier = { ...lib, workouts: lib.workouts.filter((w) => started(w) < found.before) };
+  const last = lastTime(earlier, current, entry);
   if (!last) return null;
-  const { ease } = found;
+  const { ease, why } = found;
   const kind = (s: WorkoutSet) => s.type ?? 'N';
-  const work = last.sets.filter((s) => kind(s) === 'N');
+  const work = normalSets(last.sets);
   // Der Deload rundet auf, sonst bliebe von 3 Sätzen nur einer.
-  const keep = Math.max(1, ease === DELOAD ? Math.ceil(work.length * ease.sets) : Math.round(work.length * ease.sets));
+  const keep = Math.max(1, ease.sets === DELOAD.sets ? Math.ceil(work.length * ease.sets) : Math.round(work.length * ease.sets));
   const base = [...last.sets.filter((s) => kind(s) === 'W'), ...work.slice(0, keep)];
-  // Weniger Unterstützung wäre schwerer, und Körpergewicht lässt sich nicht kürzen.
-  const share = isAssisted(lib, entry) || isBodyweight(lib, entry) || !work.some((s) => Number(s.weight) > 0) ? 1 : ease.weight;
+  // Weniger Unterstützung wäre schwerer, und Körpergewicht lässt sich nicht kürzen: Dort sind es weniger Wiederholungen.
+  const byReps = isAssisted(lib, entry) || topWeight(work) === 0;
+  // Gab es bisher nur Deload-Werte, sind die schon leicht genug.
+  const [latest] = fullEntries(earlier, current, entry);
+  const share = why === 'deload' && wasEased(lib, latest) ? 1 : ease.weight;
   const type = entryType(lib, entry);
-  const eased = { sets: ease.sets, ...(share && share < 1 ? { weight: share } : {}) };
+  const eased = { why, sets: keep / Math.max(1, work.length), ...(share && share < 1 ? { [byReps ? 'reps' : 'weight']: share } : {}) };
   const sets = base.map((s) => blankSet(type, s));
-  // Im Deload zählen auch nur frische Werte.
-  if (share == null || (ease === DELOAD && valuesAreOld(lib, current, last.seen))) return { sets, eased };
+  // Zu lange her für Kilos. Im Deload zählen auch sonst nur frische Werte.
+  const tooOld = started(current) - last.date >= FORGOTTEN_LOAD_MS;
+  if (share == null || tooOld || (why === 'deload' && valuesAreOld(lib, current, last.seen))) return { sets, eased: { why, sets: eased.sets } };
   const goal = base.map(({ rpe: _rpe, pr: _pr, ...s }) => {
+    if (share === 1) return s;
+    if (byReps) return Number(s.reps) > 0 ? { ...s, reps: Math.max(1, Math.round(Number(s.reps) * share)) } : s;
     const kg = Number(s.weight) || 0;
-    if (!kg || share === 1) return s;
+    if (!kg) return s;
     const weight = easedWeight(kg, share, unit);
     return { ...s, weight: kind(s) === 'W' ? Math.min(kg, weight) : weight };
   });
   return { sets, goal, eased };
+}
+
+/** Vermerk zum Speichern: false, wenn trotz Pause oder Deload mit voller Last trainiert wurde. */
+function easedAtEnd(lib: Library, current: Workout, { goal: _goal, eased, ...entry }: WorkoutEntry): Pick<WorkoutEntry, 'eased'> {
+  if (!eased) return current.normal && easeFor(lib, { ...current, normal: false }, entry) ? { eased: false } : {};
+  const full = topWeight(lastTime(lib, current, entry)?.sets ?? []);
+  return { eased: eased.weight && full > 0 && !isAssisted(lib, entry) && topWeight(entry.sets) >= full ? false : eased };
 }
 
 /**
@@ -313,15 +347,16 @@ export function valuesAreOld(lib: Library, current: Workout, date: number): bool
 
 /** Dasselbe für eine Übung. Die leichteren Werte sind für heute gerechnet, die gelten. */
 export const isOld = (lib: Library, current: Workout, entry: WorkoutEntry, last: LastTime | null): boolean =>
-  !!last && !entry.goal && valuesAreOld(lib, current, last.seen);
+  !!last && !entry.goal && (started(current) - last.date >= FORGOTTEN_LOAD_MS || (!current.normal && valuesAreOld(lib, current, last.seen)));
 
 /** Hinweis über dem Training: krank gemeldet, Wiedereinstieg mit Claude, nach einer Pause oder im Deload. */
 export function easeInHint(lib: Library, current: Workout): 'sick' | 'claude' | 'break' | 'deload' | null {
   const now = started(current);
   if (isSick(lib, now)) return 'sick';
   if (inComeback(lib, now)) return 'claude';
-  if (!current.exercises.some((e) => e.eased)) return null;
-  return currentBreak(lib, current) ? 'break' : 'deload';
+  if (current.normal) return null;
+  const why = current.exercises.flatMap((e) => (e.eased ? [e.eased.why] : []));
+  return why.includes('break') ? 'break' : why.length ? 'deload' : null;
 }
 
 /* ---- Rekorde ---- */
@@ -451,17 +486,20 @@ export function endTimeOf(workout: Workout, now = Date.now()): number {
  * festgehalten. `keepUnchecked: false` lässt auch nicht abgehakte Sätze weg.
  */
 export function finishWorkout(
-  lib: Library, { normal: _normal, ...workout }: Workout, { keepUnchecked = true, now = Date.now() } = {},
+  lib: Library, current: Workout, { keepUnchecked = true, now = Date.now() } = {},
 ): Workout {
+  const { normal: _normal, ...workout } = current;
   const keep = (s: WorkoutSet) => setHasData(s) && (keepUnchecked || !!s.done);
   const exercises = workout.exercises
+    .map((entry) => ({ ...entry, sets: entry.sets.filter(keep) }))
+    .map((entry) => ({ ...entry, ...easedAtEnd(lib, current, entry) }))
     .map(({ key: _key, goal: _goal, ...e }) => {
       const name = findExercise(lib, e.exId)?.name;
       return {
         ...e,
         exType: entryType(lib, e),
         ...(e.isCustom || !name ? {} : { exName: name }),
-        sets: e.sets.filter(keep).map(({ key: _setKey, holdAt: _hold, ...s }) => s),
+        sets: e.sets.map(({ key: _setKey, holdAt: _hold, ...s }) => s),
       };
     })
     .filter(entryHasData);

@@ -20,6 +20,7 @@ import { GUEST } from '../../state/storage';
 import { absenceActions, fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
+import { confirm } from '../../ui/dialogs';
 import { Badge, Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { space, TOUCH, useColors } from '../../ui/theme';
@@ -211,11 +212,12 @@ function AbsenceCard({ absence }: { absence: Absence }) {
       <Button
         label={t(END[mode])}
         kind="secondary"
-        onPress={() => {
+        // Mit Rückfrage: Danach rückt „Starten“ genau an diese Stelle, ein doppelter Tipp träfe es.
+        onPress={() => confirm(t('endEntryTitle', { name: t(ABSENCE_NAME[mode]) }), t(absence.from === dayKey(Date.now()) ? 'endEntryToday' : 'endEntryBody'), t(END[mode]), () => {
           haptic.success();
-          absenceActions.end(absence.id);
+          absenceActions.end();
           void syncNow();
-        }}
+        })}
       />
     </Card>
   );
