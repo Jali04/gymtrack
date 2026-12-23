@@ -13,21 +13,28 @@ jest.mock('expo', () => ({
     end: async () => void mockCalls.push('end'),
   }),
 }));
-jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn() } }));
+jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn(), currentState: 'active' } }));
 jest.mock('../src/lib/i18n', () => ({ t: (key: string) => key }));
 
 import { AppState } from 'react-native';
 
 import { syncRestActivity } from '../src/lib/rest-activity';
 
-const openApp = () => (AppState.addEventListener as jest.Mock).mock.calls[0][1]('active');
+const setAppState = (state: string) => {
+  (AppState as { currentState: string }).currentState = state;
+  (AppState.addEventListener as jest.Mock).mock.calls[0][1](state);
+};
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
   mockCalls.length = 0;
   mockShow = async () => {};
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(async () => {
+  setAppState('active');
+  syncRestActivity(null);
+  await settle();
+});
 
 test('zeigt nur neutrale Texte und die Zeiten der Pause', async () => {
   const seen = jest.fn(async (..._args: unknown[]) => {});
@@ -60,14 +67,21 @@ test('ein Fehler von iOS hält spätere Aufrufe nicht auf', async () => {
   expect(mockCalls).toEqual(['end']);
 });
 
-test('beim Öffnen der App verschwindet nur eine abgelaufene Anzeige', async () => {
-  const rest = startRest(90);
-  syncRestActivity(rest);
-  openApp();
+test('läuft die Pause bei offener App ab, verschwindet die Anzeige von selbst', async () => {
+  syncRestActivity({ endAt: Date.now() + 30, totalSec: 90 });
+  setAppState('active');
   await settle();
   expect(mockCalls).toEqual(['show pause|restOver']);
-  jest.spyOn(Date, 'now').mockReturnValue(rest.endAt + 1);
-  openApp();
+  await settle();
+  expect(mockCalls).toEqual(['show pause|restOver', 'end']);
+});
+
+test('bei gesperrtem Handy bleibt sie stehen, bis die App wieder offen ist', async () => {
+  syncRestActivity({ endAt: Date.now() + 5, totalSec: 90 });
+  setAppState('background');
+  await settle();
+  expect(mockCalls).toEqual(['show pause|restOver']);
+  setAppState('active');
   await settle();
   expect(mockCalls).toEqual(['show pause|restOver', 'end']);
 });

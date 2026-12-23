@@ -337,11 +337,10 @@ export const workoutActions = {
   skipRest() {
     if (state.rest) setRestTimer(null);
   },
-  /** Pause ist abgelaufen: Leiste weg, die Mitteilung bleibt. Sie bringt den Ton. */
+  /** Pause ist abgelaufen: Leiste weg, die Mitteilung bleibt. Sie bringt den Ton. Den Sperrbildschirm räumt rest-activity selbst auf. */
   endRest() {
     storage.saveRest(null);
     set({ rest: null });
-    syncRestActivity(null);
   },
 };
 

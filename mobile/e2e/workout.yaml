@@ -63,8 +63,14 @@ name: Training von Anfang bis Ende
     visible: '.*Pause beendet.*'
     timeout: 90000
     optional: true
+# Hier müssen beide stehen: die Mitteilung und der umgeschaltete Countdown.
 - takeScreenshot: 06c-pause-beendet
 - pressKey: Home
+# Sonst liegt das Banner über „Fertig“.
+- extendedWaitUntil:
+    notVisible: '.*Pause beendet.*'
+    timeout: 15000
+    optional: true
 - launchApp:
     stopApp: false
 - tapOn: 'Fertig'
