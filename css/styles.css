@@ -1026,6 +1026,8 @@ body.modal-open {
   white-space: nowrap;
 }
 
+body.kb-open .success-toast { bottom: calc(var(--kb-inset, 0px) + 16px); }
+
 /* ---- WORKOUT COMPLETE FLASH ---- */
 .finish-flash {
   position: fixed;

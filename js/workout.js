@@ -2154,7 +2154,10 @@ function openLogSets(idx) {
   container.innerHTML = '';
   const setsToLoad = we.sets.length > 0 ? we.sets : (lastPerf ? lastPerf.sets : []);
   if (setsToLoad.length === 0) addSetRow();
-  else setsToLoad.forEach(s => addSetRow(s));
+  else setsToLoad.forEach(s => {
+    const row = addSetRow(s);
+    if (setsToLoad === we.sets) row._set = s;
+  });
   openModal('logSetsModal');
 }
 
@@ -2341,6 +2344,7 @@ function addSetRow(data) {
   }
   row.style.animation = 'popIn 0.25s cubic-bezier(0.34,1.56,0.64,1) backwards';
   container.appendChild(row);
+  return row;
 }
 
 function recalcPace(row) {
@@ -2369,9 +2373,26 @@ function reindexSets() {
 function saveSets() {
   const rows = document.querySelectorAll('#setsContainer .set-row');
   const sets = [];
+  let badWeight = null; // first weight that is not a number
   const type = currentExType;
 
   rows.forEach(row => {
+    // Keep what this form does not show (done …). A record badge only stays if
+    // weight and reps are the same.
+    const old = row._set || {};
+    const { weight: oldWeight, reps: oldReps, secs: _s, minutes: _m, km: _k, time: _t, pace: _p, ...rest } = old;
+    const add = set => {
+      const merged = { ...rest, ...set };
+      if (set.weight !== oldWeight || set.reps !== oldReps || set.type === 'W') delete merged.pr;
+      sets.push(merged);
+    };
+    // An untouched weight stays exact: lbs are shown rounded.
+    const kg = el => {
+      if (oldWeight != null && el.value === String(fmtWeightNum(oldWeight))) return oldWeight;
+      const text = el.value.trim();
+      if (text && !/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(text) && !badWeight) badWeight = text.slice(0, 12);
+      return toKg(text);
+    };
     let sType = 'N';
     let rpe = null;
     const typeBtn = row.querySelector('.set-type-btn');
@@ -2384,22 +2405,28 @@ function saveSets() {
     const pf = el => parseFloat(String(el.value).replace(',', '.'));
     if (type === 'cardio') {
       const km = pf(inputs[0]), time = inputs[1].value.trim(), pace = inputs[2].value.trim();
-      if (km > 0 || time || pace) sets.push({ type: sType, rpe, km: km||0, time, pace });
+      if (km > 0 || time || pace) add({ type: sType, rpe, km: km||0, time, pace });
     } else if (type === 'stretch') {
       const minutes = pf(inputs[0]);
-      if (minutes > 0) sets.push({ minutes });
+      if (minutes > 0) add({ minutes });
     } else if (type === 'time') {
       const secs = parseDurSec(inputs[0].value);
-      if (secs != null && secs > 0) sets.push({ secs });
+      if (secs != null && secs > 0) add({ secs });
     } else if (type === 'isometric') {
-      const weight = toKg(inputs[0].value), secs = parseDurSec(inputs[1].value);
-      if (secs != null && secs > 0) sets.push({ type: sType, rpe, weight: weight || 0, secs });
+      const weight = kg(inputs[0]), secs = parseDurSec(inputs[1].value);
+      if (secs != null && secs > 0) add({ type: sType, rpe, weight: weight || 0, secs });
     } else {
-      const weight = toKg(inputs[0].value), reps = parseInt(String(inputs[1].value).replace(',', '.'), 10); // F2: store kg
-      if (weight != null && !isNaN(reps) && reps > 0) sets.push({ type: sType, rpe, weight, reps });
+      const weight = kg(inputs[0]), reps = parseInt(String(inputs[1].value).replace(',', '.'), 10); // F2: store kg
+      // No weight is fine: bodyweight sets are logged that way.
+      if (!isNaN(reps) && reps > 0) add({ type: sType, rpe, weight, reps });
     }
   });
 
+  // A typo must not silently turn into "no weight".
+  if (badWeight) {
+    showAlert(lang === 'en' ? `"${badWeight}" is not a valid weight.` : `„${badWeight}“ ist kein gültiges Gewicht.`);
+    return;
+  }
   if (sets.length === 0) { showAlert(t('minValidSet')); return; }
 
   // Edit-past-workout mode
