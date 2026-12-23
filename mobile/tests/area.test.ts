@@ -1,5 +1,5 @@
 // Ein Trainingsbereich für Kraft und Mobility.
-import { entryDomain, inArea, pickerExercises, templateDomain, workoutDomain } from '../src/core/exercises';
+import { entryDomain, inArea, findExercises, templateDomain, workoutDomain } from '../src/core/exercises';
 import { mobilityOf, previousBest, summarize, thisWeek, workSets } from '../src/core/workout';
 import type { Template, WorkoutEntry } from '../src/core/types';
 import { library, NOW, strength, workout } from './fixtures';
@@ -39,9 +39,9 @@ describe('Bereich', () => {
   it('filtert Gemischtes in beide Richtungen', () => {
     expect(inArea('mixed', 'gym') && inArea('mixed', 'mobility') && inArea('gym', 'all')).toBe(true);
     expect(inArea('gym', 'mobility')).toBe(false);
-    expect(pickerExercises(lib, '', 'mobility').map((e) => e.id)).toEqual(['e10']);
-    expect(pickerExercises(lib, '', 'gym').map((e) => e.id)).not.toContain('e10');
-    expect(pickerExercises(lib, 'bank', 'mobility')).toEqual([]);
+    expect(findExercises(lib, '', 'mobility').map((e) => e.id)).toEqual(['e10']);
+    expect(findExercises(lib, '', 'gym').map((e) => e.id)).not.toContain('e10');
+    expect(findExercises(lib, 'bank', 'mobility')).toEqual([]);
   });
 });
 

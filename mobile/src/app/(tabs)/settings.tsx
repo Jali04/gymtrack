@@ -11,9 +11,9 @@ import { notificationsAllowed } from '../../lib/rest-notification';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import {
-  adoptGuestWorkouts, langOf, ownRestSecOf, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
+  adoptGuest, langOf, ownRestSecOf, pendingEdits, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
 } from '../../state/store';
-import { confirm, menu, notice } from '../../ui/dialogs';
+import { confirm, menu } from '../../ui/dialogs';
 import { DevBadge } from '../../ui/DevBadge';
 import { Group, Row, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
@@ -34,7 +34,7 @@ export default function SettingsScreen() {
   const toggle = (value: boolean, label: string, onChange: (v: boolean) => void) => (
     <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.accentText }} />
   );
-  const value = (text: string) => <Text color="muted">{text}</Text>;
+  const value = (text: string) => <Text color="muted" style={{ flexShrink: 1, textAlign: 'right' }}>{text}</Text>;
 
   return (
     <Screen title={t('tabSettings')} right={<DevBadge />}>
@@ -42,6 +42,8 @@ export default function SettingsScreen() {
       <Group title={t('workout')}>
         <Row
           first
+          icon="timer"
+          quiet
           title={t('restLength')}
           right={value(rest ? clock(rest) : t('restAuto'))}
           onPress={() => menu(t('restLength'), [
@@ -49,14 +51,18 @@ export default function SettingsScreen() {
             ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => updatePrefs({ restSec: sec }) })),
           ])}
         />
-        <Row title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
+        <Row icon="speaker.wave.2.fill" quiet title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
         <Row
+          icon="flame.fill"
+          quiet
           title={t('effort')}
           right={toggle(effort, t('effort'), (v) => updatePrefs({ effort: v }))}
         />
-        <Row title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
+        <Row icon="scalemass.fill" quiet title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
         {!allowed && (
           <Row
+            icon="bell.slash.fill"
+            quiet
             title={t('notificationsOff')}
             detail={t('notificationsOffBody')}
             onPress={() => void Linking.openSettings()}
@@ -67,6 +73,8 @@ export default function SettingsScreen() {
       <Group title={t('about')}>
         <Row
           first
+          icon="globe"
+          quiet
           title={t('language')}
           right={value(lang === 'de' ? 'Deutsch' : 'English')}
           onPress={() => menu(t('language'), [
@@ -74,9 +82,9 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
-        <Row title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
-        <Row title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
-        <Row title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
+        <Row icon="hand.raised.fill" quiet title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
+        <Row icon="doc.text.fill" quiet title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
+        <Row icon="info.circle.fill" quiet title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
       </Group>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{t('disclaimer')}</Text>
     </Screen>
@@ -88,15 +96,15 @@ function Account() {
   const email = useApp((s) => s.email);
   const sync = useApp((s) => s.sync);
   const lastSync = useApp((s) => s.lastSync);
-  const pending = useApp((s) => s.localWorkouts.length + s.edits.length);
+  const pending = useApp((s) => s.localWorkouts.length + pendingEdits(s));
   const waiting = useApp((s) => s.guestWaiting);
 
   if (guest) {
     return (
       <Group title={t('account')}>
         {env.supabase
-          ? <Row first title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
-          : <Row first title={t('noAccount')} detail={t('devLocal')} />}
+          ? <Row first icon="person.crop.circle.fill" quiet title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
+          : <Row first icon="person.crop.circle.fill" quiet title={t('noAccount')} detail={t('devLocal')} />}
       </Group>
     );
   }
@@ -116,24 +124,27 @@ function Account() {
 
   return (
     <Group title={t('account')}>
-      <Row first title={email ?? t('account')} />
+      <Row first icon="person.crop.circle.fill" quiet title={email ?? t('account')} />
       <Row
+        icon="arrow.triangle.2.circlepath"
+        quiet
         title={t('syncNow')}
         detail={pending ? `${detail}\n${t('pendingUploads', { n: pending })}` : detail}
         onPress={sync === 'syncing' ? undefined : repair}
       />
       {waiting > 0 && lastSync != null && (
         <Row
+          icon="square.and.arrow.up.fill"
+          quiet
           title={adoptTitle}
           detail={t('adoptBody')}
           onPress={() => confirm(adoptTitle, t('adoptBody'), t('adoptConfirm'), () => {
-            const left = adoptGuestWorkouts();
+            adoptGuest();
             void syncNow();
-            if (left) notice(t('adoptLeftTitle'), t('adoptLeftBody'));
           })}
         />
       )}
-      <Row title={t('signOut')} danger onPress={() => askSignOut()} />
+      <Row icon="rectangle.portrait.and.arrow.right" quiet title={t('signOut')} danger onPress={() => askSignOut()} />
     </Group>
   );
 }

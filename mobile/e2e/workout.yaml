@@ -31,6 +31,73 @@ name: Training von Anfang bis Ende
 - assertVisible: '.*3 × 8–12.*'
 - takeScreenshot: 01e-vorschau
 - tapOn: 'Schließen'
+# Eigene Übung anlegen, ändern, archivieren und zurückholen.
+- scrollUntilVisible:
+    element: 'Übungen.*Ansehen.*'
+- tapOn: 'Übungen.*Ansehen.*'
+- tapOn: 'Neue Übung'
+- tapOn: 'Name der Übung'
+- inputText: 'Schraegbank'
+- pressKey: Enter
+- tapOn: 'Muskeln.*'
+- tapOn: 'Brust, nicht ausgewählt'
+- assertVisible: 'Brust, Hauptmuskel'
+- takeScreenshot: 01f-uebung
+- tapOn: 'Speichern'
+- assertVisible: 'Schraegbank.*Brust.*'
+- takeScreenshot: 01g-uebungen
+- tapOn: 'Schraegbank.*'
+- tapOn: 'Mehr.*Notizen.*'
+# Der Knopf liegt sonst unter der Leiste mit „Speichern“.
+- scroll
+- takeScreenshot: 01h-mehr
+- tapOn: 'Archivieren'
+- assertNotVisible: 'Schraegbank.*'
+- scrollUntilVisible:
+    element: 'Archiv anzeigen.*'
+- tapOn: 'Archiv anzeigen.*'
+- scrollUntilVisible:
+    element: 'Schraegbank.*'
+- tapOn: 'Schraegbank.*'
+- tapOn: 'Wieder anzeigen'
+- assertNotVisible: '.*Archiviert.*'
+- assertVisible: 'Schraegbank.*'
+- tapOn:
+    point: '8%,9%'
+# Programm, das der Reihe nach läuft. Ohne ein anderes ist es gleich aktiv.
+- scrollUntilVisible:
+    element: 'Programme.*'
+- tapOn: 'Programme.*'
+- assertVisible: 'Noch kein Programm'
+- takeScreenshot: 01i-programme
+- tapOn:
+    text: 'Neues Programm'
+    index: 0
+- tapOn: 'Name des Programms'
+- inputText: 'Plan'
+- pressKey: Enter
+- tapOn: 'Vorlage hinzufügen'
+- tapOn: 'Push'
+- assertVisible: 'Mehr: Push'
+- tapOn: 'Feste Wochentage'
+- assertVisible: 'Montag.*Push.*'
+- tapOn: 'Dienstag.*'
+- tapOn: 'Push'
+- assertVisible: 'Dienstag.*Push.*'
+- takeScreenshot: 01j-wochentage
+- tapOn: 'Der Reihe nach'
+- takeScreenshot: 01k-reihenfolge
+- tapOn: 'Speichern'
+- assertVisible: 'Plan.*Aktiv.*'
+- tapOn:
+    point: '8%,9%'
+- scrollUntilVisible:
+    element: '.*Als Nächstes.*Push.*'
+    direction: UP
+- takeScreenshot: 01l-als-naechstes
+- scrollUntilVisible:
+    element: 'Freies Training'
+    direction: UP
 - tapOn: 'Freies Training'
 - tapOn: 'Übung hinzufügen'
 # Der Filter zeigt nur Dehnen und Mobility.
@@ -122,6 +189,23 @@ name: Training von Anfang bis Ende
 - tapOn: 'Verlauf'
 - assertVisible: 'Freies Training.*'
 - takeScreenshot: 09-verlauf
+# Gespeichertes Training ändern, löschen und zurückholen.
+- tapOn: 'Freies Training.*'
+- tapOn: 'Bearbeiten'
+- tapOn: 'kg, Satz 1'
+- eraseText: 6
+- inputText: '90'
+- assertNotVisible: 'Abhaken'
+- takeScreenshot: 09a-training-bearbeiten
+- tapOn: 'Schließen'
+- tapOn: 'Speichern'
+- assertVisible: '.*90 kg × 8.*'
+- takeScreenshot: 09b-gespeichert
+- scrollUntilVisible:
+    element: 'Training löschen'
+- tapOn: 'Training löschen'
+- tapOn: 'Rückgängig'
+- assertVisible: 'Freies Training.*'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
 # Nach dem Öffnen der App darf vom Countdown nichts mehr übrig sein.

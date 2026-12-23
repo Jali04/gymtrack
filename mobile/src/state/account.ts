@@ -2,11 +2,12 @@
 import { AppState as NativeAppState } from 'react-native';
 
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
-import { sendEdit } from '../core/edits';
-import { ConsentMissing, downloadLibrary, requireConsent, SignedOut, uploadWorkouts } from '../core/sync';
+import type { ProfileFields } from '../core/rows';
+import { editFor, sendEdit, type Edit, type EditTable } from '../core/edits';
+import { ConsentMissing, downloadLibrary, ensureStartExercises, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
-import { editSaved, editSending, getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { editSaved, editSending, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
 import { GUEST, storage } from './storage';
 
 let running: Promise<void> | null = null;
@@ -29,6 +30,27 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/**
+ * Programme vor dem Profil: Die Web-App beendet ein aktives Programm, das sie nicht kennt.
+ * Eine Vorlage darin darf dafür kurz fehlen.
+ * Das Profil vor den Übungen: Dort steht der Typ einer Übung. Käme nach der Übung die
+ * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
+ * Gelöscht wird zuletzt und andersherum: eine Übung erst, wenn kein Training und keine Vorlage mehr darauf zeigt.
+ */
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts'];
+const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
+const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => rank(a) - rank(b));
+
+/**
+ * Hat die Datenbank ein Programm abgelehnt, darf es dort auch nicht aktiv werden. Der Rest des
+ * Profils geht trotzdem hinaus. Mit anderer `rev` bleibt das Programm in der Warteschlange.
+ */
+function withoutProgram(edit: Edit, missing: Set<string>): Edit {
+  const item = edit.item as ProfileFields;
+  if (edit.table !== 'profiles' || !missing.has(item.activeProgramId ?? '')) return edit;
+  return { ...edit, rev: -1, item: { ...item, activeProgramId: (edit.base as ProfileFields | null)?.activeProgramId ?? null } as ProfileFields };
+}
+
 async function runSync() {
   const { scope } = getState();
   if (!supabase || scope === GUEST) return;
@@ -39,7 +61,9 @@ async function runSync() {
     await requireConsent(supabase, scope);
     if (!stillHere()) return;
 
-    const saved = new Set(await uploadWorkouts(supabase, scope, getState().localWorkouts));
+    // Was vor dem Hochladen schon wieder gelöscht wurde, verlässt das Gerät nicht.
+    const { localWorkouts, edits } = getState();
+    const saved = new Set(await uploadWorkouts(supabase, scope, localWorkouts.filter((w) => editFor(edits, 'workouts', w.id)?.item !== null)));
     if (!stillHere()) return;
     // Bestätigt gespeichert: ab jetzt zählt das Konto. So wird ein dort später
     // gelöschtes Training nicht noch einmal hochgeladen.
@@ -48,16 +72,30 @@ async function runSync() {
     // Lehnt die Datenbank eine Änderung ab, bleibt sie liegen und hält die übrigen nicht auf.
     let rejected = false;
     const firstLoad = getState().lastSync == null;
+    let started = false;
+    const missing = new Set<string>();
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
-    for (const edit of firstLoad ? [] : getState().edits) {
+    for (const edit of firstLoad ? [] : inOrder(getState().edits)) {
       try {
-        const item = await sendEdit(supabase, scope, edit, stillHere, (sent) => editSending(edit, sent));
+        if (edit.table === 'exercises' && !started) await ensureStartExercises(supabase, scope);
         if (!stillHere()) return;
-        editSaved(edit, item);
+        started ||= edit.table === 'exercises';
+        if (edit.table === 'exercises' && !edit.item && await trainedInAccount(supabase, scope, edit.id)) {
+          if (!stillHere()) return;
+          keepTrained(edit.id);
+          again = true;
+          continue;
+        }
+        if (!stillHere()) return;
+        const out = withoutProgram(edit, missing);
+        const item = await sendEdit(supabase, scope, out, stillHere, (sent) => editSending(out, sent));
+        if (!stillHere()) return;
+        editSaved(out, item);
       } catch (error) {
         if (!stillHere()) return;
         if (!/^\w{5}$|^PGRST\d+$/.test((error as { code?: string }).code ?? '')) throw error;
         rejected = true;
+        if (edit.table === 'programs' && edit.item) missing.add(edit.id);
       }
     }
 
