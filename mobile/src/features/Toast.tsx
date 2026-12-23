@@ -19,8 +19,16 @@ export function Toast({ message, onDone }: { message: Message | null; onDone: ()
   useEffect(() => {
     if (!message) return;
     AccessibilityInfo.announceForAccessibility(message.text);
-    const timer = setTimeout(onDone, message.action ? 8000 : 2600);
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let left = false;
+    // Mit VoiceOver dauert es, bis man den Knopf gefunden hat. Dort bleibt er stehen.
+    void AccessibilityInfo.isScreenReaderEnabled().catch(() => false).then((on) => {
+      if (!left && !(on && message.action)) timer = setTimeout(onDone, message.action ? 8000 : 2600);
+    });
+    return () => {
+      left = true;
+      clearTimeout(timer);
+    };
   }, [message, onDone]);
   if (!message) return null;
   return (

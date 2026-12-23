@@ -204,7 +204,6 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Training löschen'
 - tapOn: 'Training löschen'
-- takeScreenshot: 09c-geloescht
 - tapOn: 'Rückgängig'
 - assertVisible: 'Freies Training.*'
 - tapOn: 'Einstellungen'

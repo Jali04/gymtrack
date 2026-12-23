@@ -192,3 +192,188 @@ it('erst das Training, dann die Übung darin löschen', async () => {
   await app.syncNow();
   expect(mockDb.tables.exercises).toEqual([]);
 });
+
+const weightOf = (id = 'w1') => row(id)?.exercises[0].sets[0].weight;
+const web = (at: number, weight: number) => Object.assign(row('w1')!, { updated_at: at, exercises: [bench(weight)], notes: 'web' });
+
+it('Rückgängig nach abgelehntem Löschen lässt den Stand aus der Web-App stehen', async () => {
+  const app = await signedIn();
+  web(Date.now() + 5, 99);
+  app.pastActions.remove('w1');
+  await app.syncNow();
+  expect(shown(app).find((x) => x.id === 'w1')?.notes).toBe('web');
+  app.pastActions.undo();
+  await app.syncNow();
+  expect([weightOf(), row('w1')!.notes]).toEqual([99, 'web']);
+});
+
+it('löschen und gleich zurückholen überschreibt nichts Neueres', async () => {
+  const app = await signedIn();
+  web(Date.now() + 5000, 99);
+  app.pastActions.remove('w1');
+  app.pastActions.undo();
+  await app.syncNow();
+  expect([weightOf(), row('w1')!.notes]).toEqual([99, 'web']);
+});
+
+it('zurückholen, während das Löschen läuft, überschreibt nichts Neueres', async () => {
+  const app = await signedIn();
+  web(Date.now() + 5000, 99);
+  app.pastActions.remove('w1');
+  const p = app.syncNow();
+  const real = mockDb.client.from; let done = false;
+  mockDb.client.from = (t: string) => { const q = real(t); if (t === 'workouts' && !done) { const m = q.maybeSingle; q.maybeSingle = async () => { const r = await m(); if (!done) { done = true;
+  app.pastActions.undo(); } return r; }; } return q; };
+  await p;
+  await app.syncNow();
+  expect(done).toBe(true);
+  expect([weightOf(), row('w1')!.notes]).toEqual([99, 'web']);
+});
+
+it('Rückgängig holt nichts zurück, was die Web-App gelöscht hat', async () => {
+  const app = await signedIn();
+  change(app, 'w1', 85);
+  await app.syncNow();
+  await mockDb.client.from('workouts').delete().eq('id', 'w1').select('id');
+  await app.syncNow();
+  expect(shown(app).length).toBe(1);
+  app.pastActions.undo();
+  await app.syncNow();
+  expect(row('w1')).toBeUndefined();
+});
+
+it('Absturz beim Löschen: Das Training kommt nicht wieder', async () => {
+  const app = await signedIn();
+  app.setLocalWorkouts([past('neu', { updated_at: T + 5 })]);
+  app.pastActions.remove('neu');
+  let snap: [string, string][] | null = null;
+  const set = mockDisk.set.bind(mockDisk), del = mockDisk.delete.bind(mockDisk);
+  mockDisk.delete = (k: string) => { const r = del(k); if (k === 'edits:anna' && !snap) snap = [...mockDisk]; return r; };
+  await app.syncNow();
+  mockDisk.delete = del;
+  expect(snap).toBeTruthy();
+  mockDisk.clear(); snap!.forEach(([k, v]) => set(k, v));
+  const again = boot();
+  await again.syncNow();
+  expect(row('neu')).toBeUndefined();
+});
+
+it('Uhr geht nach: ändern, währenddessen löschen, zurückholen', async () => {
+  const app = await signedIn();
+  row('w1')!.updated_at = Date.now() + 600000;
+  row('w1')!.notes = 'web';
+  change(app, 'w1', 85);
+  let once = false;
+  mockDb.hooks.before = (op) => { if (op === 'update' && !once) { once = true;
+  app.pastActions.remove('w1'); } };
+  await app.syncNow();
+  await app.syncNow();
+  expect(row('w1')).toBeUndefined();
+  app.pastActions.undo();
+  await app.syncNow();
+  expect(row('w1')).toBeTruthy();
+});
+
+it('Änderungen an verschiedenen Übungen bleiben beide', async () => {
+  const app = await signedIn();
+  const r = row('w1')!; r.updated_at = Date.now() - 1000; r.exercises[1].sets[0].weight = 120;
+  await new Promise((x) => setTimeout(x, 5));
+  change(app, 'w1', 85);
+  await app.syncNow();
+  expect([weightOf(), row('w1')!.exercises[1].sets[0].weight]).toEqual([85, 120]);
+});
+
+it('Antwort auf das Hochladen fehlt, dann löschen', async () => {
+  const app = await signedIn();
+  app.setLocalWorkouts([past('neu', { updated_at: T + 5 })]);
+  mockDb.hooks.loseAnswer = true;
+  await app.syncNow();
+  expect(row('neu')).toBeTruthy();
+  app.pastActions.remove('neu');
+  await app.syncNow();
+  await app.syncNow();
+  expect(row('neu')).toBeUndefined();
+  expect(app.getState().localWorkouts).toEqual([]);
+  app.pastActions.undo();
+  await app.syncNow();
+  expect(row('neu')).toBeTruthy();
+});
+
+it('Antwort auf das Löschen fehlt, dann zurückholen', async () => {
+  const app = await signedIn();
+  app.pastActions.remove('w1');
+  mockDb.hooks.loseAnswer = true;
+  await app.syncNow();
+  expect(row('w1')).toBeUndefined();
+  app.pastActions.undo();
+  await app.syncNow();
+  expect(weightOf()).toBe(80);
+});
+
+it('während des Hochladens löschen oder ändern', async () => {
+  for (const what of ['del', 'edit']) {
+    const app = await signedIn();
+    app.setLocalWorkouts([past(what, { updated_at: T + 5 })]);
+    let once = false;
+    mockDb.hooks.before = (op) => { if (op === 'insert' && !once) { once = true; what === 'del' ? app.pastActions.remove(what) : change(app, what, 91); } };
+    await app.syncNow();
+  await app.syncNow();
+    if (what === 'del') expect(row(what)).toBeUndefined(); else expect(weightOf(what)).toBe(91);
+  }
+});
+
+it('abgelehntes Training ändern und löschen', async () => {
+  const app = await signedIn();
+  app.setLocalWorkouts([past('neu', { updated_at: T + 5 })]);
+  mockDb.hooks.reject = { code: '22P02' };
+  await app.syncNow(); change(app, 'neu', 91);
+  await app.syncNow();
+  expect(shown(app).find((x) => x.id === 'neu')!.exercises[0].sets[0].weight).toBe(91);
+  app.pastActions.remove('neu');
+  await app.syncNow();
+  await app.syncNow();
+  expect(shown(app).length).toBe(2);
+  expect(app.getState().sync).toBe('idle');
+});
+
+describe('alte Daten bleiben, wie sie sind', () => {
+  const edit = async (exercises: any[], run: (app: App) => void) => {
+    row('w1')!.exercises = exercises;
+    const app = await signedIn();
+    app.pastActions.open('w1');
+    run(app);
+    app.pastActions.save();
+    await app.syncNow();
+    return row('w1')!.exercises;
+  };
+  it('eine Notiz ändert keine Rekorde und keine Sätze', async () => {
+    const sets = [{ type: 'N', weight: 60, reps: 25, pr: true }, { type: 'N', weight: 60, reps: null }];
+    const [e] = await edit([bench(0, { sets })], (app) => app.pastActions.setNote(0, 'neu'));
+    expect(e).toMatchObject({ note: 'neu' });
+    expect(e.sets).toEqual(sets);
+  });
+  it('Cardio nur mit Tempo bleibt neben einem geänderten Satz', async () => {
+    const old = { km: 0, time: '', pace: '5:30' };
+    const [e] = await edit([{ exId: 'e9', exType: 'cardio', sets: [old, { km: 5, time: '25:00', pace: '5:00' }] }], (app) => app.pastActions.updateSet(0, 1, { km: 6 }));
+    expect(e.sets).toEqual([old, { km: 6, time: '25:00', pace: '5:00' }]);
+  });
+  it('kein geratener Typ bei gelöschten Übungen, Stoppuhr und Intervalle bleiben', async () => {
+    const gone = { exId: 'weg', sets: [{ km: 5, time: '25:00' }], timerSec: 90, hiitSets: [{ rounds: 3 }] };
+    const [e] = await edit([gone], (app) => app.pastActions.setNote(0, 'x'));
+    expect(e).toEqual({ ...gone, note: 'x' });
+  });
+  it('ein Supersatz mit nur noch einer Übung ist keiner mehr', async () => {
+    const out = await edit([bench(80, { supersetGroup: 'a' }), { exId: 'e2', exType: 'strength', sets: [{ weight: 9, reps: 9 }], supersetGroup: 'a' }],
+      (app) => app.pastActions.removeSet(1, 0));
+    expect(out).toHaveLength(1);
+    expect(out[0]).not.toHaveProperty('supersetGroup');
+  });
+});
+
+it('beim Abmelden bleibt nichts zum Bearbeiten oder Zurückholen übrig', async () => {
+  const app = await signedIn();
+  app.pastActions.open('w1');
+  app.pastActions.remove('w0');
+  app.switchScope('guest');
+  expect(app.getState()).toMatchObject({ past: null, pastBase: null, pastUndo: null });
+});

@@ -41,8 +41,6 @@ export default function HistoryScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      {/* Kein Kopf darüber: Die Meldung soll nicht in die Statusleiste ragen. */}
-      <View style={{ position: 'absolute', top: insets.top, left: 0, right: 0, zIndex: 10 }}><PastUndo deleted /></View>
       <SectionList
         sections={sections}
         keyExtractor={(w) => w.id}
@@ -68,6 +66,8 @@ export default function HistoryScreen() {
         )}
         renderItem={({ item }) => <Item library={library} workout={item} pending={pending.has(item.id)} />}
       />
+      {/* Hinter der Liste im Code: iOS sucht für Kopf und Tab-Leiste nur in der ersten Ansicht nach der Liste. */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top, left: 0, right: 0 }}><PastUndo /></View>
     </View>
   );
 }
