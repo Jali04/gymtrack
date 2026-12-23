@@ -71,7 +71,8 @@ function Screens() {
       <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />
       <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />
       <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
-      <Stack.Screen name="progress/[id]" options={{ title: '' }} />
+      {/* Sonst ginge die Seite ab iOS 26 zurück, wenn man auf der Kurve nach rechts fährt. Vom Rand aus geht es weiter. */}
+      <Stack.Screen name="progress/[id]" options={{ title: '', fullScreenGestureEnabled: false }} />
       <Stack.Screen name="progress/list" options={{ title: t('yourExercises') }} />
       <Stack.Screen name="progress/muscles" options={{ title: t('muscles') }} />
       <Stack.Screen name="progress/records" options={{ title: t('records') }} />

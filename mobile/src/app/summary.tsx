@@ -3,8 +3,8 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { workoutDomain } from '../core/exercises';
-import { weightText } from '../core/format';
 import { summarize } from '../core/workout';
+import { valueText } from '../features/progress';
 import { locale, t, type TextKey } from '../lib/i18n';
 import { GUEST } from '../state/storage';
 import { fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
@@ -57,7 +57,7 @@ export default function SummaryScreen() {
                 <Icon name="trophy.fill" color="accentText" />
                 <Text style={{ flex: 1 }}>{r.name}</Text>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text variant="headline">{r.kind === 'reps' ? `${r.value} ${t('repsLong')}` : `${weightText(r.value, unit, lang)} ${unit}`}</Text>
+                  <Text variant="headline">{r.kind === 'reps' ? `${r.value} ${t('repsLong')}` : valueText(r.kind, r.value, unit, lang)}</Text>
                   {r.kind === 'e1rm' && <Text variant="small" color="muted">{t('estimated1rm')}</Text>}
                 </View>
               </View>

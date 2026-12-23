@@ -19,7 +19,7 @@ export default function Records() {
       contentContainerStyle={{ paddingBottom: insets.bottom + space.xl }}
       data={records}
       keyExtractor={(r) => `${r.workoutId}-${r.exId}`}
-      renderItem={({ item, index }) => <RecordRow library={library} record={item} first={index === 0} />}
+      renderItem={({ item, index }) => <RecordRow record={item} first={index === 0} />}
     />
   );
 }

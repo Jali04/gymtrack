@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { entryDomain, entryName, findExercise } from '../../core/exercises';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../../core/types';
+import { isWork } from '../../core/progress';
 import { dayText, intervalText, minutesOf, setText } from '../../features/history';
 import { PastUndo } from '../../features/PastUndo';
 import { haptic } from '../../lib/haptics';
@@ -19,7 +20,7 @@ const workNumber = (sets: WorkoutSet[], k: number) =>
 
 /** Freie und gelöschte Übungen und Mobility haben keine Kurve. */
 const hasProgress = (library: Library, workout: Workout, e: WorkoutEntry) =>
-  !e.isCustom && !!findExercise(library, e.exId) && entryDomain(library, e, workout) === 'gym';
+  !e.isCustom && e.sets.some(isWork) && !!findExercise(library, e.exId) && entryDomain(library, e, workout) === 'gym';
 
 export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();

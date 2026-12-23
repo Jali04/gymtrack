@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { findExercise, isAssisted } from '../../core/exercises';
-import { change, exerciseProgress, type Curve, type ExerciseBest } from '../../core/progress';
+import { change, exerciseProgress, isWork, type Curve, type ExerciseBest } from '../../core/progress';
 import { dayText, setText } from '../../features/history';
 import { BEST_NAME, chartPoints, METRIC_NAME, shortDate, valueText } from '../../features/progress';
 import { t } from '../../lib/i18n';
@@ -31,7 +31,8 @@ export default function ExerciseProgressPage() {
     `${valueText(kind, value, unit, lang)}${kind === 'weight' ? ` × ${set.reps}` : ''}`;
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl, flexGrow: 1 }}>
-      <Stack.Screen options={{ title: name }} />
+      <Stack.Screen options={{ title: '' }} />
+      <Text variant="title" accessibilityRole="header">{name}</Text>
       {!done.length && <Empty icon="chart.line.uptrend.xyaxis" title={t('noProgress')} body={t('neverTrained')} />}
       {curve && <CurveCard curve={curve} />}
       {done.length > 0 && isAssisted(library, done[0].entry) && <Text color="muted">{t('noCurveAssisted')}</Text>}
@@ -56,7 +57,7 @@ export default function ExerciseProgressPage() {
               first={i === 0}
               title={dayText(workout)}
               detail={[
-                entry.sets.filter((s) => s.type !== 'W').map((s) => setText(library, entry, s, unit, lang).split(' · ')[0]).join(', '),
+                entry.sets.filter(isWork).map((s) => setText(library, entry, { ...s, rpe: null }, unit, lang)).join(', '),
                 entry.eased ? t('easedPoint') : '',
               ].filter(Boolean).join(' · ')}
               onPress={() => router.push({ pathname: '/history/[id]', params: { id: workout.id } })}
@@ -79,7 +80,7 @@ function CurveCard({ curve }: { curve: Curve }) {
   const points = inRange(range);
   const text = (value: number) => valueText(curve.metric, value, unit, lang);
   const shown = (selected == null ? points.findLast((p) => !p.eased) : points[selected]) ?? points[points.length - 1];
-  const percent = selected == null ? change(points) : null;
+  const percent = selected == null ? change(curve.metric, points) : null;
   const name = t(METRIC_NAME[curve.metric]);
   const full = points.filter((p) => !p.eased);
   const summary = full.length > 1
@@ -93,7 +94,7 @@ function CurveCard({ curve }: { curve: Curve }) {
         <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.m }}>
           <Text variant="hero" style={{ fontVariant: ['tabular-nums'] }}>{shown ? text(shown.value) : '–'}</Text>
           {percent != null && Math.abs(percent) >= 0.5 && (
-            <Text variant="headline" color={percent > 0 ? 'accentText' : 'muted'}>{`${percent > 0 ? '+' : '−'}${Math.abs(Math.round(percent))} %`}</Text>
+            <Text variant="label" color={percent > 0 ? 'accentText' : 'muted'}>{t('changeSince', { change: `${percent > 0 ? '+' : '−'}${Math.abs(Math.round(percent))} %`, date: shortDate(full[0].time) })}</Text>
           )}
         </View>
         {shown && <Text variant="small" color="muted">{[shortDate(shown.time), shown.eased ? t('easedPoint') : ''].filter(Boolean).join(' · ')}</Text>}
@@ -104,10 +105,11 @@ function CurveCard({ curve }: { curve: Curve }) {
           selected={selected}
           onSelect={setSelected}
           label={summary}
+          valueLabel={shown ? `${text(shown.value)}, ${shortDate(shown.time)}` : ''}
           from={shortDate(points[0].time)}
           to={shortDate(points[points.length - 1].time)}
         />
-      ) : <Text color="muted">{t(curve.points.length > 1 ? 'noneInRange' : 'oneMore')}</Text>}
+      ) : <Text color="muted">{t(!points.length ? 'noneInRange' : curve.points.length > 1 ? 'oneInRange' : 'oneMore')}</Text>}
       {longer && (
         <Segments
           options={[['3m', t('range3m')], ['1y', t('range1y')], ['all', t('rangeAll')]]}

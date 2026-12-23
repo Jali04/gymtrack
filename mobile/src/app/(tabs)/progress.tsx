@@ -2,16 +2,17 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { findExercise, isArchived } from '../../core/exercises';
+import { findExercise } from '../../core/exercises';
 import { curves, musclesPerWeek, needsDeload, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStreak } from '../../core/progress';
 import type { Library } from '../../core/types';
+import { BodyMap } from '../../features/BodyMap';
 import { ExerciseLine } from '../../features/ExerciseLine';
+import { LoadingCard } from '../../features/LoadingCard';
 import { RecordRow } from '../../features/RecordRow';
 import { mobilityText } from '../../features/history';
 import { shortDate } from '../../features/progress';
 import { t } from '../../lib/i18n';
 import { fullLibrary, isReady, useApp } from '../../state/store';
-import { BodyMap } from '../../ui/BodyMap';
 import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
@@ -27,15 +28,15 @@ export default function ProgressScreen() {
   const data = useMemo(() => {
     const all = curves(library);
     return {
-      // Archivierte und gelöschte Übungen stehen nur noch im Verlauf.
-      exercises: all.filter((x) => findExercise(library, x.exId) && !isArchived(library, x.exId)),
+      exercises: all,
       stuck: stuckExercises(library, now, all),
       deload: needsDeload(library, now, all),
       records: recordEvents(library),
       muscles: musclesPerWeek(library, now),
     };
   }, [library, now]);
-  if (!ready || !library.workouts.length) {
+  if (!ready) return <Screen title={t('tabProgress')} right={<DevBadge />}><LoadingCard /></Screen>;
+  if (!library.workouts.length) {
     return (
       <Screen title={t('tabProgress')} right={<DevBadge />}>
         <Empty icon="chart.line.uptrend.xyaxis" title={t('noProgress')} body={t('noProgressBody')} />
@@ -67,15 +68,15 @@ export default function ProgressScreen() {
       )}
       {muscles.groups.some((g) => g.sets > 0) && (
         <Group title={t('musclesWeek')}>
-          <Tap accessibilityLabel={t('allMuscles')} onPress={() => router.push('/progress/muscles')} style={{ padding: space.l, gap: space.m }}>
+          <View style={{ padding: space.l, gap: space.m }}>
             <BodyMap levels={levels} />
             <Text variant="small" color="muted">{muscles.weeks ? t('musclesAverage', { n: muscles.weeks }) : t('musclesThisWeek')}</Text>
-          </Tap>
+          </View>
           <Row title={t('allMuscles')} onPress={() => router.push('/progress/muscles')} />
         </Group>
       )}
       <Group title={t('records')}>
-        {records.slice(0, 3).map((r, i) => <RecordRow key={`${r.workoutId}-${r.exId}`} library={library} record={r} first={i === 0} />)}
+        {records.slice(0, 3).map((r, i) => <RecordRow key={`${r.workoutId}-${r.exId}`} record={r} first={i === 0} />)}
         {records.length > 3 && <Row title={t('allRecords', { n: records.length })} onPress={() => router.push('/progress/records')} />}
         {!records.length && <Row first icon="trophy.fill" quiet title={t('noRecords')} detail={t('noRecordsBody')} />}
       </Group>
@@ -98,7 +99,9 @@ function Hint({ title, body, onPress, children }: { title: string; body: string;
   return onPress ? <Tap onPress={onPress}>{content}</Tap> : content;
 }
 
-const BAR_AREA = 72;
+const BAR_AREA = 64;
+/** Platz für die Zahl über dem höchsten Balken */
+const LABEL = 22;
 
 function WeekCard({ library, now }: { library: Library; now: number }) {
   const c = useColors();
@@ -113,26 +116,30 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
     <Card style={{ gap: space.l }}>
       <View style={{ gap: space.xs }}>
         <Text variant="label" color="accentText">{t('thisWeek')}</Text>
-        <Text variant="title">{t('goalOf', { n: week.workouts, goal })}</Text>
+        <View style={styles.line}>
+          <Text variant="title" style={{ flexShrink: 1 }}>{t('goalOf', { n: week.workouts, goal })}</Text>
+          {week.workouts >= goal && <View accessible accessibilityLabel={t('goalReached')}><Icon name="checkmark" size={18} color="accentText" /></View>}
+        </View>
         {details.length > 0 && <Text color="muted">{details.join(' · ')}</Text>}
       </View>
       <View accessible accessibilityLabel={`${t('weeksShown')}, ${t('goalLine', { goal })}. ${spoken}`} style={{ gap: space.xs }}>
-        <View style={{ height: BAR_AREA, flexDirection: 'row', alignItems: 'flex-end', gap: space.s }}>
+        <View style={{ height: BAR_AREA + LABEL, flexDirection: 'row', alignItems: 'flex-end', gap: space.s }}>
           <View style={[styles.goal, { bottom: (goal / highest) * BAR_AREA, borderColor: c.muted }]} />
           {weeks.map((w) => (
             <View key={w.start} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
               {w.workouts > 0 ? (
-                <View style={[styles.bar, { height: (w.workouts / highest) * BAR_AREA, backgroundColor: w.workouts >= goal ? c.accent : c.line }]}>
-                  <Text variant="label" color={w.workouts >= goal ? 'onAccent' : 'text'} maxFontSizeMultiplier={1.2}>{w.workouts}</Text>
-                </View>
+                <>
+                  <Text variant="label" maxFontSizeMultiplier={1.2} style={{ backgroundColor: c.card, paddingHorizontal: 4 }}>{w.workouts}</Text>
+                  <View style={[styles.bar, { height: (w.workouts / highest) * BAR_AREA, backgroundColor: w.workouts >= goal ? c.accent : c.line }]} />
+                </>
               ) : w.paused ? <Icon name="leaf.fill" size={14} color="muted" /> : <View style={[styles.none, { backgroundColor: c.line }]} />}
             </View>
           ))}
         </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text variant="small" color="muted">{shortDate(weeks[0].start)}</Text>
-          <Text variant="small" color="muted">{t('goalLine', { goal })}</Text>
-          <Text variant="small" color="muted">{t('thisWeek')}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s }}>
+          <Text variant="small" color="muted" style={{ flexShrink: 1 }}>{shortDate(weeks[0].start)}</Text>
+          <Text variant="small" color="muted" style={{ flexShrink: 1 }}>{t('goalLine', { goal })}</Text>
+          <Text variant="small" color="muted" style={{ flexShrink: 1 }}>{t('thisWeek')}</Text>
         </View>
       </View>
       {streak > 0 && (
@@ -148,6 +155,6 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   goal: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed' },
-  bar: { alignSelf: 'stretch', minHeight: 20, borderRadius: radius.field / 2, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 2 },
+  bar: { alignSelf: 'stretch', borderRadius: radius.field / 2, borderCurve: 'continuous' },
   none: { alignSelf: 'stretch', height: 3, borderRadius: 2 },
 });

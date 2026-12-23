@@ -11,14 +11,14 @@ import { Text } from '../../ui/kit';
 import { SearchField } from '../../ui/SearchField';
 import { space, useColors } from '../../ui/theme';
 
-/** Kurven aller Übungen, zuletzt trainierte zuerst. Archivierte sind hier dabei. */
+/** Kurven aller Übungen, zuletzt trainierte zuerst. */
 export default function ProgressList() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const library = useApp(fullLibrary);
   const [query, setQuery] = useState('');
   const all = useMemo(() => curves(library), [library]);
-  const shown = all.filter((x) => fold(findExercise(library, x.exId)?.name ?? '').includes(fold(query)) && findExercise(library, x.exId));
+  const shown = all.filter((x) => fold(findExercise(library, x.exId)?.name ?? '').includes(fold(query)));
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <SearchField value={query} onChange={setQuery} label={t('searchExercise')} />

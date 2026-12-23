@@ -48,10 +48,11 @@ describe('Wochen', () => {
     expect(weekStreak(lib([]), NOW)).toBe(0);
   });
 
-  it('zwei Tage krank sind noch keine Pause', () => {
-    const paused = (to: string) => recentWeeks(lib([], [away('sick', '2026-12-14', to)]), NOW, 2)[0].paused;
-    expect(paused('2026-12-15')).toBe(false);
-    expect(paused('2026-12-16')).toBe(true);
+  it('Pause: Urlaub ab drei Tagen, krank ab dem ersten', () => {
+    const paused = (mode: Absence['mode'], to: string) => recentWeeks(lib([], [away(mode, '2026-12-14', to)]), NOW, 2)[0].paused;
+    expect(paused('vacation', '2026-12-15')).toBe(false);
+    expect(paused('vacation', '2026-12-16')).toBe(true);
+    expect(paused('sick', '2026-12-14')).toBe(true);
   });
 });
 
@@ -87,17 +88,30 @@ describe('Kurven', () => {
   it('leichtere Trainings sind markiert und zählen nicht für die Veränderung', () => {
     const l = lib([
       log(1, 'e1', [strength(60, 1)], { eased: { weight: 0.75, sets: 0.6, why: 'break' } }),
-      log(30, 'e1', [strength(88, 1)]), log(35, 'e1', [strength(85, 1)]), log(40, 'e1', [strength(80, 1)]),
+      ...[88, 95, 87, 80, 70, 81].map((kg, i) => log(20 + i, 'e1', [strength(kg, 1)])),
     ]);
-    const { points } = curve(l, 'e1')!;
-    expect(points.map((p) => p.eased)).toEqual([false, false, false, true]);
-    expect(change(points)).toBeCloseTo(10);
-    expect(change(points.slice(0, 2))).toBeNull();
+    const { metric, points } = curve(l, 'e1')!;
+    expect(points.map((p) => p.eased)).toEqual([false, false, false, false, false, false, true]);
+    // Mittlerer Wert der ersten drei (80) gegen den der letzten drei (88)
+    expect(change(metric, points)).toBeCloseTo(10);
+    expect(change(metric, points.slice(1))).toBeNull();
+    expect(change('added', points)).toBeNull();
   });
 
   it('zweimal dieselbe Übung im Training ergibt einen Punkt', () => {
     const twice = workout({ daysAgo: 1, exercises: [{ exId: 'e1', sets: [strength(80, 1)] }, { exId: 'e1', sets: [strength(90, 1)] }] });
     expect(curve(lib([twice]), 'e1')!.points.map((p) => p.value)).toEqual([90]);
+  });
+
+  it('wer jetzt lange Sätze macht, bekommt die passende Messgröße', () => {
+    const l = lib([...[30, 32, 34, 36, 38, 40, 42].map((d) => log(d, 'e1', [strength(100, 5)])), ...[1, 3, 5].map((d) => log(d, 'e1', [strength(60, 15)]))]);
+    expect(curve(l, 'e1')!.metric).toBe('load');
+  });
+
+  it('gelöschte und archivierte Übungen haben keine Kurve', () => {
+    const l = lib([log(1, 'weg', [strength(80, 5)]), log(1, 'e1', [strength(80, 5)])]);
+    l.profile.exerciseFlags = { e1: { archived: true } };
+    expect(curves(l)).toEqual([]);
   });
 
   it('nach einem Wechsel des Typs zählen nur passende Trainings', () => {
@@ -118,6 +132,17 @@ describe('Rekorde', () => {
       log(2, 'k', [strength(0, 10)]), log(6, 'k', [strength(0, 8)]), log(1, 'u', [strength(50, 8)]), log(4, 'u', [strength(30, 8)]),
     ]);
     expect(recordEvents(l)).toMatchObject([{ exId: 'e1', kind: 'weight', value: 85, before: 80 }, { exId: 'k', kind: 'reps', value: 10, before: 8 }]);
+  });
+
+  it('zweimal dieselbe Übung im Training zählt als einmal', () => {
+    const twice = workout({ id: 't', daysAgo: 2, exercises: [{ exId: 'e1', sets: [strength(80, 5)] }, { exId: 'e1', sets: [strength(90, 5)] }] });
+    expect(recordEvents(lib([twice]))).toEqual([]);
+    expect(recordEvents(lib([twice, log(5, 'e1', [strength(70, 5)])]))).toMatchObject([{ value: 90, before: 70 }]);
+  });
+
+  it('gelöschte Übungen behalten ihren Namen', () => {
+    const l = lib([log(1, 'weg', [strength(85, 5)], { exName: 'Schrägbank' }), log(5, 'weg', [strength(80, 5)], { exName: 'Schrägbank' })]);
+    expect(recordEvents(l)).toMatchObject([{ name: 'Schrägbank' }]);
   });
 
   it('dieselben Rekorde wie in der Zusammenfassung nach dem Training', () => {
@@ -154,6 +179,15 @@ describe('Muskeln', () => {
     expect(musclesPerWeek(lib([]), NOW).groups).toHaveLength(16);
   });
 
+  it('Wochen ohne Training, die angefangene erste und kaputte Zeiten zählen nicht', () => {
+    const sets = (n: number) => Array.from({ length: n }, () => strength(80, 8));
+    // Vor 31 Tagen war Samstag.
+    const l = [log(8 + 14, 'e1', sets(10)), log(15 + 14, 'e1', sets(10)), log(31, 'e1', sets(1))];
+    const broken = workout({ id: 'null', exercises: [] });
+    const { weeks, groups } = musclesPerWeek(lib([...l, { ...broken, startTime: 0, date: 0 }]), NOW);
+    expect([weeks, groups[0].sets]).toEqual([2, 10]);
+  });
+
   it('Stufen', () => {
     expect([0, 4.5, 5, 9.5, 10, 20, 20.5].map(levelOf)).toEqual(['none', 'low', 'solid', 'solid', 'high', 'high', 'veryHigh']);
   });
@@ -171,6 +205,43 @@ describe('Hinweise', () => {
 
   it('nach einer Pause beginnt die Zählung neu', () => {
     expect(stuckExercises(lib(steady('e1', [60, 53, 46, 39, 20, 13, 6, 1], () => 80)), NOW)).toEqual([]);
+  });
+
+  it('auch mehr Gewicht oder mehr Wiederholungen sind Fortschritt', () => {
+    const days = [36, 29, 22, 15, 8, 1];
+    const stuck = (sets: [number, number][], id = 'e1') => stuckExercises(lib(days.map((ago, i) => log(ago, id, [strength(...sets[i])]))), NOW).length;
+    expect(stuck([[80, 10], [80, 10], [80, 10], [82.5, 8], [82.5, 8], [82.5, 8]])).toBe(0);
+    expect(stuck([[80, 10], [80, 10], [80, 10], [80, 11], [80, 12], [80, 12]])).toBe(0);
+    expect(stuck([[10, 5], [10, 5], [10, 6], [10, 7], [10, 8], [10, 8]], 'k')).toBe(0);
+    expect(stuck([[10, 5], [10, 5], [10, 5], [5, 5], [10, 5], [10, 5]], 'k')).toBe(1);
+  });
+
+  it('eine wieder aufgenommene Übung beginnt neu, auch wenn man sonst weiter trainiert hat', () => {
+    const other = steady('e2', [70, 60, 50, 40, 30, 20, 10, 2], (i) => 100 + i);
+    expect(stuckExercises(lib([...steady('e1', [75, 70, 12, 8, 4, 1], () => 80), ...other]), NOW)).toEqual([]);
+  });
+
+  it('kein Hinweis, solange jemand krank ist oder gerade zurückkommt', () => {
+    const l = steady('e1', [36, 29, 22, 15, 8, 1], () => 80);
+    expect(stuckExercises(lib(l, [away('sick', '2026-12-22', null)]), NOW)).toEqual([]);
+    const claude = lib(l);
+    claude.profile.weekStatus = { comeback: { status: 'active', startedAt: NOW - 2 * DAY } };
+    expect(stuckExercises(claude, NOW)).toEqual([]);
+  });
+
+  it('kein zweiter Deload gleich nach dem ersten oder nach einer Krankheit', () => {
+    const drop = (i: number) => (i < 3 ? 100 : 90);
+    const days = [29, 22, 17, 10, 8];
+    const both = [...steady('e1', days, drop), ...steady('e2', days, drop)];
+    expect(needsDeload(lib(both), NOW)).toBe(true);
+    expect(needsDeload(lib(both, [away('deload', '2026-12-15', '2026-12-21')]), NOW)).toBe(false);
+    expect(needsDeload(lib(both, [away('sick', '2026-12-15', '2026-12-19')]), NOW)).toBe(false);
+  });
+
+  it('andere Wiederholungen sind kein Leistungsabfall', () => {
+    const days = [22, 15, 10, 5, 1];
+    const both = ['e1', 'e2'].flatMap((id) => days.map((ago, i) => log(ago, id, [i < 3 ? strength(100, 5) : strength(80, 12)])));
+    expect(needsDeload(lib(both), NOW)).toBe(false);
   });
 
   it('Deload erst, wenn zwei Übungen zweimal deutlich schwächer waren', () => {

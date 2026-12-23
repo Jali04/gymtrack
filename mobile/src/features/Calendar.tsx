@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { dayKey, dayTime } from '../core/ease';
 import { haptic } from '../lib/haptics';
@@ -13,6 +13,9 @@ export interface Shown {
   /** Gewählter Tag wie 2026-12-23, sonst der ganze Monat */
   day: string | null;
 }
+
+/** Etwas weniger als ein Siebtel: Aufgerundet passten auf manchen iPhones nur sechs Tage in eine Zeile. */
+const CELL = '14.28%';
 
 const shiftMonth = (month: string, by: number) => {
   const [y, m] = month.split('-').map(Number);
@@ -31,20 +34,25 @@ function cells(month: string): (string | null)[] {
 export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange: (shown: Shown) => void; trained: Set<string> }) {
   const c = useColors();
   const today = dayKey(Date.now());
-  const move = (by: number) => onChange({ month: shiftMonth(shown.month, by), day: null });
+  const title = (month: string) => new Date(dayTime(`${month}-01`)).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+  const move = (by: number) => {
+    const month = shiftMonth(shown.month, by);
+    AccessibilityInfo.announceForAccessibility(title(month));
+    onChange({ month, day: null });
+  };
   const latest = shown.month >= today.slice(0, 7);
   return (
     <Card style={{ padding: space.m, gap: space.s }}>
       <View style={styles.head}>
         <IconButton icon="chevron.left" label={t('previousMonth')} onPress={() => move(-1)} />
-        <Text variant="headline" accessibilityLiveRegion="polite">
-          {new Date(dayTime(`${shown.month}-01`)).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}
+        <Text variant="headline">
+          {title(shown.month)}
         </Text>
         {latest ? <View style={{ width: TOUCH }} /> : <IconButton icon="chevron.right" label={t('nextMonth')} onPress={() => move(1)} />}
       </View>
       <View style={styles.grid} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {Array.from({ length: 7 }, (_, i) => (
-          <Text key={i} variant="label" color="muted" maxFontSizeMultiplier={1.2} style={{ width: `${100 / 7}%`, textAlign: 'center' }}>{shortDay(i)}</Text>
+          <Text key={i} variant="label" color="muted" maxFontSizeMultiplier={1.2} style={{ width: CELL, textAlign: 'center' }}>{shortDay(i)}</Text>
         ))}
       </View>
       <View style={styles.grid}>
@@ -54,10 +62,12 @@ export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange:
           const on = shown.day === day;
           const number = (
             <View style={[styles.day, done && { backgroundColor: c.accent }, on && { borderWidth: 3, borderColor: c.text }, day === today && !done && { borderWidth: 1, borderColor: c.muted }]}>
-              <Text variant="small" color={done ? 'onAccent' : 'muted'} maxFontSizeMultiplier={1.2} style={done && { fontWeight: '700' }}>{Number(day.slice(8))}</Text>
+              <Text variant="small" color={done ? 'onAccent' : 'muted'} maxFontSizeMultiplier={1.2} style={[done && { fontWeight: '700' }, day === today && { textDecorationLine: 'underline' }]}>{Number(day.slice(8))}</Text>
             </View>
           );
-          if (!done) return <View key={day} style={styles.cell}>{number}</View>;
+          if (!done && !on) {
+            return <View key={day} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.cell}>{number}</View>;
+          }
           return (
             <Tap
               key={day}
@@ -80,6 +90,6 @@ export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange:
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: `${100 / 7}%`, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: CELL, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
   day: { width: 36, height: 36, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

@@ -39,7 +39,7 @@ export default function HistoryScreen() {
   const workouts = calendar ? inFilter.filter((w) => dayKey(w.startTime).startsWith(calendar.day ?? calendar.month)) : inFilter;
   const toggle = () => {
     haptic.tap();
-    setCalendar(calendar ? null : { month: dayKey(Date.now()).slice(0, 7), day: null });
+    setCalendar(calendar ? null : { month: dayKey(library.workouts[0].startTime).slice(0, 7), day: null });
   };
 
   const sections: { title: string; data: Workout[] }[] = [];
@@ -67,12 +67,16 @@ export default function HistoryScreen() {
                 )}
               </View>
             </View>
-            {filters && <AreaFilter value={area} onChange={setArea} />}
+            {filters && <AreaFilter value={area} onChange={(next) => {
+              setArea(next);
+              // Am gewählten Tag gibt es in diesem Bereich vielleicht nichts.
+              if (calendar) setCalendar({ ...calendar, day: null });
+            }} />}
             {calendar && <Calendar shown={calendar} onChange={setCalendar} trained={new Set(inFilter.map((w) => dayKey(w.startTime)))} />}
           </View>
         }
         ListEmptyComponent={calendar && inFilter.length ? (
-          <Text color="muted" style={{ padding: space.l }}>{t(calendar.day ? 'noneThatDay' : 'noneThatMonth')}</Text>
+          <Text color="muted" style={{ padding: space.l }}>{t(area !== 'all' ? 'noneInArea' : calendar.day ? 'noneThatDay' : 'noneThatMonth')}</Text>
         ) : area === 'all' ? <Empty icon="clock.arrow.circlepath" title={t('noHistory')} body={t('noHistoryBody')} /> : (
           <View style={{ padding: space.l, gap: space.m }}>
             <Text color="muted">{t('noneInArea')}</Text>
