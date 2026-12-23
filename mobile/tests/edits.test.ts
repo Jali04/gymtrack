@@ -1,0 +1,125 @@
+// Vorlagen ändern: auf dem Gerät, im Konto und mit einem zweiten Gerät dazwischen.
+import { addEdit, applyEdits, sendEdit, settleEdit, type Edit } from '../src/core/edits';
+import { toTemplate } from '../src/core/rows';
+import type { Template } from '../src/core/types';
+import { fakeDb } from './fake-db';
+import { library } from './fixtures';
+
+const row = (patch = {}) => ({
+  id: 't', user_id: 'anna', name: 'Push', type: 'training', exercise_ids: ['e1'], domain: 'gym', updated_at: 100, spaeter: 'x', ...patch,
+});
+const send = (db: ReturnType<typeof fakeDb>, edit: Edit) => sendEdit(db.client, 'anna', edit, () => true);
+const setup = () => {
+  const db = fakeDb({ templates: [row()] });
+  const base = toTemplate(row());
+  const lib = library({ templates: [base] });
+  const change = (patch: Partial<Template> | null, at = 200, edits: Edit[] = []) =>
+    addEdit(edits, lib, 'templates', 't', patch && { ...(edits[0]?.item as Template ?? base), ...patch }, at);
+  return { db, base, lib, change, stored: () => db.tables.templates[0] };
+};
+
+describe('Auf dem Gerät', () => {
+  it('zeigt Änderungen sofort und fasst sie zusammen', () => {
+    const { lib, change } = setup();
+    const once = change({ name: 'Drücken' });
+    const twice = change({ exerciseIds: ['e1', 'e4'] }, 300, once);
+    expect(twice).toHaveLength(1);
+    expect(applyEdits(lib, twice).templates).toMatchObject([{ name: 'Drücken', exerciseIds: ['e1', 'e4'], updated_at: 300 }]);
+    expect(twice[0].base).toMatchObject({ name: 'Push' });
+    expect(applyEdits(lib, change(null)).templates).toEqual([]);
+    expect(lib.templates).toHaveLength(1);
+  });
+  it('stempelt immer später als der alte Stand, auch bei nachgehender Uhr', () => {
+    expect(setup().change({ name: 'A' }, 5)[0].at).toBe(101);
+  });
+});
+
+describe('Im Konto', () => {
+  it('schreibt nur, was sich geändert hat, und lässt unbekannte Spalten stehen', async () => {
+    const { db, change, stored } = setup();
+    await send(db, change({ name: 'Drücken' })[0]);
+    expect(db.calls).toEqual([{ table: 'templates', op: 'update', values: { name: 'Drücken', updated_at: 200 } }]);
+    expect(stored()).toMatchObject({ name: 'Drücken', exercise_ids: ['e1'], spaeter: 'x' });
+  });
+  it('legt Neues an, auch wenn die Antwort verloren ging', async () => {
+    const db = fakeDb();
+    const [edit] = addEdit([], library(), 'templates', 'n', { id: 'n', name: 'Neu', type: 'training', exerciseIds: ['e1'], targets: { e1: { sets: 3 } } }, 200);
+    db.hooks.loseAnswer = true;
+    await expect(send(db, edit)).rejects.toMatchObject({ message: 'offline' });
+    await send(db, edit);
+    expect(db.tables.templates).toMatchObject([{ id: 'n', user_id: 'anna', name: 'Neu', targets: { e1: { sets: 3 } }, updated_at: 200 }]);
+    expect(db.calls).toHaveLength(1);
+  });
+  it('vereint Änderungen von zwei Geräten', async () => {
+    const { db, change, stored } = setup();
+    const edit = change({ name: 'Drücken' })[0];
+    Object.assign(stored(), { exercise_ids: ['e1', 'e7'], updated_at: 500 });
+    await send(db, edit);
+    expect(stored()).toMatchObject({ name: 'Drücken', exercise_ids: ['e1', 'e7'], updated_at: 501 });
+  });
+  it('dasselbe Feld auf beiden Geräten: die spätere Änderung gilt', async () => {
+    for (const [theirs, name] of [[150, 'Hier'], [500, 'Dort']] as const) {
+      const { db, change, stored } = setup();
+      Object.assign(stored(), { name: 'Dort', updated_at: theirs });
+      await send(db, change({ name: 'Hier' })[0]);
+      expect(stored().name).toBe(name);
+    }
+  });
+  it('ändert jemand genau dazwischen, wird neu gelesen statt überschrieben', async () => {
+    const { db, change, stored } = setup();
+    let once = true;
+    db.hooks.before = () => {
+      if (once) Object.assign(stored(), { exercise_ids: ['e2'], updated_at: 180 });
+      once = false;
+    };
+    await send(db, change({ name: 'Drücken' })[0]);
+    expect(stored()).toMatchObject({ name: 'Drücken', exercise_ids: ['e2'] });
+  });
+  it('fasst Zeilen anderer Konten nicht an', async () => {
+    const { db, change } = setup();
+    db.tables.templates.push(row({ user_id: 'ben', name: 'Bens' }));
+    await send(db, change({ name: 'A' })[0]);
+    await send(db, change(null, 300)[0]).catch(() => {});
+    expect(db.tables.templates.find((r) => r.user_id === 'ben')).toMatchObject({ name: 'Bens', updated_at: 100 });
+  });
+});
+
+describe('Löschen', () => {
+  it('löscht, aber nicht, was woanders danach geändert wurde', async () => {
+    const a = setup();
+    expect(await send(a.db, a.change(null)[0])).toBeNull();
+    expect(a.db.tables.templates).toEqual([]);
+    const b = setup();
+    Object.assign(b.stored(), { name: 'Neuer', updated_at: 150 });
+    expect(await send(b.db, b.change(null)[0])).toMatchObject({ name: 'Neuer' });
+    expect(b.db.tables.templates).toHaveLength(1);
+  });
+  it('löscht auch, wenn die Antwort auf die Änderung davor fehlte', async () => {
+    const { db, change } = setup();
+    const changed = change({ name: 'A' });
+    db.hooks.loseAnswer = true;
+    await expect(send(db, changed[0])).rejects.toBeTruthy();
+    await send(db, change(null, 300, changed)[0]);
+    expect(db.tables.templates).toEqual([]);
+  });
+  it('woanders gelöscht: hier Unverändertes kommt nicht zurück, hier danach Geändertes schon', async () => {
+    const { db, change } = setup();
+    const edit = change({ name: 'Danach geändert' })[0];
+    await send(db, change(null)[0]);
+    expect(await send(db, { ...edit, at: 100 })).toBeNull();
+    expect(db.tables.templates).toEqual([]);
+    await send(db, edit);
+    expect(db.tables.templates).toMatchObject([{ name: 'Danach geändert' }]);
+  });
+});
+
+it('eine Änderung während des Hochladens geht nicht verloren', async () => {
+  const { db, change, stored } = setup();
+  const first = change({ name: 'A' });
+  const saved = await send(db, first[0]);
+  const rest = settleEdit(change({ name: 'B' }, 300, first), first[0], saved);
+  expect(rest).toMatchObject([{ base: { name: 'A', updated_at: 200 }, item: { name: 'B' } }]);
+  await send(db, rest[0]);
+  expect(stored()).toMatchObject({ name: 'B' });
+  expect(settleEdit(rest, rest[0], null)).toEqual([]);
+});

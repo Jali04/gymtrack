@@ -6,10 +6,12 @@ import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import type { Library, Workout, WorkoutSet } from '../core/types';
+import { entryTarget } from '../core/targets';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
 import { hasRest, restSecFor, useApp, workoutActions } from '../state/store';
+import { targetText } from './history';
 import { confirm, menu } from '../ui/dialogs';
 import { Card, Icon, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
@@ -40,6 +42,7 @@ export function ExerciseCard({
   const [manual, setManual] = useState<{ during: string | null; open: string | null } | null>(null);
   const asked = manual?.during === auto ? manual.open : auto;
   const hint = moreWeightHint(library, workout, entry, settings.unit);
+  const target = entryTarget(library, workout, entry);
   const canWarmUp = type === 'strength' && !entry.sets.some((s) => s.type === 'W') &&
     !isBodyweight(library, entry) && !isAssisted(library, entry);
 
@@ -96,12 +99,13 @@ export function ExerciseCard({
         <View style={{ flex: 1, gap: 2 }}>
           {entry.supersetGroup && <Text variant="label" color="warn">{t('superset')}</Text>}
           <Text variant="title" accessibilityRole="header">{name}</Text>
+          {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
           {last && <LastTimeLine text={lastTimeText(last)} />}
           {hint && (
             <Text variant="small" color="accentText">
               {hint.weightKg == null
-                ? t('moreWeightOpen')
-                : t('moreWeight', { weight: `${weightText(hint.weightKg, settings.unit, settings.lang)} ${settings.unit}` })}
+                ? t(hint.reached ? 'reachedOpen' : 'moreWeightOpen')
+                : t(hint.reached ? 'reached' : 'moreWeight', { weight: `${weightText(hint.weightKg, settings.unit, settings.lang)} ${settings.unit}` })}
             </Text>
           )}
         </View>

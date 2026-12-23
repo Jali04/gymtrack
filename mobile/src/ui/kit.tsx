@@ -95,10 +95,15 @@ export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<
 }
 
 /** Gruppe von Zeilen mit Trennlinien, wie in den iOS-Einstellungen. */
-export function Group({ title, children }: PropsWithChildren<{ title?: string }>) {
+export function Group({ title, right, children }: PropsWithChildren<{ title?: string; right?: ReactNode }>) {
   return (
     <View style={{ gap: space.s }}>
-      {title && <Text variant="label" color="muted" accessibilityRole="header" style={{ marginLeft: space.l }}>{title}</Text>}
+      {title && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text variant="label" color="muted" accessibilityRole="header" style={{ marginLeft: space.l }}>{title}</Text>
+          {right}
+        </View>
+      )}
       <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>{children}</Card>
     </View>
   );

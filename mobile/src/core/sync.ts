@@ -1,8 +1,8 @@
 // Abgleich mit dem Konto.
 //
-// Diese App ändert keine bestehenden Daten: Sie liest, und sie legt Trainings
-// neu an, die auf diesem Gerät entstanden sind (insert, vorhandene Zeilen
-// bleiben unberührt). Kein Update, kein Löschen, kein Schreiben ins Profil.
+// Trainings legt die App nur neu an (insert, vorhandene Zeilen bleiben
+// unberührt). Vorlagen lassen sich ändern und löschen, siehe edits.ts. Ins
+// Profil schreibt sie nicht.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 

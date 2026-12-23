@@ -6,6 +6,31 @@ name: Training von Anfang bis Ende
     clearState: true
 - assertVisible: 'Freies Training'
 - takeScreenshot: 01-start
+# Vorlage mit Zielwerten anlegen, auch ohne Konto.
+- tapOn: 'Neue Vorlage'
+- tapOn: 'Name der Vorlage'
+- inputText: 'Push'
+- pressKey: Enter
+- tapOn: 'Übung hinzufügen'
+- tapOn: 'Bankdrücken'
+- tapOn: '1 hinzufügen'
+- tapOn: 'Bankdrücken.*'
+# Für VoiceOver ist die Zeile ein einziges Element, das Plus sitzt rechts darin.
+- tapOn:
+    text: 'Sätze'
+    point: '94%,50%'
+- tapOn:
+    text: 'Wdh. bis'
+    point: '94%,50%'
+- takeScreenshot: 01c-ziel
+- tapOn: 'Fertig'
+- assertVisible: '.*3 × 8–12.*'
+- takeScreenshot: 01d-vorlage
+- tapOn: 'Speichern'
+- tapOn: 'Push.*'
+- assertVisible: '.*3 × 8–12.*'
+- takeScreenshot: 01e-vorschau
+- tapOn: 'Schließen'
 - tapOn: 'Freies Training'
 - tapOn: 'Übung hinzufügen'
 # Der Filter zeigt nur Dehnen und Mobility.

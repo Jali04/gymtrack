@@ -1,0 +1,174 @@
+// Änderungen an Vorlagen und Programmen: erst auf dem Gerät, dann im Konto.
+//
+// Jede Änderung merkt sich den Stand, von dem sie ausging. Beim Hochladen wird
+// nur geschrieben, was sich hier geändert hat, und nur, wenn die Zeile im Konto
+// inzwischen niemand anderes angefasst hat. Sonst werden beide Stände vereint.
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { fromProgram, fromTemplate, toProgram, toTemplate, type Row } from './rows';
+import type { Library, Program, Template } from './types';
+
+export interface EditableTypes {
+  templates: Template;
+  programs: Program;
+}
+export type EditTable = keyof EditableTypes;
+type Item = Template | Program;
+
+export interface Edit {
+  table: EditTable;
+  id: string;
+  /** Neuer Stand, null = gelöscht */
+  item: Item | null;
+  /** Letzter bekannter Stand im Konto, null = dort noch nicht vorhanden */
+  base: Item | null;
+  /** Zeitstempel dieser Änderung */
+  at: number;
+  /** Stempel der Änderung davor. Sie kann schon im Konto liegen, auch wenn die Antwort fehlte. */
+  before?: number;
+  /** Zählt hoch, damit eine Änderung während des Hochladens nicht verloren geht. */
+  rev: number;
+}
+
+const MAPPING = {
+  templates: { from: fromTemplate as (item: Item) => Row, to: toTemplate as (r: Row) => Item },
+  programs: { from: fromProgram as (item: Item) => Row, to: toProgram as (r: Row) => Item },
+};
+
+/** Postgres gibt die Schlüssel in eigener Reihenfolge zurück. */
+function canon(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const map = v as Row;
+    return `{${Object.keys(map).filter((k) => map[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(map[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+export const same = (a: unknown, b: unknown) => canon(a) === canon(b);
+
+const isMap = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die spätere Änderung. */
+function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean): unknown {
+  if (same(local, base)) return remote;
+  if (same(remote, base) || same(local, remote)) return local;
+  // Wochentage und Zielwerte einzeln vergleichen.
+  if (isMap(local) && isMap(remote)) {
+    const from = isMap(base) ? base : {};
+    const keys = [...new Set([...Object.keys(remote), ...Object.keys(local)])];
+    return Object.fromEntries(
+      keys.map((k) => [k, mergeValue(from[k], local[k], remote[k], localIsNewer)]).filter(([, v]) => v !== undefined),
+    );
+  }
+  return localIsNewer ? local : remote;
+}
+
+/* ---- Auf dem Gerät ---- */
+
+export const editFor = (edits: Edit[], table: EditTable, id: string) => edits.find((e) => e.table === table && e.id === id);
+
+export function applyEdits(library: Library, edits: Edit[]): Library {
+  if (!edits.length) return library;
+  const apply = <T extends Item>(table: EditTable, items: T[]): T[] => {
+    const own = new Map(edits.filter((e) => e.table === table).map((e) => [e.id, e.item as T | null]));
+    if (!own.size) return items;
+    const known = new Set(items.map((x) => x.id));
+    return [
+      ...items.map((x) => (own.has(x.id) ? own.get(x.id)! : x)),
+      ...[...own].filter(([id]) => !known.has(id)).map(([, item]) => item!),
+    ].filter(Boolean);
+  };
+  return { ...library, templates: apply('templates', library.templates), programs: apply('programs', library.programs) };
+}
+
+/** Trägt eine Änderung ein. Mehrere an derselben Sache werden zu einer. */
+export function addEdit(edits: Edit[], library: Library, table: EditTable, id: string, item: Item | null, now = Date.now()): Edit[] {
+  const previous = editFor(edits, table, id);
+  const inAccount = (library[table] as Item[]).find((x) => x.id === id) ?? null;
+  const base = previous ? previous.base : inAccount;
+  // Später als der Stand, den sie ersetzt, auch wenn die Uhr dieses Geräts nachgeht.
+  const at = Math.max(now, (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1);
+  const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, before: previous?.at };
+  return [...edits.filter((e) => e !== previous), edit];
+}
+
+/** Nach dem Hochladen: `row` ist der Stand im Konto, null = dort nicht (mehr) vorhanden. */
+export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[] {
+  return edits.flatMap((e) => {
+    if (e.table !== sent.table || e.id !== sent.id) return [e];
+    // Während des Hochladens weiter geändert: Das Neue muss noch hinterher.
+    return e.rev === sent.rev ? [] : [{ ...e, base: saved, at: Math.max(e.at, (saved?.updated_at ?? 0) + 1) }];
+  });
+}
+
+/** Trägt den Stand aus dem Konto in die Kontokopie ein. */
+export function withSaved(library: Library, table: EditTable, id: string, saved: Item | null): Library {
+  const items = library[table] as Item[];
+  const next = items.some((x) => x.id === id)
+    ? items.flatMap((x) => (x.id === id ? (saved ? [saved] : []) : [x]))
+    : saved ? [...items, saved] : items;
+  return { ...library, [table]: next };
+}
+
+/* ---- Hochladen ---- */
+
+const TRIES = 4;
+
+/** Schreibt eine Änderung ins Konto und gibt den Stand zurück, der jetzt dort liegt. */
+export async function sendEdit(
+  client: SupabaseClient, userId: string, edit: Edit, stillHere: () => boolean,
+): Promise<Item | null> {
+  const { from, to } = MAPPING[edit.table];
+  const read = async (): Promise<Row | null> => {
+    const { data, error } = await client.from(edit.table).select('*').eq('user_id', userId).eq('id', edit.id).maybeSingle();
+    if (error) throw error;
+    return data;
+  };
+
+  for (let i = 0; i < TRIES; i++) {
+    const row = await read();
+    if (!stillHere()) throw new Error('account changed');
+
+    if (!edit.item) {
+      if (!row) return null;
+      // Woanders später geändert: Dann bleibt es.
+      if (Number(row.updated_at) > Math.max(edit.base ? edit.base.updated_at ?? 0 : edit.at, edit.before ?? 0)) return to(row);
+      const { data, error } = await client.from(edit.table).delete()
+        .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('id');
+      if (error) throw error;
+      if (data.length) return null;
+      continue;
+    }
+
+    const local = from(edit.item);
+    if (!row) {
+      // Neu, oder woanders gelöscht und hier danach geändert. Eine ältere Kopie von
+      // Gelöschtem überspringt die Datenbank; dann fehlt die Zeile beim Zurücklesen.
+      const { error } = await client.from(edit.table)
+        .upsert([{ ...local, id: edit.id, user_id: userId, updated_at: edit.at }], { onConflict: 'id,user_id', ignoreDuplicates: true });
+      if (error) throw error;
+      const saved = await read();
+      if (!saved) return null;
+      if (Number(saved.updated_at) === edit.at) return to(saved);
+      continue;
+    }
+
+    const remote = from(to(row));
+    const base = edit.base ? from(edit.base) : null;
+    const localIsNewer = edit.at > Number(row.updated_at);
+    const changes: Row = {};
+    for (const key of Object.keys(local)) {
+      // Ohne gemeinsamen Stand (Antwort auf das Anlegen verloren) gilt der hiesige.
+      const value = base ? mergeValue(base[key], local[key], remote[key], localIsNewer) : local[key];
+      if (!same(value, remote[key])) changes[key] = value ?? null;
+    }
+    if (!Object.keys(changes).length) return to(row);
+    const { data, error } = await client.from(edit.table)
+      .update({ ...changes, updated_at: Math.max(edit.at, Number(row.updated_at) + 1) })
+      .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('*');
+    if (error) throw error;
+    if (data.length) return to(data[0]);
+  }
+  throw new Error('row keeps changing');
+}
