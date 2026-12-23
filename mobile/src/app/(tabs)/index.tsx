@@ -7,6 +7,7 @@ import { clock } from '../../core/format';
 import type { Library, Template, Workout } from '../../core/types';
 import { newWorkout, repeatWorkout, thisWeek, todaysPlan, workoutFromTemplate } from '../../core/workout';
 import { mobilityText } from '../../features/history';
+import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
@@ -15,7 +16,7 @@ import { GUEST } from '../../state/storage';
 import { fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
-import { Button, Card, Group, Icon, Row, Tap, Text } from '../../ui/kit';
+import { Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { space, TOUCH, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
@@ -91,10 +92,10 @@ export default function TrainingScreen() {
       {!current && ready && (
         <View style={{ gap: space.m }}>
           {filters && <AreaFilter value={area} onChange={setArea} />}
-          <Group title={t('templates')}>
+          <Group title={t('templates')} right={<IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={() => editTemplate()} />}>
             {templates.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
             {!library.templates.length && (
-              <Row first title={guest ? t('noTemplates') : t('noTemplatesAccount')} />
+              <Row first title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={() => editTemplate()} />
             )}
           </Group>
         </View>
@@ -119,7 +120,13 @@ function TemplateRow({ library, template, first }: { library: Library; template:
   const exercises = templateExercises(library, template).length;
   return (
     <View style={[styles.template, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-      <Tap onPress={() => preview(template)} accessibilityHint={t('previewHint')} style={styles.templateName}>
+      <Tap
+        onPress={() => preview(template)}
+        onLongPress={() => templateMenu(template)}
+        accessibilityHint={t('previewHint')}
+        accessibilityActions={[{ name: 'longpress', label: t('more') }]}
+        onAccessibilityAction={() => templateMenu(template)}
+        style={styles.templateName}>
         <Text>{template.name}</Text>
         <Text variant="small" color="muted">{count(exercises)}</Text>
       </Tap>

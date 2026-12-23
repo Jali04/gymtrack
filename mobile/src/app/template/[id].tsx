@@ -4,12 +4,14 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { templateExercises } from '../../core/exercises';
+import { targetOf } from '../../core/targets';
 import { lastTime, workoutFromTemplate } from '../../core/workout';
-import { setText } from '../../features/history';
+import { setText, targetText } from '../../features/history';
+import { templateMenu } from '../../features/template-menu';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { fullLibrary, langOf, unitOf, useApp, workoutActions } from '../../state/store';
-import { Button, Empty, Group, Row, Text } from '../../ui/kit';
+import { Button, Empty, Group, IconButton, Row, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
 
 /** Was in der Vorlage steckt und was beim letzten Mal ging, bevor man loslegt. */
@@ -34,6 +36,10 @@ export default function TemplatePreview() {
     const sets = past.sets.filter((s) => s.type !== 'W').map((s) => setText(library, entry, s, unit, lang));
     return sets.length ? `${t('lastTime')}: ${sets.join(', ')}` : t('noLast');
   };
+  const details = (exId: string) => {
+    const target = targetOf(template, exId);
+    return [target && `${t('target')}: ${targetText(target)}`, last(exId)].filter(Boolean).join('\n');
+  };
   const start = () => {
     if (!workoutActions.start(workoutFromTemplate(library, template))) return;
     haptic.press();
@@ -44,11 +50,14 @@ export default function TemplatePreview() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={{ padding: space.l, gap: space.l }}>
-        <Text variant="hero" accessibilityRole="header">{template.name}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+          <Text variant="hero" accessibilityRole="header" style={{ flex: 1 }}>{template.name}</Text>
+          <IconButton icon="ellipsis" label={`${t('more')}: ${template.name}`} onPress={() => templateMenu(template, () => router.back())} />
+        </View>
         {!exercises.length && <Text color="muted">{t('templateEmpty')}</Text>}
         <Group>
           {exercises.map((ex, i) => (
-            <Row key={`${ex.id}-${i}`} first={i === 0} title={ex.name} detail={last(ex.id)} />
+            <Row key={`${ex.id}-${i}`} first={i === 0} title={ex.name} detail={details(ex.id)} />
           ))}
         </Group>
       </ScrollView>

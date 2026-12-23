@@ -88,7 +88,7 @@ function Account() {
   const email = useApp((s) => s.email);
   const sync = useApp((s) => s.sync);
   const lastSync = useApp((s) => s.lastSync);
-  const pending = useApp((s) => s.localWorkouts.length);
+  const pending = useApp((s) => s.localWorkouts.length + s.edits.length);
   const waiting = useApp((s) => s.guestWaiting);
 
   if (guest) {

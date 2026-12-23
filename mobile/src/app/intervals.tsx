@@ -16,6 +16,7 @@ import { CancelButton } from '../ui/CancelButton';
 import { confirm } from '../ui/dialogs';
 import { Button, Card, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
+import { Stepper } from '../ui/Stepper';
 import { useNow } from '../ui/useNow';
 
 const MODES: { mode: IntervalMode; label: TextKey }[] = [
@@ -89,34 +90,6 @@ function Setup({ mode, plan, onChoose, onChange, onStart }: {
         <Text color="muted" style={{ textAlign: 'center' }}>{t('intervalTotal', { time: clock(workoutSec(plan)) })}</Text>
       </ScrollView>
       <Button label={t('start')} icon="play.fill" onPress={onStart} />
-    </View>
-  );
-}
-
-function Stepper({ label, value, onStep }: { label: string; value: string; onStep: (direction: -1 | 1) => void }) {
-  const c = useColors();
-  return (
-    <View
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={label}
-      accessibilityValue={{ text: value }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'increment') onStep(1);
-        if (e.nativeEvent.actionName === 'decrement') onStep(-1);
-      }}
-      // Ein Doppeltipp träfe sonst die Mitte der Zeile, also das Minus.
-      onAccessibilityTap={() => {}}
-      style={styles.stepper}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, minWidth: 0 }}>{label}</Text>
-      <Tap onPress={() => onStep(-1)} accessibilityLabel={t('less', { what: label })} style={[styles.step, { backgroundColor: c.field }]}>
-        <Text variant="title">−</Text>
-      </Tap>
-      <Text variant="title" maxFontSizeMultiplier={1.3} style={styles.value}>{value}</Text>
-      <Tap onPress={() => onStep(1)} accessibilityLabel={t('moreOf', { what: label })} style={[styles.step, { backgroundColor: c.field }]}>
-        <Text variant="title">+</Text>
-      </Tap>
     </View>
   );
 }
@@ -201,9 +174,6 @@ function Running({ plan, onSave, onStop }: { plan: IntervalPlan; onSave: (rounds
 
 const styles = StyleSheet.create({
   mode: { flex: 1, minHeight: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 52 },
-  step: { width: TOUCH, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  value: { minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
   stage: { flex: 1, borderRadius: radius.card, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', padding: space.l, gap: space.s },
   count: { fontSize: 150, lineHeight: 165, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

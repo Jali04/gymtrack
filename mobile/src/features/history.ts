@@ -2,7 +2,7 @@ import { repsLeft } from '../core/effort';
 import { entryType } from '../core/exercises';
 import { clock, numberText, weightText, type Lang, type Unit } from '../core/format';
 import type { Mobility } from '../core/workout';
-import type { IntervalSet, Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { IntervalSet, Library, Target, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { locale, t } from '../lib/i18n';
 
 export const dayText = (w: Workout) =>
@@ -13,6 +13,13 @@ export const monthText = (w: Workout) =>
 
 export const minutesOf = (w: Workout) =>
   w.endTime ? Math.max(1, Math.round((w.endTime - w.startTime) / 60000)) : null;
+
+/** „3 × 8–12“ */
+export function targetText({ sets, repsMin, repsMax }: Target): string {
+  const reps = !repsMax ? '' : repsMin === repsMax ? `${repsMax}` : `${repsMin}–${repsMax}`;
+  if (!sets) return `${reps} ${t('reps')}`;
+  return reps ? `${sets} × ${reps}` : `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`;
+}
 
 export function intervalText(s: IntervalSet): string {
   const rest = Number(s.restSec) ? ` / ${clock(Number(s.restSec))}` : '';

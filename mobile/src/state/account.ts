@@ -2,10 +2,11 @@
 import { AppState as NativeAppState } from 'react-native';
 
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
+import { sendEdit } from '../core/edits';
 import { ConsentMissing, downloadLibrary, requireConsent, SignedOut, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
-import { getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { editSaved, getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
 import { GUEST, storage } from './storage';
 
 let running: Promise<void> | null = null;
@@ -44,11 +45,29 @@ async function runSync() {
     // gelöschtes Training nicht noch einmal hochgeladen.
     markUploaded(saved);
 
+    // Lehnt die Datenbank eine Änderung ab, bleibt sie liegen und hält die übrigen nicht auf.
+    let rejected = false;
+    const firstLoad = getState().lastSync == null;
+    // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
+    for (const edit of firstLoad ? [] : getState().edits) {
+      try {
+        const item = await sendEdit(supabase, scope, edit, stillHere);
+        if (!stillHere()) return;
+        editSaved(edit, item);
+      } catch (error) {
+        if (!stillHere()) return;
+        if (!/^\w{5}$|^PGRST\d+$/.test((error as { code?: string }).code ?? '')) throw error;
+        rejected = true;
+      }
+    }
+
     const library = await downloadLibrary(supabase, scope);
     if (!stillHere()) return;
     saveLibrary(library, Date.now());
+    // Änderungen von vor dem ersten Laden sind erst jetzt an der Reihe.
+    if (firstLoad && getState().edits.length) again = true;
     // Übrig ist nur, was die Datenbank abgelehnt hat oder gerade erst dazukam.
-    setAccount({ sync: getState().localWorkouts.length && !again ? 'failed' : 'idle' });
+    setAccount({ sync: (rejected || getState().localWorkouts.length) && !again ? 'failed' : 'idle' });
   } catch (error) {
     if (!stillHere()) return;
     if (error instanceof ConsentMissing) setAccount({ sync: 'consent' });
@@ -125,8 +144,8 @@ export function startAccount() {
   });
   NativeAppState.addEventListener('change', (s) => {
     // Beim Wechsel zwischen Apps nicht jedes Mal den ganzen Verlauf laden.
-    const { lastSync, localWorkouts } = getState();
+    const { lastSync, localWorkouts, edits } = getState();
     const stale = !lastSync || Date.now() - lastSync > 5 * 60_000;
-    if (s === 'active' && (stale || localWorkouts.length)) void syncNow();
+    if (s === 'active' && (stale || localWorkouts.length || edits.length)) void syncNow();
   });
 }

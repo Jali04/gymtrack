@@ -77,12 +77,22 @@ export interface Exercise {
   domain?: Domain;
 }
 
+/** Zielwerte einer Übung in einer Vorlage */
+export interface Target {
+  sets?: number;
+  repsMin?: number;
+  repsMax?: number;
+}
+
 export interface Template {
   id: string;
   name: string;
   type: string;
   exerciseIds: string[];
   domain?: Domain;
+  /** Übungs-ID → Zielwerte. Gelesen wird mit targetOf. */
+  targets?: Record<string, Target> | null;
+  updated_at?: number;
 }
 
 export interface Program {
@@ -90,6 +100,7 @@ export interface Program {
   name: string;
   /** Wochentag (0 = Sonntag) → Vorlagen-ID */
   schedule: Record<string, string>;
+  updated_at?: number;
 }
 
 export interface ExerciseFlags {
@@ -117,7 +128,7 @@ export interface Profile {
   };
 }
 
-/** Alles, was die App aus dem Konto liest. Wird nie zurückgeschrieben. */
+/** Alles, was die App aus dem Konto liest. Änderungen gehen über core/edits.ts. */
 export interface Library {
   exercises: Exercise[];
   templates: Template[];

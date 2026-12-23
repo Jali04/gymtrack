@@ -1,8 +1,9 @@
 // Anstrengung als "wie viele Wiederholungen wären noch gegangen". Gespeichert
 // wird wie in der Web-App RPE, also 10 − übrige Wiederholungen.
 import { entryType, isAssisted } from './exercises';
+import { entryTarget } from './targets';
 import { toKg, type Unit, weightIn } from './format';
-import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { Library, Target, Workout, WorkoutEntry, WorkoutSet } from './types';
 import { easeInHint, inDeload, isSameDay, pastEntries, valuesAreOld } from './workout';
 
 /** 4 steht für "4 oder mehr". */
@@ -33,6 +34,16 @@ function reserve(entry: WorkoutEntry): { weight: number; left: number } | null {
   return { weight, left: Math.min(...top.map(repsLeft).filter((n) => n != null)) };
 }
 
+/** Alle geplanten Sätze mit demselben Gewicht am oberen Ende des Ziels, und keiner bis zum Versagen. */
+function reachedTarget(entry: WorkoutEntry, target: Target | null): { weight: number; left: number } | null {
+  if (!target?.repsMax) return null;
+  const work = entry.sets.filter((s) => (s.type ?? 'N') === 'N' && Number(s.reps) > 0);
+  const weight = Number(work[0]?.weight) || 0;
+  const all = work.length >= (target.sets ?? 1) && weight > 0 &&
+    work.every((s) => Math.abs((Number(s.weight) || 0) - weight) < 0.05 && Number(s.reps) >= target.repsMax!);
+  return all && work.every((s) => (repsLeft(s) ?? 1) > 0) ? { weight, left: 0 } : null;
+}
+
 /** Übliche Stufe nach oben. Bei leichten Gewichten hängt sie von den Hanteln ab, dann null. */
 function nextWeight(kg: number, unit: Unit): number | null {
   const value = weightIn(kg, unit);
@@ -45,8 +56,9 @@ function nextWeight(kg: number, unit: Unit): number | null {
 /**
  * War zuletzt noch deutlich Luft, ist es Zeit für mehr Gewicht: einmal
  * mindestens 3 Wiederholungen übrig oder zweimal nacheinander mindestens 2.
+ * Ebenso, wenn alle Sätze das obere Ende des Ziels aus der Vorlage erreicht haben.
  */
-export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null } | null {
+export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null; reached?: true } | null {
   if (entryType(lib, entry) !== 'strength' || isAssisted(lib, entry)) return null;
   // Nach einer Pause und in der Deload-Woche gilt das Gegenteil.
   if (easeInHint(lib, current) || inDeload(lib, current.startTime)) return null;
@@ -54,12 +66,15 @@ export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEnt
   const sameDay = past.filter((p) => isSameDay(p.workout, current));
   const [last, ...earlierOnes] = sameDay.length ? sameDay : past;
   if (!last || inDeload(lib, last.workout.startTime) || valuesAreOld(lib, current, last.workout.startTime)) return null;
-  const now = reserve(last.entry);
-  if (!now || now.left < 2) return null;
+  const reached = reachedTarget(last.entry, entryTarget(lib, current, entry));
+  const now = reached ?? reserve(last.entry);
+  if (!now) return null;
   const [before] = earlierOnes;
   // Deutlich leichter als sonst war Absicht, zum Beispiel ein Deload ohne Eintrag.
   const usual = Math.max(0, ...earlierOnes.slice(0, 3).flatMap((p) => p.entry.sets).map((s) => (s.type === 'W' ? 0 : Number(s.weight) || 0)));
   if (now.weight < usual * 0.9) return null;
+  if (reached) return { weightKg: nextWeight(reached.weight, unit), reached: true };
+  if (now.left < 2) return null;
   if (now.left < 3) {
     const earlier = before && reserve(before.entry);
     if (!earlier || earlier.left < 2 || Math.abs(earlier.weight - now.weight) > 0.05) return null;
