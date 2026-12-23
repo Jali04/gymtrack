@@ -51,7 +51,9 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 
 ## Regeln für Daten
 
-- Die App liest das Konto und legt Trainings **neu an**. Sie ändert und löscht dort nichts und schreibt nicht ins Profil. Bevor sich das ändert, muss der Abgleich der Web-App angepasst werden: Ein offener Web-Tab überschreibt sonst die Änderungen.
+- Die App liest das Konto, legt Trainings **neu an** und kann **Vorlagen** anlegen, ändern und löschen. Übungen, Programme und gespeicherte Trainings ändert sie noch nicht, ins Profil schreibt sie nicht.
+- Änderungen warten auf dem Gerät (`src/core/edits.ts`), bis das Konto sie bestätigt. Geschrieben werden nur die geänderten Spalten, und nur wenn die Zeile noch so ist wie gerade gelesen. Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Löschen lässt stehen, was woanders danach geändert wurde.
+- Lehnt die Datenbank eine Änderung ab, bleibt sie auf dem Gerät und hält die anderen nicht auf.
 - Ohne gültige Einwilligung wird weder gelesen noch geschrieben.
 - Ein Training verlässt die Warteschlange erst, wenn die Datenbank es bestätigt hat. Fehlt es später im Konto, wurde es dort gelöscht und kommt nicht zurück.
 - Gleich bleiben müssen Einwilligungstext, Produktiv-Adresse und Standardübungen. `tests/web-parity.test.ts` vergleicht sie mit den Dateien der Web-App.

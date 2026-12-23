@@ -89,6 +89,8 @@ create table public.templates (
   exercise_ids jsonb not null, -- Array of exercise IDs
   -- 'gym' | 'mobility' | 'mixed'
   domain text not null default 'gym',
+  -- Übungs-ID -> { sets, repsMin, repsMax }, optional (nur native App)
+  targets jsonb,
   updated_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
   primary key (id, user_id)
 );

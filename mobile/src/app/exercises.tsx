@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +7,7 @@ import { pickerExercises, type Area } from '../core/exercises';
 import type { WorkoutEntry } from '../core/types';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { fullLibrary, useApp, workoutActions } from '../state/store';
+import { draftActions, fullLibrary, useApp, workoutActions } from '../state/store';
 import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
@@ -18,6 +18,9 @@ export default function ExercisesScreen() {
   const insets = useSafeAreaInsets();
   const library = useApp(fullLibrary);
   const current = useApp((s) => s.current);
+  // Dieselbe Auswahl fürs laufende Training und für eine Vorlage.
+  const forTemplate = useLocalSearchParams<{ for?: string }>().for === 'template';
+  const draft = useApp((s) => s.draft);
   const [query, setQuery] = useState('');
   const [area, setArea] = useState<Area>('all');
   const [picked, setPicked] = useState<string[]>([]);
@@ -25,7 +28,7 @@ export default function ExercisesScreen() {
   const list = pickerExercises(library, query, area);
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
   const elsewhere = area !== 'all' && !list.length && pickerExercises(library, query).length > 0;
-  const inWorkout = new Set(current?.exercises.map((e) => e.exId));
+  const inWorkout = new Set(forTemplate ? draft?.exerciseIds : current?.exercises.map((e) => e.exId));
   const free = query.trim();
   const freeTaken = current?.exercises.some((e) => e.isCustom && e.customName === free);
 
@@ -35,7 +38,8 @@ export default function ExercisesScreen() {
     if (added.current) return;
     added.current = true;
     haptic.press();
-    workoutActions.addExercises(entries);
+    if (forTemplate) draftActions.addExercises(entries.flatMap((e) => e.exId ?? []));
+    else workoutActions.addExercises(entries);
     router.back();
   };
   const toggle = (id: string) => {
@@ -90,7 +94,7 @@ export default function ExercisesScreen() {
           </View>
         }
         ListFooterComponent={
-          free && !freeTaken && !pickerExercises(library, query).some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
+          !forTemplate && free && !freeTaken && !pickerExercises(library, query).some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
             <Row
               title={t('addAsFree', { name: free })}
               onPress={() => add([

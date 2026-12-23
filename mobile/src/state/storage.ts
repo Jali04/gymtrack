@@ -1,5 +1,6 @@
 // Lokale Ablage. Jedes Konto hat einen eigenen Bereich ("scope"), damit sich
 // Daten verschiedener Konten auf einem Gerät nie mischen.
+import type { Edit } from '../core/edits';
 import type { IntervalPlan } from '../core/intervals';
 import type { Library, Workout } from '../core/types';
 import type { RestTimer } from '../core/rest';
@@ -54,6 +55,10 @@ export const storage = {
   /** Trainings, die nur auf diesem Gerät liegen (ohne Konto oder noch nicht hochgeladen). */
   localWorkouts: (scope: string) => read<Workout[]>(`local:${scope}`, []),
   saveLocalWorkouts: (scope: string, workouts: Workout[]) => write(`local:${scope}`, workouts),
+
+  /** Änderungen an Vorlagen, die noch nicht im Konto sind. Ohne Konto bleiben sie hier. */
+  edits: (scope: string) => read<Edit[]>(`edits:${scope}`, []),
+  saveEdits: (scope: string, edits: Edit[]) => write(`edits:${scope}`, edits.length ? edits : null),
 
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),

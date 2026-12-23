@@ -13,7 +13,7 @@ import { GUEST } from '../../state/storage';
 import {
   adoptGuestWorkouts, langOf, ownRestSecOf, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
 } from '../../state/store';
-import { confirm, menu } from '../../ui/dialogs';
+import { confirm, menu, notice } from '../../ui/dialogs';
 import { DevBadge } from '../../ui/DevBadge';
 import { Group, Row, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
@@ -88,7 +88,7 @@ function Account() {
   const email = useApp((s) => s.email);
   const sync = useApp((s) => s.sync);
   const lastSync = useApp((s) => s.lastSync);
-  const pending = useApp((s) => s.localWorkouts.length);
+  const pending = useApp((s) => s.localWorkouts.length + s.edits.length);
   const waiting = useApp((s) => s.guestWaiting);
 
   if (guest) {
@@ -127,8 +127,9 @@ function Account() {
           title={adoptTitle}
           detail={t('adoptBody')}
           onPress={() => confirm(adoptTitle, t('adoptBody'), t('adoptConfirm'), () => {
-            adoptGuestWorkouts();
+            const left = adoptGuestWorkouts();
             void syncNow();
+            if (left) notice(t('adoptLeftTitle'), t('adoptLeftBody'));
           })}
         />
       )}
