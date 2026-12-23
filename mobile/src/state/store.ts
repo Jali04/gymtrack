@@ -465,6 +465,9 @@ export const pastActions = {
   addSet: (index: number, type: ExType) =>
     editPastEntry(index, (e) => ({ ...e, sets: [...e.sets, keyedSet(blankSet(type, e.sets.at(-1)))] })),
   removeSet: (index: number, k: number) => editPastEntry(index, (e) => ({ ...e, sets: e.sets.filter((_, i) => i !== k) })),
+  /** Macht `removeSet` rückgängig, auch wenn die Übung inzwischen woanders steht. */
+  restoreSet: (entryKey: string | undefined, k: number, set: WorkoutSet) =>
+    editPast((exercises) => exercises.map((e) => (e.key === entryKey ? { ...e, sets: [...e.sets.slice(0, k), set, ...e.sets.slice(k)] } : e))),
   updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
     editPastEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? patchedSet(s, patch) : s)) })),
   settleSet() {},
@@ -492,8 +495,8 @@ export const pastActions = {
     if (!pastUndo) return;
     const { before, after } = pastUndo;
     const now = workoutById(before.id);
-    // Was seither von einem anderen Gerät kam, bleibt.
-    writeWorkout(before.id, after && now ? mergeItem(after, before, now) : before);
+    // Was seither von einem anderen Gerät kam, bleibt: auch eine Löschung oder ein Training, das dort geändert und deshalb nicht gelöscht wurde.
+    if (!after === !now) writeWorkout(before.id, after && now ? mergeItem(after, before, now) : before);
     set({ pastUndo: null });
   },
   forgetUndo: () => set({ pastUndo: null }),
@@ -652,11 +655,17 @@ export function editSending(edit: Edit, sent: Edit['sent']) {
 /** Erst in die Kontokopie übernehmen, dann aus der Warteschlange nehmen. */
 export function editSaved(sent: Edit, saved: Edit['item']) {
   saveLibrary(withSaved(state.library, sent.table, sent.id, saved), state.lastSync);
-  setEdits(settleEdit(state.edits, sent, saved));
-  // Der Stand im Konto zählt jetzt auch dann, wenn das Training selbst noch auf das Hochladen gewartet hat.
-  if (sent.table === 'workouts' && state.localWorkouts.some((w) => w.id === sent.id)) {
+  if (sent.table === 'workouts') {
+    // Der Stand im Konto zählt jetzt auch dann, wenn das Training selbst noch auf das Hochladen gewartet hat.
     setLocalWorkouts(state.localWorkouts.filter((w) => w.id !== sent.id));
+    // Zurückgeholt wird es nur mit einem neueren Stempel als dem im Konto.
+    const { pastUndo } = state;
+    if (saved && pastUndo?.before.id === sent.id) {
+      const updated_at = Math.max(pastUndo.before.updated_at ?? 0, saved.updated_at ?? 0);
+      set({ pastUndo: { ...pastUndo, before: { ...pastUndo.before, updated_at } } });
+    }
   }
+  setEdits(settleEdit(state.edits, sent, saved));
 }
 
 export function setLocalWorkouts(localWorkouts: Workout[]) {

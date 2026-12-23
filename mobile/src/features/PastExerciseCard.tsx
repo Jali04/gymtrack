@@ -3,8 +3,9 @@ import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 
 import { entryName, entryType } from '../core/exercises';
+import { clock } from '../core/format';
 import type { Library, Workout } from '../core/types';
-import { entryHasData } from '../core/workout';
+import { entryHasData, setHasData } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { pastActions } from '../state/store';
@@ -13,9 +14,12 @@ import { Card, IconButton, Text } from '../ui/kit';
 import { AddSet, Columns, IntervalRows, styles } from './ExerciseCard';
 import { inputRegistry } from './input-registry';
 import { EffortPicker, fieldsFor, SetRow, type RowSettings } from './SetRow';
+import type { ShowMessage } from './Toast';
 
 /** Eine Übung in einem gespeicherten Training: wie im Training, aber ohne Abhaken, Pause und Vorschläge. */
-export function PastExerciseCard({ library, workout, index, settings }: { library: Library; workout: Workout; index: number; settings: RowSettings }) {
+export function PastExerciseCard({
+  library, workout, index, settings, onMessage,
+}: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: ShowMessage }) {
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
   const name = entryName(library, entry);
@@ -69,12 +73,14 @@ export function PastExerciseCard({ library, workout, index, settings }: { librar
                 haptic.warning();
                 inputRegistry.close();
                 pastActions.removeSet(index, k);
+                if (setHasData(set)) onMessage(t('setDeleted'), { label: t('undo'), onPress: () => pastActions.restoreSet(entry.key, k, set) });
               }}
             />
             {asking && <EffortPicker entry={index} index={k} set={set} onDone={() => setAsked(null)} />}
           </Fragment>
         );
       })}
+      {Number(entry.timerSec) > 0 && <Text style={styles.note}>{`${t('duration')}: ${clock(Number(entry.timerSec))}`}</Text>}
       <IntervalRows entry={entry} onRemove={(k) => pastActions.removeIntervals(index, k)} />
       <AddSet name={name} onPress={() => pastActions.addSet(index, type)} />
     </Card>

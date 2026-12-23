@@ -1,8 +1,9 @@
 import { router, Stack } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { changedEntries } from '../../core/past';
 import { openItems } from '../../core/workout';
 import { dayText } from '../../features/history';
 import { inputRegistry } from '../../features/input-registry';
@@ -10,6 +11,7 @@ import { KeyboardBar } from '../../features/KeyboardBar';
 import { PastExerciseCard } from '../../features/PastExerciseCard';
 import { SetActions, type RowSettings } from '../../features/SetRow';
 import { SetScroll } from '../../features/SetScroll';
+import { Toast, type Message, type ShowMessage } from '../../features/Toast';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -32,6 +34,9 @@ export default function EditWorkout() {
   const library = useApp(fullLibrary);
   const settings: RowSettings = { unit: useApp(unitOf), lang: useApp(langOf), effort: useApp(showsEffort) };
   const keyboard = useKeyboardHeight();
+  const [message, setMessage] = useState<Message | null>(null);
+  const show = useCallback<ShowMessage>((text, action) => setMessage({ id: Date.now(), text, action }), []);
+  const hide = useCallback(() => setMessage(null), []);
   const left = useRef(false);
   // Nach einem Neustart der App ist nichts mehr offen.
   useEffect(() => {
@@ -50,12 +55,14 @@ export default function EditWorkout() {
   };
   const save = () => {
     inputRegistry.close();
-    const open = openItems(getState().past ?? workout);
-    if (!open.hasData) {
+    const { past, pastBase } = getState();
+    if (!past || !pastBase) return;
+    if (!openItems(past).hasData) {
       confirm(t('nothingLeft'), t('nothingLeftBody'), t('deleteWorkout'), () => leave(() => pastActions.remove(workout.id), true), true);
       return;
     }
-    const lost = open.incompleteSets === 1 ? t('finishIncompleteOne') : open.incompleteSets ? t('finishIncomplete', { n: open.incompleteSets }) : '';
+    const n = openItems({ ...past, exercises: changedEntries(pastBase, past) }).incompleteSets;
+    const lost = n === 1 ? t('finishIncompleteOne') : n ? t('finishIncomplete', { n }) : '';
     if (lost && pastActions.changed()) confirm(t('saveAnyway'), lost, t('save'), () => leave(pastActions.save));
     else leave(pastActions.save);
   };
@@ -71,6 +78,7 @@ export default function EditWorkout() {
           ),
         }}
       />
+      <View><Toast message={message} onDone={hide} /></View>
       <SetActions value={pastActions}>
         <SetScroll count={workout.exercises.length}>
           <View style={{ gap: space.xs }}>
@@ -78,7 +86,7 @@ export default function EditWorkout() {
             <Text color="muted">{dayText(workout)}</Text>
           </View>
           {workout.exercises.map((e, i) => (
-            <PastExerciseCard key={e.key} library={library} workout={workout} index={i} settings={settings} />
+            <PastExerciseCard key={e.key} library={library} workout={workout} index={i} settings={settings} onMessage={show} />
           ))}
           <Button
             label={t('addExercise')}

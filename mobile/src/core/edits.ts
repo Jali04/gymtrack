@@ -72,6 +72,9 @@ export const same = (a: unknown, b: unknown) => canon(a) === canon(b);
 
 const isMap = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
 
+const sameExercises = (a: unknown, b: unknown) =>
+  Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((e, i) => e.exId === b[i].exId && e.customName === b[i].customName);
+
 /**
  * Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die
  * spätere Änderung. `sent`: Steht dort, was von hier kam, hat es niemand anderes geändert.
@@ -79,9 +82,15 @@ const isMap = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.i
 function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean, sent: unknown[] = [], name = ''): unknown {
   if (sent.some((x) => same(x, remote))) return local;
   // Der Plan eines Programms gilt als Ganzes: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
-  const maps = name !== 'schedule' && isMap(local) && isMap(remote);
+  const maps = name !== 'schedule' && name !== 'exercise' && isMap(local) && isMap(remote);
   if (same(local, base) && !(maps && sent.length)) return remote;
   if (same(remote, base) || same(local, remote)) return local;
+  // Ein Training Übung für Übung, solange überall dieselben in derselben Reihenfolge stehen.
+  if (name === 'exercises' && sameExercises(base, local) && sameExercises(base, remote)) {
+    const [from, mine, theirs] = [base, local, remote] as Row[][];
+    const own = sent.filter((x) => sameExercises(base, x)) as Row[][];
+    return mine.map((e, i) => mergeValue(from[i], e, theirs[i], localIsNewer, own.map((x) => x[i]), 'exercise'));
+  }
   // Zielwerte und Angaben zu Übungen einzeln vergleichen.
   if (maps) {
     const from = isMap(base) ? base : {};
@@ -121,7 +130,7 @@ export function addEdit(edits: Edit[], library: Library, table: EditTable, id: s
   const inAccount = itemsOf(library, table).find((x) => x.id === id) ?? null;
   const base = previous ? previous.base : inAccount;
   // Später als der Stand, den sie ersetzt oder zurückholt, auch wenn die Uhr dieses Geräts nachgeht.
-  const at = Math.max(now, (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1, (item?.updated_at ?? 0) + 1);
+  const at = Math.max(now, ...(previous?.sent ?? []).map((x) => (x.updated_at ?? 0) + 1), (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1, (item?.updated_at ?? 0) + 1);
   const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, sent: previous?.sent };
   return [...edits.filter((e) => e !== previous), edit];
 }
@@ -134,7 +143,9 @@ export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[
     if (e.rev === sent.rev) return [];
     const at = Math.max(e.at, (saved?.updated_at ?? 0) + 1);
     // Beim Hochladen kann etwas von anderen Geräten dazugekommen sein.
-    const item = e.item && sent.item && saved ? mergeItem(sent.item, e.item, saved) : e.item;
+    // Nach einem abgelehnten Löschen auch.
+    const start = sent.item ?? sent.base;
+    const item = e.item && start && saved ? mergeItem(start, e.item, saved) : e.item;
     return [{ ...e, item: item && { ...item, updated_at: at }, base: saved, at, sent: undefined }];
   });
 }

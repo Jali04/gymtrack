@@ -1,14 +1,15 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { entryName } from '../../core/exercises';
-import type { WorkoutSet } from '../../core/types';
+import type { Workout, WorkoutSet } from '../../core/types';
 import { dayText, intervalText, minutesOf, setText } from '../../features/history';
 import { PastUndo } from '../../features/PastUndo';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
-import { fullLibrary, isReady, langOf, pastActions, unitOf, useApp } from '../../state/store';
+import { fullLibrary, getState, isReady, langOf, pastActions, unitOf, useApp } from '../../state/store';
 import { Button, Card, Icon, Tap, Text } from '../../ui/kit';
 import { space, TOUCH } from '../../ui/theme';
 
@@ -22,11 +23,18 @@ export default function WorkoutDetail() {
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
   const ready = useApp(isReady);
-  const workout = library.workouts.find((w) => w.id === id);
+  // Nach dem Löschen steht das Training noch da, bis die Seite weg ist.
+  const [removed, setRemoved] = useState<Workout | null>(null);
+  const workout = library.workouts.find((w) => w.id === id) ?? removed;
+  useEffect(() => () => {
+    if (getState().pastUndo?.after) pastActions.forgetUndo();
+  }, []);
   if (!workout) return null;
   const minutes = minutesOf(workout);
   const remove = () => {
+    if (removed) return;
     haptic.warning();
+    setRemoved(workout);
     pastActions.remove(id);
     void syncNow();
     // Die Meldung mit „Rückgängig“ steht im Verlauf.
@@ -51,7 +59,7 @@ export default function WorkoutDetail() {
           }}
         />
       )}
-      <PastUndo deleted={false} />
+      <PastUndo id={id} />
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.l }}>
         <View style={{ gap: space.xs }}>
           <Text variant="hero" accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
