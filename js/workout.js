@@ -2373,7 +2373,7 @@ function reindexSets() {
 function saveSets() {
   const rows = document.querySelectorAll('#setsContainer .set-row');
   const sets = [];
-  let badWeight = null; // first weight field that is not a number
+  let badWeight = null; // first weight that is not a number
   const type = currentExType;
 
   rows.forEach(row => {
@@ -2389,9 +2389,9 @@ function saveSets() {
     // An untouched weight stays exact: lbs are shown rounded.
     const kg = el => {
       if (oldWeight != null && el.value === String(fmtWeightNum(oldWeight))) return oldWeight;
-      const value = toKg(el.value);
-      if (value == null && el.value.trim() && !badWeight) badWeight = el;
-      return value;
+      const text = el.value.trim();
+      if (text && !/^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(text) && !badWeight) badWeight = text.slice(0, 12);
+      return toKg(text);
     };
     let sType = 'N';
     let rpe = null;
@@ -2424,8 +2424,7 @@ function saveSets() {
 
   // A typo must not silently turn into "no weight".
   if (badWeight) {
-    showToast(lang === 'en' ? `"${badWeight.value}" is not a valid weight` : `„${badWeight.value}“ ist kein gültiges Gewicht`);
-    badWeight.focus();
+    showAlert(lang === 'en' ? `"${badWeight}" is not a valid weight.` : `„${badWeight}“ ist kein gültiges Gewicht.`);
     return;
   }
   if (sets.length === 0) { showAlert(t('minValidSet')); return; }
