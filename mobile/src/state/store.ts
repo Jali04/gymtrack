@@ -69,8 +69,12 @@ const guestItems = (edits: Edit[]) => new Set([
   ...absencesOf(applyEdits(emptyLibrary(), edits)).map((a) => a.id),
 ]).size;
 
+/** Frühere Fassungen speicherten Zeiträume ohne Kennung. Die passen zu keinem im Konto und kommen mit dem nächsten Abgleich neu. */
+const withKnownAbsences = (library: Library | null): Library | null =>
+  library?.profile.weekStatus?.absences?.some((a) => !a?.id) ? { ...library, profile: { ...library.profile, weekStatus: {} } } : library;
+
 function load(scope: string) {
-  const library = storage.library(scope);
+  const library = withKnownAbsences(storage.library(scope));
   const localWorkouts = storage.localWorkouts(scope);
   const current = storage.current(scope);
   // Endete die App genau beim Beenden, liegt dasselbe Training fertig und laufend vor. Das fertige zählt.

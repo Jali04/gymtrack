@@ -52,7 +52,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
       <View style={{ flex: 1, paddingBottom: keyboard ?? 0 }}>
         <Toast message={message} onDone={hide} />
         <SetScroll count={workout.exercises.length}>
-          {easeIn && workout.exercises.length > 0 && <EaseCard kind={easeIn} />}
+          {easeIn && workout.exercises.length > 0 && <EaseCard kind={easeIn} canSkip={workout.exercises.some((e) => e.eased)} />}
           {!workout.exercises.length && <Empty icon="dumbbell.fill" title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
           {workout.exercises.map((e, i) => (
             <ExerciseCard
@@ -80,14 +80,14 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
 
 const EASE_TEXT = { sick: 'easeInSick', claude: 'easeInClaude', break: 'easeIn', deload: 'easeInDeload' } as const;
 
-function EaseCard({ kind }: { kind: keyof typeof EASE_TEXT }) {
+function EaseCard({ kind, canSkip }: { kind: keyof typeof EASE_TEXT; canSkip: boolean }) {
   return (
     <Card style={{ gap: space.m }}>
       <View style={{ flexDirection: 'row', gap: space.m }}>
         <Icon name={kind === 'sick' ? 'bed.double.fill' : 'leaf.fill'} color="accentText" />
         <Text variant="small" style={{ flex: 1 }}>{t(EASE_TEXT[kind])}</Text>
       </View>
-      {(kind === 'break' || kind === 'deload') && <Button label={t('trainNormally')} kind="secondary" onPress={workoutActions.trainNormally} />}
+      {canSkip && (kind === 'break' || kind === 'deload') && <Button label={t('trainNormally')} kind="secondary" onPress={workoutActions.trainNormally} />}
     </Card>
   );
 }

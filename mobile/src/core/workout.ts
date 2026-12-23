@@ -1,9 +1,10 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
+import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, usesBarbell, workoutDomain } from './exercises';
 import { currentBreak, dayKey, daysBetween, DELOAD, easePlan, inComeback, inDeload, isGym, isSick, lighter, pausedSince, started, type Ease } from './ease';
 import { paceText, parseDuration, runTimeText, toKg, weightIn, type Unit } from './format';
+import { equipment } from './loading';
 import { entryTarget } from './targets';
 import type { ExType, Library, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
@@ -242,8 +243,13 @@ export function prepareEntry(lib: Library, current: Workout, { goal: _goal, ease
 
 const OLD_MS = 14 * 86_400_000;
 
+/** Leichter macht die App nur Kraft und Halten, nie Cardio oder Dehnen. */
+const canEase = (lib: Library, entry: WorkoutEntry, workout: Workout) =>
+  ['strength', 'isometric'].includes(entryType(lib, entry)) && entryDomain(lib, entry, workout) !== 'mobility';
+
 /** Bewusst leichter: ein Schritt nach einer Pause oder ein Deload. Das ist kein neuer Stand. */
-export const wasEased = (lib: Library, { entry, workout }: Past) => entry.eased !== false && (!!entry.eased || inDeload(lib, started(workout)));
+export const wasEased = (lib: Library, { entry, workout }: Past) => 
+  entry.eased !== false && (!!entry.eased || (canEase(lib, entry, workout) && inDeload(lib, started(workout))));
 
 /** Nach einem halben Jahr sagen alte Kilos nichts mehr. */
 const FORGOTTEN_LOAD_MS = 180 * 86_400_000;
@@ -260,7 +266,7 @@ const topWeight = (sets: WorkoutSet[]) => Math.max(0, ...normalSets(sets).map((s
 
 /** Wie viel leichter diese Übung heute sein soll. Gezählt wird je Übung: Beine können noch im ersten Schritt sein, wenn Drücken schon im zweiten ist. */
 function easeFor(lib: Library, current: Workout, entry: WorkoutEntry): { ease: Ease; why: 'break' | 'deload'; before: number } | null {
-  if (current.normal || !['strength', 'isometric'].includes(entryType(lib, entry)) || entryDomain(lib, entry, current) === 'mobility') return null;
+  if (current.normal || !canEase(lib, entry, current)) return null;
   const now = started(current);
   // Einen Plan von Claude soll die App nicht noch einmal kürzen.
   if (inComeback(lib, now)) return null;
@@ -300,7 +306,10 @@ function easedEntry(lib: Library, current: Workout, entry: WorkoutEntry, unit: U
   const earlier = { ...lib, workouts: lib.workouts.filter((w) => started(w) < found.before) };
   const last = lastTime(earlier, current, entry);
   if (!last) return null;
-  const { ease, why } = found;
+  const { why } = found;
+  // Gab es bisher nur Deload-Werte, sind die schon leicht genug.
+  const [latest] = fullEntries(earlier, current, entry);
+  const ease = why === 'deload' && wasEased(lib, latest) ? { weight: 1, sets: 1 } : found.ease;
   const kind = (s: WorkoutSet) => s.type ?? 'N';
   const work = normalSets(last.sets);
   // Der Deload rundet auf, sonst bliebe von 3 Sätzen nur einer.
@@ -308,9 +317,8 @@ function easedEntry(lib: Library, current: Workout, entry: WorkoutEntry, unit: U
   const base = [...last.sets.filter((s) => kind(s) === 'W'), ...work.slice(0, keep)];
   // Weniger Unterstützung wäre schwerer, und Körpergewicht lässt sich nicht kürzen: Dort sind es weniger Wiederholungen.
   const byReps = isAssisted(lib, entry) || topWeight(work) === 0;
-  // Gab es bisher nur Deload-Werte, sind die schon leicht genug.
-  const [latest] = fullEntries(earlier, current, entry);
-  const share = why === 'deload' && wasEased(lib, latest) ? 1 : ease.weight;
+  const share = ease.weight;
+  const bar = usesBarbell(lib, entry) ? (toKg(String(equipment(lib.profile.settings, unit).bar), unit) ?? 0) : 0;
   const type = entryType(lib, entry);
   const eased = { why, sets: keep / Math.max(1, work.length), ...(share && share < 1 ? { [byReps ? 'reps' : 'weight']: share } : {}) };
   const sets = base.map((s) => blankSet(type, s));
@@ -319,20 +327,27 @@ function easedEntry(lib: Library, current: Workout, entry: WorkoutEntry, unit: U
   if (share == null || tooOld || (why === 'deload' && valuesAreOld(lib, current, last.seen))) return { sets, eased: { why, sets: eased.sets } };
   const goal = base.map(({ rpe: _rpe, pr: _pr, ...s }) => {
     if (share === 1) return s;
-    if (byReps) return Number(s.reps) > 0 ? { ...s, reps: Math.max(1, Math.round(Number(s.reps) * share)) } : s;
+    const fewer = Number(s.reps) > 0 ? { ...s, reps: Math.max(1, Math.round(Number(s.reps) * share)) } : s;
+    if (byReps) return fewer;
     const kg = Number(s.weight) || 0;
     if (!kg) return s;
     const weight = easedWeight(kg, share, unit);
+    // Leichter als die leere Stange geht nicht. Wer schon darunter war, nimmt etwas anderes.
+    if (kg >= bar && weight < bar) return { ...fewer, weight: bar };
     return { ...s, weight: kind(s) === 'W' ? Math.min(kg, weight) : weight };
   });
   return { sets, goal, eased };
 }
 
 /** Vermerk zum Speichern: false, wenn trotz Pause oder Deload mit voller Last trainiert wurde. */
-function easedAtEnd(lib: Library, current: Workout, { goal: _goal, eased, ...entry }: WorkoutEntry): Pick<WorkoutEntry, 'eased'> {
+export function easedAtEnd(lib: Library, current: Workout, { goal: _goal, eased, ...entry }: WorkoutEntry): Pick<WorkoutEntry, 'eased'> {
   if (!eased) return current.normal && easeFor(lib, { ...current, normal: false }, entry) ? { eased: false } : {};
-  const full = topWeight(lastTime(lib, current, entry)?.sets ?? []);
-  return { eased: eased.weight && full > 0 && !isAssisted(lib, entry) && topWeight(entry.sets) >= full ? false : eased };
+  if (!eased.weight || isAssisted(lib, entry)) return { eased };
+  const earlier = { ...lib, workouts: lib.workouts.filter((w) => started(w) < started(current)) };
+  const full = topWeight(lastTime(earlier, current, entry)?.sets ?? []);
+  const top = topWeight(entry.sets);
+  // Bei kleinen Hanteln rundet die Vorgabe auf das volle Gewicht, das ist dann trotzdem leichter gemeint.
+  return { eased: full > 0 && top >= full && top > easedWeight(full, eased.weight, 'kg') ? false : eased };
 }
 
 /**
@@ -356,7 +371,11 @@ export function easeInHint(lib: Library, current: Workout): 'sick' | 'claude' | 
   if (inComeback(lib, now)) return 'claude';
   if (current.normal) return null;
   const why = current.exercises.flatMap((e) => (e.eased ? [e.eased.why] : []));
-  return why.includes('break') ? 'break' : why.length ? 'deload' : null;
+  if (why.includes('break')) return 'break';
+  // Auch für Laufen und Ähnliches gilt nach einer Pause: langsam anfangen.
+  const back = currentBreak(lib, current)?.back;
+  const isNew = (e: WorkoutEntry) => !canEase(lib, e, current) && entryDomain(lib, e, current) !== 'mobility' && (lastTime(lib, current, e)?.seen ?? Infinity) < back!;
+  return back && current.exercises.some(isNew) ? 'break' : why.length ? 'deload' : null;
 }
 
 /* ---- Rekorde ---- */
