@@ -42,6 +42,7 @@ export default function SettingsScreen() {
       <Group title={t('workout')}>
         <Row
           first
+          icon="timer"
           title={t('restLength')}
           right={value(rest ? clock(rest) : t('restAuto'))}
           onPress={() => menu(t('restLength'), [
@@ -49,15 +50,17 @@ export default function SettingsScreen() {
             ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => updatePrefs({ restSec: sec }) })),
           ])}
         />
-        <Row title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
+        <Row icon="speaker.wave.2.fill" title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
         <Row
+          icon="flame.fill"
           title={t('effort')}
           right={toggle(effort, t('effort'), (v) => updatePrefs({ effort: v }))}
         />
-        <Row title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
+        <Row icon="scalemass.fill" title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
         {!allowed && (
           <Row
-            title={t('notificationsOff')}
+            icon="bell.slash.fill"
+          title={t('notificationsOff')}
             detail={t('notificationsOffBody')}
             onPress={() => void Linking.openSettings()}
             right={<Text variant="headline" color="accentText">{t('openSettings')}</Text>}
@@ -67,6 +70,7 @@ export default function SettingsScreen() {
       <Group title={t('about')}>
         <Row
           first
+          icon="globe"
           title={t('language')}
           right={value(lang === 'de' ? 'Deutsch' : 'English')}
           onPress={() => menu(t('language'), [
@@ -74,9 +78,9 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
-        <Row title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
-        <Row title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
-        <Row title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
+        <Row icon="hand.raised.fill" title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
+        <Row icon="doc.text.fill" title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
+        <Row icon="info.circle.fill" title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
       </Group>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{t('disclaimer')}</Text>
     </Screen>
@@ -95,8 +99,8 @@ function Account() {
     return (
       <Group title={t('account')}>
         {env.supabase
-          ? <Row first title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
-          : <Row first title={t('noAccount')} detail={t('devLocal')} />}
+          ? <Row first icon="person.crop.circle.fill" title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
+          : <Row first icon="person.crop.circle.fill" title={t('noAccount')} detail={t('devLocal')} />}
       </Group>
     );
   }
@@ -116,14 +120,16 @@ function Account() {
 
   return (
     <Group title={t('account')}>
-      <Row first title={email ?? t('account')} />
+      <Row first icon="person.crop.circle.fill" title={email ?? t('account')} />
       <Row
+        icon="arrow.triangle.2.circlepath"
         title={t('syncNow')}
         detail={pending ? `${detail}\n${t('pendingUploads', { n: pending })}` : detail}
         onPress={sync === 'syncing' ? undefined : repair}
       />
       {waiting > 0 && lastSync != null && (
         <Row
+          icon="square.and.arrow.up.fill"
           title={adoptTitle}
           detail={t('adoptBody')}
           onPress={() => confirm(adoptTitle, t('adoptBody'), t('adoptConfirm'), () => {
@@ -132,7 +138,7 @@ function Account() {
           })}
         />
       )}
-      <Row title={t('signOut')} danger onPress={() => askSignOut()} />
+      <Row icon="rectangle.portrait.and.arrow.right" title={t('signOut')} danger onPress={() => askSignOut()} />
     </Group>
   );
 }

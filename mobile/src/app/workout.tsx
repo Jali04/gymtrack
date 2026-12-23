@@ -93,7 +93,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
               {easeIn && workout.exercises.length > 0 && (
                 <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
               )}
-              {!workout.exercises.length && <Empty title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
+              {!workout.exercises.length && <Empty icon="dumbbell.fill" title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
               {workout.exercises.map((e, i) => (
                 <ExerciseCard
                   key={e.key ?? i}

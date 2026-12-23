@@ -1,7 +1,7 @@
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 import type { PropsWithChildren, ReactNode } from 'react';
 import {
-  ActivityIndicator, Platform, Pressable, StyleSheet, Text as RNText, View,
+  ActivityIndicator, Pressable, StyleSheet, Text as RNText, View,
   type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 
@@ -25,18 +25,69 @@ export function Text({
   return <RNText maxFontSizeMultiplier={1.6} {...props} style={[VARIANTS[variant], { color: c[color] }, style]} />;
 }
 
-// Zeichen für Android und die Browser-Vorschau; auf dem iPhone sind es SF Symbols.
-const FALLBACK: Partial<Record<SFSymbol, string>> = {
-  checkmark: '✓', plus: '+', xmark: '✕', ellipsis: '⋯', 'chevron.right': '›', timer: '◷', 'trophy.fill': '★',
-  'arrow.counterclockwise': '↺', 'icloud.slash': '☁', 'play.fill': '▶', 'stop.fill': '■', 'forward.end.fill': '⏭︎', 'chevron.down': '⌄', 'chevron.up': '⌃', 'trash.fill': '✕',
-};
+// Dieselben Zeichen für Android und die Browser-Vorschau; auf dem iPhone sind es SF Symbols.
+const MATERIAL = {
+  'archivebox.fill': 'inventory_2',
+  'arrow.counterclockwise': 'undo',
+  'arrow.triangle.2.circlepath': 'sync',
+  'bell.slash.fill': 'notifications_off',
+  checkmark: 'check',
+  'chevron.down': 'expand_more',
+  'chevron.right': 'chevron_right',
+  'chevron.up': 'expand_less',
+  'clock.arrow.circlepath': 'history',
+  'doc.text.fill': 'description',
+  'dumbbell.fill': 'fitness_center',
+  ellipsis: 'more_horiz',
+  'figure.core.training': 'exercise',
+  'figure.flexibility': 'self_improvement',
+  'figure.run': 'directions_run',
+  'figure.strengthtraining.functional': 'sports_gymnastics',
+  'flame.fill': 'local_fire_department',
+  'forward.end.fill': 'skip_next',
+  globe: 'language',
+  'hand.raised.fill': 'back_hand',
+  'icloud.slash': 'cloud_off',
+  'info.circle.fill': 'info',
+  'list.bullet': 'format_list_bulleted',
+  'moon.zzz.fill': 'bedtime',
+  'person.crop.circle.fill': 'account_circle',
+  'play.fill': 'play_arrow',
+  plus: 'add',
+  'rectangle.portrait.and.arrow.right': 'logout',
+  'scalemass.fill': 'scale',
+  'speaker.wave.2.fill': 'volume_up',
+  'square.and.arrow.up.fill': 'upload',
+  'stop.fill': 'stop',
+  timer: 'timer',
+  'trash.fill': 'delete',
+  'trophy.fill': 'emoji_events',
+  xmark: 'close',
+} satisfies Partial<Record<SFSymbol, AndroidSymbol>>;
 
-export function Icon({ name, size = 18, color = 'text' }: { name: SFSymbol; size?: number; color?: Color }) {
+export type IconName = keyof typeof MATERIAL;
+
+export function Icon({ name, size = 18, color = 'text' }: { name: IconName; size?: number; color?: Color }) {
   const c = useColors();
-  if (Platform.OS === 'ios') {
-    return <SymbolView name={name} size={size} tintColor={c[color]} weight="semibold" resizeMode="scaleAspectFit" />;
-  }
-  return <RNText style={{ fontSize: size, lineHeight: size * 1.25, color: c[color], fontWeight: '700' }}>{FALLBACK[name] ?? '•'}</RNText>;
+  return (
+    <SymbolView
+      name={{ ios: name, android: MATERIAL[name], web: MATERIAL[name] }}
+      size={size}
+      tintColor={c[color]}
+      weight="semibold"
+      resizeMode="scaleAspectFit"
+    />
+  );
+}
+
+/** Symbol auf einer kleinen Fläche, links in einer Zeile. Es schmückt nur, der Text daneben sagt alles. */
+export function Badge({ icon, color = 'accentText' }: { icon: IconName; color?: Color }) {
+  const c = useColors();
+  return (
+    <View style={[styles.badge, { backgroundColor: c.field }]}>
+      <Icon name={icon} size={18} color={color} />
+    </View>
+  );
 }
 
 /** Fläche zum Antippen mit weichem Druckgefühl. */
@@ -57,7 +108,7 @@ export function Button({
   label, onPress, kind = 'primary', icon, busy, disabled, style,
 }: {
   label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger';
-  icon?: SFSymbol; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
+  icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
   const background = { primary: c.accent, secondary: c.field, plain: 'transparent', danger: 'transparent' }[kind];
@@ -81,7 +132,7 @@ export function Button({
 
 export function IconButton({
   icon, label, onPress, color = 'muted', size = 18,
-}: { icon: SFSymbol; label: string; onPress: () => void; color?: Color; size?: number }) {
+}: { icon: IconName; label: string; onPress: () => void; color?: Color; size?: number }) {
   return (
     <Tap onPress={onPress} accessibilityLabel={label} style={styles.iconButton}>
       <Icon name={icon} size={size} color={color} />
@@ -110,12 +161,15 @@ export function Group({ title, right, children }: PropsWithChildren<{ title?: st
 }
 
 export function Row({
-  title, detail, onPress, right, first, danger, selected,
+  title, detail, icon, onPress, right, first, danger, selected,
 }: {
-  selected?: boolean; title: string; detail?: string; onPress?: () => void; right?: ReactNode; first?: boolean; danger?: boolean }) {
+  title: string; detail?: string; icon?: IconName; onPress?: () => void; right?: ReactNode; first?: boolean;
+  danger?: boolean; selected?: boolean;
+}) {
   const c = useColors();
   const content = (
     <>
+      {icon && <Badge icon={icon} color={danger ? 'danger' : 'accentText'} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text color={danger ? 'danger' : 'text'}>{title}</Text>
         {detail ? <Text variant="small" color="muted">{detail}</Text> : null}
@@ -127,9 +181,11 @@ export function Row({
   return onPress ? <Tap onPress={onPress} accessibilityState={selected == null ? undefined : { selected }} style={style}>{content}</Tap> : <View accessible={right == null} style={style}>{content}</View>;
 }
 
-export function Empty({ title, body }: { title: string; body?: string }) {
+export function Empty({ icon, title, body }: { icon?: IconName; title: string; body?: string }) {
+  const c = useColors();
   return (
     <View style={styles.empty}>
+      {icon && <View style={[styles.emptyIcon, { backgroundColor: c.field }]}><Icon name={icon} size={34} color="accentText" /></View>}
       <Text variant="title" style={{ textAlign: 'center' }}>{title}</Text>
       {body && <Text color="muted" style={{ textAlign: 'center' }}>{body}</Text>}
     </View>
@@ -149,5 +205,7 @@ const styles = StyleSheet.create({
     minHeight: 52, paddingHorizontal: space.l, paddingVertical: space.m,
     flexDirection: 'row', alignItems: 'center', gap: space.m,
   },
+  badge: { width: 34, height: 34, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', marginBottom: space.s },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.s },
 });

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { findExercises, type Area } from '../../core/exercises';
 import { exerciseText } from '../../features/exercise-text';
+import { exerciseIcon } from '../../features/icons';
 import { t } from '../../lib/i18n';
 import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
@@ -41,6 +42,7 @@ export default function ExerciseList() {
         renderItem={({ item, index }) => (
           <Row
             first={index === 0}
+            icon={exerciseIcon(library, item)}
             title={item.name}
             detail={[index >= active.length && t('archived'), exerciseText(library, item)].filter(Boolean).join(' · ')}
             onPress={() => router.push({ pathname: '/exercise/edit', params: { id: item.id } })}
@@ -54,7 +56,7 @@ export default function ExerciseList() {
         }
         ListFooterComponent={
           archived.length && !open
-            ? <Row title={t('showArchive', { n: archived.length })} onPress={() => setArchive(true)} />
+            ? <Row icon="archivebox.fill" title={t('showArchive', { n: archived.length })} onPress={() => setArchive(true)} />
             : undefined
         }
       />
