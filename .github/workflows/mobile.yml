@@ -106,6 +106,8 @@ jobs:
           xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
+          # Ohne die Erweiterung fehlt der Countdown auf dem Sperrbildschirm.
+          test -d build/Build/Products/Release-iphoneos/*.app/PlugIns/RestWidget.appex
           mkdir -p ipa/Payload && cp -R build/Build/Products/Release-iphoneos/*.app ipa/Payload/
           (cd ipa && zip -qry DSCPLN-Dev.ipa Payload)
       - uses: actions/cache/save@v4

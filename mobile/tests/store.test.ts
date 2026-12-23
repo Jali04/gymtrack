@@ -452,18 +452,28 @@ it('Fehltipp und vergessene Zeit haken nichts ab', () => {
   }
 });
 
-it('Sperrbildschirm folgt der Pause: Start, Verschieben, Überspringen, Ablauf', () => {
-  const app = boot();
-  const { syncRestActivity } = require('../src/lib/rest-activity');
-  const { startRest, shiftRest, skipRest, endRest } = app.workoutActions;
-  syncRestActivity.mockClear();
+it('Sperrbildschirm folgt der Pause, auch nach Neustart, Beenden, Verwerfen und Kontowechsel', () => {
+  let app = boot();
+  const shown = () => require('../src/lib/rest-activity').syncRestActivity;
+  const { startRest, shiftRest, skipRest, start, discard, finish } = app.workoutActions;
+  const stops = (end: () => void) => {
+    startRest(90);
+    expect(shown()).toHaveBeenLastCalledWith(app.getState().rest);
+    end();
+    expect(shown()).toHaveBeenLastCalledWith(null);
+  };
+  const workout = () => start({ id: 'x', date: 1, startTime: Date.now(), exercises: [{ exId: 'e1', sets: [] }] });
+  stops(skipRest);
+  workout();
+  stops(discard);
+  workout();
+  stops(() => finish(true));
+  stops(() => app.switchScope('anderes-konto'));
+
   startRest(90);
   shiftRest(15);
-  expect(syncRestActivity).toHaveBeenLastCalledWith(app.getState().rest);
-  skipRest();
-  expect(syncRestActivity).toHaveBeenLastCalledWith(null);
-  startRest(90);
-  endRest();
-  expect(syncRestActivity).toHaveBeenLastCalledWith(null);
-  expect(syncRestActivity).toHaveBeenCalledTimes(5);
+  const rest = app.getState().rest;
+  expect(shown()).toHaveBeenLastCalledWith(rest);
+  app = boot();
+  expect(shown()).toHaveBeenLastCalledWith(rest);
 });

@@ -32,6 +32,7 @@ struct RestLiveActivity: Widget {
         if !context.isStale {
           // Ohne feste Breite macht iOS die Insel so breit wie möglich.
           Countdown(state: context.state)
+            .font(.system(size: 15, weight: .semibold))
             .frame(width: 48)
         }
       } minimal: {
@@ -57,16 +58,20 @@ private struct LockScreenView: View {
         Spacer(minLength: 0)
       }
       .font(.title2.weight(.semibold))
+      .lineLimit(2)
+      .minimumScaleFactor(0.7)
     } else {
       VStack(spacing: 10) {
         HStack(alignment: .firstTextBaseline) {
           Text(state.title)
             .font(.headline)
             .foregroundStyle(muted)
-          Spacer()
+            .lineLimit(1)
           Countdown(state: state)
             .font(.system(size: 40, weight: .bold, design: .rounded))
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
+        .accessibilityElement(children: .combine)
         ProgressView(timerInterval: state.startAt...state.endAt, countsDown: true) {
           EmptyView()
         } currentValueLabel: {
@@ -86,6 +91,8 @@ private struct Countdown: View {
   var body: some View {
     Text(timerInterval: state.startAt...state.endAt, countsDown: true)
       .monospacedDigit()
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
       .multilineTextAlignment(.trailing)
       .foregroundStyle(accent)
   }
