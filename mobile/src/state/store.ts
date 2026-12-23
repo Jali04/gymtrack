@@ -797,14 +797,16 @@ export const guestWorkouts = () => (state.scope === GUEST ? [] : storage.localWo
 /** Gleicher Name heißt gleiches Supplement. Dann gelten die Angaben im Konto, und nur die Haken kommen dazu. */
 function adoptSupplements(guest: Library, account: Library) {
   const target = new Map((guest.supplements ?? []).map((x) => [x.id, account.supplements?.find((y) => fold(y.name) === fold(x.name)) ?? x]));
-  const logs = (guest.supplement_log ?? []).flatMap((x): SupplementLog[] => {
+  // Zwei Gleichnamige am selben Tag sind im Konto ein Haken.
+  const adopted = (guest.supplement_log ?? []).flatMap((x): SupplementLog[] => {
     const suppId = target.get(x.suppId)?.id;
     return suppId && x.taken && !intakesOf(account, suppId).days.has(x.date) ? [{ ...x, id: logId(suppId, x.date), suppId }] : [];
   });
+  const logs = [...new Map(adopted.map((x) => [x.id, x])).values()];
   // Übernommene Haken sind vom Vorrat im Konto nie abgezogen worden.
-  const counted = (x: Supplement): Supplement => ({ ...x, stock: { ...x.stock, takenThen: x.stock.takenThen + logs.filter((l) => l.suppId === x.id).length } });
+  const counted = (x: Supplement): Supplement => ({ ...x, dose: { ...x.dose, takenThen: x.dose.takenThen + logs.filter((l) => l.suppId === x.id).length } });
   saveItems([
-    ...[...target].filter(([id, x]) => x.id === id || (x.stock.size && logs.some((l) => l.suppId === x.id)))
+    ...[...target].filter(([id, x]) => x.id === id || (x.dose.stock && logs.some((l) => l.suppId === x.id)))
       .map(([id, x]): Change => ['supplements', x.id === id ? x : counted(x)]),
     ...logs.map((x): Change => ['supplement_log', x]),
   ]);

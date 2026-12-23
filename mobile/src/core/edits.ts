@@ -92,10 +92,10 @@ const sameExercises = (a: unknown, b: unknown) =>
 
 /**
  * Gilt als Ganzes. Der Plan eines Programms: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
- * Ein Zeitraum: Anfang von hier und Ende von dort ergäben keinen. Bei Supplements gehören Menge und Einheit,
- * Rhythmus, Vorrat und Zählerstand sowie Pause und Zeiträume zusammen.
+ * Ein Zeitraum: Anfang von hier und Ende von dort ergäben keinen. Bei Supplements gehören Menge, Einheit
+ * und Vorrat, der Rhythmus sowie Pause und Zeiträume zusammen.
  */
-const WHOLE = ['schedule', 'exercise', 'absence', 'dose', 'plan', 'stock', 'state'];
+const WHOLE = ['schedule', 'exercise', 'absence', 'dose', 'plan', 'state'];
 
 /**
  * Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die
@@ -273,8 +273,11 @@ export async function sendEdit(
         const mark = await client.from('deleted_records').select('version, deleted_at')
           .match({ user_id: userId, table_name: edit.table, record_id: edit.id }).maybeSingle();
         if (mark.error) throw mark.error;
-        if (Number(mark.data?.version) >= at && Date.parse(mark.data!.deleted_at) <= edit.at) {
-          at = Number(mark.data!.version) + 1;
+        const version = Number(mark.data?.version);
+        // Lag schon dort, nur die Antwort fehlte: Dann war das Löschen später.
+        const wasThere = edit.sent?.some((x) => x.updated_at === version);
+        if (!wasThere && version >= at && Date.parse(mark.data!.deleted_at) <= edit.at) {
+          at = version + 1;
           continue;
         }
       }

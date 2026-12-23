@@ -114,9 +114,13 @@ export const toSupplement = (r: Row): Supplement => {
     name: String(r.name ?? ''),
     form: textOrNull(r.form),
     time: textOrNull(r.time),
-    dose: { amount: textOrNull(r.dosage), unit: textOrNull(r.unit) },
-    plan: { frequency: textOrNull(r.frequency), days: Array.isArray(meta.days) ? meta.days : null, every: Number(meta.frequencyValue) || null },
-    stock: { size: Number(r.supply) || null, takenThen: Number(meta.lastRefillTakenCount) || 0 },
+    dose: { amount: textOrNull(r.dosage), unit: textOrNull(r.unit), stock: Number(r.supply) || null, takenThen: Number(meta.lastRefillTakenCount) || 0 },
+    // Die Web-App füllt immer beides aus. Was zum Rhythmus nicht gehört, soll keine Änderung vortäuschen.
+    plan: {
+      frequency: textOrNull(r.frequency),
+      days: r.frequency === 'weekdays' && Array.isArray(meta.days) ? meta.days : null,
+      every: r.frequency === 'every_x_days' ? Number(meta.frequencyValue) || null : null,
+    },
     state: { active: r.active !== false, pauses: Array.isArray(meta.pausePeriods) ? meta.pausePeriods : [] },
     color: textOrNull(meta.color),
     notes: textOrNull(meta.notes),
@@ -130,11 +134,11 @@ export const fromSupplement = ({ id: _id, updated_at: _at, ...fields }: Suppleme
 
 /** Verteilt die Gruppen auf Spalten und jsonb. Was dort sonst noch steht, bleibt. */
 export function supplementColumns(changes: Row, stored: Row | null): Row {
-  const { dose, plan, stock, state, color, notes, scoop, createdAt, ...columns } = changes;
+  const { dose, plan, state, color, notes, scoop, createdAt, ...columns } = changes;
   const old = stored ? metaOf(stored) : {};
   const meta = {
     ...(plan && { days: plan.days, frequencyValue: plan.every }),
-    ...(stock && { lastRefillTakenCount: stock.takenThen }),
+    ...(dose && { lastRefillTakenCount: dose.takenThen }),
     ...(state && { pausePeriods: state.pauses }),
     ...(color !== undefined && { color }),
     ...(notes !== undefined && { notes }),
@@ -144,9 +148,8 @@ export function supplementColumns(changes: Row, stored: Row | null): Row {
   };
   return {
     ...columns,
-    ...(dose && { dosage: dose.amount, unit: dose.unit }),
+    ...(dose && { dosage: dose.amount, unit: dose.unit, supply: dose.stock }),
     ...(plan && { frequency: plan.frequency }),
-    ...(stock && { supply: stock.size }),
     ...(state && { active: state.active }),
     ...(Object.keys(meta).length && { weekdays: { ...old, ...meta } }),
   };
