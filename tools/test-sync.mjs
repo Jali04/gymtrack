@@ -43,6 +43,7 @@ class Cloud {
       const { op, table, payload, filters, order, limit, single, count } = q;
       const before = device.beforeRequest;
       if (before) { device.beforeRequest = null; await before(q); }
+      if (device.brokenTable === table) return { data: null, error: { message: 'broken' } };
       if (device.offline) return { data: null, error: { message: 'offline' } };
       if (table === 'deleted_records' && !cloud.remembersDeletions) return { data: null, error: { code: 'PGRST205', message: 'no table' } };
       const matching = [...cloud.rows(table).values()].filter(row => filters.every(f => f(row)));
@@ -121,7 +122,9 @@ class Device {
         return !this.full;
       },
       hasHealthConsent: () => !this.noConsent,
-      _storageFull: false
+      _storageFull: false,
+      DEFAULT_EXERCISES: [{ id: 'e1', name: 'Bankdrücken' }, { id: 'e2', name: 'Kniebeugen' }],
+      DEFAULT_FOODS: []
     });
     vm.runInContext(source, this.ctx, { filename: 'sync.js' });
     this.ctx.initChangeDetection();
@@ -318,7 +321,7 @@ test('Wiederherstellen während eines laufenden Abgleichs', async () => {
 
 test('Nach dem Wiederherstellen gelten spätere Löschungen anderer Geräte', async () => {
   const { a, b } = await twoDevices();
-  restore(b, copy(b.db)); b.boot(); wait(1000);
+  restore(b, copy(b.db)); b.boot(); b.clock = -3600e3; b.brokenTable = 'programs'; await b.sync(); wait(1000);
   a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
   await b.sync();
   assert.deepEqual(ids(b.db.workouts), ['w2']);
@@ -409,6 +412,31 @@ test('Neues Handy: Standardübungen überschreiben und beleben nichts', async ()
   const b = new Device(cloud, 'B', seeds()); await b.sync();
   assert.deepEqual(Array.from(b.db.exercises, e => e.name), ['Tiefe Kniebeugen']);
   assert.deepEqual([...cloud.rows('exercises').values()].map(e => e.name), ['Tiefe Kniebeugen']);
+});
+
+test('Neues Handy: vor der neuen Tabelle Gelöschtes kommt nicht zurück, Fehlendes bleibt', async () => {
+  const seeds = () => { const d = emptyDb(); d.exercises = [{ id: 'e1', name: 'Bankdrücken' }, { id: 'e2', name: 'Kniebeugen' }]; return d; };
+  const cloud = new Cloud();
+  cloud.put('exercises', { id: 'e2', user_id: 'u1', name: 'Kniebeugen', category: '', updated_at: now });
+  const a = new Device(cloud, 'A', seeds()); await a.sync();
+  assert.deepEqual(ids(a.db.exercises), ['e2']);
+  // Only native app + Claude so far: the account never had the built-in ones.
+  const other = new Cloud();
+  other.put('exercises', { id: 'x1', user_id: 'u1', name: 'Eigene', category: '', updated_at: now });
+  const b = new Device(other, 'B', seeds()); await b.sync();
+  assert.deepEqual(ids(b.db.exercises), ['e1', 'e2', 'x1']);
+});
+
+test('Löschung in einem Konto betrifft kein anderes Konto', async () => {
+  const cloud = new Cloud();
+  const start = emptyDb(); start.templates = [{ id: 'gleich', name: 'A', type: 'training', exerciseIds: [], updated_at: now }];
+  const a = new Device(cloud, 'A', start); await a.sync(); wait(1000);
+  a.db.templates = []; await a.save(); wait(1000);
+  cloud.rows('deleted_records').clear();
+  cloud.put('templates', { id: 'gleich', user_id: 'u2', name: 'B', type: 'training', exercise_ids: [], updated_at: now - 1500 });
+  a.window.currentSession = { user: { id: 'u2' } }; a.window._syncedUserId = 'u2'; a.storage.dscpln_last_account = 'u2';
+  await a.sync();
+  assert.ok(cloud.get('templates', 'gleich'));
 });
 
 test('Profil: Änderungen von zwei Geräten bleiben beide erhalten', async () => {

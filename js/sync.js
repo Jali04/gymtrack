@@ -496,7 +496,8 @@ function _syncConsentOk() {
    What was deleted on other devices is in the cloud table deleted_records.
    ============================================= */
 const SYNC_MEMORY_KEY = 'dscpln_sync_memory';
-// When a backup was restored here: what had been deleted until then is wanted again.
+// After a backup was restored: what had been deleted until then is wanted again.
+// 'new', then the last deletion marker found by the first sync afterwards.
 const RESTORED_KEY = 'dscpln_sync_restored';
 
 function _readMemory(userId) {
@@ -531,7 +532,7 @@ let _syncPaused = false;
 function pauseSync() { _syncPaused = true; }
 function confirmRestoreForSync() {
   localStorage.removeItem(SYNC_MEMORY_KEY);
-  localStorage.setItem(RESTORED_KEY, String(Date.now()));
+  localStorage.setItem(RESTORED_KEY, 'new');
 }
 
 // The account is gone, its data stays on this device (js/auth.js).
@@ -637,12 +638,16 @@ function _pushDeletes(table, ids, userId) {
   });
 }
 
-// What was deleted on any device: { table: { id: { version, at } } }, see
+// What was deleted on any device: { table: { id: { version, serial } } }, see
 // supabase/migrations/20261223150000_deleted_records.sql.
 async function _fetchDeletions(userId) {
   const byTable = {};
-  for (const row of await _fetchAllRows('deleted_records', userId)) {
-    (byTable[row.table_name] || (byTable[row.table_name] = {}))[row.record_id] = { version: Number(row.version), at: Date.parse(row.deleted_at) };
+  const rows = await _fetchAllRows('deleted_records', userId);
+  if (localStorage.getItem(RESTORED_KEY) === 'new') {
+    localStorage.setItem(RESTORED_KEY, String(rows.length ? rows[rows.length - 1].id : 0));
+  }
+  for (const row of rows) {
+    (byTable[row.table_name] || (byTable[row.table_name] = {}))[row.record_id] = { version: Number(row.version), serial: Number(row.id) };
   }
   return byTable;
 }
@@ -1012,8 +1017,8 @@ async function syncTable(table, userId, deletedInCloud) {
   if (!_canUpload(userId)) return;
 
   // No await from here until the result is stored, so nothing typed gets lost.
-  const deletedHere = Object.assign({}, _deletedHere(_readMemory(userId), table), _deletedSinceStart[table]);
-  const restoredAt = Number(localStorage.getItem(RESTORED_KEY) || 0);
+  const deletedHere = Object.assign({}, _deletedHere(_readMemory(userId), table), (_deletedSinceStart[userId] || {})[table]);
+  const restoredUpTo = Number(localStorage.getItem(RESTORED_KEY)) || 0;
   const localArray = db[localKey] || [];
   const remoteMap = new Map(remoteData.map(item => [mapping.getDbId(item), item]));
   const localMap = new Map(localArray.map(item => [mapping.getLocalId(item), item]));
@@ -1056,9 +1061,9 @@ async function syncTable(table, userId, deletedInCloud) {
     } else if (localItem) {
       const localTs = mapping.getTimestamp(localItem);
       const marker = deletedInCloud[id];
-      if (marker && localTs <= marker.version && marker.at <= restoredAt) {
+      if (marker && localTs <= marker.version && marker.serial <= restoredUpTo) {
         localItem.updated_at = _nextStamp(marker.version);
-      } else if ((marker && localTs <= marker.version) || localTs <= deletedHere[id]) {
+      } else if ((marker && localTs <= marker.version) || localTs <= deletedHere[id] || _isRemovedBuiltIn(table, localItem, remoteData)) {
         removed.push(id);
         continue;
       }
@@ -1100,6 +1105,17 @@ async function syncTable(table, userId, deletedInCloud) {
   if (uploadable.length) console.log(`[Sync] Pushing ${uploadable.length} records to ${table}`);
   // Both queued right away: what is changed or deleted from now on goes out later.
   await Promise.all([_pushDeletes(table, deleteQueue, userId), _pushRows(table, uploadable, userId)]);
+}
+
+// A new phone starts with built-in exercises and foods. If the account has some
+// of them but not this one, it was deleted, maybe before deleted_records existed.
+function _isRemovedBuiltIn(table, item, remoteData) {
+  const builtIn = table === 'exercises' ? DEFAULT_EXERCISES : table === 'food_library' ? DEFAULT_FOODS : [];
+  const isBuiltIn = x => builtIn.some(d => d.id === x.id);
+  if (item.updated_at || !isBuiltIn(item) || !remoteData.some(isBuiltIn)) return false;
+  const uses = w => !!w && (w.exercises || []).some(e => e.exId === item.id);
+  return !(db.workouts || []).some(uses) && !uses(db.currentWorkout) &&
+    !(db.templates || []).some(t => (t.exerciseIds || []).includes(item.id));
 }
 
 // What a sync brought in or removed is not a change made on this device.
@@ -1171,7 +1187,7 @@ async function syncAiChats(userId, deletedInCloud) {
 }
 
 // Also what the cloud has confirmed already: a full sync that is just running may
-// have read the rows before.
+// have read the rows before. { user: { table: { id: time } } }
 const _deletedSinceStart = {};
 
 // Background upload of single records. A failure is not lost: the record is
@@ -1186,7 +1202,7 @@ function syncTableItems(tableName, items) {
     const pending = _deletedHere(m, tableName);
     items.forEach(item => { delete pending[item.id]; });
   });
-  items.forEach(item => { delete (_deletedSinceStart[tableName] || {})[item.id]; });
+  items.forEach(item => { delete ((_deletedSinceStart[userId] || {})[tableName] || {})[item.id]; });
   if (!_canUpload(userId)) return;
 
   const rows = items.map(mapping.toDb).filter(row => !mapping.isUploadable || mapping.isUploadable(row));
@@ -1200,7 +1216,8 @@ function syncDeleteTableItems(tableName, items) {
   if (!userId || !items.length) return;
   const deleted = {};
   items.forEach(item => { deleted[item.id] = Math.max(Date.now(), SYNC_MAPPINGS[tableName].getTimestamp(item)); });
-  _deletedSinceStart[tableName] = Object.assign(_deletedSinceStart[tableName] || {}, deleted);
+  const sinceStart = _deletedSinceStart[userId] || (_deletedSinceStart[userId] = {});
+  sinceStart[tableName] = Object.assign(sinceStart[tableName] || {}, deleted);
   _updateMemory(userId, m => { Object.assign(_deletedHere(m, tableName), deleted); });
   if (!_canUpload(userId)) return;
   _pushDeletes(tableName, items.map(item => item.id), userId)
