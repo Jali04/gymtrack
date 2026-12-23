@@ -4,19 +4,21 @@ Was Jali für die native App (`mobile/`) entschieden hat. Vor dem Bau lesen, neu
 
 Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschäftspläne eintragen.
 
-**Für alles gilt:** Gespeicherte Daten werden nie umgeschrieben oder entfernt, auch wenn eine Funktion wegfällt. Alte Einträge bleiben lesbar.
+**Für alles gilt:** Die App schreibt gespeicherte Daten nie von sich aus um und entfernt keine, auch wenn eine Funktion wegfällt. Alte Einträge bleiben lesbar. Ändern oder löschen kann nur der Nutzer selbst.
+
+**Keine Schreiberlaubnis:** Was die App in der Cloud ändern darf, steht in `CLAUDE.md` (Native App, Daten) und wird dort zuerst erweitert, im eigenen PR mit Review durch `database-engineer`.
 
 ## Grundsätzliches
 - React Native mit Expo und TypeScript, iPhone zuerst, Android danach (2026-12-22).
 - Bediengefühl wie bei Instagram, keine Webseite in einer Hülle (2026-12-22).
 - Keine 1:1-Kopie der Web-App: Doppeltes und Überladenes ausräumen, Verbesserungen vorschlagen, Jali entscheidet (2026-12-22).
 - Ansprechendes Aussehen: Symbole und Akzente, wo sie passen, in Maßen, auf allen Screens (2026-12-23).
-- Lokale Trainings kommen nicht in die iCloud-Sicherung. Die Cloud der App ist Supabase; Nutzer ohne Konto brauchen vor dem Release einen Export (2026-12-22).
+- Lokale Trainings kommen nicht in die iCloud-Sicherung; auf Android ist die Google-Sicherung genauso abgeschaltet. Die Cloud der App ist Supabase. Nutzer ohne Konto brauchen vor dem Release einen Export (2026-12-22).
 
 ## Training (2026-12-22)
 - Anstrengung als „noch mögliche Wiederholungen“ (0 bis 4+) statt RPE-Zahl, dazu ein Hinweis, wann mehr Gewicht dran ist. Gespeichert wird weiter RPE.
 - Pause: 2:30 bei Grundübungen, 1:30 bei Isolation; eigene Zeiten haben Vorrang.
-- Nur zwei Timer: im Satz und für Intervalle. Keine freie Stoppuhr.
+- Neben dem Pausentimer nur zwei Timer: im Satz und für Intervalle. Keine freie Stoppuhr.
 - Geschätztes Maximalgewicht nur bis 10 Wiederholungen; bei Körpergewichtsübungen Wiederholungsrekorde.
 - Scheibenrechner und Aufwärmsätze direkt an der Übung.
 - Pausen-Countdown auf dem Sperrbildschirm.

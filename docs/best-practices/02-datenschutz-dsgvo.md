@@ -47,7 +47,7 @@ Umsetzung:
 5. Backups: In der Datenschutzerklärung sagen, dass Daten in Backups nach spätestens X Tagen (Backup-Aufbewahrung) verschwinden.
 
 ### 🟠 Einwilligung für Gesundheitsdaten
-> **Offen:** Der MCP-Connector prüft die Einwilligung noch nicht. Konten ohne Einwilligung können über Claude weiter Cloud-Daten lesen und schreiben. Fix: Token-Check in `supabase/functions/mcp` um `user_metadata.consent_health_version` erweitern (sonst `403` mit Hinweis), Zustimmungsseite `oauth/consent/` um die Übermittlung an Anthropic (USA) ergänzen. Braucht Function-Deploy mit OK.
+> ✅ Der MCP-Connector gibt ohne gültige Einwilligung keine Daten heraus (`403`, PR #78), die Zustimmungsseite nennt die Übermittlung an Anthropic.
 
 > **In Arbeit:** PR #68. Häkchen bei der Registrierung (inkl. 18+), Abfrage für bestehende Konten, ohne Einwilligung kein Sync. Gespeichert in den Auth-Metadaten statt in `profiles` (keine Schemaänderung); eine insert-only-Tabelle `consent_log` als stärkerer Nachweis ist offen.
 Beim Registrieren (bzw. beim ersten Aktivieren des Cloud-Syncs) eine eigene Checkbox, nicht vorausgewählt:
