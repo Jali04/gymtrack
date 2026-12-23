@@ -33,7 +33,8 @@ export function syncRestActivity(rest: RestTimer | null) {
   shownUntil = running?.endAt ?? null;
   clearTimeout(timer);
   if (running) {
-    timer = setTimeout(removeIfOver, running.endAt - Date.now());
+    // Kleiner Zuschlag: Ein Timer darf minimal zu früh kommen, dann bliebe die Anzeige stehen.
+    timer = setTimeout(removeIfOver, running.endAt - Date.now() + 250);
     enqueue(() => native.show(running.endAt - running.totalSec * 1000, running.endAt, t('pause'), t('restOver')));
   } else {
     enqueue(() => native.end());
