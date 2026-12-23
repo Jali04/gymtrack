@@ -69,8 +69,8 @@ export function entryName(lib: Library, entry: WorkoutEntry): string {
 const plainName = (name: string) => name.toLowerCase().normalize('NFC').replace(/-/g, ' ');
 const nameOf = (lib: Library, entry: WorkoutEntry) => plainName(entryName(lib, entry));
 
-/** Hier bedeutet mehr Gewicht mehr Hilfe, also leichter. */
-const ASSISTED = /assist|unterstütz|gravitron/;
+/** Hier bedeutet mehr Gewicht mehr Hilfe, also leichter. Rudern mit Brustunterstützung ist normales Rudern. */
+const ASSISTED = /assist|(?<!(brust|rücken|bauch) ?)unterstütz|gravitron/;
 export const isAssisted = (lib: Library, entry: WorkoutEntry) => ASSISTED.test(nameOf(lib, entry));
 
 export const isBodyweightName = (name: string): boolean =>

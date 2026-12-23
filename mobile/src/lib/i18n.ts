@@ -138,7 +138,7 @@ const de = {
   levelNone: 'Keine Sätze', levelLow: 'Wenig', levelSolid: 'Solide', levelHigh: 'Viel', levelVeryHigh: 'Sehr viel', allMuscles: 'Alle Muskeln',
   stuckTitle: '{name} steht seit {n} Wochen', stuckBody: 'Seit {n} Trainings kein neuer Bestwert. Oft hilft: genug Schlaf und Essen oder ein anderer Wiederholungsbereich. Machst du bisher wenige Sätze, probiere einen mehr.',
   deloadTitle: 'Zeit für eine leichtere Woche?', deloadHintBody: 'Mehrere Übungen waren zuletzt deutlich schwächer als sonst. Eine Woche mit weniger Gewicht und Sätzen kann helfen. Bei Krankheit pausiere ganz. Bei Schmerzen lass die Übung weg und geh zum Arzt, wenn sie bleiben. Ersetzt keine ärztliche Beratung.', planDeload: 'Deload eintragen',
-  showCalendar: 'Kalender anzeigen', hideCalendar: 'Kalender ausblenden', previousMonth: 'Voriger Monat', nextMonth: 'Nächster Monat', noneThatDay: 'An diesem Tag hast du nicht trainiert.', noneThatMonth: 'In diesem Monat hast du nicht trainiert.', trainedOn: 'trainiert', showProgress: 'Zeigt den Fortschritt',
+  showCalendar: 'Kalender anzeigen', hideCalendar: 'Kalender ausblenden', previousMonth: 'Voriger Monat', nextMonth: 'Nächster Monat', noneThatDay: 'An diesem Tag steht hier nichts.', noneThatMonth: 'In diesem Monat steht hier nichts.', trainedOn: 'trainiert', showProgress: 'Zeigt den Fortschritt',
 };
 
 export type TextKey = keyof typeof de;
@@ -271,7 +271,7 @@ const en: Record<TextKey, string> = {
   levelNone: 'No sets', levelLow: 'Low', levelSolid: 'Solid', levelHigh: 'High', levelVeryHigh: 'Very high', allMuscles: 'All muscles',
   stuckTitle: '{name} has been flat for {n} weeks', stuckBody: 'No new best in {n} workouts. What often helps: enough sleep and food, or a different rep range. If you do few sets so far, try one more.',
   deloadTitle: 'Time for a lighter week?', deloadHintBody: 'Several exercises were clearly weaker than usual lately. A week with less weight and fewer sets can help. If you are sick, rest completely. If something hurts, skip that exercise and see a doctor if it persists. Not a substitute for medical advice.', planDeload: 'Add a deload',
-  showCalendar: 'Show calendar', hideCalendar: 'Hide calendar', previousMonth: 'Previous month', nextMonth: 'Next month', noneThatDay: 'You did not train on this day.', noneThatMonth: 'You did not train in this month.', trainedOn: 'trained', showProgress: 'Shows your progress',
+  showCalendar: 'Show calendar', hideCalendar: 'Hide calendar', previousMonth: 'Previous month', nextMonth: 'Next month', noneThatDay: 'Nothing here on this day.', noneThatMonth: 'Nothing here in this month.', trainedOn: 'trained', showProgress: 'Shows your progress',
 };
 
 const TEXTS = { de, en };

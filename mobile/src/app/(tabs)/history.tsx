@@ -39,7 +39,7 @@ export default function HistoryScreen() {
   const workouts = calendar ? inFilter.filter((w) => dayKey(w.startTime).startsWith(calendar.day ?? calendar.month)) : inFilter;
   const toggle = () => {
     haptic.tap();
-    setCalendar(calendar ? null : { month: dayKey(library.workouts[0].startTime).slice(0, 7), day: null });
+    setCalendar(calendar ? null : { month: dayKey((inFilter[0] ?? library.workouts[0]).startTime).slice(0, 7), day: null });
   };
 
   const sections: { title: string; data: Workout[] }[] = [];
@@ -62,7 +62,7 @@ export default function HistoryScreen() {
               <Text variant="hero" accessibilityRole="header">{t('tabHistory')}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <DevBadge />
-                {library.workouts.length > 0 && (
+                {(library.workouts.length > 0 || calendar) && (
                   <IconButton icon={calendar ? 'list.bullet' : 'calendar'} label={t(calendar ? 'hideCalendar' : 'showCalendar')} color="accentText" size={21} onPress={toggle} />
                 )}
               </View>
@@ -76,7 +76,7 @@ export default function HistoryScreen() {
           </View>
         }
         ListEmptyComponent={calendar && inFilter.length ? (
-          <Text color="muted" style={{ padding: space.l }}>{t(area !== 'all' ? 'noneInArea' : calendar.day ? 'noneThatDay' : 'noneThatMonth')}</Text>
+          <Text color="muted" style={{ padding: space.l }}>{t(calendar.day ? 'noneThatDay' : 'noneThatMonth')}</Text>
         ) : area === 'all' ? <Empty icon="clock.arrow.circlepath" title={t('noHistory')} body={t('noHistoryBody')} /> : (
           <View style={{ padding: space.l, gap: space.m }}>
             <Text color="muted">{t('noneInArea')}</Text>
