@@ -4,7 +4,7 @@
 import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
 import { paceText, parseDuration, runTimeText } from './format';
 import { entryTarget } from './targets';
-import type { ExType, Library, Program, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { ExType, Library, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
 export const uid = (): string =>
   Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -45,22 +45,6 @@ export function repeatWorkout(lib: Library, last: Workout, now = Date.now()): Wo
       return entry;
     }),
   };
-}
-
-export type Today =
-  | { kind: 'none' }
-  | { kind: 'rest'; program: Program }
-  | { kind: 'template'; program: Program; template: Template };
-
-export function todaysPlan(lib: Library, now = new Date()): Today {
-  const program = lib.programs.find((p) => p.id === lib.profile.activeProgramId);
-  if (!program) return { kind: 'none' };
-  const templateId = program.schedule[String(now.getDay())];
-  if (!templateId) return { kind: 'rest', program };
-  const template = lib.templates.find((x) => x.id === String(templateId));
-  if (!template) return { kind: 'none' }; // Vorlage gelöscht
-  if (template.type === 'rest' || template.type === 'couch') return { kind: 'rest', program };
-  return { kind: 'template', program, template };
 }
 
 /* ---- Sätze ---- */

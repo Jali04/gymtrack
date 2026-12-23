@@ -4,8 +4,9 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { inArea, templateDomain, templateExercises, type Area } from '../../core/exercises';
 import { clock } from '../../core/format';
-import type { Library, Template, Workout } from '../../core/types';
-import { newWorkout, repeatWorkout, thisWeek, todaysPlan, workoutFromTemplate } from '../../core/workout';
+import { todaysPlan } from '../../core/program';
+import type { Library, Program, Template, Workout } from '../../core/types';
+import { newWorkout, repeatWorkout, thisWeek, workoutFromTemplate } from '../../core/workout';
 import { mobilityText } from '../../features/history';
 import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
@@ -49,6 +50,7 @@ export default function TrainingScreen() {
   const [chosen, setArea] = useState<Area>('all');
   const date = useToday();
   const today = todaysPlan(library, date);
+  const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
   const others = library.templates
     .filter((x) => x.type === 'training' && !(today.kind === 'template' && x.id === today.template.id))
     .map((template) => ({ template, domain: templateDomain(library, template) }));
@@ -69,7 +71,7 @@ export default function TrainingScreen() {
       {ready && <SyncProblem />}
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
-          {today.kind === 'template' && <TodayCard library={library} template={today.template} />}
+          {today.kind === 'template' && <TodayCard library={library} {...today} />}
           {today.kind === 'rest' && (
             <Card>
               <Text variant="label" color="accentText">{t('today')}</Text>
@@ -109,6 +111,7 @@ export default function TrainingScreen() {
           </Group>
           <Group>
             <Row first icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
+            <Row icon="calendar" title={t('programs')} detail={active ? t('activeNamed', { name: active.name }) : t('programsHint')} onPress={() => router.push('/program/list')} />
           </Group>
         </View>
       )}
@@ -155,12 +158,12 @@ function TemplateRow({ library, template, first }: { library: Library; template:
   );
 }
 
-function TodayCard({ library, template }: { library: Library; template: Template }) {
+function TodayCard({ library, program, template }: { library: Library; program: Program; template: Template }) {
   return (
     <Card style={{ gap: space.l }}>
       <Tap onPress={() => preview(template)} accessibilityHint={t('previewHint')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
         <View style={{ flex: 1, gap: space.xs }}>
-          <Text variant="label" color="accentText">{t('today')}</Text>
+          <Text variant="label" color="accentText">{t(program.inOrder ? 'upNext' : 'today')}</Text>
           <Text variant="hero">{template.name}</Text>
           <Text color="muted">{count(templateExercises(library, template).length)}</Text>
         </View>

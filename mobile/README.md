@@ -51,7 +51,7 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 
 ## Regeln für Daten
 
-- Die App liest das Konto, legt Trainings **neu an** und kann **Vorlagen und Übungen** anlegen, ändern und löschen. Trainierte Übungen werden archiviert statt gelöscht. Programme und gespeicherte Trainings ändert sie noch nicht.
+- Die App liest das Konto, legt Trainings **neu an** und kann **Vorlagen, Programme und Übungen** anlegen, ändern und löschen. Trainierte Übungen werden archiviert statt gelöscht. Gespeicherte Trainings ändert sie noch nicht.
 - Vom Profil ändert sie nur `exercise_flags` und `active_program_id`, je Übung und Feld (Tabelle `profiles` in `src/core/edits.ts`).
 - Vor der ersten eigenen Übung in einem leeren Konto kommt die Startliste hinein (`ensureStartExercises`), sonst wäre sie danach weg.
 - Ohne Konto Entstandenes wird auf Wunsch übernommen: Übungen am Namen und Typ erkannt, fehlende angelegt (`src/core/exercise-edit.ts`).

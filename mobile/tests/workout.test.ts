@@ -1,7 +1,7 @@
 import {
   blankSet, bestOf, dropLoneSupersets, endTimeOf, fillFromGhost, finishWorkout, ghostSet, lastTime,
   markDone, markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, repeatWorkout, setHasData, easeInHint, valuesAreOld,
-  summarize, todaysPlan, workoutFromTemplate,
+  summarize, workoutFromTemplate,
 } from '../src/core/workout';
 import { emptyLibrary, entryType, exerciseType, findExercises, workoutDomain } from '../src/core/exercises';
 import type { Library, Workout } from '../src/core/types';
@@ -180,14 +180,7 @@ it('Rundung in lbs ist kein Rekord', () => {
 
 describe('Starten', () => {
   const tmpl = { id: 't1', name: 'Push', type: 'training', exerciseIds: ['e1'] };
-  const program = { id: 'p', name: 'Plan', schedule: { '2': 't1', '3': 'weg' } };
-  const lib = library({ templates: [tmpl], programs: [program], profile: { ...emptyLibrary().profile, activeProgramId: 'p' } });
-
-  it('kennt den Plan für heute, Ruhetage und gelöschte Vorlagen', () => {
-    expect(todaysPlan(lib, new Date(2026, 11, 22))).toMatchObject({ kind: 'template', template: { id: 't1' } });
-    expect(todaysPlan(lib, new Date(2026, 11, 21)).kind).toBe('rest');
-    expect(todaysPlan(lib, new Date(2026, 11, 23)).kind).toBe('none');
-  });
+  const lib = library({ templates: [tmpl] });
 
   it('wiederholt Übungen ohne Sätze und Notizen', () => {
     const last = workout({ templateId: 't1', exercises: [{ ...bench(strength(80, 8)), note: 'alt', restSec: 120 }] });
