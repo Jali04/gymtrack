@@ -4,7 +4,7 @@
 //   - every table in LOCAL_DB_KEYS has a SYNC_MAPPINGS entry, unless it is
 //     listed in NOT_SYNCED below with a reason (a deliberate decision)
 //   - every mapping has toDb/toLocal/getLocalId/getDbId/getTimestamp
-//   - every synced table exists in supabase/schema.sql
+//   - every synced table exists in supabase/schema.sql and remembers deletions
 // Usage: node tools/check-sync.mjs   (exit code 1 on problems)
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -26,6 +26,7 @@ const { local, mapped, fns } = vm.runInContext(`({
 })`, ctx);
 
 const schema = read('supabase/schema.sql');
+const remembered = (schema.match(/foreach t in array array\[([^\]]*)\]/) || [])[1] || '';
 const errors = [];
 for (const t of local) {
   if (!mapped.includes(t) && !NOT_SYNCED[t]) errors.push(`${t}: in LOCAL_DB_KEYS but has no SYNC_MAPPINGS entry (add it back, or list it in NOT_SYNCED with a reason)`);
@@ -33,6 +34,7 @@ for (const t of local) {
 }
 for (const [t, missing] of Object.entries(fns)) {
   if (missing.length) errors.push(`${t}: mapping lacks ${missing.join(', ')}`);
+  if (!remembered.includes(`'${t}'`)) errors.push(`${t}: synced but missing in the trigger list for deleted_records in supabase/schema.sql`);
   if (!new RegExp(`create table (if not exists )?public\\.${t}\\b`, 'i').test(schema)) errors.push(`${t}: synced but no "create table public.${t}" in supabase/schema.sql`);
 }
 

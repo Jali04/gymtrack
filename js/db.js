@@ -426,13 +426,16 @@ function _isQuotaError(e) {
 }
 
 // Central persistence — quota-safe. All gymdb writes go through here.
+let _storageFull = false; // the last attempt to store the data failed
 function _persistDb() {
   _reconcilePhotos();
   try {
     localStorage.setItem('gymdb', _serializeDb());
     _quotaWarned = false;
+    _storageFull = false;
     return true;
   } catch (e) {
+    _storageFull = true;
     if (_isQuotaError(e)) {
       console.error('[Storage] localStorage quota exceeded:', e);
       if (!_quotaWarned && typeof showToast === 'function') {
@@ -606,7 +609,7 @@ async function restoreAutoBackup() {
   }
   const when = new Date(rec.ts).toLocaleString(typeof lang !== 'undefined' && lang === 'en' ? 'en-GB' : 'de-DE');
   const proceed = (typeof showConfirm === 'function')
-    ? await showConfirm((typeof lang!=='undefined'&&lang==='en') ? `Restore the backup from ${when}? Your current data on this device will be replaced.` : `Sicherung vom ${when} wiederherstellen? Deine aktuellen Daten auf diesem Gerät werden ersetzt.`,
+    ? await showConfirm((typeof lang!=='undefined'&&lang==='en') ? `Restore the backup from ${when}? Your current data on this device will be replaced.${window.currentSession ? ' Entries deleted since then will also return on your other devices.' : ''}` : `Sicherung vom ${when} wiederherstellen? Deine aktuellen Daten auf diesem Gerät werden ersetzt.${window.currentSession ? ' Seitdem Gelöschtes kommt auch auf deinen anderen Geräten zurück.' : ''}`,
         { confirmText: (typeof t === 'function' ? (t('restore') || 'Wiederherstellen') : 'Wiederherstellen') })
     : window.confirm('Restore backup from ' + when + '?');
   if (!proceed) return;
@@ -615,19 +618,29 @@ async function restoreAutoBackup() {
   try { imported = JSON.parse(rec.json); }
   catch (e) { if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'Backup corrupted.':'Backup beschädigt.'); return; }
 
-  db = imported;
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  showToast(en ? 'Restoring the backup…' : 'Sicherung wird wiederhergestellt…');
+  const lastDeletion = await fetchLastDeletion();
   // Move restored photos into IndexedDB first so the slim blob fits the quota.
+  // `db` stays the current data until then, and saving and syncing go on as usual.
   _idbPhotoIds = new Set();
-  if (Array.isArray(db.progressPics)) {
-    for (const p of db.progressPics) {
+  if (Array.isArray(imported.progressPics)) {
+    for (const p of imported.progressPics) {
       if (p && p.dataUrl && typeof photoStorePut === 'function') {
         try { await photoStorePut(p); } catch (e) { /* keeps inline */ }
       }
     }
   }
-  try { runMigrations(db, true); } catch (e) {}
-  _persistDb();
-  if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'✓ Backup restored':'✓ Backup wiederhergestellt');
+  try { runMigrations(imported, true); } catch (e) {}
+  // No await from here on.
+  pauseSync();
+  db = imported;
+  if (_persistDb()) {
+    confirmRestoreForSync(lastDeletion);
+    showToast(en ? '✓ Backup restored' : '✓ Backup wiederhergestellt');
+  } else {
+    showToast(en ? '⚠️ Not restored, storage is full. Your data is unchanged.' : '⚠️ Nicht wiederhergestellt, Speicher voll. Deine Daten sind unverändert.');
+  }
   setTimeout(() => location.reload(), 400);
 }
 

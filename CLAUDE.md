@@ -55,7 +55,7 @@ Reine Doku-/SQL-/Function-PRs und PRs, die nur `mobile/`, `tools/` oder `.github
 - Zusatzfelder in `weekStatus` (`absences`, `comeback`, `lastPause` …) müssen `setWeekMode` und den Wochenwechsel überleben. Supplement-Extras kommen in den `weekdays`-jsonb-Blob.
 
 ### Testen vor dem PR
-- **Web:** `node --check` für jede Datei in `js/`, dazu `node tools/check-version.mjs` und `node tools/check-sync.mjs`.
+- **Web:** `node --check` für jede Datei in `js/`, dazu `node tools/check-version.mjs`, `node tools/check-sync.mjs` und `node tools/test-sync.mjs` (Abgleich mit mehreren Geräten).
 - **Native App:** siehe [Native App](#native-app-mobile).
 - **Web-UI** mit Playwright bei **390×844** (Handy) prüfen; `file:///…/index.html` funktioniert. Keine Konsolenfehler, Kernfluss: Workout starten → Satz eintragen → beenden → Historie.
 - Bei Escaping-/Sicherheitsänderungen einen Test mit bösartigen Namen (`<img src=x onerror=…>`, Kategorie mit `'`) laufen lassen.

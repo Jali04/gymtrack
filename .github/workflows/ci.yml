@@ -24,6 +24,8 @@ jobs:
         run: node tools/check-version.mjs
       - name: Sync-Tabellen vollständig (keine Tabelle still aus dem Sync gefallen)
         run: node tools/check-sync.mjs
+      - name: Abgleich mit mehreren Geräten (nachgebaute Cloud)
+        run: node tools/test-sync.mjs
 
   edge-functions:
     name: Edge Functions (deno check + lint)

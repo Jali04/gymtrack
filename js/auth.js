@@ -11,6 +11,9 @@ const _authArrivedViaEmailLink = /(?:^|[#&?])(access_token|code|token_hash)=|typ
   .test((location.hash || '') + '&' + (location.search || ''));
 // The account whose data this device last merged with the cloud.
 const LAST_ACCOUNT_KEY = 'dscpln_last_account';
+// Signed in through an email link, the question in runPostSignInSync is not
+// answered with yes yet. Survives a reload.
+const UNCONFIRMED_ACCOUNT_KEY = 'dscpln_unconfirmed_account';
 
 // A request that never answers would keep the sync (one run at a time) blocked
 // until the next app start, so every request, body included, ends after 60 s.
@@ -60,6 +63,10 @@ function setupAuthListeners() {
     updateSettingsAccountButton(user);
     updateAuthModalUI(user);
 
+    if (user && _authArrivedViaEmailLink && localStorage.getItem(LAST_ACCOUNT_KEY) !== user.id) {
+      try { localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id); } catch (e) { /* storage full: asked anyway, just not after a reload */ }
+    }
+
     // The user opened the reset link from the email: the client is now signed
     // in with a short-lived recovery session. Only ask for the new password
     // here. Consent prompt and sync wait until it is saved (afterPasswordRecovery):
@@ -72,7 +79,8 @@ function setupAuthListeners() {
 
     // A session that already existed on this device before this update counts
     // as the device's account (no extra question for existing users).
-    if (event === 'INITIAL_SESSION' && user && !_authArrivedViaEmailLink && !localStorage.getItem(LAST_ACCOUNT_KEY)) {
+    if (event === 'INITIAL_SESSION' && user && !_authArrivedViaEmailLink && !localStorage.getItem(LAST_ACCOUNT_KEY) &&
+        localStorage.getItem(UNCONFIRMED_ACCOUNT_KEY) !== user.id) {
       localStorage.setItem(LAST_ACCOUNT_KEY, user.id);
     }
 
@@ -125,6 +133,7 @@ async function runPostSignInSync(user) {
       localStorage.getItem(LAST_ACCOUNT_KEY) !== user.id) {
     const de = (typeof lang === 'undefined' || lang !== 'en');
     const email = user.email || '?';
+    try { localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id); } catch (e) { /* storage full */ }
     const ok = typeof showConfirm === 'function' && await showConfirm(de
       ? `Du bist jetzt als ${email} angemeldet. Die Daten auf diesem Gerät mit diesem Konto zusammenführen? Nur bestätigen, wenn das dein Konto ist.`
       : `You are now signed in as ${email}. Merge the data on this device with this account? Only confirm if this is your account.`,
@@ -156,6 +165,7 @@ async function runPostSignInSync(user) {
   // redundant re-sync loses no data.
   if (typeof syncAll === 'function' && window._syncedUserId !== user?.id) {
     window._syncedUserId = user?.id;
+    localStorage.removeItem(UNCONFIRMED_ACCOUNT_KEY);
     try { localStorage.setItem(LAST_ACCOUNT_KEY, user.id); } catch (e) { /* storage full */ }
     try {
       await syncAll();
@@ -471,7 +481,10 @@ async function handleDeleteAccount() {
        : 'Dein Konto wurde gelöscht. Sollen auch die Daten auf diesem Gerät gelöscht werden? Sonst nutzt du die App offline damit weiter.',
     { danger: true, confirmText: en ? 'Delete on this device' : 'Auf diesem Gerät löschen', title: en ? 'Account deleted' : 'Konto gelöscht' });
   if (wipeHere) await wipeLocalData();
-  else showToast(en ? 'Account deleted.' : 'Konto gelöscht.');
+  else {
+    if (typeof forgetSyncAccount === 'function') forgetSyncAccount();
+    showToast(en ? 'Account deleted.' : 'Konto gelöscht.');
+  }
 }
 
 // Removes every DSCPLN key from this device, keeps only language and theme.
