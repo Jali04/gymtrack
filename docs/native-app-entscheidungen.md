@@ -1,0 +1,40 @@
+# Native App: Entscheidungen
+
+Was Jali für die native App (`mobile/`) entschieden hat. Vor dem Bau lesen, neue Entscheidungen mit Datum ergänzen. Verbindliche Regeln stehen in [`CLAUDE.md`](../CLAUDE.md#native-app-mobile). Ob etwas schon gebaut ist, sagt der Code, nicht diese Liste.
+
+Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschäftspläne eintragen.
+
+**Für alles gilt:** Die App schreibt gespeicherte Daten nie von sich aus um und entfernt keine, auch wenn eine Funktion wegfällt. Alte Einträge bleiben lesbar. Ändern oder löschen kann nur der Nutzer selbst.
+
+**Keine Schreiberlaubnis:** Was die App in der Cloud ändern darf, steht in `CLAUDE.md` (Native App, Daten) und wird dort zuerst erweitert, im eigenen PR mit Review durch `database-engineer`.
+
+## Grundsätzliches
+- React Native mit Expo und TypeScript, iPhone zuerst, Android danach (2026-12-22).
+- Bediengefühl wie bei Instagram, keine Webseite in einer Hülle (2026-12-22).
+- Keine 1:1-Kopie der Web-App: Doppeltes und Überladenes ausräumen, Verbesserungen vorschlagen, Jali entscheidet (2026-12-22).
+- Ansprechendes Aussehen: Symbole und Akzente, wo sie passen, in Maßen, auf allen Screens (2026-12-23).
+- Lokale Trainings kommen nicht in die iCloud-Sicherung; auf Android ist die Google-Sicherung genauso abgeschaltet. Die Cloud der App ist Supabase. Nutzer ohne Konto brauchen vor dem Release einen Export (2026-12-22).
+
+## Training (2026-12-22)
+- Anstrengung als „noch mögliche Wiederholungen“ (0 bis 4+) statt RPE-Zahl, dazu ein Hinweis, wann mehr Gewicht dran ist. Gespeichert wird weiter RPE.
+- Pause: 2:30 bei Grundübungen, 1:30 bei Isolation; eigene Zeiten haben Vorrang.
+- Neben dem Pausentimer nur zwei Timer: im Satz und für Intervalle. Keine freie Stoppuhr.
+- Geschätztes Maximalgewicht nur bis 10 Wiederholungen; bei Körpergewichtsübungen Wiederholungsrekorde.
+- Scheibenrechner und Aufwärmsätze direkt an der Übung.
+- Pausen-Countdown auf dem Sperrbildschirm.
+
+## Ein Trainingsbereich statt Gym und Mobility (2026-12-23)
+- Filter Alle/Kraft/Mobility bei Vorlagen, Übungsauswahl und Historie. Dehnübungen fügt man hinzu wie jede andere Übung.
+- Tippen auf eine Vorlage zeigt die Vorschau, „Start“ daneben startet sofort.
+- Dehnen zählt nicht zu Sätzen und Rekorden. Mobility-Minuten pro Woche werden angezeigt.
+- Reine Mobility zählt nicht zum Wochenziel. Die tägliche Mobility-Serie entfällt.
+- `workout.domain` wird weiter geschrieben, abgeleitet aus den Übungen.
+
+## Bearbeiten (2026-12-23)
+- Alte Workouts direkt in der Historie ändern und löschen, mit Rückgängig.
+- Vorlagen mit freiwilligen Zielwerten (z. B. 3 × 8–12); das Gewicht kommt weiter vom letzten Mal.
+- Kurzes Übungsformular: Name, Typ, Muskeln (automatisch erkannt), Pause unter „Mehr“. Die „KI-Analyse“ entfällt.
+- Eine schon trainierte Übung wird archiviert statt gelöscht.
+- Keine Tagestypen „Active Rest“ und „Couch Potato“: Ein Tag ohne Vorlage ist ein Ruhetag.
+- Programme auch als Reihenfolge („als Nächstes dran“), damit ein verpasster Tag nicht verloren geht. Feste Wochentage bleiben möglich.
+- Krankheit, Urlaub und Deload an einer Stelle eintragen. Nach langer Pause „Leichter starten“ anbieten, auch ohne Claude.
