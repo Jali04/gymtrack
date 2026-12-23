@@ -116,17 +116,62 @@ it('Änderungen überstehen das Abmelden und landen nie in einem anderen Konto',
 
 it('ohne Konto angelegt und später übernommen', async () => {
   const app = boot();
-  create(app, 'Gast', ['e1', 'e2']);
+  create(app, 'Gast', ['e1']);
+  create(app, 'Fehlt im Konto', ['e1', 'e2']);
   create(app, 'Weg');
-  app.deleteItem('templates', app.getState().edits[1].id);
-  expect(app.getState().edits).toHaveLength(1);
+  app.deleteItem('templates', app.getState().edits[2].id);
+  expect(app.getState().edits).toHaveLength(2);
   await app.signIn('a', 'b');
   await app.syncNow();
-  expect(app.getState().guestWaiting).toBe(1);
-  app.adoptGuestWorkouts();
+  expect(app.getState().guestWaiting).toBe(2);
+  expect(app.adoptGuestWorkouts()).toBe(1);
   await app.syncNow();
   expect(mockDb.tables.templates[1]).toMatchObject({ name: 'Gast', user_id: 'anna', exercise_ids: ['x1'] });
-  expect(mockDisk.has('edits:guest')).toBe(false);
+  expect(mockDb.tables.templates).toHaveLength(2);
+  await app.signOut();
+  expect(names(app)).toEqual(['Fehlt im Konto']);
+});
+
+describe('Abgleich, während die Vorlage offen ist', () => {
+  const open = async () => {
+    const app = boot();
+    await app.signIn('a', 'b');
+    await app.syncNow();
+    app.draftActions.open('t');
+    Object.assign(mockDb.tables.templates[0], { name: 'Web', exercise_ids: ['x1', 'x9'], updated_at: 200 });
+    await app.syncNow();
+    return app;
+  };
+  it('behält, was dort dazukam', async () => {
+    const app = await open();
+    app.draftActions.setTarget('x1', { sets: 4 });
+    app.draftActions.save();
+    await app.syncNow();
+    expect(mockDb.tables.templates).toMatchObject([{ name: 'Web', exercise_ids: ['x1', 'x9'], targets: { x1: { sets: 4 } } }]);
+  });
+  it('ändert ohne eigene Änderung nichts', async () => {
+    const app = await open();
+    expect(app.draftActions.changed()).toBe(false);
+    app.draftActions.save();
+    expect(app.getState().edits).toEqual([]);
+  });
+});
+
+it('eine Kopie ist eine eigene Vorlage und entsteht erst beim Speichern', () => {
+  const app = boot();
+  create(app, 'A');
+  app.draftActions.openCopy(app.getState().edits[0].id);
+  expect(names(app)).toEqual(['A']);
+  app.draftActions.save();
+  expect(names(app)).toHaveLength(2);
+});
+
+it('unbekannte Felder der Zielwerte bleiben', () => {
+  const app = boot();
+  app.draftActions.open();
+  app.draftActions.edit({ name: 'A', exerciseIds: ['e1'], targets: { e1: { sets: 3, rir: 2 } as any } });
+  app.draftActions.setTarget('e1', { sets: 4 });
+  expect(app.getState().draft!.targets).toEqual({ e1: { sets: 4, rir: 2 } });
 });
 
 describe('Zielwerte', () => {
@@ -147,6 +192,31 @@ describe('Zielwerte', () => {
     const lib = library({ templates: [tmpl({ e1: { sets: 3 } })] });
     expect(preparedSets(lib, workoutFromTemplate(lib, lib.templates[0]), { exId: 'e1', sets: [] })).toHaveLength(3);
   });
+  it('füllen Sätze vor dem Dropsatz auf, im Deload gar nicht', () => {
+    const lib = library({
+      templates: [tmpl({ e1: { sets: 3 } })],
+      workouts: [workout({ daysAgo: 3, exercises: [{ exId: 'e1', sets: [strength(80, 8), { ...strength(60, 8), type: 'D' }] }] })],
+    });
+    const kinds = (l: typeof lib) => preparedSets(l, workoutFromTemplate(l, l.templates[0]), { exId: 'e1', sets: [] }).map((s) => s.type ?? 'N');
+    expect(kinds(lib)).toEqual(['N', 'N', 'N', 'D']);
+    const weekStatus = { absences: [{ mode: 'deload', from: '2000-01-01', to: null }] };
+    expect(kinds({ ...lib, profile: { ...lib.profile, weekStatus: weekStatus as any } })).toEqual(['N', 'D']);
+  });
+  it('schwere Bereiche brauchen eine Angabe, zu schwere Gewichte steigen nicht', () => {
+    const hint = (target: object, set: object) => {
+      const lib = library({
+        templates: [tmpl({ e1: target })],
+        workouts: [workout({ daysAgo: 3, exercises: [{ exId: 'e1', sets: [set as any] }] })],
+      });
+      return moreWeightHint(lib, workout({ templateId: 't' }), { exId: 'e1', sets: [] }, 'kg');
+    };
+    const low = { sets: 1, repsMin: 1, repsMax: 3 };
+    expect(hint(low, strength(100, 3))).toBeNull();
+    expect(hint(low, { ...strength(100, 3), rpe: 9 })).toMatchObject({ reached: true });
+    expect(hint({ repsMin: 3, repsMax: 5 }, { ...strength(100, 5), rpe: 7 })).not.toBeNull();
+    expect(hint({ repsMin: 8, repsMax: 12 }, { ...strength(100, 5), rpe: 7 })).toBeNull();
+    expect(hint({ repsMin: 8, repsMax: 12 }, { ...strength(100, 12), rpe: 10 })).toBeNull();
+  });
   it('erreicht: mehr Gewicht, sonst nicht', () => {
     const hint = (...reps: number[]) => {
       const lib = library({
@@ -161,6 +231,7 @@ describe('Zielwerte', () => {
   });
   it('kommen beim Übernehmen ins Konto zur richtigen Übung', () => {
     const account = library({ exercises: [{ id: 'x1', name: 'Bankdrücken', category: '' }] });
-    expect(adoptTemplate(tmpl({ e1: { sets: 3 }, e2: { sets: 5 } }, ['e1', 'e2']), account)).toMatchObject({ exerciseIds: ['x1'], targets: { x1: { sets: 3 } } });
+    expect(adoptTemplate(tmpl({ e1: { sets: 3 }, e2: { sets: 5 } }), account)).toMatchObject({ exerciseIds: ['x1'], targets: { x1: { sets: 3 } } });
+    expect(adoptTemplate(tmpl({}, ['e1', 'e2']), account)).toBeNull();
   });
 });

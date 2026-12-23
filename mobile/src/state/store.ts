@@ -1,11 +1,11 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
-import { addEdit, applyEdits, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
+import { addEdit, applyEdits, mergeItem, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
 import { emptyLibrary, entryDomain, entryName, entryType, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import type { ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExType, IntervalSet, Library, Program, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   adoptTemplate, adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
@@ -29,6 +29,8 @@ export interface AppState {
   edits: Edit[];
   /** Vorlage, die gerade bearbeitet wird */
   draft: Template | null;
+  /** Stand beim Öffnen, null bei einer neuen */
+  draftBase: Template | null;
   current: Workout | null;
   rest: RestTimer | null;
   prefs: Prefs;
@@ -59,7 +61,7 @@ function load(scope: string) {
 function initialState(): AppState {
   const prefs = storage.prefs();
   setLang(prefs.lang ?? deviceLang());
-  return { ...load(storage.scope()), draft: null, email: null, rest: storage.rest(), prefs, sync: 'idle' };
+  return { ...load(storage.scope()), draft: null, draftBase: null, email: null, rest: storage.rest(), prefs, sync: 'idle' };
 }
 
 let state = initialState();
@@ -391,7 +393,12 @@ const templateById = (id: string) => fullLibrary(state).templates.find((x) => x.
 export const draftActions = {
   /** Ohne ID eine neue Vorlage */
   open(id?: string) {
-    set({ draft: (id && templateById(id)) || { id: uid(), name: '', type: 'training', exerciseIds: [] } });
+    const saved = (id && templateById(id)) || null;
+    set({ draft: saved ?? { id: uid(), name: '', type: 'training', exerciseIds: [] }, draftBase: saved });
+  },
+  openCopy(id: string) {
+    const source = templateById(id);
+    if (source) set({ draft: { ...source, id: uid(), name: t('copyOf', { name: source.name }) }, draftBase: null });
   },
   edit(patch: Partial<Template>) {
     if (state.draft) set({ draft: { ...state.draft, ...patch } });
@@ -400,17 +407,23 @@ export const draftActions = {
     if (state.draft) draftActions.edit({ exerciseIds: [...state.draft.exerciseIds, ...ids] });
   },
   setTarget(exId: string, target: Target | null) {
-    const { [exId]: _old, ...others } = state.draft?.targets ?? {};
-    draftActions.edit({ targets: target ? { ...others, [exId]: target } : others });
+    const { [exId]: old, ...others } = state.draft?.targets ?? {};
+    // Felder, die diese Version nicht kennt, bleiben erhalten.
+    const { sets: _s, repsMin: _a, repsMax: _b, ...unknown } = old ?? {};
+    const next = { ...unknown, ...target };
+    draftActions.edit({ targets: Object.keys(next).length ? { ...others, [exId]: next } : others });
   },
   changed(): boolean {
-    const { draft } = state;
+    const { draft, draftBase } = state;
     if (!draft) return false;
-    const saved = templateById(draft.id);
-    return saved ? !same(tidy(draft), tidy(saved)) : !!draft.name.trim() || draft.exerciseIds.length > 0;
+    return draftBase ? !same(tidy(draft), tidy(draftBase)) : !!draft.name.trim() || draft.exerciseIds.length > 0;
   },
   save() {
-    if (state.draft && draftActions.changed()) saveItem('templates', tidy(state.draft));
+    const { draft, draftBase } = state;
+    if (!draft || !draftActions.changed()) return;
+    // Ein Abgleich kann die Vorlage geändert haben, während sie hier offen war.
+    const now = draftBase && templateById(draft.id);
+    saveItem('templates', tidy(now ? mergeItem(tidy(draftBase), tidy(draft), now) : draft));
   },
 };
 
@@ -420,12 +433,12 @@ function tidy(x: Template): Template {
   return { ...x, name: x.name.trim(), targets: Object.keys(targets).length ? targets : null, domain: templateDomain(state.library, x) };
 }
 
-export function duplicateTemplate(id: string) {
-  const source = templateById(id);
-  if (source) saveItem('templates', { ...source, id: uid(), name: t('copyOf', { name: source.name }) });
-}
-
 /* ---- Konto (benutzt von account.ts) ---- */
+
+/** Vor dem Hochladen festhalten, was losgeschickt wird, falls die Antwort ausbleibt. */
+export function editSending(edit: Edit, sent: Template | Program) {
+  setEdits(state.edits.map((e) => (e.table === edit.table && e.id === edit.id ? { ...e, sent } : e)));
+}
 
 /** Erst in die Kontokopie übernehmen, dann aus der Warteschlange nehmen. */
 export function editSaved(sent: Edit, saved: Edit['item']) {
@@ -461,22 +474,30 @@ export function switchScope(scope: string) {
   if (scope === state.scope) return;
   workoutActions.skipRest();
   storage.saveScope(scope);
-  set({ ...load(scope), draft: null, sync: 'idle' });
+  set({ ...load(scope), draft: null, draftBase: null, sync: 'idle' });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
 export const guestWorkouts = () => (state.scope === GUEST ? [] : storage.localWorkouts(GUEST));
 
-/** Übernimmt sie auf Wunsch ins angemeldete Konto. */
-export function adoptGuestWorkouts() {
+/**
+ * Übernimmt sie auf Wunsch ins angemeldete Konto. Gibt zurück, wie viele Vorlagen
+ * hier bleiben, weil es ihre Übungen im Konto nicht gibt.
+ */
+export function adoptGuestWorkouts(): number {
   const guest = guestWorkouts();
-  const templates = state.scope === GUEST ? [] : storage.edits(GUEST).flatMap((e) => (e.table === 'templates' && e.item ? [e.item as Template] : []));
-  if (!(guest.length || templates.length) || !isReady(state)) return;
+  const edits = state.scope === GUEST ? [] : storage.edits(GUEST);
+  if (!(guest.length || edits.length) || !isReady(state)) return 0;
   const known = new Set(fullLibrary(state).workouts.map((w) => w.id));
   const adopted = guest.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, state.library));
   setLocalWorkouts([...state.localWorkouts, ...adopted]);
-  templates.forEach((x) => saveItem('templates', adoptTemplate(x, state.library)));
   storage.saveLocalWorkouts(GUEST, []);
-  storage.saveEdits(GUEST, []);
-  set({ guestWaiting: 0 });
+  const left = edits.filter((e) => {
+    const template = e.table === 'templates' && e.item && adoptTemplate(e.item as Template, state.library);
+    if (template) saveItem('templates', template);
+    return !template;
+  });
+  storage.saveEdits(GUEST, left);
+  set({ guestWaiting: left.length });
+  return left.length;
 }

@@ -1,6 +1,6 @@
 // Anstrengung als "wie viele Wiederholungen wären noch gegangen". Gespeichert
 // wird wie in der Web-App RPE, also 10 − übrige Wiederholungen.
-import { entryType, isAssisted } from './exercises';
+import { entryDomain, entryType, isAssisted } from './exercises';
 import { entryTarget } from './targets';
 import { toKg, type Unit, weightIn } from './format';
 import type { Library, Target, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -23,14 +23,14 @@ export function setToRate(workout: Workout): WorkoutSet | null {
   return latest && (latest.type ?? 'N') === 'N' && latest.rpe == null ? latest : null;
 }
 
-/** Schwerstes Arbeitsgewicht und die geringste Reserve dabei. */
-function reserve(entry: WorkoutEntry): { weight: number; left: number } | null {
+/** Schwerstes Arbeitsgewicht und die geringste Reserve dabei. null auch, wenn es für `minReps` schon zu schwer war. */
+function reserve(entry: WorkoutEntry, minReps = 0): { weight: number; left: number } | null {
   const work = entry.sets.filter((s) => (s.type ?? 'N') === 'N' && Number(s.weight) > 0 && Number(s.reps) > 0);
   const weight = Math.max(0, ...work.map((s) => Number(s.weight)));
   const top = work.filter((s) => Number(s.weight) === weight);
   const last = top.at(-1);
   // Der letzte Satz ist der schwerste; ohne ihn sagt die Angabe zu wenig.
-  if (!last || repsLeft(last) == null) return null;
+  if (!last || repsLeft(last) == null || top.some((s) => Number(s.reps) < minReps)) return null;
   return { weight, left: Math.min(...top.map(repsLeft).filter((n) => n != null)) };
 }
 
@@ -41,6 +41,8 @@ function reachedTarget(entry: WorkoutEntry, target: Target | null): { weight: nu
   const weight = Number(work[0]?.weight) || 0;
   const all = work.length >= (target.sets ?? 1) && weight > 0 &&
     work.every((s) => Math.abs((Number(s.weight) || 0) - weight) < 0.05 && Number(s.reps) >= target.repsMax!);
+  // Wenige schwere Wiederholungen können das Maximum gewesen sein. Das weiß nur, wer es angibt.
+  if (work.length && target.repsMax <= 5 && (repsLeft(work.at(-1)!) ?? 0) < 1) return null;
   return all && work.every((s) => (repsLeft(s) ?? 1) > 0) ? { weight, left: 0 } : null;
 }
 
@@ -59,15 +61,16 @@ function nextWeight(kg: number, unit: Unit): number | null {
  * Ebenso, wenn alle Sätze das obere Ende des Ziels aus der Vorlage erreicht haben.
  */
 export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null; reached?: true } | null {
-  if (entryType(lib, entry) !== 'strength' || isAssisted(lib, entry)) return null;
+  if (entryType(lib, entry) !== 'strength' || isAssisted(lib, entry) || entryDomain(lib, entry, current) === 'mobility') return null;
   // Nach einer Pause und in der Deload-Woche gilt das Gegenteil.
   if (easeInHint(lib, current) || inDeload(lib, current.startTime)) return null;
   const past = pastEntries(lib, current, entry);
   const sameDay = past.filter((p) => isSameDay(p.workout, current));
   const [last, ...earlierOnes] = sameDay.length ? sameDay : past;
   if (!last || inDeload(lib, last.workout.startTime) || valuesAreOld(lib, current, last.workout.startTime)) return null;
-  const reached = reachedTarget(last.entry, entryTarget(lib, current, entry));
-  const now = reached ?? reserve(last.entry);
+  const target = entryTarget(lib, current, entry);
+  const reached = reachedTarget(last.entry, target);
+  const now = reached ?? reserve(last.entry, target?.repsMin);
   if (!now) return null;
   const [before] = earlierOnes;
   // Deutlich leichter als sonst war Absicht, zum Beispiel ein Deload ohne Eintrag.
@@ -76,7 +79,7 @@ export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEnt
   if (reached) return { weightKg: nextWeight(reached.weight, unit), reached: true };
   if (now.left < 2) return null;
   if (now.left < 3) {
-    const earlier = before && reserve(before.entry);
+    const earlier = before && reserve(before.entry, target?.repsMin);
     if (!earlier || earlier.left < 2 || Math.abs(earlier.weight - now.weight) > 0.05) return null;
   }
   return { weightKg: nextWeight(now.weight, unit) };

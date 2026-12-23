@@ -7,6 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { fromProgram, fromTemplate, toProgram, toTemplate, type Row } from './rows';
+import { SignedOut } from './sync';
 import type { Library, Program, Template } from './types';
 
 export interface EditableTypes {
@@ -25,8 +26,8 @@ export interface Edit {
   base: Item | null;
   /** Zeitstempel dieser Änderung */
   at: number;
-  /** Stempel der Änderung davor. Sie kann schon im Konto liegen, auch wenn die Antwort fehlte. */
-  before?: number;
+  /** Zuletzt losgeschickter Stand mit seinem Stempel. Er kann im Konto liegen, auch wenn die Antwort fehlte. */
+  sent?: Item;
   /** Zählt hoch, damit eine Änderung während des Hochladens nicht verloren geht. */
   rev: number;
 }
@@ -64,6 +65,9 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer
   return localIsNewer ? local : remote;
 }
 
+/** Vereint zwei Stände, die beide aus `base` entstanden sind. Bei Streit gilt der hiesige. */
+export const mergeItem = <T extends Item>(base: T, local: T, remote: T): T => mergeValue(base, local, remote, true) as T;
+
 /* ---- Auf dem Gerät ---- */
 
 export const editFor = (edits: Edit[], table: EditTable, id: string) => edits.find((e) => e.table === table && e.id === id);
@@ -89,7 +93,7 @@ export function addEdit(edits: Edit[], library: Library, table: EditTable, id: s
   const base = previous ? previous.base : inAccount;
   // Später als der Stand, den sie ersetzt, auch wenn die Uhr dieses Geräts nachgeht.
   const at = Math.max(now, (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1);
-  const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, before: previous?.at };
+  const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, sent: previous?.sent };
   return [...edits.filter((e) => e !== previous), edit];
 }
 
@@ -98,7 +102,11 @@ export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[
   return edits.flatMap((e) => {
     if (e.table !== sent.table || e.id !== sent.id) return [e];
     // Während des Hochladens weiter geändert: Das Neue muss noch hinterher.
-    return e.rev === sent.rev ? [] : [{ ...e, base: saved, at: Math.max(e.at, (saved?.updated_at ?? 0) + 1) }];
+    if (e.rev === sent.rev) return [];
+    const at = Math.max(e.at, (saved?.updated_at ?? 0) + 1);
+    // Beim Hochladen kann etwas von anderen Geräten dazugekommen sein.
+    const item = e.item && sent.item && saved ? mergeItem(sent.item, e.item, saved) : e.item;
+    return [{ ...e, item: item && { ...item, updated_at: at }, base: saved, at, sent: undefined }];
   });
 }
 
@@ -115,15 +123,28 @@ export function withSaved(library: Library, table: EditTable, id: string, saved:
 
 const TRIES = 4;
 
-/** Schreibt eine Änderung ins Konto und gibt den Stand zurück, der jetzt dort liegt. */
+/**
+ * Schreibt eine Änderung ins Konto und gibt den Stand zurück, der jetzt dort liegt.
+ * `onSend` hält vor jedem Schreiben fest, was losgeschickt wird.
+ */
 export async function sendEdit(
-  client: SupabaseClient, userId: string, edit: Edit, stillHere: () => boolean,
+  client: SupabaseClient, userId: string, edit: Edit, stillHere: () => boolean, onSend: (sent: Item) => void = () => {},
 ): Promise<Item | null> {
   const { from, to } = MAPPING[edit.table];
   const read = async (): Promise<Row | null> => {
     const { data, error } = await client.from(edit.table).select('*').eq('user_id', userId).eq('id', edit.id).maybeSingle();
     if (error) throw error;
-    return data;
+    if (data) return data;
+    // Nach einer abgelaufenen Sitzung fehlt alles, ohne Fehler. Das heißt nicht „gelöscht“.
+    const own = await client.from('profiles').select('id').eq('id', userId).maybeSingle();
+    if (own.error) throw own.error;
+    if (!own.data) throw new SignedOut();
+    return null;
+  };
+  let sent = edit.sent;
+  const sending = (row: Row) => {
+    sent = to(row);
+    onSend(sent);
   };
 
   for (let i = 0; i < TRIES; i++) {
@@ -133,7 +154,7 @@ export async function sendEdit(
     if (!edit.item) {
       if (!row) return null;
       // Woanders später geändert: Dann bleibt es.
-      if (Number(row.updated_at) > Math.max(edit.base ? edit.base.updated_at ?? 0 : edit.at, edit.before ?? 0)) return to(row);
+      if (Number(row.updated_at) > Math.max(edit.base?.updated_at ?? 0, sent?.updated_at ?? 0)) return to(row);
       const { data, error } = await client.from(edit.table).delete()
         .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('id');
       if (error) throw error;
@@ -145,8 +166,11 @@ export async function sendEdit(
     if (!row) {
       // Neu, oder woanders gelöscht und hier danach geändert. Eine ältere Kopie von
       // Gelöschtem überspringt die Datenbank; dann fehlt die Zeile beim Zurücklesen.
+      const added = { ...local, id: edit.id, user_id: userId, updated_at: edit.at };
+      sending(added);
+      if (!stillHere()) throw new Error('account changed');
       const { error } = await client.from(edit.table)
-        .upsert([{ ...local, id: edit.id, user_id: userId, updated_at: edit.at }], { onConflict: 'id,user_id', ignoreDuplicates: true });
+        .upsert([added], { onConflict: 'id,user_id', ignoreDuplicates: true });
       if (error) throw error;
       const saved = await read();
       if (!saved) return null;
@@ -155,17 +179,21 @@ export async function sendEdit(
     }
 
     const remote = from(to(row));
-    const base = edit.base ? from(edit.base) : null;
+    // Liegt der losgeschickte Stand dort, geht es von ihm aus weiter. Ohne älteren
+    // Stand ist er das Anlegen, dessen Antwort fehlte.
+    const start = sent && (!edit.base || sent.updated_at === Number(row.updated_at)) ? sent : edit.base;
+    const base: Row = start ? from(start) : {};
     const localIsNewer = edit.at > Number(row.updated_at);
     const changes: Row = {};
     for (const key of Object.keys(local)) {
-      // Ohne gemeinsamen Stand (Antwort auf das Anlegen verloren) gilt der hiesige.
-      const value = base ? mergeValue(base[key], local[key], remote[key], localIsNewer) : local[key];
+      const value = mergeValue(base[key], local[key], remote[key], localIsNewer);
       if (!same(value, remote[key])) changes[key] = value ?? null;
     }
     if (!Object.keys(changes).length) return to(row);
+    changes.updated_at = Math.max(edit.at, Number(row.updated_at) + 1);
+    sending({ ...row, ...changes });
     const { data, error } = await client.from(edit.table)
-      .update({ ...changes, updated_at: Math.max(edit.at, Number(row.updated_at) + 1) })
+      .update(changes)
       .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('*');
     if (error) throw error;
     if (data.length) return to(data[0]);
