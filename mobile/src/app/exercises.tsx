@@ -90,7 +90,7 @@ export default function ExercisesScreen() {
           </View>
         }
         ListFooterComponent={
-          free && !freeTaken && !library.exercises.some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
+          free && !freeTaken && !pickerExercises(library, query).some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
             <Row
               title={t('addAsFree', { name: free })}
               onPress={() => add([

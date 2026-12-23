@@ -1,5 +1,5 @@
 // Ablauf mit echtem Speicher-Code und einer nachgebauten Datenbank.
-import type { Workout } from '../src/core/types';
+import type { Workout, WorkoutSet } from '../src/core/types';
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 
 const mockDisk = new Map<string, string>();
@@ -413,6 +413,30 @@ it('Pause: eigene Zeit geht vor und lässt sich zurücknehmen, im Supersatz zäh
   setRest(0, null);
   completeSet(1, 0, { type: 'N', weight: 10, reps: 8 });
   expect(pause()).toBe(150);
+});
+
+it('Mobility startet keine Pause, außer im Supersatz mit einer Kraftübung', () => {
+  const app = boot();
+  const { start, completeSet, setRest, skipRest, discard } = app.workoutActions;
+  const pause = () => app.getState().rest?.totalSec;
+  const reps: WorkoutSet = { type: 'N', weight: 0, reps: 8 };
+  const drill = { isCustom: true, customName: 'Katze-Kuh', customCategory: 'Mobility', exType: 'strength' as const, sets: [] };
+  start({ id: 'x', date: 1, startTime: Date.now(), exercises: [drill] });
+  completeSet(0, 0, reps);
+  expect(pause()).toBeUndefined();
+  setRest(0, 60);
+  completeSet(0, 0, reps);
+  expect(pause()).toBe(60);
+  skipRest();
+  discard();
+  for (const last of [drill, { exId: 'e10', sets: [] }]) {
+    start({ id: 'y', date: 1, startTime: Date.now(), exercises: [{ exId: 'e1', sets: [], supersetGroup: 'a' }, { ...last, supersetGroup: 'a' }] });
+    completeSet(0, 0, { ...reps, weight: 80 });
+    completeSet(1, 0, last === drill ? reps : { minutes: 1 });
+    expect(pause()).toBe(150);
+    skipRest();
+    discard();
+  }
 });
 
 it('Zeit im Satz: es läuft nur eine, und Abhaken trägt sie ein', () => {

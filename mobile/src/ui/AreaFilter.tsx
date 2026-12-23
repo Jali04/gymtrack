@@ -18,6 +18,7 @@ export function AreaFilter({ value, onChange, style }: { value: Area; onChange: 
         return (
           <Tap
             key={area}
+            accessibilityHint={t('areaFilter')}
             accessibilityState={{ selected: on }}
             onPress={() => {
               if (on) return;

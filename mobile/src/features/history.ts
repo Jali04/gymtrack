@@ -1,6 +1,7 @@
 import { repsLeft } from '../core/effort';
 import { entryType } from '../core/exercises';
 import { clock, numberText, weightText, type Lang, type Unit } from '../core/format';
+import type { Mobility } from '../core/workout';
 import type { IntervalSet, Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { locale, t } from '../lib/i18n';
 
@@ -21,6 +22,13 @@ export function intervalText(s: IntervalSet): string {
 function leftText(s: WorkoutSet, lang: Lang): string {
   const left = repsLeft(s);
   return left == null ? '' : t('effortLeft', { n: left >= 4 ? '4+' : numberText(left, lang) });
+}
+
+/** „12 Min. Mobility“, bei Übungen ohne Zeit „3 Sätze Mobility“ */
+export function mobilityText({ minutes, sets }: Mobility): string {
+  const setsPart = sets ? `${sets} ${t(sets === 1 ? 'mobilitySetLabel' : 'mobilitySetsLabel')}` : '';
+  if (!minutes) return setsPart;
+  return setsPart ? `${minutes} ${t('minutesShort')} + ${setsPart}` : `${minutes} ${t('mobilityLabel')}`;
 }
 
 export function setText(library: Library, entry: WorkoutEntry, s: WorkoutSet, unit: Unit, lang: Lang): string {

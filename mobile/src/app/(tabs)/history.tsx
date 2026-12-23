@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { inArea, workoutDomain, type Area } from '../../core/exercises';
 import type { Library, Workout } from '../../core/types';
-import { mobilityMinutes, workSets } from '../../core/workout';
-import { dayText, minutesOf, monthText } from '../../features/history';
+import { mobilityOf, workSets } from '../../core/workout';
+import { dayText, minutesOf, mobilityText, monthText } from '../../features/history';
 import { t } from '../../lib/i18n';
 import { GUEST } from '../../state/storage';
 import { fullLibrary, useApp } from '../../state/store';
@@ -68,9 +68,8 @@ export default function HistoryScreen() {
 function Item({ library, workout, pending }: { library: Library; workout: Workout; pending: boolean }) {
   const c = useColors();
   const sets = workSets(library, workout);
-  const mobility = mobilityMinutes(library, [workout]);
   const minutes = minutesOf(workout);
-  const details = [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobility && t('mobilityMinutes', { n: mobility })];
+  const details = [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(mobilityOf(library, [workout]))];
   return (
     <Tap
       onPress={() => router.push({ pathname: '/history/[id]', params: { id: workout.id } })}
