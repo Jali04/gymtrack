@@ -39,13 +39,9 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Bankdrücken'
 - assertVisible: 'Überspringen'
 - takeScreenshot: 05-nach-neustart
-# Pause verkürzen, App verlassen und auf die Mitteilung warten.
-- repeat:
-    times: 4
-    commands:
-      - tapOn:
-          text: '15 Sekunden weniger'
-          optional: true
+# Pause verkürzen, App verlassen und auf die Mitteilung warten. Nur einmal
+# kürzen: Auf langsamen Macs ist die Pause sonst vor dem ersten Bild vorbei.
+- tapOn: '15 Sekunden weniger'
 - pressKey: Home
 # Countdown in der Dynamic Island, danach auf dem Sperrbildschirm. Die
 # Mitteilungszentrale zeigt dasselbe wie der Sperrbildschirm. Geprüft wird am Bild.
@@ -61,7 +57,12 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 06b-sperrbildschirm
 - extendedWaitUntil:
     visible: '.*Pause beendet.*'
-    timeout: 90000
+    timeout: 180000
+    optional: true
+# iOS schaltet den Countdown erst kurz nach dem Ende um. Der Text kommt nie, das ist nur Wartezeit.
+- extendedWaitUntil:
+    visible: 'nur warten'
+    timeout: 20000
     optional: true
 # Hier müssen beide stehen: die Mitteilung und der umgeschaltete Countdown.
 - takeScreenshot: 06c-pause-beendet
@@ -91,3 +92,12 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09-verlauf
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
+# Nach dem Öffnen der App darf vom Countdown nichts mehr übrig sein.
+- pressKey: Home
+- swipe:
+    start: '25%,1%'
+    end: '25%,85%'
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 11-sperrbildschirm-leer
