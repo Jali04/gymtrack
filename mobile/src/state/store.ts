@@ -12,6 +12,7 @@ import {
 } from '../core/workout';
 import { equipment, warmupSets } from '../core/loading';
 import { deviceLang, setLang, t } from '../lib/i18n';
+import { syncRestActivity } from '../lib/rest-activity';
 import { clearRestEnd, scheduleRestEnd } from '../lib/rest-notification';
 import { GUEST, storage, type Prefs } from './storage';
 
@@ -56,6 +57,8 @@ function initialState(): AppState {
 }
 
 let state = initialState();
+// Nach einem Neustart: Anzeige einer alten Pause entfernen, eine laufende wieder zeigen.
+syncRestActivity(state.rest);
 const listeners = new Set<() => void>();
 
 export const getState = () => state;
@@ -334,7 +337,7 @@ export const workoutActions = {
   skipRest() {
     if (state.rest) setRestTimer(null);
   },
-  /** Pause ist abgelaufen: Leiste weg, die Mitteilung bleibt. Sie bringt den Ton. */
+  /** Pause ist abgelaufen: Leiste weg, die Mitteilung bleibt. Sie bringt den Ton. Den Sperrbildschirm räumt rest-activity selbst auf. */
   endRest() {
     storage.saveRest(null);
     set({ rest: null });
@@ -344,6 +347,7 @@ export const workoutActions = {
 function setRestTimer(rest: RestTimer | null) {
   storage.saveRest(rest);
   set({ rest });
+  syncRestActivity(rest);
   if (rest) void scheduleRestEnd(rest.endAt, restSoundOf(state));
   else void clearRestEnd();
 }

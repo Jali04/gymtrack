@@ -43,6 +43,7 @@ const config: ExpoConfig = {
     // Nur lokale Mitteilungen (Pausentimer). Ohne Push-Berechtigung lässt sich
     // die App auch mit einer kostenlosen Apple-ID signieren.
     ['expo-notifications', { enableRemoteNotifications: false }],
+    './modules/rest-activity/plugin',
     ['expo-splash-screen', { backgroundColor: '#09090b', image: './assets/icon.png', imageWidth: 120 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
