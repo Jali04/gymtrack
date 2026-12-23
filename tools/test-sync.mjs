@@ -28,7 +28,7 @@ class Cloud {
 
   delete(table, row) {
     this.rows(table).delete(String(row.id));
-    if (this.remembersDeletions) this.rows('deleted_records').set(table + '/' + row.id, { id: ++this.serial, user_id: row.user_id, table_name: table, record_id: row.id, version: row.updated_at });
+    if (this.remembersDeletions) this.rows('deleted_records').set(table + '/' + row.id, { id: ++this.serial, user_id: row.user_id, table_name: table, record_id: row.id, version: row.updated_at, deleted_at: new Date(now).toISOString() });
   }
   insert(table, row) {
     const mark = this.rows('deleted_records').get(table + '/' + row.id);
@@ -61,7 +61,7 @@ class Cloud {
       if (op === 'upsert') [].concat(payload).forEach(row => cloud.insert(table, row));
       if (op === 'update') {
         matching.forEach(row => cloud.put(table, { ...row, ...payload }));
-        return { data: matching.map(row => ({ id: row.id })), error: null };
+        return { data: matching.map(row => ({ id: row.id ?? row.user_id })), error: null };
       }
       return { error: null };
     };
@@ -96,7 +96,7 @@ const emptyDb = () => ({
 
 class Device {
   constructor(cloud, name, start = emptyDb(), { user = 'u1' } = {}) {
-    Object.assign(this, { name, cloud, user, storage: { gymdb: JSON.stringify(start), dscpln_last_account: user }, backups: 0 });
+    Object.assign(this, { name, cloud, user, storage: { gymdb: JSON.stringify(start), dscpln_last_account: user } });
     this.boot();
   }
   // Like closing and opening the app: only the storage survives.
@@ -115,11 +115,13 @@ class Device {
         setItem: (k, v) => { storage[k] = String(v); },
         removeItem: k => { delete storage[k]; }
       },
-      _persistDb: () => { storage.gymdb = JSON.stringify(this.ctx.db); return true; },
+      _persistDb: () => {
+        this.ctx._storageFull = !!this.full;
+        if (!this.full) storage.gymdb = JSON.stringify(this.ctx.db);
+        return !this.full;
+      },
       hasHealthConsent: () => !this.noConsent,
-      maybeAutoBackup: async () => { this.backups++; return true; },
-      _isBuiltInExercise: x => x.id === 'e1' && x.name === 'Bankdrücken',
-      _isBuiltInFood: x => x.id === 'f1' && x.name === 'Banane'
+      _storageFull: false
     });
     vm.runInContext(source, this.ctx, { filename: 'sync.js' });
     this.ctx.initChangeDetection();
@@ -288,7 +290,7 @@ test('Leere Antworten ohne gültige Anmeldung löschen nichts', async () => {
   assert.equal(a.db.settings.barWeight, 20);
 });
 
-const restore = (device, backup) => { device.ctx.prepareSyncForRestore(); device.storage.gymdb = JSON.stringify(backup); };
+const restore = (device, backup) => { device.ctx.pauseSync(); device.storage.gymdb = JSON.stringify(backup); device.ctx.confirmRestoreForSync(); };
 
 test('Wiederhergestellte Sicherung bleibt auf allen Geräten', async () => {
   const { cloud, a, b } = await twoDevices();
@@ -312,6 +314,51 @@ test('Wiederherstellen während eines laufenden Abgleichs', async () => {
   assert.deepEqual(ids(JSON.parse(b.storage.gymdb).workouts), ['w1', 'w2']);
   b.boot(); await b.sync(); await a.sync();
   assert.deepEqual(ids(a.db.workouts), ['w1', 'w2']);
+});
+
+test('Nach dem Wiederherstellen gelten spätere Löschungen anderer Geräte', async () => {
+  const { a, b } = await twoDevices();
+  restore(b, copy(b.db)); b.boot(); wait(1000);
+  a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
+  await b.sync();
+  assert.deepEqual(ids(b.db.workouts), ['w2']);
+});
+
+test('Speichern kurz vor dem Neuladen nach dem Wiederherstellen löscht nichts', async () => {
+  const { cloud, b } = await twoDevices();
+  b.ctx.pauseSync(); b.ctx.db.workouts = []; await b.save(); b.ctx.confirmRestoreForSync();
+  b.boot(); await b.sync();
+  assert.equal(cloud.rows('workouts').size, 2);
+});
+
+test('Während des Ladens gelöscht: taucht nicht wieder auf', async () => {
+  const { cloud, a } = await twoDevices();
+  a.afterSelect = async table => {
+    if (table !== 'workouts') return;
+    a.afterSelect = null;
+    a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save();
+  };
+  await a.sync();
+  assert.deepEqual(ids(a.db.workouts), ['w2']);
+  assert.equal(cloud.get('workouts', 'w1'), undefined);
+});
+
+test('Abgebrochener Abgleich meldet keinen Erfolg', async () => {
+  const { a } = await twoDevices();
+  delete a.storage.dscpln_last_cloud_sync;
+  a.afterSelect = async table => { if (table === 'workouts') a.window.currentSession = null; };
+  const { failed } = await a.sync();
+  assert.ok(failed.length);
+  assert.equal(a.storage.dscpln_last_cloud_sync, undefined);
+});
+
+test('Voller Speicher: der alte Stand überschreibt die Cloud nach dem Neustart nicht', async () => {
+  const { cloud, a, b } = await twoDevices();
+  a.db.settings.barWeight = 15; a.db.nutritionGoals.protein = 180; await a.save(); wait(1000);
+  b.full = true; await b.sync(); wait(1000); b.boot(); b.full = false; await b.sync();
+  assert.equal(cloud.get('profiles', 'u1').settings.barWeight, 15);
+  assert.equal(cloud.get('nutrition_goals', 'u1').protein, 180);
+  assert.equal(b.db.settings.barWeight, 15);
 });
 
 test('Ohne die neue Tabelle in der Cloud läuft der Abgleich weiter', async () => {
@@ -383,6 +430,15 @@ test('Profil: dieselbe Einstellung, die spätere Änderung gewinnt', async () =>
   b.offline = false; await b.sync();
   assert.equal(cloud.get('profiles', 'u1').settings.barWeight, 15);
   assert.equal(b.db.settings.barWeight, 15);
+});
+
+test('Profil: ein neuer Satz macht eine alte Einstellung nicht neuer', async () => {
+  const { cloud, a, b } = await twoDevices();
+  b.offline = true; b.db.settings.barWeight = 10; await b.save(); wait(1000);
+  a.db.settings.barWeight = 15; await a.save(); wait(1000);
+  b.db.currentWorkout = { id: 'run', startTime: now, exercises: [] }; await b.save(); wait(1000);
+  b.offline = false; await b.sync();
+  assert.equal(cloud.get('profiles', 'u1').settings.barWeight, 15);
 });
 
 test('Profil: ein gelöschter Eintrag bleibt gelöscht, eine fehlende Einstellung nicht', async () => {
