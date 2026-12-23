@@ -41,7 +41,8 @@ function getExercisePR(exId, beforeTs) {
 /* Prüft einen gerade abgehakten Satz auf einen Rekord.
    Gibt null zurück, wenn keiner vorliegt oder er schon gefeiert wurde. */
 function checkSetForPR(we, set) {
-  if (!we || !set || set.type === 'W' || set.pr) return null;
+  // Freie Übungen haben keine ID, ihre Werte lassen sich nicht zuordnen.
+  if (!we || we.isCustom || !set || set.type === 'W' || set.pr) return null;
   const wt = Number(set.weight) || 0, reps = Number(set.reps) || 0;
   if (wt <= 0 || reps <= 0) return null;
 

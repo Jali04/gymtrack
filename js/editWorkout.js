@@ -81,7 +81,7 @@ function openEditWorkoutSets(idx) {
   const container = document.getElementById('setsContainer');
   container.innerHTML = '';
   if (we.sets.length === 0) addSetRow();
-  else we.sets.forEach(s => addSetRow(s));
+  else we.sets.forEach(s => { addSetRow(s)._set = s; });
   openModal('logSetsModal');
 }
 
