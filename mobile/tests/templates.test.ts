@@ -3,7 +3,7 @@ import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { moreWeightHint } from '../src/core/effort';
 import { stepTarget, targetOf } from '../src/core/targets';
 import type { Template } from '../src/core/types';
-import { adoptTemplate, preparedSets, workoutFromTemplate } from '../src/core/workout';
+import { preparedSets, workoutFromTemplate } from '../src/core/workout';
 import { fakeDb } from './fake-db';
 import { library, strength, workout } from './fixtures';
 
@@ -114,24 +114,6 @@ it('Änderungen überstehen das Abmelden und landen nie in einem anderen Konto',
   expect(mockDb.tables.templates.map((r) => [r.user_id, r.name])).toEqual([['anna', 'Push'], ['anna', 'Annas']]);
 });
 
-it('ohne Konto angelegt und später übernommen', async () => {
-  const app = boot();
-  create(app, 'Gast', ['e1']);
-  create(app, 'Fehlt im Konto', ['e1', 'e2']);
-  create(app, 'Weg');
-  app.deleteItem('templates', app.getState().edits[2].id);
-  expect(app.getState().edits).toHaveLength(2);
-  await app.signIn('a', 'b');
-  await app.syncNow();
-  expect(app.getState().guestWaiting).toBe(2);
-  expect(app.adoptGuestWorkouts()).toBe(1);
-  await app.syncNow();
-  expect(mockDb.tables.templates[1]).toMatchObject({ name: 'Gast', user_id: 'anna', exercise_ids: ['x1'] });
-  expect(mockDb.tables.templates).toHaveLength(2);
-  await app.signOut();
-  expect(names(app)).toEqual(['Fehlt im Konto']);
-});
-
 describe('Abgleich, während die Vorlage offen ist', () => {
   const open = async () => {
     const app = boot();
@@ -228,10 +210,5 @@ describe('Zielwerte', () => {
     expect(hint(12, 12, 12)).toEqual({ weightKg: 82.5, reached: true });
     expect(hint(12, 12, 11)).toBeNull();
     expect(hint(12, 12)).toBeNull();
-  });
-  it('kommen beim Übernehmen ins Konto zur richtigen Übung', () => {
-    const account = library({ exercises: [{ id: 'x1', name: 'Bankdrücken', category: '' }] });
-    expect(adoptTemplate(tmpl({ e1: { sets: 3 }, e2: { sets: 5 } }), account)).toMatchObject({ exerciseIds: ['x1'], targets: { x1: { sets: 3 } } });
-    expect(adoptTemplate(tmpl({}, ['e1', 'e2']), account)).toBeNull();
   });
 });

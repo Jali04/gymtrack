@@ -3,7 +3,7 @@ import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { moreWeightHint, setToRate } from '../core/effort';
-import { entryName, entryType, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
+import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import type { Library, Workout, WorkoutSet } from '../core/types';
 import { entryTarget } from '../core/targets';
@@ -74,6 +74,7 @@ export function ExerciseCard({
       ...(index < workout.exercises.length - 1
         ? [{ label: t('moveDown'), onPress: () => workoutActions.moveExercise(index, 1) }]
         : []),
+      ...(findExercise(library, entry.exId) ? [{ label: t('editExercise'), onPress: () => router.push({ pathname: '/exercise/edit', params: { id: entry.exId } }) }] : []),
       { label: t('removeExercise'), onPress: remove, danger: true },
     ]);
   const addWarmup = () => {

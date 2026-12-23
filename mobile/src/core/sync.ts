@@ -1,14 +1,14 @@
 // Abgleich mit dem Konto.
 //
 // Trainings legt die App nur neu an (insert, vorhandene Zeilen bleiben
-// unberührt). Vorlagen lassen sich ändern und löschen, siehe edits.ts. Ins
-// Profil schreibt sie nicht.
+// unberührt). Vorlagen, Übungen und einzelne Felder des Profils lassen sich
+// ändern, siehe edits.ts.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { hasHealthConsent } from './consent';
 import { DEFAULT_EXERCISES } from './exercises';
-import { fromWorkout, toExercise, toProfile, toProgram, toTemplate, toWorkout } from './rows';
+import { fromExercise, fromWorkout, toExercise, toProfile, toProgram, toTemplate, toWorkout } from './rows';
 import type { Library, Workout } from './types';
 
 const PAGE = 1000; // Supabase liefert höchstens 1000 Zeilen pro Anfrage
@@ -49,6 +49,20 @@ export async function uploadWorkouts(client: SupabaseClient, userId: string, wor
   return saved;
 }
 
+/**
+ * Ein neues Konto hat noch keine Übungen, die App zeigt dann die Startliste. Sie
+ * muss vor der ersten eigenen Übung im Konto stehen, sonst wäre sie danach weg.
+ */
+export async function ensureStartExercises(client: SupabaseClient, userId: string): Promise<void> {
+  const { data, error } = await client.from('exercises').select('id').eq('user_id', userId).order('id').range(0, 0);
+  if (error) throw error;
+  if (data.length) return;
+  // Kleinster Stempel wie in der Web-App: Jede echte Änderung ist neuer, und dort Gelöschtes bleibt gelöscht.
+  const rows = DEFAULT_EXERCISES.map((x) => ({ ...fromExercise(x), id: x.id, user_id: userId, updated_at: 1 }));
+  const added = await client.from('exercises').upsert(rows, { onConflict: 'id,user_id', ignoreDuplicates: true });
+  if (added.error) throw added.error;
+}
+
 async function readAll(client: SupabaseClient, table: string, userId: string): Promise<Record<string, any>[]> {
   const rows: Record<string, any>[] = [];
   for (let from = 0; ; from += PAGE) {
@@ -72,7 +86,7 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     readAll(client, 'workouts', userId),
     client
       .from('profiles')
-      .select('active_program_id, exercise_flags, custom_categories, week_status, settings')
+      .select('active_program_id, exercise_flags, custom_categories, week_status, settings, updated_at')
       .eq('id', userId)
       .maybeSingle(),
   ]);

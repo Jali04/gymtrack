@@ -75,6 +75,7 @@ export interface Exercise {
   category: string;
   notes?: string | null;
   domain?: Domain;
+  updated_at?: number;
 }
 
 /** Zielwerte einer Übung in einer Vorlage */
@@ -108,11 +109,14 @@ export interface ExerciseFlags {
   domain?: Domain;
   archived?: boolean;
   bodyweight?: boolean;
+  /** Selbst gewählte Muskeln. Gelesen wird mit ownMuscles. */
+  muscles?: Record<string, number>;
 }
 
 export interface Profile {
   activeProgramId: string | null;
   exerciseFlags: Record<string, ExerciseFlags>;
+  updated_at?: number;
   customCategories: Record<string, string>;
   /** Krank/Urlaub/Unterwegs und Wiedereinstieg (js/absences.js, js/comeback.js) */
   weekStatus: {
@@ -124,6 +128,8 @@ export interface Profile {
     unit?: 'kg' | 'lbs';
     barWeight?: number;
     plates?: number[];
+    categoryMuscles?: Record<string, Record<string, number>>;
+    customMuscles?: { id?: string; group?: string }[];
     restTimer?: { enabled?: boolean; sec?: number; sound?: boolean };
   };
 }

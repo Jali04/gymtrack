@@ -103,6 +103,9 @@ export default function TrainingScreen() {
               <Row first title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
             )}
           </Group>
+          <Group>
+            <Row first title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
+          </Group>
         </View>
       )}
     </Screen>

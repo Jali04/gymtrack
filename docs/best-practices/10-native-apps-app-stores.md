@@ -22,7 +22,7 @@
 
 - **Dev und Prod:** „DSCPLN Dev“ und Store-App haben eigene App-IDs und Icons und sind nebeneinander installierbar. Dev-Builds lehnen das Prod-Projekt im Code ab. Das Dev-Projekt gibt es noch nicht (siehe [03](03-umgebungen-prod-dev.md)); bis dahin läuft die Dev-App ohne Cloud, nur mit Daten auf dem Gerät.
 - **Daten:** Der `localStorage` der Web-App ist in der nativen App nicht vorhanden, Daten kommen über den Cloud-Sync. Wer die Web-App ohne Konto nutzt, braucht Konto oder Import. Fortschrittsfotos liegen nur auf dem Gerät und brauchen einen eigenen Weg.
-- **Schreiben:** Die native App legt eigene neue Workouts an und bearbeitet Vorlagen. Genaue Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile).
+- **Schreiben:** Die native App legt eigene neue Workouts an und bearbeitet Vorlagen und Übungen. Genaue Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile).
 - **Links:** Auth-Mails und die OAuth-Zustimmung öffnen die Web-App, danach meldet man sich in der App an. Deep Links später, dann Supabase-Redirect-URLs ergänzen (Prod-Schritt).
 - **Pausentimer:** Im Hintergrund läuft kein Timer weiter. Endzeit speichern und eine lokale Mitteilung vorplanen.
 - **Updates:** Normalerweise über Store-Releases. Over-the-Air-Updates wären technisch möglich, umgehen aber die Teststufen; nur mit OK von Jali und nur im Rahmen der Apple-/Google-Regeln.

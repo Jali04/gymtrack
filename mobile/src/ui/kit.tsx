@@ -28,7 +28,7 @@ export function Text({
 // Zeichen für Android und die Browser-Vorschau; auf dem iPhone sind es SF Symbols.
 const FALLBACK: Partial<Record<SFSymbol, string>> = {
   checkmark: '✓', plus: '+', xmark: '✕', ellipsis: '⋯', 'chevron.right': '›', timer: '◷', 'trophy.fill': '★',
-  'arrow.counterclockwise': '↺', 'icloud.slash': '☁', 'play.fill': '▶', 'stop.fill': '■', 'forward.end.fill': '⏭︎', 'chevron.down': '⌄', 'trash.fill': '✕',
+  'arrow.counterclockwise': '↺', 'icloud.slash': '☁', 'play.fill': '▶', 'stop.fill': '■', 'forward.end.fill': '⏭︎', 'chevron.down': '⌄', 'chevron.up': '⌃', 'trash.fill': '✕',
 };
 
 export function Icon({ name, size = 18, color = 'text' }: { name: SFSymbol; size?: number; color?: Color }) {

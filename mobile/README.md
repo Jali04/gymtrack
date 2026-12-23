@@ -51,12 +51,15 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 
 ## Regeln für Daten
 
-- Die App liest das Konto, legt Trainings **neu an** und kann **Vorlagen** anlegen, ändern und löschen. Übungen, Programme und gespeicherte Trainings ändert sie noch nicht, ins Profil schreibt sie nicht.
+- Die App liest das Konto, legt Trainings **neu an** und kann **Vorlagen und Übungen** anlegen, ändern und löschen. Trainierte Übungen werden archiviert statt gelöscht. Programme und gespeicherte Trainings ändert sie noch nicht.
+- Vom Profil ändert sie nur `exercise_flags` und `active_program_id`, je Übung und Feld (Tabelle `profiles` in `src/core/edits.ts`).
+- Vor der ersten eigenen Übung in einem leeren Konto kommt die Startliste hinein (`ensureStartExercises`), sonst wäre sie danach weg.
+- Ohne Konto Entstandenes wird auf Wunsch übernommen: Übungen am Namen und Typ erkannt, fehlende angelegt (`src/core/exercise-edit.ts`).
 - Änderungen warten auf dem Gerät (`src/core/edits.ts`), bis das Konto sie bestätigt. Geschrieben werden nur die geänderten Spalten, und nur wenn die Zeile noch so ist wie gerade gelesen. Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Löschen lässt stehen, was woanders danach geändert wurde.
 - Lehnt die Datenbank eine Änderung ab, bleibt sie auf dem Gerät und hält die anderen nicht auf.
 - Ohne gültige Einwilligung wird weder gelesen noch geschrieben.
 - Ein Training verlässt die Warteschlange erst, wenn die Datenbank es bestätigt hat. Fehlt es später im Konto, wurde es dort gelöscht und kommt nicht zurück.
-- Gleich bleiben müssen Einwilligungstext, Produktiv-Adresse und Standardübungen. `tests/web-parity.test.ts` vergleicht sie mit den Dateien der Web-App.
+- Gleich bleiben müssen Einwilligungstext, Produktiv-Adresse, Standardübungen und Muskelzuordnung. `tests/web-parity.test.ts` vergleicht sie mit den Dateien der Web-App.
 - Restfall: Geht die Bestätigung nach dem Hochladen verloren und wird das Training vor dem nächsten Abgleich im Web gelöscht, legt die App es noch einmal an. Ganz lösbar ist das erst mit Lösch-Markierungen.
 - Vom Profil landen nur die Felder auf dem Gerät, die diese App braucht (`toProfile`).
 - Die Datenbank auf dem Gerät ist von der iCloud- und Google-Sicherung ausgenommen (`modules/no-backup`, `allowBackup: false`). Trainings ohne Konto überstehen deshalb keinen Handywechsel.

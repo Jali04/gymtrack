@@ -3,7 +3,7 @@ import { AppState as NativeAppState } from 'react-native';
 
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import { sendEdit } from '../core/edits';
-import { ConsentMissing, downloadLibrary, requireConsent, SignedOut, uploadWorkouts } from '../core/sync';
+import { ConsentMissing, downloadLibrary, ensureStartExercises, requireConsent, SignedOut, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
 import { editSaved, editSending, getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
@@ -48,9 +48,13 @@ async function runSync() {
     // Lehnt die Datenbank eine Änderung ab, bleibt sie liegen und hält die übrigen nicht auf.
     let rejected = false;
     const firstLoad = getState().lastSync == null;
+    let started = false;
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
     for (const edit of firstLoad ? [] : getState().edits) {
       try {
+        if (edit.table === 'exercises' && !started) await ensureStartExercises(supabase, scope);
+        if (!stillHere()) return;
+        started ||= edit.table === 'exercises';
         const item = await sendEdit(supabase, scope, edit, stillHere, (sent) => editSending(edit, sent));
         if (!stillHere()) return;
         editSaved(edit, item);

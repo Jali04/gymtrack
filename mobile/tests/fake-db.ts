@@ -39,6 +39,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
     const query: any = {
       select: () => query,
       eq: (k: string, v: unknown) => (filters.push([k, v]), query),
+      match: (all: Row) => (filters.push(...Object.entries(all)), query),
       order: () => query,
       range: async (a: number, b: number) => ({ data: copy(matching().slice(a, b + 1)), error: null }),
       maybeSingle: async () => ({ data: copy(matching()[0] ?? null), error: null }),
