@@ -207,13 +207,40 @@ describe('Typ ändern', () => {
     expect(lib(app).templates[0]).toMatchObject({ exerciseIds: [id], targets: null });
   });
 
-  it('im Konto, aber nie trainiert: Die alte verschwindet', async () => {
+  it('im Konto, hier nie trainiert: Die alte kommt ins Archiv, auch wenn die Web-App sie gerade ändert', async () => {
     const app = await signedIn();
     start(app, 'x1');
     const id = change(app, 'x1', { type: 'isometric' });
     expect(app.getState().current!.exercises[0]).toMatchObject({ exId: id });
+    Object.assign(mockDb.tables.exercises.find((x) => x.id === 'x1')!, { notes: 'Web', updated_at: Date.now() + 60_000 });
     await app.syncNow();
-    expect(mockDb.tables.exercises.map((x) => x.id).sort()).toEqual([id, 'x2'].sort());
+    expect(mockDb.tables.exercises.find((x) => x.id === 'x1')).toMatchObject({ notes: 'Web' });
+    expect(findExercises(lib(app), '').map((x) => x.id).sort()).toEqual([id, 'x2'].sort());
+  });
+
+  it.each([{ weight: 60 }, { holdAt: 5 }])('Angefangenes bleibt bei der alten Übung: %p', async (patch) => {
+    const app = await signedIn();
+    const id = add(app, { name: 'Neu' });
+    start(app, id);
+    app.workoutActions.updateSet(0, 0, patch);
+    expect(change(app, id, { type: 'cardio' })).not.toBe(id);
+    expect(app.getState().current!.exercises[0]).toMatchObject({ exId: id });
+    app.exerciseActions.remove(id);
+    expect(lib(app).exercises.map((x) => x.id)).toContain(id);
+  });
+
+  it('Lehnt die Datenbank die Frage nach Trainings ab, bleibt nur dieses Löschen liegen', async () => {
+    const app = await signedIn();
+    app.exerciseActions.remove('x2');
+    change(app, 'x1', { name: 'Neu' });
+    mockDb.hooks.failContains = { code: '57014' };
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ sync: 'failed', edits: [{ id: 'x2' }] });
+    expect(mockDb.tables.exercises.map((x) => x.name)).toContain('Neu');
+    mockDb.hooks.failContains = null;
+    await app.syncNow();
+    expect(app.getState().edits).toEqual([]);
+    expect(mockDb.tables.exercises.map((x) => x.id)).toEqual(['x1']);
   });
 
   it('inzwischen auf einem anderen Gerät trainiert: Die alte bleibt im Archiv', async () => {
@@ -297,7 +324,22 @@ describe('Kategorie für ältere Web-Versionen', () => {
   });
   it('speichert die angezeigten Muskeln, nicht die zum alten Namen', () => {
     expect(edit('a', { name: 'Rudern', domain: 'mobility' }).flags).not.toHaveProperty('muscles');
-    expect(edit('b', { ...withType(newForm(), 'cardio'), name: 'Wadenheben', type: 'strength', domain: 'gym' }).flags).toEqual({ type: 'strength', domain: 'gym' });
+    expect(edit('b', { ...withType(newForm(), 'cardio', newForm()), name: 'Wadenheben', type: 'strength', domain: 'gym' }).flags).toEqual({ type: 'strength', domain: 'gym' });
+  });
+  it('ein kurz angetippter Typ verschiebt den Bereich nicht', () => {
+    const go = (type: ExerciseForm['type'], domain: ExerciseForm['domain'], ...types: ExerciseForm['type'][]) => {
+      const before = { ...newForm(), type, domain };
+      return types.reduce((form, x) => withType(form, x, before), before as ExerciseForm).domain;
+    };
+    expect(go('isometric', 'gym', 'stretch', 'isometric')).toBe('gym');
+    expect(go('isometric', 'mobility', 'cardio', 'isometric')).toBe('mobility');
+    expect(go('strength', 'mobility', 'isometric', 'strength')).toBe('mobility');
+    expect(go('stretch', 'mobility', 'strength')).toBe('gym');
+    expect(withType(newForm(), 'isometric', newForm(), 'mobility').domain).toBe('mobility');
+  });
+  it('Körpergewicht am Namen steht auch für die Web-App dabei', () => {
+    expect(edit('b', { ...newForm('Klimmzüge eng') }).flags).toMatchObject({ bodyweight: true });
+    expect(edit('b', { ...newForm('Rudern') }).flags).not.toHaveProperty('bodyweight');
   });
   it('Cardio ist nie Mobility, Dehnen immer', () => {
     expect(edit('b', { type: 'cardio' })).toMatchObject({ exercise: { category: 'Cardio' }, flags: { type: 'cardio', domain: 'gym' } });
@@ -350,6 +392,22 @@ describe('ohne Konto', () => {
     expect(profile().exercise_flags).toEqual({
       x1: { bodyweight: true, neu: 1, muscles: { chest: 1 } }, fremd: { archived: true }, k: { muscles: { quads: 1 } }, alt: { archived: true },
     });
+  });
+
+  it('zwei gleichnamige und reine Angaben zu Startübungen gehen nicht verloren', async () => {
+    const app = boot();
+    change(app, 'e1', { notes: 'Sitz 4', bodyweight: true });
+    add(app, { name: 'bankdrücken', notes: 'eng', muscles: { chest: 1 } });
+    change(app, 'e2', { muscles: { quads: 1 } });
+    await app.signIn('a', 'b');
+    await app.syncNow();
+    expect(app.getState().guestWaiting).toBe(3);
+    app.adoptGuest();
+    await app.syncNow();
+    expect(mockDb.tables.exercises.find((x) => x.id === 'x1')).toMatchObject({ notes: 'Sitz 4' });
+    expect(profile().exercise_flags.x1).toMatchObject({ bodyweight: true, muscles: { chest: 1 } });
+    const squat = mockDb.tables.exercises.find((x) => x.name === 'Kniebeugen')!;
+    expect(profile().exercise_flags[squat.id]).toMatchObject({ muscles: { quads: 1 } });
   });
 
   it('eigene Übungen bekommen auch dort Name und Pause', () => {

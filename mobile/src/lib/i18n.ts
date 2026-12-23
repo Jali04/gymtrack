@@ -68,7 +68,7 @@ const de = {
   moreWeight: 'Zuletzt war noch Luft. War die Technik sauber, probier heute {weight}.', moreWeightOpen: 'Zuletzt war noch Luft. War die Technik sauber, probier heute etwas mehr Gewicht.',
   addWarmup: 'Aufwärmsätze einfügen', warmupNoWeight: 'Trag zuerst dein Arbeitsgewicht ein.', warmupTooLight: 'Bei diesem Gewicht nicht nötig.',
   plates: 'Hantelscheiben', platesSide: 'Je Seite', bar: 'Stange', barOnly: 'Nur die Stange', belowBar: 'Leichter als die Stange',
-  platesMissing: '{weight} fehlen', platesNone: 'Trag zuerst ein Gewicht ein.', restAuto: 'Passend zur Übung', repsLong: 'Wiederholungen', addCount: '{n} hinzufügen',
+  platesMissing: '{weight} fehlen', platesNone: 'Trag zuerst ein Gewicht ein.', restAuto: 'Automatisch', repsLong: 'Wiederholungen', addCount: '{n} hinzufügen',
   // Auswahl
   searchExercise: 'Übung suchen', noMatch: 'Keine Übung gefunden', addAsFree: '„{name}“ nur für heute hinzufügen',
   alreadyIn: 'Schon dabei',
@@ -171,7 +171,7 @@ const en: Record<TextKey, string> = {
   moreWeight: 'You had reps to spare last time. If your form was solid, try {weight} today.', moreWeightOpen: 'You had reps to spare last time. If your form was solid, try a little more weight today.',
   addWarmup: 'Add warm-up sets', warmupNoWeight: 'Enter your working weight first.', warmupTooLight: 'Not needed at this weight.',
   plates: 'Plates', platesSide: 'Per side', bar: 'Bar', barOnly: 'Just the bar', belowBar: 'Lighter than the bar',
-  platesMissing: '{weight} short', platesNone: 'Enter a weight first.', restAuto: 'Matched to the exercise', repsLong: 'reps', addCount: 'Add {n}',
+  platesMissing: '{weight} short', platesNone: 'Enter a weight first.', restAuto: 'Automatic', repsLong: 'reps', addCount: 'Add {n}',
   searchExercise: 'Search exercise', noMatch: 'No exercise found', addAsFree: 'Add “{name}” just for today',
   alreadyIn: 'Already added',
   wellDone: 'Well done', sets: 'Sets', setsOne: 'Set', volume: 'Volume', minutesShort: 'min',

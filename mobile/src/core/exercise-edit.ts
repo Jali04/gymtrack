@@ -1,6 +1,6 @@
 // Übungen anlegen, ändern und zwischen Konten übertragen. Typ und Kategorie wie saveExercise in js/exercises.js.
 import { same } from './edits';
-import { categoryDomain, categoryType, exerciseDomain, exerciseType, findExercise, fold, isArchived } from './exercises';
+import { categoryDomain, categoryType, exerciseDomain, exerciseType, findExercise, fold, isArchived, isBodyweightName } from './exercises';
 import { detectedMuscles, ownMuscles } from './muscles';
 import type { MuscleShares } from './muscle-data';
 import type { Exercise, ExerciseFlags, ExType, Library, Template, Workout, WorkoutEntry } from './types';
@@ -33,9 +33,16 @@ export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
 export const fixedDomain = (type: ExType): ExerciseForm['domain'] | null =>
   type === 'stretch' ? 'mobility' : type === 'cardio' ? 'gym' : null;
 
-/** Neuer Typ im Formular. Kraft gehört wie in der Web-App erst einmal nicht zu Mobility, sonst fehlten Pause und Rekorde. */
-export const withType = (form: ExerciseForm, type: ExType): ExerciseForm =>
-  type === form.type ? form : { ...form, type, domain: fixedDomain(type) ?? (type === 'strength' ? 'gym' : form.domain) };
+/**
+ * Neuer Typ im Formular. Der Bereich folgt aus der eigenen Wahl (`chosen`), sonst aus dem Stand beim
+ * Öffnen, nie aus einem nur kurz angetippten Typ. Wird etwas zu Kraft, gehört es wie in der Web-App
+ * erst einmal nicht zu Mobility, sonst fehlten Pause und Rekorde.
+ */
+export const withType = (form: ExerciseForm, type: ExType, before: ExerciseForm, chosen?: ExerciseForm['domain'] | null): ExerciseForm => ({
+  ...form,
+  type,
+  domain: fixedDomain(type) ?? chosen ?? (type === 'strength' && before.type !== 'strength' ? 'gym' : before.domain),
+});
 
 /** Sätze zählen in der Web-App nur bei Kraft für die Muskeln. Bei Halten und Zeit sind sie eine Angabe. */
 export const usesMuscles = (type: ExType) => type !== 'cardio' && type !== 'stretch';
@@ -66,6 +73,9 @@ export function editedExercise(
   };
   (Object.keys(form) as (keyof ExerciseForm)[]).forEach(take);
   const { type } = next;
+  const name = next.name.trim();
+  // Die Web-App erkennt Körpergewicht nicht am Namen, sie kennt nur die Angabe.
+  if ((!old || name !== now.name) && type === 'strength' && isBodyweightName(name)) next.bodyweight = true;
   const domain = fixedDomain(type) ?? next.domain;
 
   const { archived, ...flags }: ExerciseFlags = { ...(old && lib.profile.exerciseFlags[old.id]) };
@@ -78,7 +88,6 @@ export function editedExercise(
     if (next.muscles && Object.keys(next.muscles).length) flags.muscles = next.muscles;
     else delete flags.muscles;
   }
-  const name = next.name.trim();
   let category = old?.category ?? '';
   const fits = categoryFits(lib, category, type, domain);
   if (!old || !fits || type !== now.type || domain !== now.domain) Object.assign(flags, { type, domain });
@@ -119,7 +128,8 @@ export function swapExercise(template: Template, from: string, to: string | null
 export function adoptExercises(guest: Library, used: Set<string>, account: Library) {
   const ids = new Map<string, string>();
   const added: { exercise: Exercise; flags: ExerciseFlags }[] = [];
-  const filled: typeof added = [];
+  // Zwei gleichnamige Übungen können dieselbe im Konto treffen: Die zweite ergänzt, was nach der ersten noch fehlt.
+  const filled = new Map<string, (typeof added)[number]>();
   const taken = new Set(account.exercises.map((x) => x.id));
   for (const ex of guest.exercises.filter((x) => used.has(x.id))) {
     const type = exerciseType(guest, ex);
@@ -132,13 +142,14 @@ export function adoptExercises(guest: Library, used: Set<string>, account: Libra
     if (!found) added.push({ exercise: { ...ex, id }, flags: { type, domain: exerciseDomain(guest, ex), ...own } });
     else {
       const { bodyweight, muscles } = own;
-      filled.push({
-        exercise: { ...found, notes: found.notes || ex.notes },
-        flags: { ...(bodyweight && { bodyweight }), ...(muscles && { muscles }), ...account.profile.exerciseFlags[found.id] },
+      const so = filled.get(found.id) ?? { exercise: found, flags: account.profile.exerciseFlags[found.id] ?? {} };
+      filled.set(found.id, {
+        exercise: { ...so.exercise, notes: so.exercise.notes || ex.notes },
+        flags: { ...(bodyweight && { bodyweight }), ...(muscles && { muscles }), ...so.flags },
       });
     }
   }
-  return { ids, added, filled };
+  return { ids, added, filled: [...filled.values()] };
 }
 
 export function adoptTemplate(template: Template, ids: Map<string, string>): Template {

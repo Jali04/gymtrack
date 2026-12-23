@@ -34,7 +34,7 @@ export default function SettingsScreen() {
   const toggle = (value: boolean, label: string, onChange: (v: boolean) => void) => (
     <Switch value={value} onValueChange={onChange} accessibilityLabel={label} trackColor={{ true: c.accentText }} />
   );
-  const value = (text: string) => <Text color="muted">{text}</Text>;
+  const value = (text: string) => <Text color="muted" style={{ flexShrink: 1, textAlign: 'right' }}>{text}</Text>;
 
   return (
     <Screen title={t('tabSettings')} right={<DevBadge />}>
@@ -43,6 +43,7 @@ export default function SettingsScreen() {
         <Row
           first
           icon="timer"
+          quiet
           title={t('restLength')}
           right={value(rest ? clock(rest) : t('restAuto'))}
           onPress={() => menu(t('restLength'), [
@@ -50,17 +51,19 @@ export default function SettingsScreen() {
             ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => updatePrefs({ restSec: sec }) })),
           ])}
         />
-        <Row icon="speaker.wave.2.fill" title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
+        <Row icon="speaker.wave.2.fill" quiet title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
         <Row
           icon="flame.fill"
+          quiet
           title={t('effort')}
           right={toggle(effort, t('effort'), (v) => updatePrefs({ effort: v }))}
         />
-        <Row icon="scalemass.fill" title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
+        <Row icon="scalemass.fill" quiet title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
         {!allowed && (
           <Row
             icon="bell.slash.fill"
-          title={t('notificationsOff')}
+            quiet
+            title={t('notificationsOff')}
             detail={t('notificationsOffBody')}
             onPress={() => void Linking.openSettings()}
             right={<Text variant="headline" color="accentText">{t('openSettings')}</Text>}
@@ -71,6 +74,7 @@ export default function SettingsScreen() {
         <Row
           first
           icon="globe"
+          quiet
           title={t('language')}
           right={value(lang === 'de' ? 'Deutsch' : 'English')}
           onPress={() => menu(t('language'), [
@@ -78,9 +82,9 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
-        <Row icon="hand.raised.fill" title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
-        <Row icon="doc.text.fill" title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
-        <Row icon="info.circle.fill" title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
+        <Row icon="hand.raised.fill" quiet title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
+        <Row icon="doc.text.fill" quiet title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
+        <Row icon="info.circle.fill" quiet title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
       </Group>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{t('disclaimer')}</Text>
     </Screen>
@@ -99,8 +103,8 @@ function Account() {
     return (
       <Group title={t('account')}>
         {env.supabase
-          ? <Row first icon="person.crop.circle.fill" title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
-          : <Row first icon="person.crop.circle.fill" title={t('noAccount')} detail={t('devLocal')} />}
+          ? <Row first icon="person.crop.circle.fill" quiet title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
+          : <Row first icon="person.crop.circle.fill" quiet title={t('noAccount')} detail={t('devLocal')} />}
       </Group>
     );
   }
@@ -120,9 +124,10 @@ function Account() {
 
   return (
     <Group title={t('account')}>
-      <Row first icon="person.crop.circle.fill" title={email ?? t('account')} />
+      <Row first icon="person.crop.circle.fill" quiet title={email ?? t('account')} />
       <Row
         icon="arrow.triangle.2.circlepath"
+        quiet
         title={t('syncNow')}
         detail={pending ? `${detail}\n${t('pendingUploads', { n: pending })}` : detail}
         onPress={sync === 'syncing' ? undefined : repair}
@@ -130,6 +135,7 @@ function Account() {
       {waiting > 0 && lastSync != null && (
         <Row
           icon="square.and.arrow.up.fill"
+          quiet
           title={adoptTitle}
           detail={t('adoptBody')}
           onPress={() => confirm(adoptTitle, t('adoptBody'), t('adoptConfirm'), () => {
@@ -138,7 +144,7 @@ function Account() {
           })}
         />
       )}
-      <Row icon="rectangle.portrait.and.arrow.right" title={t('signOut')} danger onPress={() => askSignOut()} />
+      <Row icon="rectangle.portrait.and.arrow.right" quiet title={t('signOut')} danger onPress={() => askSignOut()} />
     </Group>
   );
 }

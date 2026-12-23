@@ -32,9 +32,10 @@ export function syncNow(): Promise<void> {
 /**
  * Das Profil zuerst: Dort steht der Typ einer Übung. Käme nach der Übung die
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
+ * Gelöscht wird zuletzt, wenn keine Vorlage mehr darauf zeigt.
  */
 const ORDER: EditTable[] = ['profiles', 'exercises', 'templates', 'programs'];
-const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => ORDER.indexOf(a.table) - ORDER.indexOf(b.table));
+const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => Number(!a.item) - Number(!b.item) || ORDER.indexOf(a.table) - ORDER.indexOf(b.table));
 
 async function runSync() {
   const { scope } = getState();
@@ -55,12 +56,6 @@ async function runSync() {
     // Lehnt die Datenbank eine Änderung ab, bleibt sie liegen und hält die übrigen nicht auf.
     let rejected = false;
     const firstLoad = getState().lastSync == null;
-    for (const { table, id, item } of firstLoad ? [] : getState().edits) {
-      if (table !== 'exercises' || item || !(await trainedInAccount(supabase, scope, id))) continue;
-      if (!stillHere()) return;
-      keepTrained(id);
-    }
-    if (!stillHere()) return;
     let started = false;
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
     for (const edit of firstLoad ? [] : inOrder(getState().edits)) {
@@ -68,6 +63,13 @@ async function runSync() {
         if (edit.table === 'exercises' && !started) await ensureStartExercises(supabase, scope);
         if (!stillHere()) return;
         started ||= edit.table === 'exercises';
+        if (edit.table === 'exercises' && !edit.item && await trainedInAccount(supabase, scope, edit.id)) {
+          if (!stillHere()) return;
+          keepTrained(edit.id);
+          again = true;
+          continue;
+        }
+        if (!stillHere()) return;
         const item = await sendEdit(supabase, scope, edit, stillHere, (sent) => editSending(edit, sent));
         if (!stillHere()) return;
         editSaved(edit, item);

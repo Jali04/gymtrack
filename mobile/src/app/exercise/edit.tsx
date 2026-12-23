@@ -38,6 +38,13 @@ export default function EditExercise() {
   const [openMore, setOpenMore] = useState(false);
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
   const saved = useRef(false);
+  // Zwischen zwei Dialogen ist das Formular kurz zu sehen, soll aber nichts annehmen.
+  const between = useRef(false);
+  const [chosenArea, setChosenArea] = useState<ExerciseForm['domain'] | null>(null);
+  const chooseArea = (domain: ExerciseForm['domain']) => {
+    setChosenArea(domain);
+    edit({ domain });
+  };
 
   const edit = (patch: Partial<ExerciseForm>) => setForm((f) => ({ ...f, ...patch }));
   const isNew = !params.id;
@@ -50,7 +57,7 @@ export default function EditExercise() {
 
   const leave = (action: () => void) => {
     // Doppelt getippt, während das Blatt zugeht: nur einmal.
-    if (saved.current) return;
+    if (saved.current || between.current) return;
     saved.current = true;
     action();
     void syncNow();
@@ -62,10 +69,11 @@ export default function EditExercise() {
     else confirm(t('discardChanges'), '', t('intervalDiscard'), action, true, t('keepEditing'));
   };
   const cancel = () => {
-    if (!saved.current) unlessEdited(() => router.back());
+    if (!saved.current && !between.current) unlessEdited(() => router.back());
   };
   const archive = (on: boolean) => unlessEdited(() => leave(() => exerciseActions.setArchived(exercise!.id, on)));
   const save = () => {
+    if (between.current) return;
     const name = form.name.trim();
     if (!name) {
       nameField.current?.focus();
@@ -76,14 +84,20 @@ export default function EditExercise() {
       const id = exerciseActions.save(exercise?.id ?? null, before, form);
       if (params.pick) pickCreated(id);
     });
+    const newType = trained && form.type !== before.type;
     const askType = () => {
-      if (trained && form.type !== before.type) confirm(t('newTypeTitle'), t('newTypeBody', { name: before.name }), t('newTypeConfirm'), write);
+      between.current = false;
+      if (newType) confirm(t('newTypeTitle'), t('newTypeBody', { name: before.name }), t('newTypeConfirm'), write);
       else write();
     };
     const twins = !isNew && name === before.name ? [] : library.exercises.filter((x) => x.id !== exercise?.id && fold(x.name) === fold(name));
     const twin = twins.find((x) => !isArchived(library, x.id)) ?? twins[0];
     // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
-    const anyway = () => setTimeout(askType, 350);
+    const anyway = () => {
+      if (!newType) return write();
+      between.current = true;
+      setTimeout(askType, 350);
+    };
     if (!twin) askType();
     else if (isNew && isArchived(library, twin.id)) {
       menu(t('nameArchived', { name: twin.name }), [
@@ -96,7 +110,7 @@ export default function EditExercise() {
         },
         { label: t('saveAnyway'), onPress: anyway },
       ]);
-    } else confirm(t('nameTaken', { name: twin.name }), '', t('saveAnyway'), anyway);
+    } else confirm(t(isArchived(library, twin.id) ? 'nameArchived' : 'nameTaken', { name: twin.name }), '', t('saveAnyway'), anyway);
   };
   const remove = () =>
     confirm(t('deleteTemplateTitle', { name: before.name }), t('deleteExerciseBody'), t('deleteIt'), () => leave(() => exerciseActions.remove(exercise!.id)), true);
@@ -141,7 +155,7 @@ export default function EditExercise() {
           <Text variant="label" color="muted" accessibilityRole="header">{t('exerciseType')}</Text>
           <Chips>
             {EX_TYPES.map((type) => (
-              <Chip key={type} label={t(TYPE_TEXT[type].name)} icon={TYPE_ICON[type]} on={form.type === type} mark="✓" onPress={() => setForm((f) => withType(f, type))} />
+              <Chip key={type} label={t(TYPE_TEXT[type].name)} icon={TYPE_ICON[type]} on={form.type === type} onPress={() => setForm((f) => withType(f, type, before, chosenArea))} />
             ))}
           </Chips>
           <Text variant="small" color="muted">{t(TYPE_TEXT[form.type].hint)}</Text>
@@ -206,8 +220,8 @@ export default function EditExercise() {
               <Text>{t('area')}</Text>
               <Text variant="small" color="muted">{t('areaHint')}</Text>
               <Chips>
-                <Chip label={t('areaGym')} on={form.domain === 'gym'} mark="✓" onPress={() => edit({ domain: 'gym' })} />
-                <Chip label={t('areaMobility')} on={form.domain === 'mobility'} mark="✓" onPress={() => edit({ domain: 'mobility' })} />
+                <Chip label={t('areaGym')} on={form.domain === 'gym'} mark="✓" onPress={() => chooseArea('gym')} />
+                <Chip label={t('areaMobility')} on={form.domain === 'mobility'} mark="✓" onPress={() => chooseArea('mobility')} />
               </Chips>
             </View>
           )}

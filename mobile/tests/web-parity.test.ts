@@ -108,7 +108,7 @@ it('Übung ändern: gleicher Typ, Bereich und gleiche Kategorie wie in der Web-A
       expect([before.type, before.domain]).toEqual([w.getExType(ex), w.getExerciseDomain(ex)]);
       // Kraft in Mobility kennt das Formular der Web-App nicht. Hier bleibt sie, solange man den Typ nicht ändert.
       if (type === before.type && type === 'strength' && before.domain === 'mobility') continue;
-      const { exercise, flags: next } = editedExercise(lib, ex, 'a', before, { ...withType(before, type), name: 'Y' });
+      const { exercise, flags: next } = editedExercise(lib, ex, 'a', before, { ...withType(before, type, before), name: 'Y' });
       const domain = w._domainForSavedExercise(type, before.domain);
       const after = { ...lib, exercises: [exercise], profile: { ...lib.profile, exerciseFlags: { a: next } } };
       expect([exerciseType(after, exercise), exerciseDomain(after, exercise), exercise.domain, exercise.category]).toEqual(
