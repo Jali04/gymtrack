@@ -23,7 +23,7 @@ function readSelection(lib: Library, stored: unknown, hint: MuscleShares = {}): 
   for (const [id, value] of Object.entries(stored)) {
     const weight = Number(value) || 0;
     const heads = id === 'shoulders' ? DELTS.filter((h) => hint[h]) : [];
-    for (const to of heads.length ? heads : LEGACY_GROUPS[id] ?? [id]) {
+    for (const to of heads.length ? heads : Object.hasOwn(LEGACY_GROUPS, id) ? LEGACY_GROUPS[id] : [id]) {
       if (weight > 0 && groupOf(lib, to)) out[to] = Math.max(out[to] ?? 0, weight);
     }
   }

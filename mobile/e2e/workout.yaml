@@ -36,6 +36,7 @@ name: Training von Anfang bis Ende
     element: 'Übungen.*Ansehen.*'
 - tapOn: 'Übungen.*Ansehen.*'
 - tapOn: 'Neue Übung'
+- tapOn: 'Name der Übung'
 - inputText: 'Schraegbank'
 - pressKey: Enter
 - tapOn: 'Muskeln.*'
@@ -47,13 +48,16 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 01g-uebungen
 - tapOn: 'Schraegbank.*'
 - tapOn: 'Mehr.*Notizen.*'
-- scrollUntilVisible:
-    element: 'Archivieren'
+# Der Knopf liegt sonst unter der Leiste mit „Speichern“.
+- scroll
 - takeScreenshot: 01h-mehr
 - tapOn: 'Archivieren'
 - assertNotVisible: 'Schraegbank.*'
+- scrollUntilVisible:
+    element: 'Archiv anzeigen.*'
 - tapOn: 'Archiv anzeigen.*'
-- assertVisible: 'Schraegbank.*'
+- scrollUntilVisible:
+    element: 'Schraegbank.*'
 - tapOn: 'Schraegbank.*'
 - tapOn: 'Wieder anzeigen'
 - tapOn:

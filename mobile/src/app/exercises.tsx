@@ -7,7 +7,7 @@ import { findExercises, fold, type Area } from '../core/exercises';
 import type { WorkoutEntry } from '../core/types';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { draftActions, fullLibrary, pickCreated, useApp, workoutActions } from '../state/store';
+import { draftActions, fullLibrary, isReady, pickCreated, useApp, workoutActions } from '../state/store';
 import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
 import { SearchField } from '../ui/SearchField';
@@ -22,6 +22,7 @@ export default function ExercisesScreen() {
   // Dieselbe Auswahl fürs laufende Training und für eine Vorlage.
   const forTemplate = useLocalSearchParams<{ for?: string }>().for === 'template';
   const draft = useApp((s) => s.draft);
+  const ready = useApp(isReady);
   const [query, setQuery] = useState('');
   const [area, setArea] = useState<Area>('all');
   const [picked, setPicked] = useState<string[]>([]);
@@ -32,6 +33,7 @@ export default function ExercisesScreen() {
     if (!created) return;
     pickCreated(null);
     setQuery('');
+    setArea('all');
     setPicked((p) => [...p, created]);
   }, [created]);
 
@@ -102,11 +104,13 @@ export default function ExercisesScreen() {
         ListFooterComponent={
           free && !exact ? (
             <>
-              <Row
-                title={t('createNamed', { name: free })}
-                onPress={create}
-                right={<Icon name="plus" size={15} color="accentText" />}
-              />
+              {ready && (
+                <Row
+                  title={t('createNamed', { name: free })}
+                  onPress={create}
+                  right={<Icon name="plus" size={15} color="accentText" />}
+                />
+              )}
               {!forTemplate && !freeTaken && (
                 <Row
                   title={t('addAsFree', { name: free })}

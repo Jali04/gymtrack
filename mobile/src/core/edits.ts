@@ -220,7 +220,8 @@ export async function sendEdit(
     const base: Row = start ? from(start) : {};
     const localIsNewer = edit.at > Number(row.updated_at);
     // Hat jemand die Zeile nach dieser Änderung angefasst, zählt ein gleicher Wert nicht als eigener.
-    const ownRows = localIsNewer || sent.some((x) => x.updated_at === Number(row.updated_at)) ? sent.map(from) : [];
+    // Das Profil ändert die Web-App mit jedem Satz, dort sagt der Stempel darüber nichts.
+    const ownRows = isProfile || localIsNewer || sent.some((x) => x.updated_at === Number(row.updated_at)) ? sent.map(from) : [];
     const changes: Row = {};
     for (const key of Object.keys(local)) {
       const value = mergeValue(base[key], local[key], remote[key], localIsNewer, ownRows.map((x) => x[key]));

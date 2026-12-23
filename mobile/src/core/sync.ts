@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { hasHealthConsent } from './consent';
-import { DEFAULT_EXERCISES } from './exercises';
+import { START_EXERCISES } from './exercises';
 import { fromExercise, fromWorkout, toExercise, toProfile, toProgram, toTemplate, toWorkout } from './rows';
 import type { Library, Workout } from './types';
 
@@ -58,9 +58,22 @@ export async function ensureStartExercises(client: SupabaseClient, userId: strin
   if (error) throw error;
   if (data.length) return;
   // Kleinster Stempel wie in der Web-App: Jede echte Änderung ist neuer, und dort Gelöschtes bleibt gelöscht.
-  const rows = DEFAULT_EXERCISES.map((x) => ({ ...fromExercise(x), id: x.id, user_id: userId, updated_at: 1 }));
+  const rows = START_EXERCISES.map((x) => ({ ...fromExercise(x), id: x.id, user_id: userId, updated_at: 1 }));
   const added = await client.from('exercises').upsert(rows, { onConflict: 'id,user_id', ignoreDuplicates: true });
   if (added.error) throw added.error;
+}
+
+/** Trainiert ist eine Übung auch dann, wenn dieses Gerät das Training noch nicht kennt. */
+export async function trainedInAccount(client: SupabaseClient, userId: string, exId: string): Promise<boolean> {
+  const [workouts, profile] = await Promise.all([
+    client.from('workouts').select('id').eq('user_id', userId).contains('exercises', JSON.stringify([{ exId }])).range(0, 0),
+    client.from('profiles').select('current_workout').eq('id', userId).maybeSingle(),
+  ]);
+  if (workouts.error) throw workouts.error;
+  if (profile.error) throw profile.error;
+  if (!profile.data) throw new SignedOut();
+  const running = profile.data.current_workout?.exercises;
+  return workouts.data.length > 0 || (Array.isArray(running) && running.some((e) => e?.exId === exId));
 }
 
 async function readAll(client: SupabaseClient, table: string, userId: string): Promise<Record<string, any>[]> {
@@ -97,7 +110,7 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
   if (!profile.data) throw new SignedOut();
   return {
     // Neues Konto ohne Übungen: gleiche Startliste wie in der Web-App.
-    exercises: exercises.length ? exercises.map(toExercise) : DEFAULT_EXERCISES,
+    exercises: exercises.length ? exercises.map(toExercise) : START_EXERCISES,
     templates: templates.map(toTemplate),
     programs: programs.map(toProgram),
     profile: toProfile(profile.data),
