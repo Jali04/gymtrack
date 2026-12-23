@@ -78,9 +78,12 @@ name: Training von Anfang bis Ende
 - pressKey: Enter
 - tapOn: 'Vorlage hinzufügen'
 - tapOn: 'Push'
-- assertVisible: 'Push'
+- assertVisible: 'Mehr: Push'
 - tapOn: 'Feste Wochentage'
 - assertVisible: 'Montag.*Push.*'
+- tapOn: 'Dienstag.*'
+- tapOn: 'Push'
+- assertVisible: 'Dienstag.*Push.*'
 - takeScreenshot: 01j-wochentage
 - tapOn: 'Der Reihe nach'
 - takeScreenshot: 01k-reihenfolge

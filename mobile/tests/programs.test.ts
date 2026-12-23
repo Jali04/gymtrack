@@ -65,6 +65,17 @@ describe('Feste Wochentage', () => {
   });
 });
 
+it('Für heute geschafft', () => {
+  const at = (over: Partial<Program>, templateId: string) => {
+    const lib = plan({ schedule: { '1': 'a', '2': 'b', '3': 'a', '4': 'b', '5': 'a', '6': 'a', '0': 'a' }, ...over });
+    return todaysPlan({ ...lib, workouts: [workout({ templateId, startTime: new Date(2026, 11, 22, 9).getTime() })] }, new Date(2026, 11, 22, 18));
+  };
+  expect(at({}, 'b')).toMatchObject({ done: true });
+  expect(at({}, 'c')).toMatchObject({ done: false });
+  expect(at({ inOrder: true }, 'a')).toMatchObject({ done: true, template: { id: 'b' } });
+  expect(at({ inOrder: true }, 'fremd')).toMatchObject({ done: false });
+});
+
 describe('Der Reihe nach', () => {
   const next = (units: string[], done: string[]) => {
     const x = todaysPlan(plan({ inOrder: true, schedule: programOf({ name: '', inOrder: true, days: spread(units), active: true }, 'p').schedule }, done));
@@ -82,6 +93,8 @@ describe('Der Reihe nach', () => {
   it('dieselbe Vorlage mehrmals', () => {
     expect(next(['a', 'b', 'a', 'c'], ['a', 'b'])).toBe('a');
     expect(next(['a', 'b', 'a', 'c'], ['a', 'b', 'a'])).toBe('c');
+    // Trainings von vor dem Programm schieben es nicht in die Mitte.
+    expect(next(['a', 'b', 'a', 'c'], ['a', 'a'])).toBe('b');
   });
   it('überspringt Gelöschtes und Ruhetage aus der Web-App', () => {
     expect(next(['a', 'weg', 'pause', 'c'], ['a'])).toBe('c');
@@ -133,6 +146,36 @@ describe('Speichern', () => {
     mockDb.tables.programs[0].updated_at = 6;
     await app.syncNow();
     expect(mockDb.tables.programs[0]).toMatchObject({ name: 'Im Web umbenannt', in_order: true, schedule: { '1': 'a', neu: 'x' } });
+  });
+
+  it('zwei Geräte ändern die Reihenfolge: Es gilt eine davon ganz, nichts fehlt oder steht doppelt', async () => {
+    Object.assign(mockDb.tables.programs[0], { in_order: true, schedule: { '1': 'a', '4': 'b' } });
+    for (const newer of [true, false]) {
+      const app = await signedIn();
+      change(app, { days: spread(['a', 'b', 'c']) });
+      const web = { '1': 'b', '2': 'a', '4': 'c', '5': 'd' };
+      Object.assign(mockDb.tables.programs[0], { schedule: web, updated_at: Date.now() + (newer ? 60_000 : -1) });
+      await app.syncNow();
+      expect(mockDb.tables.programs[0].schedule).toEqual(newer ? web : { '1': 'a', '3': 'b', '5': 'c' });
+      mockDisk.clear();
+      Object.assign(mockDb.tables.programs[0], { schedule: { '1': 'a', '4': 'b' }, updated_at: 5 });
+    }
+  });
+
+  it('lehnt die Datenbank das Programm ab, wird es im Konto auch nicht aktiv', async () => {
+    const app = await signedIn();
+    app.programActions.save(null, fresh, { ...fresh, name: 'Neu', active: true });
+    mockDb.hooks.before = (_op, table) => {
+      mockDb.hooks.reject = table === 'programs' ? { code: 'PGRST204' } : undefined;
+    };
+    await app.syncNow();
+    expect(app.getState().sync).toBe('failed');
+    expect(profile().active_program_id).toBeNull();
+    mockDb.hooks.before = undefined;
+    mockDb.hooks.reject = undefined;
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ sync: 'idle', edits: [] });
+    expect(profile().active_program_id).toBeTruthy();
   });
 
   it('beenden, löschen und ein anderes aktiv lassen', async () => {
