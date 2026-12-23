@@ -20,11 +20,12 @@ Du sollst den Bereich nicht kopieren, sondern verbessern. Geh die alte Oberfläc
 - umständliche Abläufe (Tipps und Scrollwege im Kernfluss zählen),
 - Web-Notlösungen, für die es auf dem Handy etwas Besseres gibt (Gesten, Bottom-Sheets, Haptik, Mitteilungen).
 
-Ergebnis: höchstens etwa sieben Vorschläge, wichtigste zuerst, je mit Stelle, Nutzen und Empfehlung. Du schlägst vor, Jali entscheidet.
+Ergebnis: höchstens etwa sieben Vorschläge, wichtigste zuerst, je mit Stelle, Nutzen und Empfehlung. Du schlägst vor, Jali entscheidet. Schon Entschiedenes steht in `docs/native-app-entscheidungen.md`.
 
 ## Native App (`mobile/`)
 - Ziel: fühlt sich an wie Instagram, nicht wie eine Webseite. Flüssige Übergänge, Zurück-Wischen, sofortige Reaktion auf Tippen, dezente Haptik.
 - Native Bausteine: Tab- und Stack-Navigation der Plattform, Bottom-Sheets, lange Listen virtualisiert, Safe Areas (Notch, Home-Indikator) beachtet, Tastatur verdeckt nie Eingabefeld oder Hauptaktion.
+- Ansprechend, nicht nur funktional: Symbole (`Icon` aus `mobile/src/ui/kit.tsx`) und kleine Akzente dort, wo sie verschönern oder das Verstehen beschleunigen. In Maßen: nicht jede Zeile braucht ein Symbol, Schmuck konkurriert nie mit der Hauptaktion. Beim Prüfen beides melden, zu karg und zu bunt.
 - Farben, Abstände und Schriften aus zentralen Theme-Werten, keine Einzelwerte in Komponenten. Hell und Dunkel prüfen.
 - Texte DE und EN über die i18n-Lösung in `mobile/`.
 - Barrierefreiheit: `accessibilityLabel`, `accessibilityRole` und `accessibilityState`; mit VoiceOver bedienbar; große Systemschrift (Dynamic Type) zerstört kein Layout; „Bewegung reduzieren“ respektieren.
