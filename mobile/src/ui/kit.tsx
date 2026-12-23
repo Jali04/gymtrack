@@ -70,13 +70,16 @@ export type IconName = keyof typeof MATERIAL;
 export function Icon({ name, size = 18, color = 'text' }: { name: IconName; size?: number; color?: Color }) {
   const c = useColors();
   return (
-    <SymbolView
-      name={{ ios: name, android: MATERIAL[name], web: MATERIAL[name] }}
-      size={size}
-      tintColor={c[color]}
-      weight="semibold"
-      resizeMode="scaleAspectFit"
-    />
+    // iOS gibt Symbolen eigene Namen. Sie stünden sonst im vorgelesenen Text der ganzen Zeile.
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <SymbolView
+        name={{ ios: name, android: MATERIAL[name], web: MATERIAL[name] }}
+        size={size}
+        tintColor={c[color]}
+        weight="semibold"
+        resizeMode="scaleAspectFit"
+      />
+    </View>
   );
 }
 
@@ -161,15 +164,17 @@ export function Group({ title, right, children }: PropsWithChildren<{ title?: st
 }
 
 export function Row({
-  title, detail, icon, onPress, right, first, danger, selected,
+  title, detail, icon, onPress, right, first, danger, selected, quiet,
 }: {
   title: string; detail?: string; icon?: IconName; onPress?: () => void; right?: ReactNode; first?: boolean;
   danger?: boolean; selected?: boolean;
+  /** Symbol in Grau, wo Limette schon etwas anderes heißt */
+  quiet?: boolean;
 }) {
   const c = useColors();
   const content = (
     <>
-      {icon && <Badge icon={icon} color={danger ? 'danger' : 'accentText'} />}
+      {icon && <Badge icon={icon} color={danger ? 'danger' : quiet ? 'muted' : 'accentText'} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text color={danger ? 'danger' : 'text'}>{title}</Text>
         {detail ? <Text variant="small" color="muted">{detail}</Text> : null}

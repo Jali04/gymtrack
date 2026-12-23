@@ -7,7 +7,7 @@ import { radius, space, TOUCH, useColors } from './theme';
 
 export const Chips = ({ children }: { children: ReactNode }) => <View style={styles.chips}>{children}</View>;
 
-/** `mark` steht vor dem Text, damit die Auswahl nicht nur an der Farbe hängt. */
+/** `mark` steht vor dem Text, damit die Auswahl nicht nur an der Farbe hängt. Mit `icon` wird das Symbol zum Haken. */
 export function Chip({ label, spoken, on, mark, icon, onPress }: {
   label: string; spoken?: string; on: boolean; mark?: string; icon?: IconName; onPress: () => void;
 }) {
@@ -22,7 +22,7 @@ export function Chip({ label, spoken, on, mark, icon, onPress }: {
       accessibilityLabel={spoken ?? label}
       accessibilityState={{ selected: on }}
       style={[styles.chip, { backgroundColor: on ? (half ? c.accentSoft : c.accent) : c.field }]}>
-      {icon && <Icon name={icon} size={16} color={on && !half ? 'onAccent' : 'muted'} />}
+      {icon && <Icon name={on ? 'checkmark' : icon} size={16} color={on && !half ? 'onAccent' : 'muted'} />}
       <Text variant="label" color={on && !half ? 'onAccent' : 'text'}>{mark && on ? `${mark} ${label}` : label}</Text>
     </Tap>
   );

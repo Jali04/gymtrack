@@ -60,6 +60,8 @@ name: Training von Anfang bis Ende
     element: 'Schraegbank.*'
 - tapOn: 'Schraegbank.*'
 - tapOn: 'Wieder anzeigen'
+- assertNotVisible: '.*Archiviert.*'
+- assertVisible: 'Schraegbank.*'
 - tapOn:
     point: '8%,9%'
 - scrollUntilVisible:

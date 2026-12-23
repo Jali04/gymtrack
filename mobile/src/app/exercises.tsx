@@ -28,6 +28,8 @@ export default function ExercisesScreen() {
   const [area, setArea] = useState<Area>('all');
   const [picked, setPicked] = useState<string[]>([]);
 
+  const inWorkout = new Set(forTemplate ? draft?.exerciseIds : current?.exercises.map((e) => e.exId));
+
   // Zurück vom Formular: Die neue Übung ist gleich ausgewählt.
   const created = useApp((s) => s.created);
   useEffect(() => {
@@ -35,13 +37,13 @@ export default function ExercisesScreen() {
     pickCreated(null);
     setQuery('');
     setArea('all');
-    setPicked((p) => [...p, created]);
+    // Aus dem Archiv geholt kann sie schon dabei sein.
+    if (!inWorkout.has(created)) setPicked((p) => (p.includes(created) ? p : [...p, created]));
   }, [created]);
 
   const list = findExercises(library, query, area);
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
   const elsewhere = area !== 'all' && !list.length && findExercises(library, query).length > 0;
-  const inWorkout = new Set(forTemplate ? draft?.exerciseIds : current?.exercises.map((e) => e.exId));
   const free = query.trim();
   const freeTaken = current?.exercises.some((e) => e.isCustom && e.customName === free);
 
@@ -85,6 +87,7 @@ export default function ExercisesScreen() {
             <Row
               first={index === 0}
               icon={exerciseIcon(library, item)}
+              quiet
               title={item.name}
               detail={taken ? t('alreadyIn') : undefined}
               onPress={taken ? undefined : () => toggle(item.id)}
@@ -108,13 +111,15 @@ export default function ExercisesScreen() {
             <>
               {ready && (
                 <Row
+                  icon="plus"
                   title={t('createNamed', { name: free })}
                   onPress={create}
-                  right={<Icon name="plus" size={15} color="accentText" />}
+                  right={false}
                 />
               )}
               {!forTemplate && !freeTaken && (
                 <Row
+                  icon="plus"
                   title={t('addAsFree', { name: free })}
                   onPress={() => add([
                     area === 'mobility'
@@ -122,7 +127,7 @@ export default function ExercisesScreen() {
                       ? { isCustom: true, customName: free, customCategory: 'Dehnen', exType: 'stretch', sets: [] }
                       : { isCustom: true, customName: free, exType: 'strength', sets: [] },
                   ])}
-                  right={<Icon name="plus" size={15} color="accentText" />}
+                  right={false}
                 />
               )}
             </>

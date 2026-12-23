@@ -8,7 +8,7 @@ import {
 import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import { fromExercise, PROFILE_ID } from '../core/rows';
+import { fromExercise, PROFILE_ID, type ProfileFields } from '../core/rows';
 import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
@@ -46,8 +46,16 @@ export interface AppState {
   guestWaiting: number;
 }
 
-/** Gelöschtes und Profilfelder sind für sich genommen nichts, was man übernehmen würde. */
-const guestItems = (edits: Edit[]) => edits.filter((e) => e.item && e.table !== 'profiles');
+/** Startübungen, zu denen jemand ohne Konto Körpergewicht oder Muskeln angegeben hat */
+const guestFlagged = (edits: Edit[]) => edits.flatMap((e) =>
+  e.table === 'profiles' && e.item
+    ? Object.entries((e.item as ProfileFields).exerciseFlags).filter(([, f]) => f.bodyweight || f.muscles).map(([id]) => id)
+    : []);
+
+/** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */
+const guestItems = (edits: Edit[]) => new Set([
+  ...edits.filter((e) => e.item && e.table !== 'profiles').map((e) => e.id), ...guestFlagged(edits),
+]).size;
 
 function load(scope: string) {
   const library = storage.library(scope);
@@ -63,7 +71,7 @@ function load(scope: string) {
     current: finished ? null : current,
     // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
     lastSync: library ? storage.lastSync(scope) : null,
-    guestWaiting: scope === GUEST ? 0 : storage.localWorkouts(GUEST).length + guestItems(storage.edits(GUEST)).length,
+    guestWaiting: scope === GUEST ? 0 : storage.localWorkouts(GUEST).length + guestItems(storage.edits(GUEST)),
   };
 }
 
@@ -423,15 +431,14 @@ export const exerciseActions = {
    * Speichert das Formular und gibt die Kennung der Übung zurück. Bekommt eine schon
    * trainierte Übung einen anderen Typ, entsteht eine neue und die alte geht ins
    * Archiv: Sonst würden aus Kilos im Verlauf plötzlich Sekunden. Steht sie schon im
-   * Konto, kann sie auf einem anderen Gerät trainiert sein. Auch dann entsteht eine
-   * neue; ob die alte weg kann, klärt der Abgleich (keepTrained).
+   * Konto, kann sie auf einem anderen Gerät trainiert sein, dann gilt dasselbe.
    */
   save(id: string | null, before: ExerciseForm, form: ExerciseForm): string {
     const library = fullLibrary(state);
     const old = findExercise(library, id ?? undefined);
     const newType = !!old && before.type !== form.type && exerciseType(library, old) !== form.type;
-    const trained = newType && isTrained(library, state.current, old.id);
-    const replaces = trained || (newType && state.scope !== GUEST && state.library.exercises.some((x) => x.id === old.id));
+    const inAccount = state.scope !== GUEST && state.library.exercises.some((x) => x.id === old?.id);
+    const replaces = newType && (inAccount || isTrained(library, state.current, old.id));
     const target = old && !replaces ? old.id : uid();
     const { exercise, flags } = editedExercise(library, old, target, before, form);
     const changed = !old || replaces || !same(fromExercise(exercise), fromExercise(old));
@@ -439,12 +446,11 @@ export const exerciseActions = {
       ...(changed ? [['exercises', exercise] as Change] : []),
       ...withFlags(library, {
         ...(Object.keys(flags).length || library.profile.exerciseFlags[target] ? { [target]: flags } : {}),
-        ...(trained ? { [old.id]: { ...library.profile.exerciseFlags[old.id], archived: true } } : {}),
+        ...(replaces ? { [old.id]: { ...library.profile.exerciseFlags[old.id], archived: true } } : {}),
       }),
       ...(newType ? inTemplates(library, old.id, target) : []),
     ]);
     if (newType) refreshCurrent(old.id, target);
-    if (replaces && !trained) deleteItem('exercises', old.id);
     return target;
   },
   setArchived(id: string, on: boolean) {
@@ -583,6 +589,7 @@ export function adoptGuest() {
   const account = fullLibrary(state);
   const used = new Set([
     ...edits.filter((e) => e.table === 'exercises').map((e) => e.id),
+    ...guestFlagged(edits),
     ...guest.templates.flatMap((x) => x.exerciseIds),
     ...workouts.flatMap((w) => w.exercises.flatMap((e) => e.exId ?? [])),
   ]);
