@@ -15,7 +15,8 @@ import { checkSet } from './check-set';
 import { inputRegistry } from './input-registry';
 import type { ShowMessage } from './Toast';
 
-export function KeyboardBar({ onMessage }: { onMessage: ShowMessage }) {
+/** Ohne `onMessage` gibt es nichts abzuhaken, zum Beispiel bei einem gespeicherten Training. */
+export function KeyboardBar({ onMessage }: { onMessage?: ShowMessage }) {
   const c = useColors();
   const now = useNow();
   // Sie ersetzt die Pausenleiste, die Zeit soll man trotzdem sehen.
@@ -26,14 +27,16 @@ export function KeyboardBar({ onMessage }: { onMessage: ShowMessage }) {
         <Text variant="headline" color="muted">{t('close')}</Text>
       </Tap>
       <Text variant="headline" color="muted" maxFontSizeMultiplier={1.2} style={styles.rest}>
-        {rest && remainingSec(rest, now) > 0 ? clock(remainingSec(rest, now)) : ''}
+        {onMessage && rest && remainingSec(rest, now) > 0 ? clock(remainingSec(rest, now)) : ''}
       </Text>
       <Tap onPress={inputRegistry.next} style={[styles.button, { backgroundColor: c.field }]}>
         <Text variant="headline">{t('next')}</Text>
       </Tap>
-      <Tap onPress={() => inputRegistry.check((entry, index) => checkSet(entry, index, onMessage))} style={[styles.button, { backgroundColor: c.accent }]}>
-        <Text variant="headline" color="onAccent">{t('check')}</Text>
-      </Tap>
+      {onMessage && (
+        <Tap onPress={() => inputRegistry.check((entry, index) => checkSet(entry, index, onMessage))} style={[styles.button, { backgroundColor: c.accent }]}>
+          <Text variant="headline" color="onAccent">{t('check')}</Text>
+        </Tap>
+      )}
     </Animated.View>
   );
 }

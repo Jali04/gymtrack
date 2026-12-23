@@ -103,6 +103,11 @@ export const toWorkout = (r: Row): Workout => ({
 export const fromWorkout = (w: Workout, userId: string): Row => ({
   id: w.id,
   user_id: userId,
+  ...fromWorkoutFields(w),
+  updated_at: w.updated_at ?? w.endTime ?? w.date,
+});
+
+export const fromWorkoutFields = (w: Workout): Row => ({
   start_time: w.startTime,
   end_time: w.endTime ?? null,
   date: w.date,
@@ -111,5 +116,4 @@ export const fromWorkout = (w: Workout, userId: string): Row => ({
   template_name: w.templateName ?? null,
   notes: w.notes ?? null,
   domain: w.domain ?? 'gym',
-  updated_at: w.updated_at ?? w.endTime ?? w.date,
 });

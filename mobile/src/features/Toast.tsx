@@ -19,7 +19,7 @@ export function Toast({ message, onDone }: { message: Message | null; onDone: ()
   useEffect(() => {
     if (!message) return;
     AccessibilityInfo.announceForAccessibility(message.text);
-    const timer = setTimeout(onDone, message.action ? 6000 : 2600);
+    const timer = setTimeout(onDone, message.action ? 8000 : 2600);
     return () => clearTimeout(timer);
   }, [message, onDone]);
   if (!message) return null;

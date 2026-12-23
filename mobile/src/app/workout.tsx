@@ -1,18 +1,18 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useCallback, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../core/format';
 import type { Workout } from '../core/types';
 import { easeInHint, openItems } from '../core/workout';
 import { ExerciseCard } from '../features/ExerciseCard';
-import { inputRegistry, type Measurable } from '../features/input-registry';
+import { inputRegistry } from '../features/input-registry';
 import { KeyboardBar } from '../features/KeyboardBar';
 import { RestBar, RestSignal } from '../features/RestBar';
-import { RevealContext, type RowSettings } from '../features/SetRow';
+import type { RowSettings } from '../features/SetRow';
+import { SetScroll } from '../features/SetScroll';
 import { Toast, type Message, type ShowMessage } from '../features/Toast';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
@@ -44,75 +44,35 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const hide = useCallback(() => setMessage(null), []);
   const easeIn = easeInHint(library, workout);
 
-  // Nach dem Hinzufügen zur neuen Übung rollen.
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const area = useRef<ComponentRef<typeof View>>(null);
-  const offset = useRef(0);
-  const reduceMotion = useReducedMotion();
-  const reveal = useCallback((view: Measurable) => {
-    view.measureInWindow((_x, y, _w, height) =>
-      area.current?.measureInWindow((_ax, top, _aw, visible) => {
-        const hidden = y + height + space.m - (top + visible);
-        if (hidden > 0) scroll.current?.scrollTo({ y: offset.current + hidden, animated: !reduceMotion });
-      }),
-    );
-  }, [reduceMotion]);
-  // Die Tastatur macht die Liste kürzer: das offene Feld soll sichtbar bleiben.
   const keyboard = useKeyboardHeight();
-  useEffect(() => {
-    if (keyboard == null) return;
-    const timer = setTimeout(() => inputRegistry.withOpen(reveal), 50);
-    return () => clearTimeout(timer);
-  }, [keyboard, reveal]);
-  const count = workout.exercises.length;
-  const before = useRef(count);
-  useEffect(() => {
-    const added = count > before.current && before.current > 0;
-    before.current = count;
-    if (!added) return;
-    const timer = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 350);
-    return () => clearTimeout(timer);
-  }, [count]);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === 'ios' ? 0 : insets.top }}>
       <Header workout={workout} />
       <View style={{ flex: 1, paddingBottom: keyboard ?? 0 }}>
         <Toast message={message} onDone={hide} />
-        <RevealContext value={reveal}>
-          <View ref={area} collapsable={false} style={{ flex: 1 }}>
-            <ScrollView
-              ref={scroll}
-              onScroll={(e) => {
-                offset.current = e.nativeEvent.contentOffset.y;
-              }}
-              scrollEventThrottle={32}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>
-              {easeIn && workout.exercises.length > 0 && (
-                <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
-              )}
-              {!workout.exercises.length && <Empty icon="dumbbell.fill" title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
-              {workout.exercises.map((e, i) => (
-                <ExerciseCard
-                  key={e.key ?? i}
-                  library={library}
-                  workout={workout}
-                  index={i}
-                  settings={settings}
-                  onMessage={show}
-                />
-              ))}
-              <Button
-                label={t('addExercise')}
-                icon="plus"
-                kind={workout.exercises.length ? 'secondary' : 'primary'}
-                onPress={addExercise}
-              />
-            </ScrollView>
-          </View>
-        </RevealContext>
+        <SetScroll count={workout.exercises.length}>
+          {easeIn && workout.exercises.length > 0 && (
+            <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
+          )}
+          {!workout.exercises.length && <Empty icon="dumbbell.fill" title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
+          {workout.exercises.map((e, i) => (
+            <ExerciseCard
+              key={e.key ?? i}
+              library={library}
+              workout={workout}
+              index={i}
+              settings={settings}
+              onMessage={show}
+            />
+          ))}
+          <Button
+            label={t('addExercise')}
+            icon="plus"
+            kind={workout.exercises.length ? 'secondary' : 'primary'}
+            onPress={addExercise}
+          />
+        </SetScroll>
         <RestSignal />
         {keyboard == null ? <RestBar /> : <KeyboardBar onMessage={show} />}
       </View>

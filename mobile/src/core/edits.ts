@@ -1,4 +1,4 @@
-// Änderungen an Vorlagen, Programmen, Übungen und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
+// Änderungen an Vorlagen, Programmen, Übungen, gespeicherten Trainings und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
 //
 // Jede Änderung merkt sich den Stand, von dem sie ausging. Beim Hochladen wird
 // nur geschrieben, was sich hier geändert hat, und nur, wenn die Zeile im Konto
@@ -7,16 +7,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  fromExercise, fromProfileFields, fromProgram, fromTemplate, PROFILE_ID, toExercise, toProfileFields, toProgram, toTemplate,
+  fromExercise, fromProfileFields, fromProgram, fromTemplate, fromWorkoutFields, PROFILE_ID, toExercise, toProfileFields, toProgram, toTemplate, toWorkout,
   type ProfileFields, type Row,
 } from './rows';
 import { SignedOut } from './sync';
-import type { Exercise, Library, Program, Template } from './types';
+import type { Exercise, Library, Program, Template, Workout } from './types';
 
 export interface EditableTypes {
   templates: Template;
   programs: Program;
   exercises: Exercise;
+  workouts: Workout;
   /** Nur die Felder, die diese App ändern darf. Der Rest des Profils bleibt unberührt. */
   profiles: ProfileFields;
 }
@@ -42,6 +43,7 @@ const MAPPING = {
   templates: { from: fromTemplate as (item: Item) => Row, to: toTemplate as (r: Row) => Item },
   programs: { from: fromProgram as (item: Item) => Row, to: toProgram as (r: Row) => Item },
   exercises: { from: fromExercise as (item: Item) => Row, to: toExercise as (r: Row) => Item },
+  workouts: { from: fromWorkoutFields as (item: Item) => Row, to: toWorkout as (r: Row) => Item },
   profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item },
 };
 
@@ -118,8 +120,8 @@ export function addEdit(edits: Edit[], library: Library, table: EditTable, id: s
   const previous = editFor(edits, table, id);
   const inAccount = itemsOf(library, table).find((x) => x.id === id) ?? null;
   const base = previous ? previous.base : inAccount;
-  // Später als der Stand, den sie ersetzt, auch wenn die Uhr dieses Geräts nachgeht.
-  const at = Math.max(now, (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1);
+  // Später als der Stand, den sie ersetzt oder zurückholt, auch wenn die Uhr dieses Geräts nachgeht.
+  const at = Math.max(now, (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1, (item?.updated_at ?? 0) + 1);
   const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, sent: previous?.sent };
   return [...edits.filter((e) => e !== previous), edit];
 }

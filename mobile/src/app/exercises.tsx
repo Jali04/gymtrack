@@ -8,7 +8,7 @@ import type { WorkoutEntry } from '../core/types';
 import { exerciseIcon } from '../features/icons';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { draftActions, fullLibrary, isReady, pickCreated, useApp, workoutActions } from '../state/store';
+import { draftActions, fullLibrary, isReady, pastActions, pickCreated, useApp, workoutActions } from '../state/store';
 import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
 import { SearchField } from '../ui/SearchField';
@@ -19,16 +19,17 @@ export default function ExercisesScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const library = useApp(fullLibrary);
-  const current = useApp((s) => s.current);
-  // Dieselbe Auswahl fürs laufende Training und für eine Vorlage.
-  const forTemplate = useLocalSearchParams<{ for?: string }>().for === 'template';
+  // Dieselbe Auswahl fürs laufende Training, für ein gespeichertes und für eine Vorlage.
+  const target = useLocalSearchParams<{ for?: string }>().for;
+  const forTemplate = target === 'template';
+  const workout = useApp((s) => (target === 'past' ? s.past : s.current));
   const draft = useApp((s) => s.draft);
   const ready = useApp(isReady);
   const [query, setQuery] = useState('');
   const [area, setArea] = useState<Area>('all');
   const [picked, setPicked] = useState<string[]>([]);
 
-  const inWorkout = new Set(forTemplate ? draft?.exerciseIds : current?.exercises.map((e) => e.exId));
+  const inWorkout = new Set(forTemplate ? draft?.exerciseIds : workout?.exercises.map((e) => e.exId));
 
   // Zurück vom Formular: Die neue Übung ist gleich ausgewählt.
   const created = useApp((s) => s.created);
@@ -45,7 +46,7 @@ export default function ExercisesScreen() {
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
   const elsewhere = area !== 'all' && !list.length && findExercises(library, query).length > 0;
   const free = query.trim();
-  const freeTaken = current?.exercises.some((e) => e.isCustom && e.customName === free);
+  const freeTaken = workout?.exercises.some((e) => e.isCustom && e.customName === free);
 
   const exact = findExercises(library, query).some((e) => fold(e.name) === fold(free));
   const create = () => {
@@ -60,7 +61,7 @@ export default function ExercisesScreen() {
     added.current = true;
     haptic.press();
     if (forTemplate) draftActions.addExercises(entries.flatMap((e) => e.exId ?? []));
-    else workoutActions.addExercises(entries);
+    else (target === 'past' ? pastActions : workoutActions).addExercises(entries);
     router.back();
   };
   const toggle = (id: string) => {
