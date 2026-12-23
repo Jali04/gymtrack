@@ -62,6 +62,8 @@ function Screens() {
       <Stack.Screen name="template/target" options={{ presentation: 'formSheet', title: t('target'), sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="exercise/list" options={{ title: t('exercises') }} />
       <Stack.Screen name="exercise/edit" options={{ presentation: 'modal', title: t('exercise'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="program/list" options={{ title: t('programs') }} />
+      <Stack.Screen name="program/edit" options={{ presentation: 'modal', title: t('program'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="note"  options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
       <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />

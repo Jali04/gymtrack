@@ -99,8 +99,10 @@ export interface Template {
 export interface Program {
   id: string;
   name: string;
-  /** Wochentag (0 = Sonntag) → Vorlagen-ID */
+  /** Wochentag (0 = Sonntag) → Vorlagen-ID. Gelesen wird mit daysOf. */
   schedule: Record<string, string>;
+  /** Der Reihe nach statt an festen Wochentagen */
+  inOrder?: boolean;
   updated_at?: number;
 }
 

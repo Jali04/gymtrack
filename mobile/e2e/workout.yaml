@@ -64,6 +64,34 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Schraegbank.*'
 - tapOn:
     point: '8%,9%'
+# Programm, das der Reihe nach läuft. Ohne ein anderes ist es gleich aktiv.
+- scrollUntilVisible:
+    element: 'Programme.*'
+- tapOn: 'Programme.*'
+- assertVisible: 'Noch kein Programm'
+- takeScreenshot: 01i-programme
+- tapOn:
+    text: 'Neues Programm'
+    index: 0
+- tapOn: 'Name des Programms'
+- inputText: 'Plan'
+- pressKey: Enter
+- tapOn: 'Vorlage hinzufügen'
+- tapOn: 'Push'
+- assertVisible: 'Push'
+- tapOn: 'Feste Wochentage'
+- assertVisible: 'Montag.*Push.*'
+- takeScreenshot: 01j-wochentage
+- tapOn: 'Der Reihe nach'
+- takeScreenshot: 01k-reihenfolge
+- tapOn: 'Speichern'
+- assertVisible: 'Plan.*Aktiv.*'
+- tapOn:
+    point: '8%,9%'
+- scrollUntilVisible:
+    element: '.*Als Nächstes.*Push.*'
+    direction: UP
+- takeScreenshot: 01l-als-naechstes
 - scrollUntilVisible:
     element: 'Freies Training'
     direction: UP

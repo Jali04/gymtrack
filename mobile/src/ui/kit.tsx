@@ -31,6 +31,7 @@ const MATERIAL = {
   'arrow.counterclockwise': 'undo',
   'arrow.triangle.2.circlepath': 'sync',
   'bell.slash.fill': 'notifications_off',
+  calendar: 'calendar_month',
   checkmark: 'check',
   'chevron.down': 'expand_more',
   'chevron.right': 'chevron_right',

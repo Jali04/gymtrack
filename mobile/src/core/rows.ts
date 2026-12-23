@@ -45,10 +45,11 @@ export const toProgram = (r: Row): Program => ({
   id: String(r.id),
   name: String(r.name ?? ''),
   schedule: isMap(r.schedule) ? r.schedule : {},
+  inOrder: r.in_order === true,
   updated_at: Number(r.updated_at) || 0,
 });
 
-export const fromProgram = (x: Program): Row => ({ name: x.name, schedule: x.schedule });
+export const fromProgram = (x: Program): Row => ({ name: x.name, schedule: x.schedule, in_order: !!x.inOrder });
 
 /** Es gibt nur eins je Konto. */
 export const PROFILE_ID = 'profile';

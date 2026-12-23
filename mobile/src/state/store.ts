@@ -8,7 +8,8 @@ import {
 import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import { fromExercise, PROFILE_ID } from '../core/rows';
+import { programOf, type ProgramForm } from '../core/program';
+import { fromExercise, fromProgram, PROFILE_ID } from '../core/rows';
 import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
@@ -530,6 +531,29 @@ export const draftActions = {
   },
 };
 
+export const programActions = {
+  /** Speichert das Formular. Geschrieben wird nur, was seit `before` geändert wurde. */
+  save(id: string | null, before: ProgramForm, form: ProgramForm) {
+    const library = fullLibrary(state);
+    const old = library.programs.find((x) => x.id === id);
+    const key = id ?? uid();
+    const next = old ? mergeItem(programOf(before, key, old), programOf(form, key, old), old) : programOf(form, key);
+    const active = library.profile.activeProgramId;
+    saveItems([
+      ...(old && same(fromProgram(next), fromProgram(old)) ? [] : [['programs', next] as Change]),
+      ...(form.active === before.active ? [] : activate(library, form.active ? key : active === key ? null : active)),
+    ]);
+  },
+  remove(id: string) {
+    const library = fullLibrary(state);
+    if (library.profile.activeProgramId === id) saveItems(activate(library, null));
+    deleteItem('programs', id);
+  },
+};
+
+const activate = (library: Library, activeProgramId: string | null): Change[] =>
+  library.profile.activeProgramId === activeProgramId ? [] : [['profiles', { ...profileFields(library), id: PROFILE_ID, activeProgramId }]];
+
 /** Zielwerte entfernter Übungen fallen weg, der Bereich folgt aus den Übungen. */
 function tidy(x: Template): Template {
   const targets = Object.fromEntries(Object.entries(x.targets ?? {}).filter(([id]) => x.exerciseIds.includes(id)));
@@ -603,7 +627,10 @@ export function adoptGuest() {
     ...filled.filter(({ exercise }) => !same(exercise.notes || null, findExercise(account, exercise.id)?.notes || null)).map(({ exercise }): Change => ['exercises', exercise]),
     ...withFlags(account, Object.fromEntries([...added, ...filled].filter((x) => Object.keys(x.flags).length).map((x) => [x.exercise.id, x.flags]))),
     ...guest.templates.map((x): Change => ['templates', adoptTemplate(x, ids)]),
+    // Vorlagen behalten ihre Kennung, der Plan passt also unverändert.
+    ...guest.programs.map((x): Change => ['programs', x]),
   ]);
+  if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
   const known = new Set(account.workouts.map((w) => w.id));
   setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);
   storage.saveLocalWorkouts(GUEST, []);

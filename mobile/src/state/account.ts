@@ -30,11 +30,12 @@ export function syncNow(): Promise<void> {
 }
 
 /**
- * Das Profil zuerst: Dort steht der Typ einer Übung. Käme nach der Übung die
+ * Programme vor dem Profil: Die Web-App beendet ein aktives Programm, das sie nicht kennt.
+ * Das Profil vor den Übungen: Dort steht der Typ einer Übung. Käme nach der Übung die
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
  * Gelöscht wird zuletzt, wenn keine Vorlage mehr darauf zeigt.
  */
-const ORDER: EditTable[] = ['profiles', 'exercises', 'templates', 'programs'];
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates'];
 const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => Number(!a.item) - Number(!b.item) || ORDER.indexOf(a.table) - ORDER.indexOf(b.table));
 
 async function runSync() {
