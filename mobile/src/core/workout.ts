@@ -404,7 +404,7 @@ const epley = (weight: number, reps: number) => (reps === 1 ? weight : weight * 
  * `past`: Bei früheren langen Sätzen zählen 10 Wiederholungen. So gilt 80 × 8
  * nach 80 × 12 nicht als Rekord, und zu hoch geschätzt wird auch nichts.
  */
-function best(sets: WorkoutSet[], past = false): Best {
+export function best(sets: WorkoutSet[], past = false): Best {
   let weight = 0;
   let e1rm = 0;
   let reps = 0;
@@ -431,12 +431,15 @@ export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry
     .flatMap((w) => w.exercises)
     .filter((e) => !e.isCustom && e.exId === entry.exId && entryType(lib, e) === 'strength')
     .flatMap((e) => e.sets);
-  const result = best(sets, true);
+  return comparable(best(sets, true), isBodyweight(lib, entry));
+}
+
+export function comparable(result: Best, bodyweight: boolean): Best | null {
   // Beim Körpergewicht zählt nur, was dazukommt: daraus lässt sich kein Maximum schätzen.
-  if (isBodyweight(lib, entry)) result.e1rm = 0;
+  if (bodyweight) return result.weight > 0 || result.reps > 0 ? { ...result, e1rm: 0 } : null;
   // Fehlt sonst das Gewicht, wurde es wohl nur vergessen.
-  else if (result.weight > 0) result.reps = 0;
-  return result.weight > 0 || result.reps > 0 ? result : null;
+  if (result.weight > 0) return { ...result, reps: 0 };
+  return result.reps > 0 ? result : null;
 }
 
 /** Bestwerte zusammengefasst: früher und heute. */

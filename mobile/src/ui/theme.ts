@@ -14,7 +14,8 @@ const light: typeof dark = {
 
 export type Theme = typeof dark;
 export const themes = { dark, light };
-export const useColors = (): Theme => (useColorScheme() === 'light' ? light : dark);
+export const useIsLight = () => useColorScheme() === 'light';
+export const useColors = (): Theme => (useIsLight() ? light : dark);
 
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24 };
 export const radius = { field: 10, card: 18, button: 14 };
