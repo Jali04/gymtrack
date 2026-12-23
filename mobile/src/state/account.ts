@@ -6,7 +6,7 @@ import { sendEdit } from '../core/edits';
 import { ConsentMissing, downloadLibrary, requireConsent, SignedOut, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
-import { editSaved, getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { editSaved, editSending, getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
 import { GUEST, storage } from './storage';
 
 let running: Promise<void> | null = null;
@@ -51,7 +51,7 @@ async function runSync() {
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
     for (const edit of firstLoad ? [] : getState().edits) {
       try {
-        const item = await sendEdit(supabase, scope, edit, stillHere);
+        const item = await sendEdit(supabase, scope, edit, stillHere, (sent) => editSending(edit, sent));
         if (!stillHere()) return;
         editSaved(edit, item);
       } catch (error) {

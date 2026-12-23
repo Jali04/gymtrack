@@ -5,13 +5,13 @@ import { Tap, Text } from './kit';
 import { radius, space, TOUCH, useColors } from './theme';
 
 /** Zahl mit Minus und Plus daneben. */
-export function Stepper({ label, value, onStep }: { label: string; value: string; onStep: (direction: -1 | 1) => void }) {
+export function Stepper({ label, spoken = label, value, onStep }: { label: string; spoken?: string; value: string; onStep: (direction: -1 | 1) => void }) {
   const c = useColors();
   return (
     <View
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={label}
+      accessibilityLabel={spoken}
       accessibilityValue={{ text: value }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => {
@@ -22,11 +22,11 @@ export function Stepper({ label, value, onStep }: { label: string; value: string
       onAccessibilityTap={() => {}}
       style={styles.stepper}>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ flex: 1, minWidth: 0 }}>{label}</Text>
-      <Tap onPress={() => onStep(-1)} accessibilityLabel={t('less', { what: label })} style={[styles.step, { backgroundColor: c.field }]}>
+      <Tap onPress={() => onStep(-1)} accessibilityLabel={t('less', { what: spoken })} style={[styles.step, { backgroundColor: c.field }]}>
         <Text variant="title">−</Text>
       </Tap>
       <Text variant="title" maxFontSizeMultiplier={1.3} style={styles.value}>{value}</Text>
-      <Tap onPress={() => onStep(1)} accessibilityLabel={t('moreOf', { what: label })} style={[styles.step, { backgroundColor: c.field }]}>
+      <Tap onPress={() => onStep(1)} accessibilityLabel={t('moreOf', { what: spoken })} style={[styles.step, { backgroundColor: c.field }]}>
         <Text variant="title">+</Text>
       </Tap>
     </View>

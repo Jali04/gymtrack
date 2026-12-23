@@ -24,7 +24,10 @@ export default function TemplatePreview() {
   const lang = useApp(langOf);
   const running = useApp((s) => s.current != null);
   const [starting, setStarting] = useState(false);
-  const template = library.templates.find((x) => x.id === id);
+  const found = library.templates.find((x) => x.id === id);
+  // Wird die Vorlage gelöscht, bleibt sie stehen, bis das Blatt zu ist.
+  const [atOpen] = useState(found);
+  const template = found ?? atOpen;
   if (!template) return <Empty title={t('templateGone')} />;
 
   const exercises = templateExercises(library, template);

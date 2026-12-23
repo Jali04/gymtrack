@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { ScrollView } from 'react-native';
 
-import { exerciseType, findExercise } from '../../core/exercises';
+import { exerciseDomain, exerciseType, findExercise, isAssisted, isBodyweight } from '../../core/exercises';
 import { stepTarget, targetOf } from '../../core/targets';
 import type { Target } from '../../core/types';
 import { haptic } from '../../lib/haptics';
@@ -14,6 +14,8 @@ import { space } from '../../ui/theme';
 /** Vorschlag beim ersten Tipp, danach zählt jeder Tipp eins weiter. */
 const FIRST: Required<Target> = { sets: 3, repsMin: 8, repsMax: 12 };
 
+const SPOKEN: Record<keyof Target, TextKey> = { sets: 'targetSets', repsMin: 'targetFromLong', repsMax: 'targetToLong' };
+
 export default function TargetScreen() {
   const { exId } = useLocalSearchParams<{ exId: string }>();
   const library = useApp(fullLibrary);
@@ -24,6 +26,9 @@ export default function TargetScreen() {
   const target = targetOf(draft, exId);
   // Wiederholungen gibt es nur bei Übungen mit Wiederholungen.
   const strength = exerciseType(library, exercise) === 'strength';
+  const entry = { exId, sets: [] };
+  const hint = !strength || exerciseDomain(library, exercise) === 'mobility' ? null
+    : isAssisted(library, entry) ? 'targetHintAssisted' : isBodyweight(library, entry) ? 'targetHintBodyweight' : 'targetHint';
   const fields: [keyof Target, TextKey][] = [['sets', 'targetSets'], ...(strength ? [['repsMin', 'targetFrom'], ['repsMax', 'targetTo']] as [keyof Target, TextKey][] : [])];
   const step = (field: keyof Target, direction: -1 | 1) => {
     haptic.tap();
@@ -33,14 +38,14 @@ export default function TargetScreen() {
   };
 
   return (
-    <View style={{ padding: space.l, gap: space.m }}>
+    <ScrollView contentContainerStyle={{ padding: space.l, gap: space.m }}>
       <Text variant="title">{exercise.name}</Text>
       {fields.map(([field, label]) => (
-        <Stepper key={field} label={t(label)} value={target?.[field] ? String(target[field]) : t('targetOpen')} onStep={(d) => step(field, d)} />
+        <Stepper key={field} label={t(label)} spoken={t(SPOKEN[field])} value={target?.[field] ? String(target[field]) : t('targetOpen')} onStep={(d) => step(field, d)} />
       ))}
-      {strength && <Text variant="small" color="muted">{t('targetHint')}</Text>}
+      {hint && <Text variant="small" color="muted">{t(hint)}</Text>}
       <Button label={t('noteDone')} onPress={() => router.back()} />
       {target && <Button label={t('targetClear')} kind="plain" onPress={() => draftActions.setTarget(exId, null)} />}
-    </View>
+    </ScrollView>
   );
 }

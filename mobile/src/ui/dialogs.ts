@@ -33,13 +33,13 @@ export function menu(title: string, choices: Choice[]) {
   ]);
 }
 
-export function confirm(title: string, body: string, action: string, onConfirm: () => void, danger = false) {
+export function confirm(title: string, body: string, action: string, onConfirm: () => void, danger = false, keep = t('cancel')) {
   if (Platform.OS === 'web') {
     if (window.confirm(`${title}\n${body}`)) onConfirm();
     return;
   }
   Alert.alert(title, body, [
-    { text: t('cancel'), style: 'cancel' },
+    { text: keep, style: 'cancel' },
     { text: action, style: danger ? 'destructive' : 'default', onPress: onConfirm },
   ]);
 }

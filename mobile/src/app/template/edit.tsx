@@ -1,6 +1,6 @@
 import { router, Stack } from 'expo-router';
-import { useEffect } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, type ComponentRef } from 'react';
+import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { findExercise } from '../../core/exercises';
@@ -12,10 +12,11 @@ import { syncNow } from '../../state/account';
 import { draftActions, fullLibrary, useApp } from '../../state/store';
 import { confirm, menu } from '../../ui/dialogs';
 import { Button, Card, IconButton, Tap, Text } from '../../ui/kit';
+import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 
 function cancel() {
-  if (draftActions.changed()) confirm(t('discardChanges'), '', t('discard'), () => router.back(), true);
+  if (draftActions.changed()) confirm(t('discardChanges'), '', t('discard'), () => router.back(), true, t('keepEditing'));
   else router.back();
 }
 
@@ -24,6 +25,9 @@ export default function EditTemplate() {
   const insets = useSafeAreaInsets();
   const draft = useApp((s) => s.draft);
   const library = useApp(fullLibrary);
+  const keyboard = useKeyboardHeight();
+  const nameField = useRef<ComponentRef<typeof TextInput>>(null);
+  const saved = useRef(false);
   // Nach einem Neustart der App gibt es keinen Entwurf mehr.
   useEffect(() => {
     if (!draft) router.back();
@@ -31,18 +35,28 @@ export default function EditTemplate() {
   if (!draft) return null;
 
   const ids = draft.exerciseIds;
+  const nameOf = (exId: string) => findExercise(library, exId)?.name ?? t('exerciseGone');
   const move = (i: number, to: number) => {
     const next = ids.filter((_, k) => k !== i);
     next.splice(to, 0, ids[i]);
     draftActions.edit({ exerciseIds: next });
+    AccessibilityInfo.announceForAccessibility(t('movedTo', { name: nameOf(ids[i]), i: to + 1, n: ids.length }));
   };
   const openMenu = (i: number, name: string) =>
     menu(name, [
+      ...(i > 1 ? [{ label: t('moveTop'), onPress: () => move(i, 0) }] : []),
       ...(i > 0 ? [{ label: t('moveUp'), onPress: () => move(i, i - 1) }] : []),
       ...(i < ids.length - 1 ? [{ label: t('moveDown'), onPress: () => move(i, i + 1) }] : []),
+      ...(i < ids.length - 2 ? [{ label: t('moveBottom'), onPress: () => move(i, ids.length - 1) }] : []),
       { label: t('removeExercise'), danger: true, onPress: () => draftActions.edit({ exerciseIds: ids.filter((_, k) => k !== i) }) },
     ]);
   const save = () => {
+    if (saved.current) return;
+    if (!draft.name.trim()) {
+      nameField.current?.focus();
+      return;
+    }
+    saved.current = true;
     haptic.success();
     draftActions.save();
     void syncNow();
@@ -64,6 +78,7 @@ export default function EditTemplate() {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{ padding: space.l, gap: space.l }}>
         <TextInput
+          ref={nameField}
           defaultValue={draft.name}
           onChangeText={(name) => draftActions.edit({ name })}
           placeholder={t('templateName')}
@@ -80,7 +95,7 @@ export default function EditTemplate() {
               const name = findExercise(library, exId)?.name;
               const target = targetOf(draft, exId);
               return (
-                <View key={`${exId}-${i}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                <View key={`${exId}-${ids.slice(0, i).filter((x) => x === exId).length}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
                   <Tap
                     disabled={!name}
                     onPress={() => router.push({ pathname: '/template/target', params: { exId } })}
@@ -105,8 +120,8 @@ export default function EditTemplate() {
           onPress={() => router.push({ pathname: '/exercises', params: { for: 'template' } })}
         />
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: insets.bottom + space.m, borderTopColor: c.line }]}>
-        <Button label={t('save')} disabled={!draft.name.trim() || !ids.length} onPress={save} />
+      <View style={[styles.footer, { paddingBottom: keyboard ? space.m : insets.bottom + space.m, marginBottom: keyboard ?? 0, borderTopColor: c.line }]}>
+        <Button label={t('save')} disabled={!ids.length} onPress={save} />
       </View>
     </View>
   );

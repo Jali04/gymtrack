@@ -1,5 +1,6 @@
 // Vorlagen ändern: auf dem Gerät, im Konto und mit einem zweiten Gerät dazwischen.
 import { addEdit, applyEdits, sendEdit, settleEdit, type Edit } from '../src/core/edits';
+import { SignedOut } from '../src/core/sync';
 import { toTemplate } from '../src/core/rows';
 import type { Template } from '../src/core/types';
 import { fakeDb } from './fake-db';
@@ -10,7 +11,7 @@ const row = (patch = {}) => ({
 });
 const send = (db: ReturnType<typeof fakeDb>, edit: Edit) => sendEdit(db.client, 'anna', edit, () => true);
 const setup = () => {
-  const db = fakeDb({ templates: [row()] });
+  const db = fakeDb({ profiles: [{ id: 'anna' }], templates: [row()] });
   const base = toTemplate(row());
   const lib = library({ templates: [base] });
   const change = (patch: Partial<Template> | null, at = 200, edits: Edit[] = []) =>
@@ -42,7 +43,7 @@ describe('Im Konto', () => {
     expect(stored()).toMatchObject({ name: 'Drücken', exercise_ids: ['e1'], spaeter: 'x' });
   });
   it('legt Neues an, auch wenn die Antwort verloren ging', async () => {
-    const db = fakeDb();
+    const db = fakeDb({ profiles: [{ id: 'anna' }] });
     const [edit] = addEdit([], library(), 'templates', 'n', { id: 'n', name: 'Neu', type: 'training', exerciseIds: ['e1'], targets: { e1: { sets: 3 } } }, 200);
     db.hooks.loseAnswer = true;
     await expect(send(db, edit)).rejects.toMatchObject({ message: 'offline' });
@@ -94,14 +95,6 @@ describe('Löschen', () => {
     expect(await send(b.db, b.change(null)[0])).toMatchObject({ name: 'Neuer' });
     expect(b.db.tables.templates).toHaveLength(1);
   });
-  it('löscht auch, wenn die Antwort auf die Änderung davor fehlte', async () => {
-    const { db, change } = setup();
-    const changed = change({ name: 'A' });
-    db.hooks.loseAnswer = true;
-    await expect(send(db, changed[0])).rejects.toBeTruthy();
-    await send(db, change(null, 300, changed)[0]);
-    expect(db.tables.templates).toEqual([]);
-  });
   it('woanders gelöscht: hier Unverändertes kommt nicht zurück, hier danach Geändertes schon', async () => {
     const { db, change } = setup();
     const edit = change({ name: 'Danach geändert' })[0];
@@ -122,4 +115,50 @@ it('eine Änderung während des Hochladens geht nicht verloren', async () => {
   await send(db, rest[0]);
   expect(stored()).toMatchObject({ name: 'B' });
   expect(settleEdit(rest, rest[0], null)).toEqual([]);
+});
+
+it('was beim Hochladen von anderen dazukam, bleibt bei einer Änderung währenddessen erhalten', async () => {
+  const { db, change, stored } = setup();
+  const first = change({ name: 'A' });
+  Object.assign(stored(), { exercise_ids: ['e1', 'e7'], updated_at: 150 });
+  const saved = await send(db, first[0]);
+  const rest = settleEdit(change({ name: 'B' }, 300, first), first[0], saved);
+  await send(db, rest[0]);
+  expect(stored()).toMatchObject({ name: 'B', exercise_ids: ['e1', 'e7'] });
+});
+
+describe('Die Antwort fehlte', () => {
+  const lose = async (db: ReturnType<typeof fakeDb>, edit: Edit): Promise<Edit> => {
+    let sent: Edit['sent'];
+    db.hooks.loseAnswer = true;
+    await expect(sendEdit(db.client, 'anna', edit, () => true, (x) => (sent = x))).rejects.toBeTruthy();
+    return { ...edit, sent };
+  };
+  it('danach zurückgeändert: der alte Name kommt wieder', async () => {
+    const { db, change, stored } = setup();
+    const edit = await lose(db, change({ name: 'A' })[0]);
+    expect(stored().name).toBe('A');
+    await send(db, change({ name: 'Push' }, 300, [edit])[0]);
+    expect(stored().name).toBe('Push');
+  });
+  it('beim Anlegen: spätere Änderungen im Web bleiben', async () => {
+    const db = fakeDb({ profiles: [{ id: 'anna' }] });
+    const [edit] = addEdit([], library(), 'templates', 'n', { id: 'n', name: 'Neu', type: 'training', exerciseIds: ['e1'] }, 200);
+    const again = await lose(db, edit);
+    Object.assign(db.tables.templates[0], { name: 'Web', updated_at: 500 });
+    await send(db, again);
+    expect(db.tables.templates).toMatchObject([{ name: 'Web', updated_at: 500 }]);
+  });
+  it('danach gelöscht, auch wenn die Uhr im Konto vorging', async () => {
+    const { db, change, stored } = setup();
+    Object.assign(stored(), { exercise_ids: ['e2'], updated_at: 500 });
+    const edit = await lose(db, change({ name: 'A' })[0]);
+    await send(db, change(null, 300, [edit])[0]);
+    expect(db.tables.templates).toEqual([]);
+  });
+});
+
+it('eine abgelaufene Sitzung gilt nicht als gelöscht', async () => {
+  const { change } = setup();
+  await expect(send(fakeDb(), change(null)[0])).rejects.toBeInstanceOf(SignedOut);
 });

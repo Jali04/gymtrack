@@ -56,6 +56,11 @@ export default function TrainingScreen() {
   const area = filters ? chosen : 'all';
   const templates = others.filter((x) => inArea(x.domain, area)).map((x) => x.template);
   const last = library.workouts[0];
+  const create = () => {
+    // Sonst könnte der Filter die neue Vorlage gleich wieder verstecken.
+    setArea('all');
+    editTemplate();
+  };
 
   return (
     <Screen title={t('tabTraining')} right={<DevBadge />}>
@@ -92,10 +97,10 @@ export default function TrainingScreen() {
       {!current && ready && (
         <View style={{ gap: space.m }}>
           {filters && <AreaFilter value={area} onChange={setArea} />}
-          <Group title={t('templates')} right={<IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={() => editTemplate()} />}>
+          <Group title={t('templates')} right={library.templates.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
             {templates.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
             {!library.templates.length && (
-              <Row first title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={() => editTemplate()} />
+              <Row first title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
             )}
           </Group>
         </View>
