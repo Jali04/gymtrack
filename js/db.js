@@ -627,6 +627,8 @@ async function restoreAutoBackup() {
   }
   try { runMigrations(db, true); } catch (e) {}
   _persistDb();
+  // Otherwise the next sync would remove again what was deleted on another device.
+  if (typeof forgetSyncMemory === 'function') forgetSyncMemory();
   if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'✓ Backup restored':'✓ Backup wiederhergestellt');
   setTimeout(() => location.reload(), 400);
 }
