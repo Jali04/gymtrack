@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { workoutDomain } from '../core/exercises';
 import { weightText } from '../core/format';
 import { summarize } from '../core/workout';
 import { locale, t, type TextKey } from '../lib/i18n';
@@ -41,9 +42,11 @@ export default function SummaryScreen() {
           <Text variant="hero">{t('wellDone')}</Text>
           <Text color="muted">{workout.templateName ?? t('freeWorkout')}</Text>
         </View>
-        <View style={{ flexDirection: 'row', gap: space.m }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
           <Stat value={`${sum.minutes}`} label={t('minutesShort')} />
-          <Stat value={`${sum.sets}`} label={setsLabel} />
+          {(sum.sets > 0 || workoutDomain(library, workout) !== 'mobility') && <Stat value={`${sum.sets}`} label={setsLabel} />}
+          {sum.mobility.minutes > 0 && <Stat value={`${sum.mobility.minutes}`} label={t('mobilityLabel')} />}
+          {sum.mobility.sets > 0 && <Stat value={`${sum.mobility.sets}`} label={t(sum.mobility.sets === 1 ? 'mobilitySetLabel' : 'mobilitySetsLabel')} />}
           {volume != null && <Stat value={volume.toLocaleString(locale())} label={`${unit} ${t('volume')}`} />}
         </View>
         {sum.records.length > 0 && (
@@ -72,7 +75,7 @@ export default function SummaryScreen() {
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <Card style={{ flex: 1, alignItems: 'center', gap: space.xs, paddingHorizontal: space.s }}>
+    <Card style={{ flexGrow: 1, flexBasis: '26%', alignItems: 'center', gap: space.xs, paddingHorizontal: space.s }}>
       <Text variant="title" numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{label}</Text>
     </Card>

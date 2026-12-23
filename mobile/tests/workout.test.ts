@@ -133,7 +133,7 @@ describe('Beenden', () => {
 
   it('zählt Volumen und Sätze ohne Aufwärmen', () => {
     const done = finishWorkout(library(), current, { now: NOW + 3_600_000 });
-    expect(summarize(library(), done)).toMatchObject({ minutes: 60, sets: 3, warmups: 1, volumeKg: 1280 });
+    expect(summarize(library(), done)).toMatchObject({ minutes: 60, sets: 2, warmups: 1, mobility: { minutes: 2, sets: 0 }, volumeKg: 1280 });
   });
 });
 
@@ -142,7 +142,7 @@ describe('Nach einer Pause', () => {
   const lib = (workouts: Workout[], weekStatus: Library['profile']['weekStatus'] = {}) =>
     library({ workouts, profile: { ...emptyLibrary().profile, weekStatus } });
   const press = (daysAgo: number) => workout({ daysAgo, exercises: [bench(strength(80, 8))] });
-  const other = (daysAgo: number, domain: 'gym' | 'mobility' = 'gym') => workout({ daysAgo, domain, exercises: [{ exId: 'e2', sets: [strength(100, 5)] }] });
+  const other = (daysAgo: number, domain: 'gym' | 'mobility' = 'gym') => workout({ daysAgo, domain, exercises: [{ exId: domain === 'gym' ? 'e2' : 'e10', sets: [strength(100, 5)] }] });
   const today = workout({ exercises: [{ exId: 'e1', sets: [] }] });
   const comeback = (patch: object) => ({ comeback: { status: 'active', startedAt: NOW - 5 * DAY, sessions: 3, ...patch } });
 
@@ -192,7 +192,8 @@ describe('Starten', () => {
   it('wiederholt Übungen ohne Sätze und Notizen', () => {
     const last = workout({ templateId: 't1', exercises: [{ ...bench(strength(80, 8)), note: 'alt', restSec: 120 }] });
     expect(repeatWorkout(lib, last).exercises).toEqual([{ exId: 'e1', sets: [], restSec: 120 }]);
-    expect(workoutFromTemplate(tmpl)).toMatchObject({ templateId: 't1', templateName: 'Push' });
+    const withGone = { ...tmpl, exerciseIds: ['e1', 'weg'] };
+    expect(workoutFromTemplate(lib, withGone)).toMatchObject({ templateId: 't1', templateName: 'Push', exercises: [{ exId: 'e1', sets: [] }] });
   });
 });
 

@@ -1,7 +1,7 @@
 // Herleitung von Typ und Abteilung, gleich wie js/db.js in der Web-App.
 
 import { EX_TYPES } from './types';
-import type { Domain, ExType, Exercise, Library, Workout, WorkoutEntry } from './types';
+import type { Domain, ExType, Exercise, Library, Template, Workout, WorkoutEntry } from './types';
 
 const LEGACY_CATEGORY_TYPE: Record<string, ExType> = { Cardio: 'cardio', Dehnen: 'stretch' };
 const LEGACY_MOBILITY_CATEGORIES = ['Dehnen', 'Mobility', 'Stretching'];
@@ -91,28 +91,54 @@ export function exerciseDomain(lib: Library, ex: Exercise): 'gym' | 'mobility' {
   return LEGACY_MOBILITY_CATEGORIES.includes(ex.category) ? 'mobility' : 'gym';
 }
 
-export function workoutDomain(lib: Library, workout: Workout): Domain {
-  let gym = false;
-  let mobility = false;
-  for (const entry of workout.exercises) {
-    const ex = findExercise(lib, entry.exId);
-    if (!ex) continue;
-    if (exerciseDomain(lib, ex) === 'mobility') mobility = true;
-    else gym = true;
-  }
-  if (gym && mobility) return 'mixed';
+/** Zählt auch freie Übungen, die Web-App lässt sie weg. Unbekannt, wenn es die Übung nicht mehr gibt. */
+function knownDomain(lib: Library, entry: WorkoutEntry): 'gym' | 'mobility' | undefined {
+  if (entryType(lib, entry) === 'stretch') return 'mobility';
+  if (entry.isCustom) return LEGACY_MOBILITY_CATEGORIES.includes(entry.customCategory ?? '') ? 'mobility' : 'gym';
+  const ex = findExercise(lib, entry.exId);
+  return ex && exerciseDomain(lib, ex);
+}
+
+function combine(domains: ('gym' | 'mobility')[]): Domain {
+  const mobility = domains.includes('mobility');
+  if (mobility && domains.includes('gym')) return 'mixed';
   return mobility ? 'mobility' : 'gym';
 }
 
+/** Für gelöschte Übungen zählt mit, was beim Beenden gespeichert wurde. */
+export function workoutDomain(lib: Library, workout: Workout): Domain {
+  const domains = workout.exercises.map((e) => knownDomain(lib, e));
+  const known = domains.filter((d) => d !== undefined);
+  if (known.length === domains.length || !workout.domain) return combine(known);
+  return workout.domain === 'mixed' ? 'mixed' : combine([...known, workout.domain]);
+}
+
+export const entryDomain = (lib: Library, entry: WorkoutEntry, workout: Workout): 'gym' | 'mobility' =>
+  knownDomain(lib, entry) ??
+  ((workout.domain ?? workoutDomain(lib, workout)) === 'mobility' ? 'mobility' : 'gym');
+
+/** Übungen der Vorlage. Gelöschte fallen weg, sie hätten nicht einmal einen Namen. */
+export const templateExercises = (lib: Library, template: Template): Exercise[] =>
+  template.exerciseIds.map((id) => findExercise(lib, id)).filter((ex) => ex !== undefined);
+
+export function templateDomain(lib: Library, template: Template): Domain {
+  const known = templateExercises(lib, template);
+  return known.length ? combine(known.map((ex) => exerciseDomain(lib, ex))) : (template.domain ?? 'gym');
+}
+
+/** Filter über Vorlagen, Übungen und Verlauf. Gemischtes erscheint in beiden. */
+export type Area = 'all' | 'gym' | 'mobility';
+export const inArea = (domain: Domain, area: Area) => area === 'all' || domain === area || domain === 'mixed';
+
 /** Übungen für die Auswahl: archivierte fehlen, häufig benutzte stehen oben. */
-export function pickerExercises(lib: Library, query: string): Exercise[] {
+export function pickerExercises(lib: Library, query: string, area: Area = 'all'): Exercise[] {
   const usage = new Map<string, number>();
   for (const w of lib.workouts) {
     for (const e of w.exercises) if (e.exId) usage.set(e.exId, (usage.get(e.exId) ?? 0) + 1);
   }
   const q = fold(query);
   return lib.exercises
-    .filter((e) => !lib.profile.exerciseFlags[e.id]?.archived && fold(e.name).includes(q))
+    .filter((e) => !lib.profile.exerciseFlags[e.id]?.archived && fold(e.name).includes(q) && inArea(exerciseDomain(lib, e), area))
     .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 }
 

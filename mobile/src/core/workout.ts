@@ -1,8 +1,8 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { emptyLibrary, entryName, entryType, findExercise, isAssisted, isBodyweight, workoutDomain } from './exercises';
-import { paceText } from './format';
+import { emptyLibrary, entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
+import { paceText, parseDuration, runTimeText } from './format';
 import type { ExType, Library, Program, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
 export const uid = (): string =>
@@ -14,14 +14,14 @@ export function newWorkout(now = Date.now()): Workout {
   return { id: uid(), date: now, startTime: now, exercises: [] };
 }
 
-export function workoutFromTemplate(tmpl: Template, now = Date.now()): Workout {
+export function workoutFromTemplate(lib: Library, tmpl: Template, now = Date.now()): Workout {
   return {
     ...newWorkout(now),
     templateId: tmpl.id,
     // Der Name wird mitgespeichert, damit der Verlauf lesbar bleibt, wenn die
     // Vorlage später umbenannt oder gelöscht wird.
     templateName: tmpl.name,
-    exercises: tmpl.exerciseIds.map((exId) => ({ exId, sets: [] })),
+    exercises: templateExercises(lib, tmpl).map(({ id: exId }) => ({ exId, sets: [] })),
   };
 }
 
@@ -246,7 +246,7 @@ const OLD_DAYS = 14;
 const OLD_DAYS_ABSENT = 7;
 const COMEBACK_EXPIRE_DAYS = 21;
 
-const isGym = (w: Workout) => w.domain !== 'mobility';
+const isGym = (lib: Library, w: Workout) => workoutDomain(lib, w) !== 'mobility';
 
 function dayKey(time: number): string {
   const d = new Date(time);
@@ -276,7 +276,7 @@ function inComeback(lib: Library, now: number): boolean {
   const { comeback } = lib.profile.weekStatus;
   if (comeback?.status !== 'active') return false;
   const begin = Number(comeback.startedAt) || 0;
-  const since = lib.workouts.filter((w) => isGym(w) && started(w) >= begin).map(started);
+  const since = lib.workouts.filter((w) => isGym(lib, w) && started(w) >= begin).map(started);
   if (comeback.sessions && since.length >= comeback.sessions) return false;
   if (comeback.expiresAt) return now <= Number(comeback.expiresAt);
   return now - Math.max(begin, ...since) <= COMEBACK_EXPIRE_DAYS * DAY_MS;
@@ -288,7 +288,7 @@ function pausedSince(lib: Library, date: number, now: number): boolean {
     (a) => PAUSE_MODES.includes(a.mode ?? '') && !!a.from && a.from <= dayKey(now) && (a.to ?? dayKey(now)) >= dayKey(date),
   );
   if (absent && now - date >= OLD_DAYS_ABSENT * DAY_MS) return true;
-  const times = [date, ...lib.workouts.filter((w) => isGym(w) && started(w) > date && started(w) < now).map(started), now]
+  const times = [date, ...lib.workouts.filter((w) => isGym(lib, w) && started(w) > date && started(w) < now).map(started), now]
     .sort((a, b) => a - b);
   return times.some((time, i) => i > 0 && time - times[i - 1] > OLD_DAYS * DAY_MS);
 }
@@ -363,6 +363,7 @@ function best(sets: WorkoutSet[], past = false): Best {
 /** Bestwert der Übung vor dem laufenden Training, sonst null (der erste Satz ist kein Rekord). */
 export function previousBest(lib: Library, current: Workout, entry: WorkoutEntry): Best | null {
   if (entry.isCustom || !entry.exId || entryType(lib, entry) !== 'strength' || isAssisted(lib, entry)) return null;
+  if (entryDomain(lib, entry, current) === 'mobility') return null;
   const sets = lib.workouts
     .filter((w) => w.id !== current.id && started(w) < started(current))
     .flatMap((w) => w.exercises)
@@ -398,9 +399,10 @@ export function recordIn(sets: WorkoutSet[], before: Best | null, name: string):
 export interface Summary {
   minutes: number;
   exercises: number;
-  /** Arbeitssätze; Aufwärmsätze zählen getrennt. */
+  /** Arbeitssätze ohne Mobility; Aufwärmsätze zählen getrennt. */
   sets: number;
   warmups: number;
+  mobility: Mobility;
   /** null, wenn Körpergewichtsübungen dabei sind: ihr Gewicht kennt diese App noch nicht. */
   volumeKg: number | null;
   records: PersonalRecord[];
@@ -460,9 +462,51 @@ export function finishWorkout(
   return done;
 }
 
+const entriesIn = (lib: Library, workout: Workout, domain: 'gym' | 'mobility') =>
+  workout.exercises.filter((e) => entryDomain(lib, e, workout) === domain);
+const gymSets = (lib: Library, workout: Workout): WorkoutSet[] => entriesIn(lib, workout, 'gym').flatMap((e) => e.sets);
+
+/** Arbeitssätze für den Verlauf, ohne Mobility. */
+export const workSets = (lib: Library, workout: Workout): number =>
+  gymSets(lib, workout).filter((s) => s.type !== 'W').length;
+
+export interface Mobility {
+  minutes: number;
+  /** Sätze ohne Zeit, zum Beispiel Wiederholungen */
+  sets: number;
+}
+
+/** Dehnen und andere Mobility zählt in Minuten statt in Arbeitssätzen. */
+export function mobilityOf(lib: Library, workouts: Workout[]): Mobility {
+  const entries = workouts.flatMap((w) => entriesIn(lib, w, 'mobility'));
+  const sets = entries.flatMap((e) => e.sets);
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const seconds = sum(sets.map(setSeconds)) +
+    sum(entries.map((e) => (Number(e.timerSec) || 0) + sum((e.hiitSets ?? []).map((h) => Number(h.totalSec) || 0))));
+  return {
+    minutes: seconds ? Math.max(1, Math.round(seconds / 60)) : 0,
+    sets: sets.filter((s) => s.type !== 'W' && !setSeconds(s)).length,
+  };
+}
+
+function setSeconds(s: WorkoutSet): number {
+  if (Number(s.minutes)) return Number(s.minutes) * 60;
+  return Number(s.secs) || parseDuration(runTimeText(String(s.time ?? '')) ?? '') || 0;
+}
+
+/** Diese Woche ab Montag. Reine Mobility zählt nicht als Training. */
+export function thisWeek(lib: Library, now = new Date()): { workouts: number; mobility: Mobility } {
+  const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + offset).getTime();
+  const week = lib.workouts.filter((w) => started(w) >= day(0) && started(w) < day(7));
+  return {
+    workouts: week.filter((w) => isGym(lib, w)).length,
+    mobility: mobilityOf(lib, week),
+  };
+}
+
 export function summarize(lib: Library, workout: Workout): Summary {
   const bodyweight = workout.exercises.some((e) => entryType(lib, e) === 'strength' && isBodyweight(lib, e));
-  const all = workout.exercises.flatMap((e) => e.sets);
+  const all = gymSets(lib, workout);
   const sets = all.filter((s) => s.type !== 'W');
   const volume = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
   return {
@@ -470,6 +514,7 @@ export function summarize(lib: Library, workout: Workout): Summary {
     exercises: workout.exercises.length,
     sets: sets.length,
     warmups: all.length - sets.length,
+    mobility: mobilityOf(lib, [workout]),
     volumeKg: bodyweight || volume === 0 ? null : volume,
     records: workout.exercises
       .map((e) => recordIn(e.sets, previousBest(lib, workout, e), entryName(lib, e)))
