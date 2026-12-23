@@ -138,13 +138,16 @@ export function applyEdits(library: Library, edits: Edit[]): Library {
   }, library);
 }
 
+const hasGoal = (table: EditTable, item: Item | null) => table !== 'profiles' || (item as ProfileFields).weeklyGoal !== undefined;
+const withGoal = (item: Item, from: Item | null): Item => ({ ...item, weeklyGoal: (from as ProfileFields | null)?.weeklyGoal }) as ProfileFields;
+
 /** Trägt eine Änderung ein. Mehrere an derselben Sache werden zu einer. */
 export function addEdit(edits: Edit[], library: Library, table: EditTable, id: string, item: Item | null, now = Date.now()): Edit[] {
   const previous = editFor(edits, table, id);
   const inAccount = itemsOf(library, table).find((x) => x.id === id) ?? null;
   // Wartet noch eine Änderung aus einer App-Version ohne Wochenziel, fehlt es in ihrem Ausgangsstand. Das heißt nicht „hier geändert“.
-  const older = table === 'profiles' && previous?.base && (previous.item as ProfileFields).weeklyGoal === undefined;
-  const base = older ? { ...previous.base!, weeklyGoal: (inAccount as ProfileFields).weeklyGoal } as ProfileFields : previous ? previous.base : inAccount;
+  const older = previous?.base && !hasGoal(table, previous.item);
+  const base = older ? withGoal(previous.base!, inAccount) : previous ? previous.base : inAccount;
   // Später als der Stand, den sie ersetzt oder zurückholt, auch wenn die Uhr dieses Geräts nachgeht.
   const at = Math.max(now, ...(previous?.sent ?? []).map((x) => (x.updated_at ?? 0) + 1), (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1, (item?.updated_at ?? 0) + 1);
   const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, sent: previous?.sent };
@@ -160,7 +163,8 @@ export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[
     const at = Math.max(e.at, (saved?.updated_at ?? 0) + 1);
     // Beim Hochladen kann etwas von anderen Geräten dazugekommen sein.
     // Nach einem abgelehnten Löschen auch.
-    const start = sent.item ?? sent.base;
+    const known = sent.item ?? sent.base;
+    const start = known && !hasGoal(e.table, known) ? withGoal(known, e.base) : known;
     const item = e.item && start && saved ? mergeItem(start, e.item, saved) : e.item;
     return [{ ...e, item: item && { ...item, updated_at: at }, base: saved, at, sent: undefined }];
   });

@@ -158,6 +158,6 @@ const styles = StyleSheet.create({
   weight: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.s, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l },
   number: { fontSize: 48, fontWeight: '800', width: 160, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 },
   note: { minHeight: 80, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, fontSize: 17, textAlignVertical: 'top' },
-  small: { minWidth: 110, minHeight: TOUCH, fontSize: 17, textAlign: 'right', padding: 0 },
+  small: { width: 130, minHeight: TOUCH, fontSize: 17, textAlign: 'right', padding: 0 },
   footer: { padding: space.l, borderTopWidth: StyleSheet.hairlineWidth },
 });
