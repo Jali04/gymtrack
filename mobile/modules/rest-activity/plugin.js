@@ -37,8 +37,8 @@ const withFiles = (config) =>
 const withTarget = (config) =>
   withXcodeProject(config, (cfg) => {
     const project = cfg.modResults;
-    // addTarget speichert den Namen mit Anführungszeichen.
-    if (project.pbxTargetByName(`"${TARGET}"`)) return cfg;
+    // addTarget speichert den Namen mit Anführungszeichen, CocoaPods danach ohne.
+    if (project.pbxTargetByName(TARGET) || project.pbxTargetByName(`"${TARGET}"`)) return cfg;
 
     // Ohne diese Abschnitte legt addTarget die Abhängigkeit stillschweigend nicht an.
     const { objects } = project.hash.project;
