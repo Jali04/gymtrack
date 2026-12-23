@@ -606,7 +606,7 @@ async function restoreAutoBackup() {
   }
   const when = new Date(rec.ts).toLocaleString(typeof lang !== 'undefined' && lang === 'en' ? 'en-GB' : 'de-DE');
   const proceed = (typeof showConfirm === 'function')
-    ? await showConfirm((typeof lang!=='undefined'&&lang==='en') ? `Restore the backup from ${when}? Your current data on this device will be replaced.` : `Sicherung vom ${when} wiederherstellen? Deine aktuellen Daten auf diesem Gerät werden ersetzt.`,
+    ? await showConfirm((typeof lang!=='undefined'&&lang==='en') ? `Restore the backup from ${when}? Your current data on this device will be replaced.${window.currentSession ? ' Entries deleted since then will also return on your other devices.' : ''}` : `Sicherung vom ${when} wiederherstellen? Deine aktuellen Daten auf diesem Gerät werden ersetzt.${window.currentSession ? ' Seitdem Gelöschtes kommt auch auf deinen anderen Geräten zurück.' : ''}`,
         { confirmText: (typeof t === 'function' ? (t('restore') || 'Wiederherstellen') : 'Wiederherstellen') })
     : window.confirm('Restore backup from ' + when + '?');
   if (!proceed) return;
@@ -615,6 +615,7 @@ async function restoreAutoBackup() {
   try { imported = JSON.parse(rec.json); }
   catch (e) { if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'Backup corrupted.':'Backup beschädigt.'); return; }
 
+  if (typeof prepareSyncForRestore === 'function') prepareSyncForRestore();
   db = imported;
   // Move restored photos into IndexedDB first so the slim blob fits the quota.
   _idbPhotoIds = new Set();
@@ -627,8 +628,6 @@ async function restoreAutoBackup() {
   }
   try { runMigrations(db, true); } catch (e) {}
   _persistDb();
-  // Otherwise the next sync would remove again what was deleted on another device.
-  if (typeof forgetSyncMemory === 'function') forgetSyncMemory();
   if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'✓ Backup restored':'✓ Backup wiederhergestellt');
   setTimeout(() => location.reload(), 400);
 }

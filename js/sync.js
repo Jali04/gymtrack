@@ -485,49 +485,58 @@ function _syncConsentOk() {
 }
 
 /* =============================================
-   SYNC MEMORY: what this device last saw in the cloud
+   SYNC MEMORY, for the account this device belongs to
 
-   Two copies alone cannot tell "deleted on the other phone" from "new here".
-   So the device remembers, for the signed-in account only:
-     known[table][id]   timestamp of the cloud row this device last saw
-     deleted[table][id] when a record was deleted here (kept for 90 days, so
-                        an old copy on another device cannot bring it back)
-     profile, goals     the cloud values at the last sync, for a merge per field
-   Losing this memory is harmless: records are then kept and merged by time.
+     deleted[table][id]  deleted here, not confirmed by the cloud yet
+     profile, goals      the cloud values at the last sync, for a merge per field
+
+   What was deleted on other devices is in the cloud table deleted_records.
    ============================================= */
 const SYNC_MEMORY_KEY = 'dscpln_sync_memory';
-const PROFILE_MEMORY_KEY = 'dscpln_sync_profile';
-const DELETED_KEEP_MS = 90 * 24 * 60 * 60 * 1000;
+// Set after a backup was restored: everything in it is wanted, also what was deleted since.
+const RESTORED_KEY = 'dscpln_sync_restored';
 
-function _readMemory(key, userId) {
+function _readMemory(userId) {
   try {
-    const m = JSON.parse(localStorage.getItem(key));
+    const m = JSON.parse(localStorage.getItem(SYNC_MEMORY_KEY));
     if (m && m.user === userId) return m;
   } catch (e) { /* unreadable: start over */ }
   return { user: userId };
 }
 
-function _updateMemory(key, userId, change) {
-  const m = _readMemory(key, userId);
+function _updateMemory(userId, change) {
+  const m = _readMemory(userId);
   change(m);
   try {
-    localStorage.setItem(key, JSON.stringify(m));
+    localStorage.setItem(SYNC_MEMORY_KEY, JSON.stringify(m));
   } catch (e) {
-    // Storage full. An outdated memory could remove or bring back records, none cannot.
-    try { localStorage.removeItem(key); } catch (e2) { /* ignore */ }
+    // Storage full: no memory is better than an outdated one.
+    localStorage.removeItem(SYNC_MEMORY_KEY);
   }
 }
 
-const _tableMemory = (m, kind, table) => {
-  if (!m[kind]) m[kind] = {};
-  return m[kind][table] || (m[kind][table] = {});
-};
-
-// After restoring a backup everything in it counts as wanted again.
-function forgetSyncMemory() {
-  localStorage.removeItem(SYNC_MEMORY_KEY);
-  localStorage.removeItem(PROFILE_MEMORY_KEY);
+function _deletedHere(m, table) {
+  if (!m.deleted) m.deleted = {};
+  return m.deleted[table] || (m.deleted[table] = {});
 }
+
+// Called right before a backup replaces the data (js/db.js); the app reloads
+// afterwards. A sync that is still running must not store anything anymore.
+let _syncPaused = false;
+function prepareSyncForRestore() {
+  _syncPaused = true;
+  localStorage.removeItem(SYNC_MEMORY_KEY);
+  localStorage.setItem(RESTORED_KEY, '1');
+}
+
+// The account is gone, its data stays on this device (js/auth.js).
+function forgetSyncAccount() {
+  [SYNC_MEMORY_KEY, RESTORED_KEY, 'dscpln_last_account', 'gym_profile_updated_at', 'gym_nutrition_goals_updated_at']
+    .forEach(key => localStorage.removeItem(key));
+}
+
+// Later than the version it replaces, even if this device's clock is slow.
+const _nextStamp = previous => Math.max(Date.now(), (_toMs(previous) || 0) + 1);
 
 // The account this device belongs to, also while signed out: what is deleted
 // then must still reach the cloud later. A session the person has not confirmed
@@ -538,7 +547,8 @@ function _syncUserId() {
 }
 
 function _canUpload(userId) {
-  return !!(window.supabaseClient && window.currentSession && window.currentSession.user.id === userId && _syncConsentOk());
+  return !!(!_syncPaused && window.supabaseClient && window.currentSession && window.currentSession.user.id === userId &&
+    _syncUserId() === userId && _syncConsentOk());
 }
 
 // Writes go out one after the other, so "delete, then undo" arrives in that order.
@@ -573,6 +583,7 @@ function _mergeMap(base, local, remote, localIsNewer, keepMissing) {
   base = base || {}; local = local || {}; remote = remote || {};
   const out = {};
   for (const k of new Set([...Object.keys(local), ...Object.keys(remote)])) {
+    if (k === '__proto__') continue;
     const v = keepMissing && remote[k] === undefined ? local[k] : _mergeValue(base[k], local[k], remote[k], localIsNewer);
     if (v !== undefined) out[k] = v;
   }
@@ -591,23 +602,17 @@ async function _fetchAllRows(table, userId) {
     if (error) throw error;
     if (total === null) total = count == null ? Infinity : count;
     rows.push(...data);
-    if (!data.length || rows.length >= total) return rows;
+    if (!data.length || (data.length < 1000 && rows.length >= total)) return rows;
   }
 }
 
-// Uploads finished database rows and remembers that the cloud has them now.
 function _pushRows(table, rows, userId) {
   return _enqueueWrite(async () => {
     // In blocks, so a long history also gets through on a slow connection.
     for (let i = 0; i < rows.length; i += 100) {
       if (!_canUpload(userId)) return;
-      const block = rows.slice(i, i + 100).map(row => ({ ...row, user_id: userId }));
-      const { error } = await safeUpsert(table, block);
+      const { error } = await safeUpsert(table, rows.slice(i, i + 100).map(row => ({ ...row, user_id: userId })));
       if (error) throw error;
-      _updateMemory(SYNC_MEMORY_KEY, userId, m => {
-        const known = _tableMemory(m, 'known', table);
-        block.forEach(row => { known[row.id] = row.updated_at; });
-      });
     }
   });
 }
@@ -619,12 +624,22 @@ function _pushDeletes(table, ids, userId) {
       const block = ids.slice(i, i + 100);
       const { error } = await window.supabaseClient.from(table).delete().eq('user_id', userId).in('id', block);
       if (error) throw error;
-      _updateMemory(SYNC_MEMORY_KEY, userId, m => {
-        const known = _tableMemory(m, 'known', table);
-        block.forEach(id => { delete known[id]; });
+      _updateMemory(userId, m => {
+        const pending = _deletedHere(m, table);
+        block.forEach(id => { delete pending[id]; });
       });
     }
   });
+}
+
+// What was deleted on any device: { table: { id: version } }, see
+// supabase/migrations/20261223150000_deleted_records.sql.
+async function _fetchDeletions(userId) {
+  const byTable = {};
+  for (const row of await _fetchAllRows('deleted_records', userId)) {
+    (byTable[row.table_name] || (byTable[row.table_name] = {}))[row.record_id] = Number(row.version);
+  }
+  return byTable;
 }
 
 // One full sync at a time: a second caller gets the running one (after an
@@ -641,23 +656,33 @@ function syncAll() {
 }
 
 async function _runSyncAll() {
-  if (!window.supabaseClient || !window.currentSession || !_syncConsentOk()) return;
-  const user = window.currentSession.user;
+  const user = window.currentSession && window.currentSession.user;
+  if (!user || !_canUpload(user.id)) return;
   console.log('[Sync] Starting full sync cycle');
 
   // 1. Sync User Profile (Active Program + Week Status)
   const failed = [];
-  _removalBackupDone = false;
+  // First run with field-by-field merging: keep a copy of the state before it.
+  if (!_readMemory(user.id).profile && typeof maybeAutoBackup === 'function') await maybeAutoBackup(true);
   if (!await _enqueueWrite(() => syncUserProfile(user.id, true))) failed.push('profiles');
   if (!await _enqueueWrite(() => syncNutritionGoals(user.id))) failed.push('nutrition_goals');
 
-  // 2. Sync regular DB tables
+  // 2. Sync regular DB tables. Deletions are read before the rows: what is
+  // created again in between then shows up as a row and stays.
+  let deletions = {};
+  try {
+    deletions = await _fetchDeletions(user.id);
+  } catch (e) {
+    // The table may not exist yet, the app can be ahead of the migration.
+    if (e.code !== '42P01' && e.code !== 'PGRST205') failed.push('deleted_records');
+    console.warn('[Sync] Deletions of other devices not available:', e.message);
+  }
   for (const table in SYNC_MAPPINGS) {
     try {
       if (table === 'ai_chats') {
-        await syncAiChats(user.id);
+        await syncAiChats(user.id, deletions[table] || {});
       } else {
-        await syncTable(table, user.id);
+        await syncTable(table, user.id, deletions[table] || {});
       }
     } catch (e) {
       failed.push(table);
@@ -666,9 +691,11 @@ async function _runSyncAll() {
       if (/abort/i.test(`${e && e.name} ${e && e.message}`)) break;
     }
   }
+  if (_syncPaused) return { failed: ['paused'] }; // a backup is being restored
   // Remember when this device last completed a full cloud sync, so the
   // settings can show it honestly next to the local snapshot.
   if (!failed.length) {
+    localStorage.removeItem(RESTORED_KEY);
     try { localStorage.setItem('dscpln_last_cloud_sync', String(Date.now())); } catch (e) {}
   }
 
@@ -776,7 +803,7 @@ function _applyProfile(merged, before) {
    longer overwrite what another device (or Claude) changed in the meantime.
    A workout running elsewhere is only taken over in a full sync, which also
    redraws the screen. */
-async function syncUserProfile(userId, adoptWorkout) {
+async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
   try {
     const { data: remote, error } = await window.supabaseClient
       .from('profiles')
@@ -787,7 +814,7 @@ async function syncUserProfile(userId, adoptWorkout) {
     // Signed out or switched account while waiting: `db` belongs to someone else.
     if (!_canUpload(userId)) return true;
 
-    const memory = _readMemory(PROFILE_MEMORY_KEY, userId);
+    const memory = _readMemory(userId);
     const local = _localProfile();
     let merged = local;
     let changed = Object.keys(local);
@@ -806,14 +833,18 @@ async function syncUserProfile(userId, adoptWorkout) {
         // null = column never written; it must not wipe this device's values.
         // A setting the cloud row lacks keeps its local default (bar weight, plates, …).
         merged[col] = remote[col] == null ? local[col]
-          : _mergeMap(base[col], local[col], remote[col], localIsNewer, col === 'settings');
+          : _mergeMap(base[col], local[col], remote[col], localIsNewer, col === 'settings' || (col === 'exercise_flags' && !memory.profile));
       }
+      merged.week_status = _withMergedAbsences(merged.week_status, base.week_status, local.week_status, remote.week_status, localIsNewer);
       changed = Object.keys(merged).filter(col => col === 'current_workout'
         ? !_same(local[col], memory.profile ? memory.profile[col] : remote[col])
         : !_same(merged[col], remote[col]));
 
       _applyProfile(merged, local);
-      if (adoptWorkout && _adoptRemoteCurrentWorkout(remote)) {
+      // Known here and no longer running here: finished or discarded on this device.
+      const known = memory.profile && memory.profile.current_workout;
+      const endedHere = !!(known && remote.current_workout && known.id === remote.current_workout.id);
+      if (adoptWorkout && !endedHere && _adoptRemoteCurrentWorkout(remote)) {
         merged.current_workout = db.currentWorkout;
         changed = changed.filter(col => col !== 'current_workout');
       }
@@ -827,7 +858,11 @@ async function syncUserProfile(userId, adoptWorkout) {
     }
 
     const sent = _clone(merged);
-    if (changed.length) await _writeProfile(userId, sent, changed);
+    if (changed.length && !await _writeProfile(userId, sent, changed, remote)) {
+      // Someone else wrote in between: read and merge again.
+      if (attempt < 4) return await syncUserProfile(userId, adoptWorkout, attempt + 1);
+      throw new Error('profile keeps changing');
+    }
     _rememberProfile(userId, sent, true);
     return true;
   } catch (e) {
@@ -839,14 +874,25 @@ async function syncUserProfile(userId, adoptWorkout) {
 function _rememberProfile(userId, row, done) {
   const profile = {};
   for (const col of ['active_program_id', ...PROFILE_MAPS, 'current_workout']) profile[col] = row[col];
-  _updateMemory(PROFILE_MEMORY_KEY, userId, m => {
+  _updateMemory(userId, m => {
     m.profile = profile;
     if (done && _same(_localProfile(), profile)) delete m.profileChangedAt;
   });
 }
 
-async function _writeProfile(userId, row, columns) {
-  const now = Date.now();
+// Two devices can each have added an absence, so the list is merged by entry.
+function _withMergedAbsences(merged, base, local, remote, localIsNewer) {
+  if (!merged || !Array.isArray(merged.absences)) return merged;
+  const byId = ws => Object.fromEntries(((ws && ws.absences) || []).map(a => [a.id, a]));
+  const absences = Object.values(_mergeMap(byId(base), byId(local), byId(remote), localIsNewer))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  return Object.assign({}, merged, { absences });
+}
+
+// Writes single columns. With `basedOn` only if the row is still the one that
+// was read, returns false if it is not.
+async function _writeProfile(userId, row, columns, basedOn) {
+  const now = _nextStamp(basedOn ? basedOn.updated_at : localStorage.getItem('gym_profile_updated_at'));
   const payload = { id: userId, updated_at: now };
   columns.forEach(col => { payload[col] = row[col]; });
   // Laufende Session mitschreiben: ein Gerätewechsel mitten im Training
@@ -854,9 +900,17 @@ async function _writeProfile(userId, row, columns) {
   // sobald das Training beendet oder verworfen wurde.
   if (columns.includes('current_workout')) payload.current_workout_at = row.current_workout ? now : null;
   console.log('[Sync] Writing profile columns:', columns.join(', '));
-  const { error } = await safeUpsert('profiles', payload);
-  if (error) throw error;
+  if (basedOn) {
+    const { data, error } = await window.supabaseClient.from('profiles')
+      .update(payload).eq('id', userId).eq('updated_at', basedOn.updated_at).select('id');
+    if (error) throw error;
+    if (!data.length) return false;
+  } else {
+    const { error } = await safeUpsert('profiles', payload);
+    if (error) throw error;
+  }
   localStorage.setItem('gym_profile_updated_at', String(now));
+  return true;
 }
 
 const GOAL_FIELDS = ['calories', 'protein', 'carbs', 'fat'];
@@ -872,7 +926,7 @@ async function syncNutritionGoals(userId) {
     if (error) throw error;
     if (!_canUpload(userId)) return true;
 
-    const memory = _readMemory(PROFILE_MEMORY_KEY, userId);
+    const memory = _readMemory(userId);
     const local = _goalsOf(db.nutritionGoals);
     let goals = local;
     if (remoteRow) {
@@ -887,17 +941,17 @@ async function syncNutritionGoals(userId) {
         db.nutritionGoals = Object.assign({}, db.nutritionGoals, goals);
         if (typeof _persistDb === 'function') _persistDb();
       }
-      _updateMemory(PROFILE_MEMORY_KEY, userId, m => { m.goals = remote; });
+      _updateMemory(userId, m => { m.goals = remote; });
       localStorage.setItem('gym_nutrition_goals_updated_at', String(remoteTs));
       if (_same(goals, remote)) return true;
     }
-    const now = Date.now();
+    const now = _nextStamp(remoteRow && remoteRow.updated_at);
     const { error: upsertError } = await window.supabaseClient
       .from('nutrition_goals')
       .upsert({ user_id: userId, ...goals, updated_at: now });
     if (upsertError) throw upsertError;
     localStorage.setItem('gym_nutrition_goals_updated_at', String(now));
-    _updateMemory(PROFILE_MEMORY_KEY, userId, m => { m.goals = goals; });
+    _updateMemory(userId, m => { m.goals = goals; });
     return true;
   } catch (e) {
     console.error('[Sync] Failed to sync nutrition goals:', e);
@@ -910,46 +964,27 @@ let _goalsQueued = false;
 function syncNutritionGoalsUpdate() {
   const userId = _syncUserId();
   if (!userId) return;
-  const memory = _readMemory(PROFILE_MEMORY_KEY, userId);
+  const memory = _readMemory(userId);
   if (memory.goals && _same(memory.goals, _goalsOf(db.nutritionGoals))) return;
-  _updateMemory(PROFILE_MEMORY_KEY, userId, m => { m.goalsChangedAt = Date.now(); });
+  _updateMemory(userId, m => { m.goalsChangedAt = Date.now(); });
   if (_goalsQueued || !_canUpload(userId)) return;
   _goalsQueued = true;
   _enqueueWrite(() => { _goalsQueued = false; return _canUpload(userId) && syncNutritionGoals(userId); });
 }
 
-let _removalBackupDone = false; // one safety copy per full sync
-
-async function syncTable(table, userId) {
+async function syncTable(table, userId, deletedInCloud) {
   const mapping = SYNC_MAPPINGS[table];
   const localKey = LOCAL_DB_KEYS[table];
   if (!mapping || !localKey) return;
 
   console.log(`[Sync] Syncing table: ${table}`);
-
-  // Read before the request: a record created while it runs is not in the answer.
-  const known = _tableMemory(_readMemory(SYNC_MEMORY_KEY, userId), 'known', table);
   const remoteData = await _fetchAllRows(table, userId);
-  const remoteIds = new Set(remoteData.map(row => String(mapping.getDbId(row))));
-
-  // Seen in the cloud before, gone there now and not changed here since:
-  // deleted on another device.
-  const unchangedHere = item => mapping.getTimestamp(item) <= known[mapping.getLocalId(item)];
-  const isGone = item => !remoteIds.has(String(mapping.getLocalId(item))) && unchangedHere(item);
-  const goneCount = (db[localKey] || []).filter(isGone).length;
-  // Nobody deletes most of a long list by hand, the cloud may have lost them.
-  // They stay on this device, but are not sent back to the cloud either.
-  const tooMany = goneCount > 10 && goneCount > remoteIds.size;
-  if (tooMany) console.warn(`[Sync] ${goneCount} ${table} record(s) vanished from the cloud, kept on this device`);
-  if (goneCount && !tooMany && !_removalBackupDone && typeof maybeAutoBackup === 'function') {
-    _removalBackupDone = true;
-    await maybeAutoBackup(true);
-  }
   // Signed out or switched account while waiting: `db` belongs to someone else.
   if (!_canUpload(userId)) return;
 
   // No await from here until the result is stored, so nothing typed gets lost.
-  const deleted = _tableMemory(_readMemory(SYNC_MEMORY_KEY, userId), 'deleted', table);
+  const deletedHere = _deletedHere(_readMemory(userId), table);
+  const restored = !!localStorage.getItem(RESTORED_KEY);
   const localArray = db[localKey] || [];
   const remoteMap = new Map(remoteData.map(item => [mapping.getDbId(item), item]));
   const localMap = new Map(localArray.map(item => [mapping.getLocalId(item), item]));
@@ -990,19 +1025,17 @@ async function syncTable(table, userId) {
         }
       }
     } else if (localItem) {
-      const gone = isGone(localItem);
-      if ((gone && !tooMany) || _isUnusedBuiltIn(table, localItem, remoteData)) {
+      const localTs = mapping.getTimestamp(localItem);
+      if (restored && localTs <= deletedInCloud[id]) localItem.updated_at = _nextStamp(deletedInCloud[id]);
+      else if (localTs <= deletedInCloud[id] || localTs <= deletedHere[id] || _isUnusedBuiltIn(table, localItem, remoteData)) {
         removed.push(id);
-      } else if (gone) {
-        mergedArray.push(localItem);
-      } else {
-        // Exists only locally
-        mergedArray.push(localItem);
-        upsertQueue.push(mapping.toDb(localItem));
+        continue;
       }
-    } else if (deleted[id] && mapping.getTimestamp(remoteItem) <= deleted[id]) {
-      // Deleted here, but the cloud still has it (offline at the time, or
-      // brought back by a device with an old copy)
+      // Exists only locally
+      mergedArray.push(localItem);
+      upsertQueue.push(mapping.toDb(localItem));
+    } else if (mapping.getTimestamp(remoteItem) <= deletedHere[id]) {
+      // Deleted here while offline or signed out
       deleteQueue.push(id);
     } else {
       // Exists only remotely
@@ -1022,13 +1055,10 @@ async function syncTable(table, userId) {
   // Route through the quota-safe persister so pulled photos migrate to IndexedDB
   const stored = typeof _persistDb === 'function' ? _persistDb() : (localStorage.setItem('gymdb', JSON.stringify(db)), true);
   if (stored !== false) {
-    _updateMemory(SYNC_MEMORY_KEY, userId, m => {
-      const mem = _tableMemory(m, 'known', table);
-      remoteData.forEach(row => { mem[mapping.getDbId(row)] = Number(row.updated_at); });
-      removed.forEach(id => { delete mem[id]; });
-      const tombstones = _tableMemory(m, 'deleted', table);
-      pulled.forEach(item => { delete tombstones[mapping.getLocalId(item)]; });
-      Object.keys(tombstones).forEach(id => { if (Date.now() - tombstones[id] > DELETED_KEEP_MS) delete tombstones[id]; });
+    // Changed elsewhere after the deletion here: it is back.
+    _updateMemory(userId, m => {
+      const pending = _deletedHere(m, table);
+      pulled.forEach(item => { delete pending[mapping.getLocalId(item)]; });
     });
   }
 
@@ -1064,11 +1094,12 @@ function _acceptIntoSnapshot(localKey, pulled, removed) {
   snapshot[localKey] = (snapshot[localKey] || []).filter(item => !replaced.has(item.id)).concat(_clone(pulled));
 }
 
-async function syncAiChats(userId) {
+async function syncAiChats(userId, deletedInCloud) {
   const mapping = SYNC_MAPPINGS.ai_chats;
   console.log('[Sync] Syncing AI chats');
 
   const remoteData = await _fetchAllRows('ai_chats', userId);
+  if (!_canUpload(userId)) return;
 
   // Retrieve local chats
   let localChats = {};
@@ -1100,6 +1131,8 @@ async function syncAiChats(userId) {
           upsertQueue.push(mapping.toDb(localItem));
         }
       }
+    } else if (localItem && mapping.getTimestamp(localItem) <= deletedInCloud[id]) {
+      delete localChats[id];
     } else if (localItem) {
       upsertQueue.push(mapping.toDb(localItem));
     } else if (remoteItem) {
@@ -1116,26 +1149,21 @@ async function syncAiChats(userId) {
   // Push updates to remote
   if (upsertQueue.length > 0) {
     console.log(`[Sync] Pushing ${upsertQueue.length} AI chats`);
-    const rows = upsertQueue.map(row => ({ ...row, user_id: userId }));
-    const { error: upsertError } = await window.supabaseClient
-      .from('ai_chats')
-      .upsert(rows);
-
-    if (upsertError) throw upsertError;
+    await _pushRows('ai_chats', upsertQueue, userId);
   }
 }
 
 // Background upload of single records. A failure is not lost: the record is
-// newer than the last known cloud row, so the next full sync sends it again.
+// newer than the cloud row, so the next full sync sends it again.
 function syncTableItems(tableName, items) {
   const mapping = SYNC_MAPPINGS[tableName];
   const userId = _syncUserId();
   if (!mapping || !userId || !items.length) return;
 
   // Added again after a deletion (undo, import): it is wanted.
-  _updateMemory(SYNC_MEMORY_KEY, userId, m => {
-    const deleted = _tableMemory(m, 'deleted', tableName);
-    items.forEach(item => { delete deleted[item.id]; });
+  _updateMemory(userId, m => {
+    const pending = _deletedHere(m, tableName);
+    items.forEach(item => { delete pending[item.id]; });
   });
   if (!_canUpload(userId)) return;
 
@@ -1145,15 +1173,16 @@ function syncTableItems(tableName, items) {
 }
 
 // Background Sync Trigger for user deletions
-function syncDeleteTableItems(tableName, ids) {
+function syncDeleteTableItems(tableName, items) {
   const userId = _syncUserId();
-  if (!userId || !ids.length) return;
-  _updateMemory(SYNC_MEMORY_KEY, userId, m => {
-    const deleted = _tableMemory(m, 'deleted', tableName);
-    ids.forEach(id => { deleted[id] = Date.now(); });
+  if (!userId || !items.length) return;
+  _updateMemory(userId, m => {
+    const pending = _deletedHere(m, tableName);
+    items.forEach(item => { pending[item.id] = Math.max(Date.now(), SYNC_MAPPINGS[tableName].getTimestamp(item)); });
   });
   if (!_canUpload(userId)) return;
-  _pushDeletes(tableName, ids, userId).catch(e => console.error(`[Sync Background Error] Delete from ${tableName} failed:`, e));
+  _pushDeletes(tableName, items.map(item => item.id), userId)
+    .catch(e => console.error(`[Sync Background Error] Delete from ${tableName} failed:`, e));
 }
 
 // Called on every save. Sends nothing unless something really changed.
@@ -1161,16 +1190,16 @@ let _profileQueued = false;
 function syncProfileUpdate() {
   const userId = _syncUserId();
   if (!userId) return;
-  const memory = _readMemory(PROFILE_MEMORY_KEY, userId);
+  const memory = _readMemory(userId);
   if (memory.profile && _same(memory.profile, _localProfile())) return;
-  _updateMemory(PROFILE_MEMORY_KEY, userId, m => { m.profileChangedAt = Date.now(); });
+  _updateMemory(userId, m => { m.profileChangedAt = Date.now(); });
   if (_profileQueued || !_canUpload(userId)) return;
   _profileQueued = true;
   _enqueueWrite(async () => {
     _profileQueued = false;
     if (!_canUpload(userId)) return;
     // Every entered set changes only the running workout: no need to read first.
-    const base = _readMemory(PROFILE_MEMORY_KEY, userId).profile;
+    const base = _readMemory(userId).profile;
     const local = _clone(_localProfile());
     if (base && Object.keys(local).every(col => col === 'current_workout' || _same(local[col], base[col]))) {
       await _writeProfile(userId, local, ['current_workout']);
@@ -1225,13 +1254,14 @@ function detectAndSyncChanges() {
     const currentIds = new Set(currentArray.map(item => item.id));
     const lastMap = new Map(lastArray.map(item => [item.id, item]));
 
-    const deletedIds = lastArray.filter(item => !currentIds.has(item.id)).map(item => item.id);
+    const deletedItems = lastArray.filter(item => !currentIds.has(item.id));
     // Added or modified - compared without updated_at
     const changedItems = currentArray.filter(item => !lastMap.has(item.id) || comparable(item) !== comparable(lastMap.get(item.id)));
-    changedItems.forEach(item => { item.updated_at = Date.now(); });
+    const stampOf = item => (item ? SYNC_MAPPINGS[table].getTimestamp(item) : 0);
+    changedItems.forEach(item => { item.updated_at = _nextStamp(Math.max(stampOf(item), stampOf(lastMap.get(item.id)))); });
     stamped = stamped || changedItems.length > 0;
 
-    syncDeleteTableItems(table, deletedIds);
+    syncDeleteTableItems(table, deletedItems);
     syncTableItems(table, changedItems);
   }
   // save() stored the data before the stamps were set.
@@ -1252,7 +1282,7 @@ function detectAndSyncChanges() {
     // Check deletes
     for (const id in window._lastSyncedAiChats) {
       if (!currentChats[id]) {
-        syncDeleteTableItems('ai_chats', [id]);
+        syncDeleteTableItems('ai_chats', [window._lastSyncedAiChats[id]]);
       }
     }
 
