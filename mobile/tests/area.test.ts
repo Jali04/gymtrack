@@ -24,6 +24,7 @@ describe('Bereich', () => {
     expect(workoutDomain(lib, workout({ domain: 'mobility', exercises: [gone] }))).toBe('mobility');
     expect(workoutDomain(lib, workout({ exercises: [gone] }))).toBe('gym');
     expect(workoutDomain(lib, workout({ domain: 'mixed', exercises: [gone, bench] }))).toBe('mixed');
+    expect(workoutDomain(lib, workout({ domain: 'gym', exercises: [gone, freeStretch] }))).toBe('mixed');
     // Beim Wiederholen gibt es noch keinen gespeicherten Bereich: Die bekannten Übungen entscheiden.
     expect(workoutDomain(lib, workout({ exercises: [gone, stretch] }))).toBe('mobility');
     expect(entryDomain(lib, gone, workout({ domain: 'mobility', exercises: [gone] }))).toBe('mobility');
