@@ -1,9 +1,9 @@
 import {
-  adoptWorkout, blankSet, bestOf, dropLoneSupersets, endTimeOf, fillFromGhost, finishWorkout, ghostSet, lastTime,
+  blankSet, bestOf, dropLoneSupersets, endTimeOf, fillFromGhost, finishWorkout, ghostSet, lastTime,
   markDone, markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, repeatWorkout, setHasData, easeInHint, valuesAreOld,
   summarize, todaysPlan, workoutFromTemplate,
 } from '../src/core/workout';
-import { emptyLibrary, entryType, exerciseType, pickerExercises, workoutDomain } from '../src/core/exercises';
+import { emptyLibrary, entryType, exerciseType, findExercises, workoutDomain } from '../src/core/exercises';
 import type { Library, Workout } from '../src/core/types';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
@@ -217,15 +217,7 @@ describe('Übungen', () => {
     expect(workoutDomain(lib, workout({ exercises: [{ exId: 'b', sets: [] }] }))).toBe('mobility');
   });
   it('sucht ohne Umlaute und versteckt Archiviertes', () => {
-    expect(pickerExercises(lib, 'uberz').map((e) => e.id)).toEqual(['c']);
-    expect(pickerExercises(lib, '').map((e) => e.id)).not.toContain('d');
+    expect(findExercises(lib, 'uberz').map((e) => e.id)).toEqual(['c']);
+    expect(findExercises(lib, '').map((e) => e.id)).not.toContain('d');
   });
-});
-
-it('Übernahme ins Konto ordnet nie einer fremden Übung zu', () => {
-  const account = library({ exercises: [{ id: 'e1', name: 'Schrägbank', category: '' }, { id: 'e2', name: 'Kniebeugen', category: '' }] });
-  const adopted = adoptWorkout(workout({ exercises: [bench(strength(80, 8)), { exId: 'e2', sets: [] }] }), account);
-  expect(adopted.exercises[0]).toMatchObject({ isCustom: true, customName: 'Bankdrücken', exType: 'strength' });
-  expect(adopted.exercises[0]).not.toHaveProperty('exId');
-  expect(adopted.exercises[1]).toMatchObject({ exId: 'e2' });
 });

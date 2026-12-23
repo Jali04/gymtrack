@@ -5,6 +5,8 @@ import { join } from 'path';
 import { PROD_SUPABASE } from '../config/environments';
 import { HEALTH_CONSENT_TEXT, HEALTH_CONSENT_VERSION, hasHealthConsent } from '../src/core/consent';
 import { DEFAULT_EXERCISES } from '../src/core/exercises';
+import { CATEGORY_MUSCLES, LEGACY_GROUPS, MUSCLE_GROUPS, MUSCLE_KEYWORDS, SPECIFIC_MUSCLES } from '../src/core/muscle-data';
+import { detectedMuscles, groupShares, ownMuscles } from '../src/core/muscles';
 import { fromWorkout, toWorkout } from '../src/core/rows';
 import { finishWorkout } from '../src/core/workout';
 import { library, strength, workout } from './fixtures';
@@ -48,4 +50,38 @@ it('die Web-App liest und schreibt ein Training aus dieser App unverändert', ()
   const inWeb = mapping.toLocal(row);
   expect(inWeb.exercises).toEqual(mine.exercises);
   expect(toWorkout(mapping.toDb(inWeb))).toEqual(toWorkout(row));
+});
+
+describe('Muskeln', () => {
+  const data = new Function(`const globalThis = {}; ${web('muscleData.js')}; return globalThis.DSCPLN_MUSCLE_DATA`)();
+
+  it('gleiche Gruppen, Schlagwörter und Einzelmuskeln', () => {
+    expect(MUSCLE_GROUPS).toEqual(data.groups);
+    expect(LEGACY_GROUPS).toEqual(data.legacy);
+    expect(MUSCLE_KEYWORDS).toEqual(data.keywords);
+    expect(CATEGORY_MUSCLES).toEqual(data.categoryDefaults);
+    const specific = Object.entries(SPECIFIC_MUSCLES).flatMap(([group, ids]) => ids.map((id) => [id, group]));
+    expect(specific.sort()).toEqual(data.catalog.map((m: string[]) => m.slice(0, 2)).sort());
+  });
+
+  it('gleiche Zuordnung wie in der Web-App', () => {
+    const settings = {
+      categoryMuscles: { Eigene: { back: 1, m_soleus: 0.5 } },
+      customMuscles: [{ id: 'c_1', name: 'Hals', group: 'upper_back' }, { id: 'c_2', name: 'X', group: 'weg' }],
+    };
+    const exercises = [
+      ['a', 'Reverse-Butterfly', 'Schultern', { shoulders: 1 }], ['b', 'Schulterpresse X', '', { shoulders: 1 }],
+      ['c', 'Leg-Curls-Machine', ''], ['d', 'Unbekannt', 'Eigene'], ['e', 'Unbekannt', 'Beine'], ['f', 'Unbekannt', 'Rear Delts'],
+      ['g', 'Bankdrücken', 'Brust', { c_1: 0.5, c_2: 1, m_brachialis: 1, biceps: 0.5 }], ['h', 'Bankdrücken', '', { weg: 1 }], ['i', 'Nichts', ''],
+      ['j', 'Dips (Maschine)', ''], ['k', 'Rudern', 'Eigene', { chest: 0 }],
+    ].map(([id, name, category, muscles]) => ({ ex: { id, name, category } as any, muscles }));
+    const flags = Object.fromEntries(exercises.map(({ ex, muscles }) => [ex.id, muscles ? { muscles } : {}])) as any;
+    const inWeb = new Function('db', 'DSCPLN_MUSCLE_DATA',
+      `const window = {}; ${web('muscles.js')}; ${web('muscleCatalog.js')}; return getExerciseMuscles`)({ settings, exerciseFlags: flags }, data);
+    const lib = library();
+    lib.profile = { ...lib.profile, settings, exerciseFlags: flags };
+    for (const { ex } of exercises) {
+      expect([ex.id, groupShares(lib, ownMuscles(lib, ex) ?? detectedMuscles(lib, ex))]).toEqual([ex.id, inWeb(ex)]);
+    }
+  });
 });

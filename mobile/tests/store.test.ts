@@ -367,9 +367,9 @@ it('Trainings ohne Konto gehen nur auf Wunsch ins Konto', async () => {
   await app.signIn('a', 'b');
   await app.syncNow();
   expect(upserts()).toEqual([]);
-  app.adoptGuestWorkouts();
+  app.adoptGuest();
   await app.syncNow();
-  expect(upserts()[0].rows![0].exercises[0]).toMatchObject({ isCustom: true, customName: 'Bankdrücken' });
+  expect(upserts()[0].rows![0].exercises[0]).toMatchObject({ exId: expect.not.stringMatching(/^e1$/), exName: 'Bankdrücken' });
   expect(app.guestWorkouts()).toEqual([]);
 });
 

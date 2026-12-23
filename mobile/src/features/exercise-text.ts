@@ -1,0 +1,32 @@
+import { exerciseDomain, exerciseType } from '../core/exercises';
+import { usesMuscles } from '../core/exercise-edit';
+import { MUSCLE_GROUPS, type MuscleShares } from '../core/muscle-data';
+import { detectedMuscles, groupShares, ownMuscles } from '../core/muscles';
+import type { Exercise, ExType, Library } from '../core/types';
+import { getLang, t, type TextKey } from '../lib/i18n';
+
+export const TYPE_TEXT: Record<ExType, { name: TextKey; hint: TextKey }> = {
+  strength: { name: 'typeStrength', hint: 'typeStrengthHint' },
+  cardio: { name: 'typeCardio', hint: 'typeCardioHint' },
+  stretch: { name: 'typeStretch', hint: 'typeStretchHint' },
+  isometric: { name: 'typeIsometric', hint: 'typeIsometricHint' },
+  time: { name: 'typeTime', hint: 'typeTimeHint' },
+};
+
+export const muscleName = (group: { de: string; en: string }) => group[getLang()];
+
+/** „Brust, Trizeps (½)“, Hauptmuskeln zuerst */
+export function musclesText(shares: MuscleShares): string {
+  const main = MUSCLE_GROUPS.filter((g) => shares[g.id] >= 1).map(muscleName);
+  const minor = MUSCLE_GROUPS.filter((g) => shares[g.id] < 1).map((g) => `${muscleName(g)} (½)`);
+  return [...main, ...minor].join(', ');
+}
+
+/** Zeile unter dem Namen: Typ, wenn es nicht die übliche Kraftübung ist, und Hauptmuskeln */
+export function exerciseText(library: Library, ex: Exercise): string {
+  const type = exerciseType(library, ex);
+  const shares = usesMuscles(type) ? groupShares(library, ownMuscles(library, ex) ?? detectedMuscles(library, ex)) : {};
+  const main = musclesText(Object.fromEntries(Object.entries(shares).filter(([, w]) => w >= 1)));
+  const mobility = type === 'strength' && exerciseDomain(library, ex) === 'mobility';
+  return [mobility ? t('areaMobility') : type === 'strength' && main ? '' : t(TYPE_TEXT[type].name), main].filter(Boolean).join(' · ');
+}

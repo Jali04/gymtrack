@@ -1,0 +1,335 @@
+// Übungen vom Formular bis ins Konto, mit echtem Speicher-Code.
+import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
+import { editedExercise, formOf, newForm, type ExerciseForm } from '../src/core/exercise-edit';
+import { exerciseDomain, exerciseType, findExercise, findExercises } from '../src/core/exercises';
+import { cycleMuscle, detectedMuscles } from '../src/core/muscles';
+import type { Workout } from '../src/core/types';
+import { fakeDb } from './fake-db';
+import { library, strength, workout } from './fixtures';
+
+const mockDisk = new Map<string, string>();
+let mockDb = fakeDb();
+let mockUser: any;
+jest.mock('../src/lib/kv', () => ({
+  kv: {
+    get: (k: string) => mockDisk.get(k) ?? null,
+    set: (k: string, v: string) => void mockDisk.set(k, v),
+    remove: (k: string) => void mockDisk.delete(k),
+  },
+}));
+jest.mock('../src/lib/rest-notification', () => ({ scheduleRestEnd: jest.fn(), clearRestEnd: jest.fn() }));
+jest.mock('../src/lib/rest-activity', () => ({ syncRestActivity: jest.fn() }));
+jest.mock('../src/lib/supabase', () => ({
+  supabase: {
+    from: (table: string) => mockDb.client.from(table),
+    auth: {
+      getUser: async () => ({ data: { user: mockUser }, error: null }),
+      signInWithPassword: async () => ({ data: { user: mockUser }, error: null }),
+      signOut: async () => ({}),
+    },
+  },
+}));
+
+type App = typeof import('../src/state/store') & typeof import('../src/state/account');
+function boot(): App {
+  let app!: App;
+  jest.isolateModules(() => {
+    app = { ...require('../src/state/store'), ...require('../src/state/account') };
+  });
+  return app;
+}
+async function signedIn(): Promise<App> {
+  const app = boot();
+  await app.signIn('a', 'b');
+  await app.syncNow();
+  return app;
+}
+const lib = (app: App) => app.fullLibrary(app.getState());
+const byName = (app: App, name: string) => lib(app).exercises.find((x) => x.name === name)!;
+const add = (app: App, patch: Partial<ExerciseForm>) => app.exerciseActions.save(null, newForm(), { ...newForm(), ...patch });
+function change(app: App, id: string, patch: Partial<ExerciseForm>) {
+  const before = formOf(lib(app), findExercise(lib(app), id)!);
+  return app.exerciseActions.save(id, before, { ...before, ...patch });
+}
+const template = (app: App, exerciseIds: string[]) => {
+  app.draftActions.open();
+  app.draftActions.edit({ name: 'T', exerciseIds, targets: Object.fromEntries(exerciseIds.map((id) => [id, { sets: 3 }])) });
+  app.draftActions.save();
+};
+const start = (app: App, exId: string) =>
+  app.workoutActions.start({ id: `w-${exId}`, date: 1, startTime: Date.now(), exercises: [{ exId, sets: [] }] } as Workout);
+const train = (app: App, exId: string) => {
+  start(app, exId);
+  app.workoutActions.completeSet(0, 0, strength(80, 8));
+  app.workoutActions.finish(true);
+};
+const profile = () => mockDb.tables.profiles[0];
+
+beforeEach(() => {
+  mockDisk.clear();
+  mockUser = { id: 'anna', user_metadata: { age_confirmed_18: true, consent_health_version: HEALTH_CONSENT_VERSION } };
+  mockDb = fakeDb({
+    profiles: [{
+      id: 'anna', updated_at: 100, active_program_id: 'p', settings: { unit: 'kg', kcalGoal: 2500 }, week_status: { mode: 'normal', lastPause: {} },
+      custom_categories: { Eigene: 'time' }, exercise_flags: { x1: { bodyweight: true, neu: 1 }, fremd: { archived: true } },
+    }],
+    exercises: [
+      { id: 'x1', user_id: 'anna', name: 'Bankdrücken', category: 'Brust', notes: null, domain: 'gym', updated_at: 100 },
+      { id: 'x2', user_id: 'anna', name: 'Seilspringen', category: 'Eigene', notes: null, domain: 'gym', updated_at: 100 },
+    ],
+  });
+});
+
+describe('Abgleich', () => {
+  it('neue Übung: Zeile und Profilfeld, sonst bleibt alles, wie es war', async () => {
+    const app = await signedIn();
+    const before = structuredClone(profile());
+    const id = add(app, { name: ' Plank ', type: 'isometric' });
+    expect(app.pendingEdits(app.getState())).toBe(1);
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ edits: [], sync: 'idle' });
+    expect(mockDb.tables.exercises[2]).toMatchObject({ id, user_id: 'anna', name: 'Plank', category: '', domain: 'gym', notes: null });
+    expect(profile()).toEqual({
+      ...before, updated_at: expect.any(Number), exercise_flags: { ...before.exercise_flags, [id]: { type: 'isometric', domain: 'gym' } },
+    });
+    const written = mockDb.calls.filter((c) => c.table === 'profiles');
+    expect(written.map((c) => [c.op, Object.keys(c.values).sort()])).toEqual([['update', ['exercise_flags', 'updated_at']]]);
+  });
+
+  it('ohne Änderung wird nichts geschrieben, nur der Name ändert nur die Übung', async () => {
+    const app = await signedIn();
+    change(app, 'x1', {});
+    expect(app.getState().edits).toEqual([]);
+    change(app, 'x1', { name: 'Bank' });
+    expect(app.getState().edits.map((e) => e.table)).toEqual(['exercises']);
+    await app.syncNow();
+    expect(mockDb.calls).toEqual([{ table: 'exercises', op: 'update', values: { name: 'Bank', updated_at: expect.any(Number) } }]);
+  });
+
+  it('Profil: Änderungen aus der Web-App bleiben, auch an derselben Übung', async () => {
+    const app = await signedIn();
+    app.exerciseActions.setArchived('x1', true);
+    mockDb.hooks.before = () => {
+      mockDb.hooks.before = undefined;
+      Object.assign(profile(), {
+        active_program_id: 'q', updated_at: 5_000, exercise_flags: { x1: { bodyweight: true, neu: 2 }, x2: { type: 'cardio' } },
+      });
+    };
+    await app.syncNow();
+    expect(profile()).toMatchObject({ active_program_id: 'q', exercise_flags: { x1: { bodyweight: true, neu: 2, archived: true }, x2: { type: 'cardio' } } });
+    expect(profile().exercise_flags).not.toHaveProperty('fremd');
+    expect(app.getState().library.profile.exerciseFlags).toEqual(profile().exercise_flags);
+  });
+
+  it('zurückgeholt und in der Web-App inzwischen anderes geändert', async () => {
+    profile().exercise_flags.x1.archived = true;
+    const app = await signedIn();
+    app.exerciseActions.setArchived('x1', false);
+    profile().exercise_flags.x2 = { archived: true };
+    profile().updated_at = 9_000;
+    await app.syncNow();
+    expect(profile().exercise_flags).toEqual({ x1: { bodyweight: true, neu: 1 }, x2: { archived: true }, fremd: { archived: true } });
+  });
+
+  it('fehlende Antwort: beim nächsten Mal steht alles einmal da', async () => {
+    const app = await signedIn();
+    const id = add(app, { name: 'Neu' });
+    mockDb.hooks.loseAnswer = true;
+    await app.syncNow();
+    expect(app.getState().sync).toBe('failed');
+    app.exerciseActions.setArchived(id, true);
+    await app.syncNow();
+    expect(mockDb.tables.exercises.filter((x) => x.name === 'Neu')).toHaveLength(1);
+    expect(profile().exercise_flags[id]).toMatchObject({ archived: true });
+    app.exerciseActions.setArchived(id, false);
+    await app.syncNow();
+    expect(profile().exercise_flags[id]).not.toHaveProperty('archived');
+  });
+
+  it('abgelaufene Sitzung verwirft nichts', async () => {
+    const app = await signedIn();
+    app.exerciseActions.setArchived('x1', true);
+    const rows = mockDb.tables.profiles;
+    mockDb.tables.profiles = [];
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ sync: 'expired', edits: [{ table: 'profiles' }] });
+    mockDb.tables.profiles = rows;
+    await app.syncNow();
+    expect(profile().exercise_flags.x1.archived).toBe(true);
+  });
+
+  it('neues Konto: Die Startliste kommt mit, dort Gelöschtes nicht zurück', async () => {
+    mockDb.tables.exercises = [];
+    const app = await signedIn();
+    add(app, { name: 'Neu' });
+    change(app, 'e1', { name: 'Flachbank' });
+    app.exerciseActions.remove('e5');
+    await app.syncNow();
+    const names = mockDb.tables.exercises.map((x) => x.name);
+    expect(names).toHaveLength(10);
+    expect(names).toEqual(expect.arrayContaining(['Neu', 'Flachbank', 'Laufen']));
+    expect(names).not.toContain('Klimmzüge');
+    expect(lib(app).exercises.map((x) => x.name).sort()).toEqual([...names].sort());
+    add(app, { name: 'Noch eine' });
+    await app.syncNow();
+    expect(mockDb.tables.exercises).toHaveLength(11);
+  });
+});
+
+describe('Typ ändern', () => {
+  it('nie trainiert: dieselbe Übung, das laufende Training passt sich an', async () => {
+    const app = await signedIn();
+    start(app, 'x1');
+    expect(app.getState().current!.exercises[0].sets[0]).toHaveProperty('reps');
+    expect(change(app, 'x1', { type: 'isometric' })).toBe('x1');
+    expect(app.getState().current!.exercises[0].sets[0]).toHaveProperty('secs');
+  });
+
+  it('schon trainiert: neue Übung, die alte bleibt mit Verlauf im Archiv', async () => {
+    const app = await signedIn();
+    template(app, ['x1', 'x2']);
+    train(app, 'x1');
+    const id = change(app, 'x1', { type: 'time', name: 'Bank auf Zeit' });
+    expect(id).not.toBe('x1');
+    const l = lib(app);
+    expect(l.profile.exerciseFlags.x1).toEqual({ bodyweight: true, neu: 1, archived: true });
+    expect(findExercise(l, 'x1')!.name).toBe('Bankdrücken');
+    expect(exerciseType(l, findExercise(l, id))).toBe('time');
+    expect(l.templates[0]).toMatchObject({ exerciseIds: [id, 'x2'], targets: { x2: { sets: 3 } } });
+    expect(l.workouts[0].exercises[0].exId).toBe('x1');
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ sync: 'idle', edits: [] });
+    expect(profile().exercise_flags[id]).toMatchObject({ type: 'time' });
+  });
+
+  it('Sätze im laufenden Training zählen als trainiert', async () => {
+    const app = await signedIn();
+    start(app, 'x1');
+    app.workoutActions.completeSet(0, 0, strength(80, 8));
+    expect(change(app, 'x1', { type: 'time' })).not.toBe('x1');
+    expect(app.getState().current!.exercises[0]).toMatchObject({ exId: 'x1', sets: [{ weight: 80 }] });
+    app.exerciseActions.remove('x1');
+    expect(byName(app, 'Bankdrücken')).toBeTruthy();
+  });
+});
+
+it('löschen geht nur untrainiert und räumt Vorlagen und laufendes Training auf', async () => {
+  const app = await signedIn();
+  template(app, ['x1', 'x2']);
+  train(app, 'x1');
+  start(app, 'x2');
+  app.exerciseActions.remove('x1');
+  app.exerciseActions.remove('x2');
+  expect(lib(app).exercises.map((x) => x.id)).toEqual(['x1']);
+  expect(lib(app).templates[0]).toMatchObject({ exerciseIds: ['x1'], targets: { x1: { sets: 3 } } });
+  expect(app.getState().current!.exercises).toEqual([]);
+  await app.syncNow();
+  expect(mockDb.tables.exercises.map((x) => x.id)).toEqual(['x1']);
+});
+
+it('Archiviertes fehlt in der Auswahl und steht in der Liste', async () => {
+  const app = await signedIn();
+  app.exerciseActions.setArchived('x1', true);
+  expect(findExercises(lib(app), '').map((x) => x.id)).toEqual(['x2']);
+  expect(findExercises(lib(app), '', 'all', true).map((x) => x.id)).toEqual(['x1']);
+});
+
+describe('Kategorie für ältere Web-Versionen', () => {
+  const base = () => library({ exercises: [{ id: 'a', name: 'Etwas', category: 'Beine' }, { id: 'b', name: 'Rad', category: 'Dehnen' }] });
+  const edit = (id: string, patch: Partial<ExerciseForm>) => {
+    const l = base();
+    const old = findExercise(l, id)!;
+    const before = formOf(l, old);
+    return editedExercise(l, old, id, before, { ...before, ...patch });
+  };
+  it('bleibt, solange sie passt', () => {
+    expect(edit('a', { type: 'isometric' })).toMatchObject({ exercise: { category: 'Beine' }, flags: { type: 'isometric', domain: 'gym' } });
+    expect(edit('b', { name: 'Neu' })).toEqual({ exercise: { id: 'b', name: 'Neu', category: 'Dehnen', notes: null, domain: 'mobility' }, flags: {} });
+  });
+  it('wechselt mit dem Bereich und hält die Muskeln fest, die an ihr hingen', () => {
+    expect(edit('a', { domain: 'mobility' })).toMatchObject({
+      exercise: { category: 'Mobility', domain: 'mobility' }, flags: { domain: 'mobility', muscles: { quads: 1, glutes: 0.5 } },
+    });
+  });
+  it('Cardio ist nie Mobility, Dehnen immer', () => {
+    expect(edit('b', { type: 'cardio' })).toMatchObject({ exercise: { category: 'Cardio' }, flags: { type: 'cardio', domain: 'gym' } });
+    const { exercise, flags } = editedExercise(base(), undefined, 'n', newForm(), { ...newForm('X'), type: 'stretch', domain: 'gym' });
+    const l = { ...base(), exercises: [exercise] };
+    expect(exerciseDomain({ ...l, profile: { ...l.profile, exerciseFlags: { n: flags } } }, exercise)).toBe('mobility');
+    expect(exercise.category).toBe('Dehnen');
+  });
+});
+
+describe('Muskeln', () => {
+  it('Tippen wechselt zwischen Haupt-, Nebenmuskel und aus, Einzelmuskeln anderer Gruppen bleiben', () => {
+    const l = library();
+    const one = cycleMuscle(l, { m_brachialis: 0.5, m_soleus: 1 }, 'chest');
+    expect(one).toEqual({ m_brachialis: 0.5, m_soleus: 1, chest: 1 });
+    expect(cycleMuscle(l, one, 'chest')).toMatchObject({ chest: 0.5 });
+    expect(cycleMuscle(l, one, 'calves')).toEqual({ m_brachialis: 0.5, chest: 1, calves: 0.5 });
+    expect(cycleMuscle(l, one, 'biceps')).toEqual({ m_soleus: 1, chest: 1 });
+  });
+  it('erkannte Muskeln werden nicht gespeichert, gewählte schon', async () => {
+    const app = await signedIn();
+    const a = add(app, { name: 'Beinpresse eng' });
+    const b = add(app, { name: 'Beinpresse weit', muscles: { glutes: 1 } });
+    const { exerciseFlags } = lib(app).profile;
+    expect(exerciseFlags[a]).not.toHaveProperty('muscles');
+    expect(detectedMuscles(lib(app), findExercise(lib(app), a)!)).toMatchObject({ quads: 1 });
+    expect(exerciseFlags[b].muscles).toEqual({ glutes: 1 });
+    change(app, b, { muscles: null });
+    expect(lib(app).profile.exerciseFlags[b]).not.toHaveProperty('muscles');
+  });
+});
+
+describe('ohne Konto', () => {
+  it('eigene Übungen bekommen auch dort Name und Pause', () => {
+    const app = boot();
+    const id = add(app, { name: 'Kreuzheben breit' });
+    start(app, id);
+    expect(app.restSecFor(app.getState(), { exId: id, sets: [] })).toBe(150);
+  });
+
+  it('kommt alles ins Konto, ohne Doppeltes', async () => {
+    const app = boot();
+    const own = add(app, { name: 'Zercher', bodyweight: true });
+    add(app, { name: 'Unbenutzt' });
+    const twin = add(app, { name: 'seilspringen', type: 'time' });
+    change(app, 'e4', { name: 'Presse' });
+    app.exerciseActions.remove('e7');
+    template(app, ['e1', 'e2', own, twin]);
+    train(app, own);
+    train(app, 'e1');
+    await app.signIn('a', 'b');
+    await app.syncNow();
+    expect(app.getState().guestWaiting).toBe(7);
+    mockDb.tables.exercises.push({ id: 'e2', user_id: 'anna', name: 'Etwas anderes', category: '', updated_at: 1 });
+    await app.syncNow();
+    app.adoptGuest();
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ sync: 'idle', edits: [], guestWaiting: 0, localWorkouts: [] });
+    const names = mockDb.tables.exercises.map((x) => x.name);
+    expect(names.sort()).toEqual(['Bankdrücken', 'Etwas anderes', 'Kniebeugen', 'Presse', 'Seilspringen', 'Unbenutzt', 'Zercher']);
+    const squat = mockDb.tables.exercises.find((x) => x.name === 'Kniebeugen')!;
+    expect(squat.id).not.toBe('e2');
+    expect(mockDb.tables.templates[0]).toMatchObject({ exercise_ids: ['x1', squat.id, own, 'x2'], targets: { x1: { sets: 3 } } });
+    expect(mockDb.tables.workouts.map((w) => w.exercises[0].exId).sort()).toEqual([own, 'x1'].sort());
+    expect(profile().exercise_flags[own]).toMatchObject({ bodyweight: true });
+    expect(profile()).toMatchObject({ active_program_id: 'p' });
+    await app.signOut();
+    expect(lib(app)).toMatchObject({ templates: [], workouts: [] });
+    expect(lib(app).exercises).toHaveLength(10);
+  });
+
+  it('Gelöschte Standardübung landet nicht unter einer fremden Übung', async () => {
+    const app = boot();
+    mockDisk.set('local:guest', JSON.stringify([workout({ exercises: [{ exId: 'x1', exName: 'Alt', exType: 'time', sets: [{ secs: 30 }] }] })]));
+    const again = boot();
+    await again.signIn('a', 'b');
+    await again.syncNow();
+    again.adoptGuest();
+    expect(lib(again).workouts[0].exercises[0]).toMatchObject({ isCustom: true, customName: 'Alt', exType: 'time' });
+    expect(lib(again).workouts[0].exercises[0]).not.toHaveProperty('exId');
+    expect(app).toBeTruthy();
+  });
+});

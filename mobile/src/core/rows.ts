@@ -13,6 +13,14 @@ export const toExercise = (r: Row): Exercise => ({
   category: String(r.category ?? ''),
   notes: r.notes ?? null,
   domain: r.domain ?? 'gym',
+  updated_at: Number(r.updated_at) || 0,
+});
+
+export const fromExercise = (x: Exercise): Row => ({
+  name: x.name,
+  category: x.category,
+  notes: x.notes || null,
+  domain: x.domain ?? 'gym',
 });
 
 export const toTemplate = (r: Row): Template => ({
@@ -42,13 +50,29 @@ export const toProgram = (r: Row): Program => ({
 
 export const fromProgram = (x: Program): Row => ({ name: x.name, schedule: x.schedule });
 
+/** Es gibt nur eins je Konto. */
+export const PROFILE_ID = 'profile';
+
 const pick = (v: unknown, keys: string[]): Record<string, any> =>
   isMap(v) ? Object.fromEntries(keys.filter((k) => k in v).map((k) => [k, v[k]])) : {};
+
+/** Die Felder des Profils, die diese App ändern darf. */
+export type ProfileFields = Pick<Profile, 'activeProgramId' | 'exerciseFlags' | 'updated_at'> & { id: string };
+
+export const toProfileFields = (r: Row): ProfileFields => ({
+  id: PROFILE_ID,
+  activeProgramId: idOrNull(r.active_program_id),
+  exerciseFlags: isMap(r.exercise_flags) ? r.exercise_flags : {},
+  updated_at: Number(r.updated_at) || 0,
+});
+
+export const fromProfileFields = (x: ProfileFields): Row => ({ active_program_id: x.activeProgramId, exercise_flags: x.exerciseFlags });
 
 /** Nur was diese App braucht. Der Rest des Profils kommt nicht aufs Gerät. */
 export const toProfile = (r: Row | null): Profile => ({
   activeProgramId: idOrNull(r?.active_program_id),
   exerciseFlags: isMap(r?.exercise_flags) ? r.exercise_flags : {},
+  updated_at: Number(r?.updated_at) || 0,
   customCategories: isMap(r?.custom_categories) ? r.custom_categories : {},
   weekStatus: {
     ...pick(r?.week_status, ['mode']),
@@ -57,7 +81,7 @@ export const toProfile = (r: Row | null): Profile => ({
       : {}),
     comeback: pick(r?.week_status?.comeback, ['status', 'startedAt', 'sessions', 'expiresAt']),
   },
-  settings: pick(r?.settings, ['unit', 'restTimer', 'barWeight', 'plates']),
+  settings: pick(r?.settings, ['unit', 'restTimer', 'barWeight', 'plates', 'categoryMuscles', 'customMuscles']),
 });
 
 export const toWorkout = (r: Row): Workout => ({

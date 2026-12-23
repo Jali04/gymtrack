@@ -1,4 +1,4 @@
-// Änderungen an Vorlagen und Programmen: erst auf dem Gerät, dann im Konto.
+// Änderungen an Vorlagen, Programmen, Übungen und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
 //
 // Jede Änderung merkt sich den Stand, von dem sie ausging. Beim Hochladen wird
 // nur geschrieben, was sich hier geändert hat, und nur, wenn die Zeile im Konto
@@ -6,16 +6,22 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { fromProgram, fromTemplate, toProgram, toTemplate, type Row } from './rows';
+import {
+  fromExercise, fromProfileFields, fromProgram, fromTemplate, PROFILE_ID, toExercise, toProfileFields, toProgram, toTemplate,
+  type ProfileFields, type Row,
+} from './rows';
 import { SignedOut } from './sync';
-import type { Library, Program, Template } from './types';
+import type { Exercise, Library, Program, Template } from './types';
 
 export interface EditableTypes {
   templates: Template;
   programs: Program;
+  exercises: Exercise;
+  /** Nur die Felder, die diese App ändern darf. Der Rest des Profils bleibt unberührt. */
+  profiles: ProfileFields;
 }
 export type EditTable = keyof EditableTypes;
-type Item = Template | Program;
+type Item = EditableTypes[EditTable];
 
 export interface Edit {
   table: EditTable;
@@ -35,7 +41,21 @@ export interface Edit {
 const MAPPING = {
   templates: { from: fromTemplate as (item: Item) => Row, to: toTemplate as (r: Row) => Item },
   programs: { from: fromProgram as (item: Item) => Row, to: toProgram as (r: Row) => Item },
+  exercises: { from: fromExercise as (item: Item) => Row, to: toExercise as (r: Row) => Item },
+  profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item },
 };
+
+export const profileFields = ({ profile }: Library): ProfileFields => ({
+  id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, updated_at: profile.updated_at,
+});
+
+const itemsOf = (library: Library, table: EditTable): Item[] => (table === 'profiles' ? [profileFields(library)] : library[table]);
+
+function withItems(library: Library, table: EditTable, items: Item[]): Library {
+  if (table !== 'profiles') return { ...library, [table]: items };
+  const { id: _id, ...fields } = items[0] as ProfileFields;
+  return { ...library, profile: { ...library.profile, ...fields } };
+}
 
 /** Postgres gibt die Schlüssel in eigener Reihenfolge zurück. */
 function canon(v: unknown): string {
@@ -80,23 +100,22 @@ export const mergeItem = <T extends Item>(base: T, local: T, remote: T): T => me
 export const editFor = (edits: Edit[], table: EditTable, id: string) => edits.find((e) => e.table === table && e.id === id);
 
 export function applyEdits(library: Library, edits: Edit[]): Library {
-  if (!edits.length) return library;
-  const apply = <T extends Item>(table: EditTable, items: T[]): T[] => {
-    const own = new Map(edits.filter((e) => e.table === table).map((e) => [e.id, e.item as T | null]));
-    if (!own.size) return items;
+  const tables = new Set(edits.map((e) => e.table));
+  return [...tables].reduce((lib, table) => {
+    const items = itemsOf(lib, table);
+    const own = new Map(edits.filter((e) => e.table === table).map((e) => [e.id, e.item]));
     const known = new Set(items.map((x) => x.id));
-    return [
+    return withItems(lib, table, [
       ...items.map((x) => (own.has(x.id) ? own.get(x.id)! : x)),
       ...[...own].filter(([id]) => !known.has(id)).map(([, item]) => item!),
-    ].filter(Boolean);
-  };
-  return { ...library, templates: apply('templates', library.templates), programs: apply('programs', library.programs) };
+    ].filter(Boolean));
+  }, library);
 }
 
 /** Trägt eine Änderung ein. Mehrere an derselben Sache werden zu einer. */
 export function addEdit(edits: Edit[], library: Library, table: EditTable, id: string, item: Item | null, now = Date.now()): Edit[] {
   const previous = editFor(edits, table, id);
-  const inAccount = (library[table] as Item[]).find((x) => x.id === id) ?? null;
+  const inAccount = itemsOf(library, table).find((x) => x.id === id) ?? null;
   const base = previous ? previous.base : inAccount;
   // Später als der Stand, den sie ersetzt, auch wenn die Uhr dieses Geräts nachgeht.
   const at = Math.max(now, (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1);
@@ -119,11 +138,11 @@ export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[
 
 /** Trägt den Stand aus dem Konto in die Kontokopie ein. */
 export function withSaved(library: Library, table: EditTable, id: string, saved: Item | null): Library {
-  const items = library[table] as Item[];
+  const items = itemsOf(library, table);
   const next = items.some((x) => x.id === id)
     ? items.flatMap((x) => (x.id === id ? (saved ? [saved] : []) : [x]))
     : saved ? [...items, saved] : items;
-  return { ...library, [table]: next };
+  return withItems(library, table, next);
 }
 
 /* ---- Hochladen ---- */
@@ -138,10 +157,14 @@ export async function sendEdit(
   client: SupabaseClient, userId: string, edit: Edit, stillHere: () => boolean, onSend: (sent: Item[]) => void = () => {},
 ): Promise<Item | null> {
   const { from, to } = MAPPING[edit.table];
+  // Vom Profil gibt es genau eine Zeile, ihre ID ist die des Kontos.
+  const isProfile = edit.table === 'profiles';
+  const key: Record<string, string> = isProfile ? { id: userId } : { user_id: userId, id: edit.id };
   const read = async (): Promise<Row | null> => {
-    const { data, error } = await client.from(edit.table).select('*').eq('user_id', userId).eq('id', edit.id).maybeSingle();
+    const { data, error } = await client.from(edit.table).select('*').match(key).maybeSingle();
     if (error) throw error;
     if (data) return data;
+    if (isProfile) throw new SignedOut();
     // Nach einer abgelaufenen Sitzung fehlt alles, ohne Fehler. Das heißt nicht „gelöscht“.
     const own = await client.from('profiles').select('id').eq('id', userId).maybeSingle();
     if (own.error) throw own.error;
@@ -169,7 +192,7 @@ export async function sendEdit(
         : Number(row.updated_at) <= base.updated_at;
       if (!seen && !sent.some((x) => x.updated_at === Number(row.updated_at))) return to(row);
       const { data, error } = await client.from(edit.table).delete()
-        .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('id');
+        .match(key).eq('updated_at', row.updated_at).select('id');
       if (error) throw error;
       if (data.length) return null;
       continue;
@@ -208,7 +231,7 @@ export async function sendEdit(
     sending(changes.updated_at);
     const { data, error } = await client.from(edit.table)
       .update(changes)
-      .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('*');
+      .match(key).eq('updated_at', row.updated_at).select('*');
     if (error) throw error;
     if (data.length) return to(data[0]);
   }

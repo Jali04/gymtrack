@@ -1,16 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { pickerExercises, type Area } from '../core/exercises';
+import { findExercises, fold, type Area } from '../core/exercises';
 import type { WorkoutEntry } from '../core/types';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { draftActions, fullLibrary, useApp, workoutActions } from '../state/store';
+import { draftActions, fullLibrary, pickCreated, useApp, workoutActions } from '../state/store';
 import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
-import { radius, space, useColors } from '../ui/theme';
+import { SearchField } from '../ui/SearchField';
+import { space, useColors } from '../ui/theme';
 
 /** Mehrere Übungen auf einmal auswählen, häufig benutzte stehen oben. */
 export default function ExercisesScreen() {
@@ -25,12 +26,27 @@ export default function ExercisesScreen() {
   const [area, setArea] = useState<Area>('all');
   const [picked, setPicked] = useState<string[]>([]);
 
-  const list = pickerExercises(library, query, area);
+  // Zurück vom Formular: Die neue Übung ist gleich ausgewählt.
+  const created = useApp((s) => s.created);
+  useEffect(() => {
+    if (!created) return;
+    pickCreated(null);
+    setQuery('');
+    setPicked((p) => [...p, created]);
+  }, [created]);
+
+  const list = findExercises(library, query, area);
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
-  const elsewhere = area !== 'all' && !list.length && pickerExercises(library, query).length > 0;
+  const elsewhere = area !== 'all' && !list.length && findExercises(library, query).length > 0;
   const inWorkout = new Set(forTemplate ? draft?.exerciseIds : current?.exercises.map((e) => e.exId));
   const free = query.trim();
   const freeTaken = current?.exercises.some((e) => e.isCustom && e.customName === free);
+
+  const exact = findExercises(library, query).some((e) => fold(e.name) === fold(free));
+  const create = () => {
+    Keyboard.dismiss();
+    router.push({ pathname: '/exercise/edit', params: { name: free, area, pick: '1' } });
+  };
 
   const added = useRef(false);
   const add = (entries: WorkoutEntry[]) => {
@@ -51,17 +67,7 @@ export default function ExercisesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t('searchExercise')}
-        accessibilityLabel={t('searchExercise')}
-        placeholderTextColor={c.muted}
-        autoCorrect={false}
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-        style={[styles.search, { backgroundColor: c.field, color: c.text }]}
-      />
+      <SearchField value={query} onChange={setQuery} label={t('searchExercise')} />
       <AreaFilter value={area} onChange={setArea} style={{ marginHorizontal: space.l, marginBottom: space.s }} />
       <FlatList
         data={list}
@@ -94,17 +100,26 @@ export default function ExercisesScreen() {
           </View>
         }
         ListFooterComponent={
-          !forTemplate && free && !freeTaken && !pickerExercises(library, query).some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
-            <Row
-              title={t('addAsFree', { name: free })}
-              onPress={() => add([
-                area === 'mobility'
-                  // Kategorie: Ältere Versionen der Web-App erkennen den Typ nur daran.
-                  ? { isCustom: true, customName: free, customCategory: 'Dehnen', exType: 'stretch', sets: [] }
-                  : { isCustom: true, customName: free, exType: 'strength', sets: [] },
-              ])}
-              right={<Icon name="plus" size={15} color="accentText" />}
-            />
+          free && !exact ? (
+            <>
+              <Row
+                title={t('createNamed', { name: free })}
+                onPress={create}
+                right={<Icon name="plus" size={15} color="accentText" />}
+              />
+              {!forTemplate && !freeTaken && (
+                <Row
+                  title={t('addAsFree', { name: free })}
+                  onPress={() => add([
+                    area === 'mobility'
+                      // Kategorie: Ältere Versionen der Web-App erkennen den Typ nur daran.
+                      ? { isCustom: true, customName: free, customCategory: 'Dehnen', exType: 'stretch', sets: [] }
+                      : { isCustom: true, customName: free, exType: 'strength', sets: [] },
+                  ])}
+                  right={<Icon name="plus" size={15} color="accentText" />}
+                />
+              )}
+            </>
           ) : undefined
         }
       />
@@ -118,7 +133,6 @@ export default function ExercisesScreen() {
 }
 
 const styles = StyleSheet.create({
-  search: { height: 46, margin: space.l, marginTop: space.s, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, fontSize: 17 },
   mark: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   footer: { padding: space.l, borderTopWidth: StyleSheet.hairlineWidth },
 });

@@ -31,6 +31,36 @@ name: Training von Anfang bis Ende
 - assertVisible: '.*3 × 8–12.*'
 - takeScreenshot: 01e-vorschau
 - tapOn: 'Schließen'
+# Eigene Übung anlegen, ändern, archivieren und zurückholen.
+- scrollUntilVisible:
+    element: 'Übungen.*Ansehen.*'
+- tapOn: 'Übungen.*Ansehen.*'
+- tapOn: 'Neue Übung'
+- inputText: 'Schraegbank'
+- pressKey: Enter
+- tapOn: 'Muskeln.*'
+- tapOn: 'Brust, nicht ausgewählt'
+- assertVisible: 'Brust, Hauptmuskel'
+- takeScreenshot: 01f-uebung
+- tapOn: 'Speichern'
+- assertVisible: 'Schraegbank.*Brust.*'
+- takeScreenshot: 01g-uebungen
+- tapOn: 'Schraegbank.*'
+- tapOn: 'Mehr.*Notizen.*'
+- scrollUntilVisible:
+    element: 'Archivieren'
+- takeScreenshot: 01h-mehr
+- tapOn: 'Archivieren'
+- assertNotVisible: 'Schraegbank.*'
+- tapOn: 'Archiv anzeigen.*'
+- assertVisible: 'Schraegbank.*'
+- tapOn: 'Schraegbank.*'
+- tapOn: 'Wieder anzeigen'
+- tapOn:
+    point: '8%,9%'
+- scrollUntilVisible:
+    element: 'Freies Training'
+    direction: UP
 - tapOn: 'Freies Training'
 - tapOn: 'Übung hinzufügen'
 # Der Filter zeigt nur Dehnen und Mobility.
