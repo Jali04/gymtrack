@@ -19,16 +19,17 @@ const RANGES = { '3m': 91, '1y': 365, all: Infinity };
 type Range = keyof typeof RANGES;
 const DAY_MS = 86_400_000;
 const SHOWN = 10;
+const MORE = 50;
 
 export default function BodyPage() {
   const library = useApp(fullLibrary);
   const ready = useApp(measurementsReady);
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
-  const [all, setAll] = useState(false);
+  const [count, setCount] = useState(SHOWN);
   const list = useMemo(() => measurementsOf(library), [library]);
   const curve = useMemo(() => weightCurve(list), [list]);
-  const shown = all ? list : list.slice(0, SHOWN);
+  const shown = list.slice(0, count);
   const detail = (m: Measurement) => [shortDate(m.date), m.bf ? `${numberText(m.bf, lang)} %` : '', m.note].filter(Boolean).join(' · ');
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl, flexGrow: 1 }}>
@@ -39,7 +40,7 @@ export default function BodyPage() {
           {shown.map((m, i) => (
             <Row key={m.id} first={i === 0} title={bodyWeightText(m.weight, unit, lang)} detail={detail(m)} onPress={() => router.push({ pathname: '/body/edit', params: { id: m.id } })} />
           ))}
-          {shown.length < list.length && <Row title={t('allMeasurements', { n: list.length })} onPress={() => setAll(true)} />}
+          {shown.length < list.length && <Row title={t('moreMeasurements')} right={<Icon name="chevron.down" size={14} color="muted" />} onPress={() => setCount(count + MORE)} />}
         </Group>
       )}
     </ScrollView>
@@ -56,7 +57,7 @@ function WeightCard({ curve, list }: { curve: WeightPoint[]; list: Measurement[]
   const points = inRange(range);
   const text = (kg: number) => bodyWeightText(kg, unit, lang);
   const shown = (selected == null ? undefined : points[selected]) ?? curve[curve.length - 1];
-  const trend = selected == null ? weightTrend(list, now) : null;
+  const trend = useMemo(() => weightTrend(list, now), [list, now]);
   // Erst runden, dann vergleichen: „+0 kg“ sagt nichts.
   const change = trend == null ? null : Number(weightIn(trend, unit).toFixed(1));
   return (
@@ -64,9 +65,10 @@ function WeightCard({ curve, list }: { curve: WeightPoint[]; list: Measurement[]
       <View style={{ gap: 2 }}>
         <Text variant="label" color="muted">{t('weightAverage')}</Text>
         <Text variant="hero" style={{ fontVariant: ['tabular-nums'] }}>{text(shown.average)}</Text>
-        <Text variant="small" color="muted">{shortDate(shown.time)}</Text>
+        <Text variant="small" color="muted">{t('weightUntil', { date: shortDate(shown.time) })}</Text>
+        {/* Beim Entlangfahren nur unsichtbar, sonst rutschte die Kurve unter dem Finger weg. */}
         {change != null && (
-          <Text variant="small" color="muted">
+          <Text variant="small" color="muted" accessibilityElementsHidden={selected != null} importantForAccessibility={selected == null ? 'auto' : 'no-hide-descendants'} style={{ opacity: selected == null ? 1 : 0 }}>
             {change === 0 ? t('weightSteady') : t('weightTrend', { change: `${change > 0 ? '+' : '−'}${bodyWeightNumber(Math.abs(trend!), unit, lang)}`, unit })}
           </Text>
         )}

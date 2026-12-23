@@ -5,6 +5,7 @@ import { join } from 'path';
 import { measuredAt, measurementsOf, weightCurve, weightTrend } from '../src/core/body';
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { dayKey, dayTime, shiftDay } from '../src/core/ease';
+import { withSaved } from '../src/core/edits';
 import { fromMeasurement, toMeasurement } from '../src/core/rows';
 import type { Measurement } from '../src/core/types';
 import { fakeDb } from './fake-db';
@@ -154,8 +155,8 @@ describe('Messungen', () => {
   it('eintragen, ändern und löschen', async () => {
     const app = await signedIn();
     const row = () => mockDb.tables.measurements.find((x) => x.id === 'm');
-    app.saveMeasurement(undefined, { date: 2000, weight: 79, bf: null, note: null });
-    app.saveMeasurement('m', { date: 1000, weight: 80.25, bf: 19, note: 'früh' });
+    app.saveMeasurement(null, { date: 2000, weight: 79, bf: null, note: null });
+    app.saveMeasurement(app.getState().library.measurements![0], { date: 1000, weight: 80.25, bf: 19, note: 'früh' });
     await app.syncNow();
     expect(mockDb.tables.measurements).toHaveLength(2);
     expect(mockDb.tables.measurements[1]).toMatchObject({ user_id: 'anna', date: 2000, weight: 79, bf: null, note: null });
@@ -176,8 +177,8 @@ describe('Messungen', () => {
   });
   it('zwei Geräte am selben Tag: beide Messungen bleiben', async () => {
     const [a, b] = [await signedIn(), await signedIn()];
-    a.saveMeasurement(undefined, { date: NOW, weight: 80 });
-    b.saveMeasurement(undefined, { date: NOW, weight: 80.5 });
+    a.saveMeasurement(null, { date: NOW, weight: 80 });
+    b.saveMeasurement(null, { date: NOW, weight: 80.5 });
     await a.syncNow();
     await b.syncNow();
     expect(mockDb.tables.measurements).toHaveLength(3);
@@ -190,7 +191,7 @@ describe('Messungen', () => {
     const app = boot();
     expect(app.isReady(app.getState())).toBe(true);
     expect(app.measurementsReady(app.getState())).toBe(false);
-    app.saveMeasurement(undefined, { date: 2000, weight: 79 });
+    app.saveMeasurement(null, { date: 2000, weight: 79 });
     await app.syncNow();
     expect(app.measurementsReady(app.getState())).toBe(true);
     expect(app.getState().library.measurements).toHaveLength(2);
@@ -201,7 +202,7 @@ describe('Messungen', () => {
       mockDb.tables.measurements = [];
       profile().settings = { theme: 'light', ...(goal && { weeklyGoal: goal }) };
       const app = boot();
-      app.saveMeasurement(undefined, { date: 2000, weight: 79 });
+      app.saveMeasurement(null, { date: 2000, weight: 79 });
       app.saveWeeklyGoal(5);
       await app.signIn('a', 'b');
       await app.syncNow();
@@ -211,5 +212,50 @@ describe('Messungen', () => {
       expect(mockDb.tables.measurements).toMatchObject([{ user_id: 'anna', date: 2000, weight: 79 }]);
       expect(profile().settings).toEqual({ theme: 'light', weeklyGoal: expected });
     }
+  });
+});
+
+describe('Sonderfälle', () => {
+  it('was ein anderes Gerät bei offenem Formular ändert, bleibt', async () => {
+    const app = await signedIn();
+    const opened = app.getState().library.measurements![0];
+    Object.assign(mockDb.tables.measurements[0], { weight: 85, updated_at: 500 });
+    await app.syncNow();
+    app.saveMeasurement(opened, { date: 1000, weight: 80.25, bf: 18, note: 'neu' });
+    await app.syncNow();
+    expect(mockDb.tables.measurements[0]).toMatchObject({ weight: 85, bf: 18, note: 'neu' });
+  });
+  it('bricht der Abgleich vor dem ersten Laden ab, sieht eine neue Messung nicht nach dem ganzen Verlauf aus', () => {
+    const lib = { ...library(), measurements: undefined };
+    expect(withSaved(lib, 'measurements', 'n', { id: 'n', date: 1, weight: 80 }).measurements).toBeUndefined();
+  });
+  it('mehrere am selben Mittag: die zuletzt eingetragene steht oben', () => {
+    const list = [{ ...at(1, 80, 'a'), updated_at: 1 }, { ...at(1, 81, 'z'), updated_at: 2 }];
+    expect(measurementsOf(library({ measurements: list }))[0].id).toBe('z');
+  });
+
+  /** Eine wartende Änderung aus der App-Version, die das Wochenziel noch nicht kannte */
+  async function withOldEdit() {
+    const app = await signedIn();
+    app.exerciseActions.setArchived('e1', true);
+    const [edit] = JSON.parse(mockDisk.get('edits:anna')!);
+    for (const x of [edit.item, edit.base]) delete x.weeklyGoal;
+    mockDisk.set('edits:anna', JSON.stringify([edit]));
+    return boot();
+  }
+  it('alte Änderung wartet: Das Ziel aus der Web-App wird nicht zurückgesetzt', async () => {
+    const app = await withOldEdit();
+    Object.assign(profile(), { updated_at: Date.now() - 1000, settings: { ...profile().settings, weeklyGoal: 4 } });
+    app.exerciseActions.setArchived('e2', true);
+    await app.syncNow();
+    expect(profile().settings.weeklyGoal).toBe(4);
+    expect(profile().exercise_flags).toEqual({ e1: { archived: true }, e2: { archived: true } });
+  });
+  it('alte Änderung wartet: Das hier gesetzte Ziel geht nicht verloren', async () => {
+    const app = await withOldEdit();
+    app.saveWeeklyGoal(5);
+    profile().updated_at = Date.now() + 5000;
+    await app.syncNow();
+    expect(profile().settings.weeklyGoal).toBe(5);
   });
 });

@@ -242,12 +242,12 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09j-gewicht
 - tapOn: 'Speichern'
 - tapOn: '80,5 kg.*'
-- assertVisible: 'Schnitt der letzten 7 Tage'
+- assertVisible: '7-Tage-Schnitt'
 - takeScreenshot: 09k-koerpergewicht
 - tapOn:
     point: '8%,9%'
 - scrollUntilVisible:
-    element: 'Ziel ändern'
+    element: '1 von 3 Trainings'
     direction: UP
 - tapOn: 'Ziel ändern'
 - tapOn: '4 pro Woche'

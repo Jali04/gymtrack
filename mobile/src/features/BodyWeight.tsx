@@ -29,7 +29,7 @@ export function BodyWeight() {
           title={bodyWeightText(list[0].weight, unit, lang)}
           detail={`${t('weightLatest')} · ${shortDate(list[0].date)}`}
           onPress={() => router.push('/body')}
-          right={<Spark points={curve.slice(-DAYS_SHOWN).map((p) => ({ time: p.time, value: p.average }))} />}
+          right={curve.length > 1 ? <Spark points={curve.slice(-DAYS_SHOWN).map((p) => ({ time: p.time, value: p.average }))} /> : undefined}
         />
       ) : <Row first icon="scalemass.fill" quiet title={t('noWeight')} detail={t('noWeightBody')} />}
       <View style={{ paddingHorizontal: space.l, paddingBottom: space.l }}>

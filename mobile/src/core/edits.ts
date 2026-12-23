@@ -142,7 +142,9 @@ export function applyEdits(library: Library, edits: Edit[]): Library {
 export function addEdit(edits: Edit[], library: Library, table: EditTable, id: string, item: Item | null, now = Date.now()): Edit[] {
   const previous = editFor(edits, table, id);
   const inAccount = itemsOf(library, table).find((x) => x.id === id) ?? null;
-  const base = previous ? previous.base : inAccount;
+  // Wartet noch eine Änderung aus einer App-Version ohne Wochenziel, fehlt es in ihrem Ausgangsstand. Das heißt nicht „hier geändert“.
+  const older = table === 'profiles' && previous?.base && (previous.item as ProfileFields).weeklyGoal === undefined;
+  const base = older ? { ...previous.base!, weeklyGoal: (inAccount as ProfileFields).weeklyGoal } as ProfileFields : previous ? previous.base : inAccount;
   // Später als der Stand, den sie ersetzt oder zurückholt, auch wenn die Uhr dieses Geräts nachgeht.
   const at = Math.max(now, ...(previous?.sent ?? []).map((x) => (x.updated_at ?? 0) + 1), (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1, (item?.updated_at ?? 0) + 1);
   const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, sent: previous?.sent };
@@ -166,6 +168,8 @@ export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[
 
 /** Trägt den Stand aus dem Konto in die Kontokopie ein. */
 export function withSaved(library: Library, table: EditTable, id: string, saved: Item | null): Library {
+  // Noch nie geladen: Eine einzelne Zeile sähe aus, als wäre das alles. Der nächste Abgleich bringt die ganze Liste.
+  if (table !== 'profiles' && !library[table]) return library;
   const items = itemsOf(library, table);
   const next = items.some((x) => x.id === id)
     ? items.flatMap((x) => (x.id === id ? (saved ? [saved] : []) : [x]))

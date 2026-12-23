@@ -608,10 +608,13 @@ export function saveWeeklyGoal(weeklyGoal: number) {
 /** Nach dem Aktualisieren der App fehlen die Messungen bis zum ersten Abgleich. Das heißt nicht, dass es keine gibt. */
 export const measurementsReady = (s: AppState) => isReady(s) && s.library.measurements !== undefined;
 
-export const saveMeasurement = (id: string | undefined, values: Omit<Measurement, 'id' | 'updated_at'>) => {
-  const old = fullLibrary(state).measurements?.find((m) => m.id === id);
-  saveItem('measurements', { ...old, ...values, id: id ?? uid() });
-};
+/** `opened` ist der Stand beim Öffnen des Formulars, null bei einer neuen Messung. */
+export function saveMeasurement(opened: Measurement | null, values: Omit<Measurement, 'id' | 'updated_at'>) {
+  const now = opened && fullLibrary(state).measurements?.find((m) => m.id === opened.id);
+  const edited = { ...opened, ...values, id: opened?.id ?? uid() };
+  // Ein Abgleich kann die Messung geändert haben, während sie hier offen war.
+  saveItem('measurements', opened && now ? mergeItem(opened, edited, now) : edited);
+}
 
 export const pickCreated = (created: string | null) => set({ created });
 

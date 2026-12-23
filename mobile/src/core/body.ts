@@ -13,7 +13,7 @@ const MIN_DAYS = 2;
 
 /** Neueste zuerst. Zeilen ohne lesbares Datum oder Gewicht bleiben gespeichert und fehlen hier. */
 export const measurementsOf = (lib: Library): Measurement[] =>
-  (lib.measurements ?? []).filter((m) => m.date > 0 && m.weight > 0).sort((a, b) => b.date - a.date);
+  (lib.measurements ?? []).filter((m) => m.date > 0 && m.weight > 0).sort((a, b) => b.date - a.date || (b.updated_at ?? 0) - (a.updated_at ?? 0));
 
 export interface WeightPoint {
   day: string;
