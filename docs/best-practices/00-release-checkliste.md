@@ -15,7 +15,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [x] `ai-proxy`-Function und `GEMINI_API_KEY` gelöscht (Jali, 2026-12-12)
 - [ ] Auth-Härtung: Leaked-Password-Schutz, Mindestlänge, CAPTCHA, eigener SMTP, Redirect-URLs exakt
 - [ ] GitHub Secret Scanning + Push Protection an
-- [ ] MCP-Connector prüft die Einwilligung (ohne `consent_health_version` → `403`), OAuth-Zustimmungsseite nennt die Übermittlung von Gesundheitsdaten an Anthropic ([02](02-datenschutz-dsgvo.md))
+- [x] MCP-Connector prüft die Einwilligung (ohne `consent_health_version` → `403`), OAuth-Zustimmungsseite nennt die Übermittlung von Gesundheitsdaten an Anthropic ([02](02-datenschutz-dsgvo.md))
 - [x] Passwort vergessen (Reset per E-Mail) und Passwort ändern (PR #71)
 - [ ] Passwort-Reset-Seite in den Supabase-Redirect-URLs eingetragen und mit echtem Postfach getestet
 
@@ -30,7 +30,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [x] Repo-Lizenz bewusst entschieden (`LICENSE` oder „proprietär")
 
 ### Betrieb
-- [ ] Prod- und Dev-Supabase-Projekt getrennt, Config umgebungsabhängig, DEV-Badge ([03](03-umgebungen-prod-dev.md))
+- [ ] Prod- und Dev-Supabase-Projekt getrennt, Config umgebungsabhängig, DEV-Badge ([03](03-umgebungen-prod-dev.md)) · für die native App erledigt, die Web-App kennt nur Prod
 - [ ] Prod auf Supabase Pro (keine Pausierung, tägliche Backups) ([06](06-datenbank-migrationen-backups.md))
 - [x] Manuelles Backup in der App („Jetzt sichern“, Gerät + Cloud, ehrliche Anzeige) (PR #70/#72)
 - [ ] Ein Backup testweise zurückgespielt (App-Backup **und** Supabase-Backup)
@@ -44,6 +44,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 
 ## P1 · Erste Wochen nach Launch
 - [ ] Round-Trip-Tests für jedes Sync-Mapping (`toDb` → `toLocal` ergibt dasselbe Objekt) in CI
+- [ ] Vor der nächsten Einwilligungsversion: Web-App und Connector auf „gleich oder neuer“ umstellen, heute prüfen sie auf exakt gleiche Version
 - [ ] `consent_log`-Tabelle (insert-only) als revisionssicherer Einwilligungsnachweis
 - [ ] CDN-Skripte ins Repo (`vendor/`) oder mit SRI ([01](01-security.md))
 - [ ] Content-Security-Policy per `<meta>`
@@ -71,14 +72,14 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 
 ## Native App (React Native, `mobile/`)
 Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uploads nur mit OK von Jali.
-- [ ] Herzstück: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung (Prüfung der alten Version auch hier; bis zum Dev-Projekt ohne echte Cloud)
-- [ ] Supabase-Dev-Projekt angelegt (nach OK), Dev-Build lehnt Prod nachweislich ab ([03](03-umgebungen-prod-dev.md))
-- [ ] iOS-Build und Kernfluss im Simulator laufen in GitHub Actions
+- [x] Herzstück gebaut: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung (PR #83, #85)
+- [x] Supabase-Dev-Projekt angelegt, Dev-Build lehnt Prod ab ([03](03-umgebungen-prod-dev.md))
+- [x] iOS-Build und Kernfluss im Simulator laufen in GitHub Actions
 - [ ] Auf Jalis iPhone getestet (Mitteilung bei gesperrtem Handy, Haptik, Offline)
 - [ ] Weitere Bereiche: je Bereich Agent-Prüfung der alten Version → Vorschlagsliste → Entscheidung → Bau
 - [ ] Endgültige App-ID/Bundle-ID festgelegt
 - [ ] Entwicklerkonto privat oder als Organisation: Store-Regeln für Health-Apps geklärt ([10](10-native-apps-app-stores.md))
-- [ ] Entschieden, ob lokale Daten in Geräte-Backups dürfen (Empfehlung: nein)
+- [x] Entschieden: lokale Daten kommen nicht in Geräte-Backups; dafür vor dem Release ein Export für Nutzer ohne Konto
 - [ ] Notschalter geprüft (Mindestversion, Cloud-Schreiben aus), weil Store-Korrekturen erst durchs Review müssen
 - [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt, spätestens vor dem ersten TestFlight-Build für fremde Tester
 - [ ] Konto löschen, Widerruf und Datenexport in der nativen App, auch für nur lokale Daten
