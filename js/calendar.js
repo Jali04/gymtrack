@@ -267,7 +267,7 @@ function openCalDay(year, month, day) {
         (permNote ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">📌 ${esc(permNote)}</div>` : '') +
         (e.note   ? `<div style="margin-top:6px;font-size:12px;color:var(--muted);">💬 ${esc(e.note)}</div>` : '');
       return `<div style="margin-bottom:10px;">
-        <div style="font-weight:600;font-size:14px;margin-bottom:6px;">${esc(getExName(e.exId))} <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span></div>
+        <div style="font-weight:600;font-size:14px;margin-bottom:6px;">${esc(getEntryName(e))} <span class="cat-badge ${catClass}" style="font-size:10px;">${esc(catLabel)}</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">${setsHtml}</div>
         ${notesHtml}
       </div>`;

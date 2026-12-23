@@ -421,7 +421,7 @@ async function exportToNotesReadable() {
 
     (w.exercises || []).forEach(ex => {
       const exObj = db.exercises.find(e => e.id === ex.exId);
-      const exName = exObj ? exObj.name : ex.exId;
+      const exName = ex.isCustom ? ex.customName : (exObj ? exObj.name : ex.exId);
       lines.push(`  • ${exName}`);
       (ex.sets || []).forEach((st, si) => {
         let setLine = `    ${si + 1}.`;
