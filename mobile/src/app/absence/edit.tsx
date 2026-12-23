@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { absencesOf, dayKey, lastDay, MODES, shiftDay } from '../../core/ease';
+import { absencesOf, dayKey, daysBetween, lastDay, MODES, shiftDay } from '../../core/ease';
 import type { AbsenceMode } from '../../core/types';
 import { ABSENCE_ICON, ABSENCE_NAME } from '../../features/absence';
 import { haptic } from '../../lib/haptics';
@@ -54,7 +54,7 @@ export default function EditAbsence() {
   const setFrom = (day: string) => {
     // Was erst noch beginnt, kann nicht schon laufen.
     const end = form.end == null ? (day > today ? day : null) : form.end < day ? day : form.end;
-    setForm({ ...form, from: day, end, week: shiftDay(day, 6) });
+    setForm({ ...form, from: day, end, week: shiftDay(day, daysBetween(from, form.week)) });
   };
 
   return (

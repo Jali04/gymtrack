@@ -4,7 +4,8 @@ import { moreWeightHint } from '../src/core/effort';
 import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import type { Absence, AbsenceMode, WeekStatus, Workout } from '../src/core/types';
-import { finishWorkout, isOld, lastTime, prepareEntry } from '../src/core/workout';
+import { editedWorkout } from '../src/core/past';
+import { easeInHint, finishWorkout, isOld, lastTime, prepareEntry } from '../src/core/workout';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const day = (ago: number) => dayKey(NOW - ago * DAY);
@@ -160,6 +161,43 @@ describe('Besondere Fälle', () => {
   });
 });
 
+describe('Befunde aus der Prüfung', () => {
+  const at = (kg: number, n = 4) => Array.from({ length: n }, () => strength(kg, 8));
+  const deload = [away('deload', 3, null)];
+  it('kleine Hanteln: Die gerundete Vorgabe gilt nicht als volles Training', () => {
+    const l = lib([done(5, at(5))], deload);
+    const entry = prepared(l);
+    expect(finishWorkout(l, { ...today, exercises: [{ ...entry, sets: at(5, 2) }] }).exercises[0].eased).toBeTruthy();
+  });
+  it('im Deload neu begonnen: Auch die Sätze werden nicht immer weniger', () => {
+    expect(prepared(lib([done(2, at(40))], deload)).sets).toHaveLength(4);
+  });
+  it('Laufen im Deload ist danach das letzte Mal, nach einer Pause gibt es dafür einen Hinweis', () => {
+    const run = (ago: number, km: number) => done(ago, [{ km, time: '30:00', done: true } as any], 'e9');
+    const entry = { exId: 'e9', sets: [] };
+    expect(lastTime(lib([run(9, 5), run(2, 8)], deload), today, entry)!.sets[0].km).toBe(8);
+    expect(easeInHint(lib([run(20, 5)], [away('sick', 18, 2)]), { ...today, exercises: [entry] })).toBe('break');
+    expect(easeInHint(lib([run(3, 5)]), { ...today, exercises: [entry] })).toBeNull();
+  });
+  it('nie leichter als die leere Stange, dafür weniger Wiederholungen', () => {
+    const l = { ...lib([done(25, [strength(25, 10)])]), exercises: [{ id: 'e1', name: 'Bankdrücken', category: 'Brust' }] };
+    expect(prepared(l).goal).toMatchObject([{ weight: 20, reps: 7 }]);
+  });
+  it('wer alle zwei Wochen trainiert, kann die Werte vom letzten Mal abhaken', () => {
+    const l = lib([70, 56, 42, 28, 14].map((d) => done(d)));
+    const entry = prepared(l);
+    expect(isOld(l, today, entry, lastTime(l, today, entry))).toBe(false);
+  });
+  it('nachträglich korrigiert: Doch volles Gewicht zählt als neuer Stand', () => {
+    const before = done(2, at(75, 2), 'e1', { eased: { why: 'break', weight: 0.75, sets: 0.5 } });
+    const l = lib([done(18, at(100)), before]);
+    const fixed = editedWorkout(l, before, { ...before, exercises: [{ ...before.exercises[0], sets: at(100, 2) }] });
+    expect(fixed.exercises[0].eased).toBe(false);
+    const less = editedWorkout(l, before, { ...before, exercises: [{ ...before.exercises[0], sets: at(80, 2) }] });
+    expect(less.exercises[0].eased).toBeTruthy();
+  });
+});
+
 describe('Deload', () => {
   const l = (absences: Absence[], ...workouts: Workout[]) => lib([done(5), ...workouts], absences);
   it('90 %, halbe Sätze aufgerundet, ohne Dropsatz', () => {
@@ -211,6 +249,15 @@ describe('Einträge', () => {
     const ws = put({ absences: [planned] }, { mode: 'sick', from: day(0), to: null });
     expect(list(ws)).toEqual([['sick', day(0), null], ['vacation', day(-10), day(-20)]]);
     expect(endAbsence(ws, NOW + DAY).absences).toMatchObject([{ mode: 'sick', to: day(0) }, planned]);
+  });
+  it('ein laufender Eintrag ersetzt einen, der heute noch gilt', () => {
+    const ws = put({ absences: [away('vacation', 3, null, 'v'), away('vacation', 30, 25, 'alt')] }, { mode: 'sick', from: day(4), to: null });
+    expect(list(ws)).toEqual([['vacation', day(30), day(25)], ['sick', day(4), null]]);
+    expect(ws.mode).toBe('sick');
+  });
+  it('ein geplanter Urlaub teilt eine laufende Krankheit nicht', () => {
+    const ws = put({ absences: [away('sick', 3, null)] }, { mode: 'vacation', from: day(-5), to: day(-10) });
+    expect(list(endAbsence(ws, NOW))).toEqual([['sick', day(3), day(1)], ['vacation', day(-5), day(-10)]]);
   });
   it('Beenden ändert nur, was heute gilt, auch doppelt Eingetragenes', () => {
     const without = [{ mode: 'sick', from: day(30), to: day(25) }, { mode: 'sick', from: day(2), to: null }, away('sick', 1, null)];

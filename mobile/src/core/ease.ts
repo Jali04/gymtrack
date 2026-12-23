@@ -51,7 +51,8 @@ function onDay(ws: WeekStatus, day: string): Absence | null {
   if (listOf(ws).length) return readable(ws).find((a) => a.from <= day && day <= lastDay(a)) ?? null;
   // Sehr alte Web-Versionen kannten nur den Modus dieser Woche.
   const { mode } = ws;
-  return mode && day === dayKey(Date.now()) && [...PAUSE_MODES, 'deload'].includes(mode) ? { id: '', mode: mode as AbsenceMode, from: day, to: null } : null;
+  const week = Number(ws.weekKey);
+  return mode && day === dayKey(Date.now()) && Date.now() >= week && Date.now() < week + 7 * DAY_MS && [...PAUSE_MODES, 'deload'].includes(mode) ? { id: '', mode: mode as AbsenceMode, from: day, to: null } : null;
 }
 export const isSick = (lib: Library, time: number) => absenceOn(lib, dayKey(time))?.mode === 'sick';
 export const inDeload = (lib: Library, time: number) => absenceOn(lib, dayKey(time))?.mode === 'deload';
@@ -72,7 +73,7 @@ export function putAbsence(ws: WeekStatus, entry: Entry, newId: () => string, no
   const id = entry.id || newId();
   const old = listOf(ws).find((a) => a?.id === id);
   const next: Absence = { ...old, id, mode: entry.mode, from: entry.from, to: entry.to };
-  const others = listOf(ws).filter((a) => a !== old).flatMap((a) => (isAbsence(a) ? cutOut(a, next, newId) : [a]));
+  const others = listOf(ws).filter((a) => a !== old).flatMap((a) => (isAbsence(a) ? cutOut(a, next, newId, dayKey(now)) : [a]));
   return withMode(ws, inOrder([...others, next]), now);
 }
 
@@ -81,12 +82,16 @@ const inOrder = (list: Absence[]) => {
   return [...list].sort((a, b) => (order(a) < order(b) ? -1 : 1)).slice(-MAX);
 };
 
+const isOpen = (a: Entry) => endOf(a) === OPEN;
+
 /**
- * Was von `a` neben `by` übrig bleibt. Läuft `by` noch, steht später Begonnenes
- * schon fest, etwa ein geplanter Urlaub: Es bleibt und gilt dann.
+ * Was von `a` neben `by` übrig bleibt. Läuft einer von beiden noch, gilt an gemeinsamen Tagen der
+ * später begonnene: Ein geplanter Urlaub bleibt neben „krank“ stehen, Vergangenes auch.
  */
-function cutOut(a: Absence, by: Entry, newId: () => string): Absence[] {
-  if (endOf(a) < by.from || a.from > endOf(by) || (by.to == null && by.mode !== 'deload' && a.from > by.from)) return [a];
+function cutOut(a: Absence, by: Entry, newId: () => string, today: string): Absence[] {
+  if (endOf(a) < by.from || a.from > endOf(by)) return [a];
+  if (isOpen(by) && a.from > by.from && (a.from > today || endOf(a) < today)) return [a];
+  if (isOpen(a) && a.from < by.from && by.from > today) return [a];
   const before = a.from < by.from ? [{ ...a, to: shiftDay(by.from, -1) }] : [];
   const after = endOf(a) > endOf(by) ? [{ ...a, id: before.length ? newId() : a.id, from: shiftDay(endOf(by), 1) }] : [];
   return [...before, ...after];
@@ -109,7 +114,7 @@ export function endAbsence(ws: WeekStatus, now = Date.now()): WeekStatus {
 /** Einträge ohne Konto kommen an den Tagen dazu, an denen im Konto noch nichts steht. */
 export function adoptAbsences(ws: WeekStatus, added: Absence[], newId: () => string, now = Date.now()): WeekStatus {
   const taken = listOf(ws).filter(isAbsence);
-  const free = added.flatMap((x) => taken.reduce((left, a) => left.flatMap((y) => cutOut(y, a, newId)), [x]));
+  const free = added.flatMap((x) => taken.reduce((left, a) => left.flatMap((y) => cutOut(y, a, newId, dayKey(now))), [x]));
   return free.length ? withMode(ws, inOrder([...listOf(ws), ...free]), now) : ws;
 }
 
@@ -175,6 +180,14 @@ function isUsualGap(lib: Library, gaps: number[], from: number, to: number, days
   return !logged && days <= usual * 1.25;
 }
 
+/** Die Pause vor dem Training `i`, aufsteigende Zeiten. Was für jemanden üblich ist, zählt nicht. */
+function pauseBefore(lib: Library, times: number[], i: number): { days: number; steps: Ease[] } {
+  const { days, steps } = planBetween(lib, times[i - 1], times[i]);
+  const last = times.slice(Math.max(0, i - 7), i).map(dayKey);
+  const gaps = last.slice(1).map((day, k) => daysBetween(last[k], day));
+  return { days, steps: isUsualGap(lib, gaps, times[i - 1], times[i], days) ? [] : steps };
+}
+
 /** Zwei Pläne auf einmal: Es gilt jeweils das Leichtere. */
 export function lighter(a: Ease, b: Ease | undefined): Ease {
   if (!b) return a;
@@ -198,8 +211,8 @@ export function currentBreak(lib: Library, current: Workout, trained?: number[])
   for (let i = 1; i < times.length; i++) {
     const [from, to] = [times[i - 1], times[i]];
     if (now - to > LOOK_BACK_MS) continue;
-    const { days, steps } = planBetween(lib, from, to);
-    if (!steps.length || isUsualGap(lib, times.slice(Math.max(0, i - 7), i).map((t, k, all) => (k ? daysBetween(dayKey(all[k - 1]), dayKey(t)) : -1)).slice(1), from, to, days)) continue;
+    const { days, steps } = pauseBefore(lib, times, i);
+    if (!steps.length) continue;
     const { back, steps: before }: Break = open ?? { back: 0, days: 0, steps: [] };
     const rest: Ease[] = from - back <= before.length * WEEK_MS ? before.slice(done.filter((time) => time >= back && time < to).length) : [];
     const [long, short] = steps.length >= rest.length ? [steps, rest] : [rest, steps];
@@ -210,8 +223,8 @@ export function currentBreak(lib: Library, current: Workout, trained?: number[])
 
 /** Gab es nach diesen Werten eine Trainingspause? Mobility allein zählt nicht als Training. */
 export function pausedSince(lib: Library, date: number, now: number): boolean {
-  const times = [now, ...gymTimes(lib, now).filter((time) => time > date), date];
-  return times.some((time, i) => i > 0 && planBetween(lib, time, times[i - 1]).steps.length > 0);
+  const times = [...new Set([date, ...gymTimes(lib, now)])].sort((a, b) => a - b).concat(now);
+  return times.some((time, i) => i > 0 && time > date && pauseBefore(lib, times, i).steps.length > 0);
 }
 
 /* ---- Wiedereinstieg mit Claude ---- */
