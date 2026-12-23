@@ -133,7 +133,7 @@ describe('Beenden', () => {
 
   it('zählt Volumen und Sätze ohne Aufwärmen', () => {
     const done = finishWorkout(library(), current, { now: NOW + 3_600_000 });
-    expect(summarize(library(), done)).toMatchObject({ minutes: 60, sets: 3, warmups: 1, volumeKg: 1280 });
+    expect(summarize(library(), done)).toMatchObject({ minutes: 60, sets: 2, warmups: 1, mobility: 2, volumeKg: 1280 });
   });
 });
 
@@ -192,7 +192,8 @@ describe('Starten', () => {
   it('wiederholt Übungen ohne Sätze und Notizen', () => {
     const last = workout({ templateId: 't1', exercises: [{ ...bench(strength(80, 8)), note: 'alt', restSec: 120 }] });
     expect(repeatWorkout(lib, last).exercises).toEqual([{ exId: 'e1', sets: [], restSec: 120 }]);
-    expect(workoutFromTemplate(tmpl)).toMatchObject({ templateId: 't1', templateName: 'Push' });
+    const withGone = { ...tmpl, exerciseIds: ['e1', 'weg'] };
+    expect(workoutFromTemplate(lib, withGone)).toMatchObject({ templateId: 't1', templateName: 'Push', exercises: [{ exId: 'e1', sets: [] }] });
   });
 });
 

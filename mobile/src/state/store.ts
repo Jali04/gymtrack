@@ -1,7 +1,7 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
-import { emptyLibrary, entryName, entryType, usesBarbell } from '../core/exercises';
+import { emptyLibrary, entryDomain, entryName, entryType, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import type { ExType, IntervalSet, Library, SetKind, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
@@ -307,7 +307,9 @@ export const workoutActions = {
     if (following?.type === 'D' && !following.done) return { kind: 'done', next: null, record };
     const partner = nextInSuperset(current.exercises, index);
     if (partner) return { kind: 'done', next: entryName(library, partner), record };
-    const rests = restEnabledOf(state) && entryType(library, entry) !== 'stretch';
+    // Mobility läuft ohne Pause weiter, außer man hat für die Übung selbst eine eingestellt.
+    const rests = restEnabledOf(state) && entryType(library, entry) !== 'stretch' &&
+      (entryDomain(library, entry) === 'gym' || !!entry.restSec);
     if (rests) {
       // Nach dem Supersatz geht es wieder vorne los: Die längste Pause der Gruppe zählt.
       const group = entry.supersetGroup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];

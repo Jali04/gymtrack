@@ -1,7 +1,7 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { emptyLibrary, entryName, entryType, findExercise, isAssisted, isBodyweight, workoutDomain } from './exercises';
+import { emptyLibrary, entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
 import { paceText } from './format';
 import type { ExType, Library, Program, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
@@ -14,14 +14,14 @@ export function newWorkout(now = Date.now()): Workout {
   return { id: uid(), date: now, startTime: now, exercises: [] };
 }
 
-export function workoutFromTemplate(tmpl: Template, now = Date.now()): Workout {
+export function workoutFromTemplate(lib: Library, tmpl: Template, now = Date.now()): Workout {
   return {
     ...newWorkout(now),
     templateId: tmpl.id,
     // Der Name wird mitgespeichert, damit der Verlauf lesbar bleibt, wenn die
     // Vorlage später umbenannt oder gelöscht wird.
     templateName: tmpl.name,
-    exercises: tmpl.exerciseIds.map((exId) => ({ exId, sets: [] })),
+    exercises: templateExercises(lib, tmpl).map(({ id: exId }) => ({ exId, sets: [] })),
   };
 }
 
@@ -398,9 +398,11 @@ export function recordIn(sets: WorkoutSet[], before: Best | null, name: string):
 export interface Summary {
   minutes: number;
   exercises: number;
-  /** Arbeitssätze; Aufwärmsätze zählen getrennt. */
+  /** Arbeitssätze ohne Mobility; Aufwärmsätze zählen getrennt. */
   sets: number;
   warmups: number;
+  /** Zeit in Mobility-Übungen, in Minuten */
+  mobility: number;
   /** null, wenn Körpergewichtsübungen dabei sind: ihr Gewicht kennt diese App noch nicht. */
   volumeKg: number | null;
   records: PersonalRecord[];
@@ -460,9 +462,35 @@ export function finishWorkout(
   return done;
 }
 
+const gymSets = (lib: Library, workout: Workout): WorkoutSet[] =>
+  workout.exercises.filter((e) => entryDomain(lib, e) === 'gym').flatMap((e) => e.sets);
+
+/** Arbeitssätze für den Verlauf. Dehnen und andere Mobility zählt in Minuten statt in Sätzen. */
+export const workSets = (lib: Library, workout: Workout): number =>
+  gymSets(lib, workout).filter((s) => s.type !== 'W').length;
+
+export function mobilityMinutes(lib: Library, workouts: Workout[]): number {
+  const seconds = workouts
+    .flatMap((w) => w.exercises)
+    .filter((e) => entryDomain(lib, e) === 'mobility')
+    .flatMap((e) => e.sets)
+    .reduce((sum, s) => sum + (Number(s.minutes) || 0) * 60 + (Number(s.secs) || 0), 0);
+  return seconds ? Math.max(1, Math.round(seconds / 60)) : 0;
+}
+
+/** Diese Woche ab Montag. Reine Mobility zählt nicht als Training. */
+export function thisWeek(lib: Library, now = new Date()): { workouts: number; mobility: number } {
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7)).getTime();
+  const week = lib.workouts.filter((w) => started(w) >= monday && started(w) <= now.getTime());
+  return {
+    workouts: week.filter((w) => workoutDomain(lib, w) !== 'mobility').length,
+    mobility: mobilityMinutes(lib, week),
+  };
+}
+
 export function summarize(lib: Library, workout: Workout): Summary {
   const bodyweight = workout.exercises.some((e) => entryType(lib, e) === 'strength' && isBodyweight(lib, e));
-  const all = workout.exercises.flatMap((e) => e.sets);
+  const all = gymSets(lib, workout);
   const sets = all.filter((s) => s.type !== 'W');
   const volume = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
   return {
@@ -470,6 +498,7 @@ export function summarize(lib: Library, workout: Workout): Summary {
     exercises: workout.exercises.length,
     sets: sets.length,
     warmups: all.length - sets.length,
+    mobility: mobilityMinutes(lib, [workout]),
     volumeKg: bodyweight || volume === 0 ? null : volume,
     records: workout.exercises
       .map((e) => recordIn(e.sets, previousBest(lib, workout, e), entryName(lib, e)))
