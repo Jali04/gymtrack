@@ -5,11 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fold } from '../../core/exercises';
 import { numberText } from '../../core/format';
-import { doseOf, FORMS, FREQUENCIES, intakesOf, parseAmount, restOf, timeOf, TIMES, withDose, withRest } from '../../core/supplements';
+import { doseOf, FORMS, FREQUENCIES, intakesOf, MAX_STOCK, parseAmount, restOf, timeOf, TIMES, unitFactor, withDose, withRest } from '../../core/supplements';
 import type { Supplement } from '../../core/types';
 import { uid } from '../../core/workout';
 import { longDay } from '../../features/history';
-import { dayName, setActive, TIME_ICON, TIME_NAME, WEEK } from '../../features/supplement';
+import { StockHint } from '../../features/StockHint';
+import { dayName, setActive, TIME_ICON, TIME_NAME, unitChoices, unitSpoken, unitText, WEEK } from '../../features/supplement';
 import { haptic } from '../../lib/haptics';
 import { t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -26,7 +27,7 @@ const FREQUENCY_NAME: Record<(typeof FREQUENCIES)[number], TextKey> = { daily: '
 const EVERY = [2, 30] as const;
 
 const blank = (): Supplement => ({
-  id: `sup_${uid()}`, name: '', form: null, time: 'egal', dose: { amount: null, unit: 'g' }, plan: { frequency: 'daily', days: null, every: null },
+  id: `sup_${uid()}`, name: '', form: null, time: 'egal', dose: { amount: null, unit: null }, plan: { frequency: 'daily', days: null, every: null },
   stock: { size: null, takenThen: 0 }, state: { active: true, pauses: [] }, color: null, notes: null, scoop: null, createdAt: Date.now(),
 });
 
@@ -50,8 +51,12 @@ export default function EditSupplement() {
   });
   const [form, setForm] = useState(before);
   const [more, setMore] = useState(!!(before.stock || before.notes));
+  // Unberührt gilt beim Speichern der Stand von dann: Vielleicht wurde währenddessen woanders aufgefüllt.
+  const [stockTyped, setStockTyped] = useState(false);
   const [tried, setTried] = useState(false);
   const left = useRef(false);
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  const daysAt = useRef(0);
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
   const amountField = useRef<ComponentRef<typeof TextInput>>(null);
   const stockField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -60,11 +65,18 @@ export default function EditSupplement() {
 
   // Älteres wie „1 Messlöffel“ bleibt, solange es niemand ändert.
   const sameAmount = form.amount === before.amount;
-  const amountOk = sameAmount || !form.amount.trim() || !!parseAmount(form.amount);
-  const sameStock = form.stock === before.stock;
-  const stockOk = sameStock || !form.stock.trim() || Number(form.stock.replace(',', '.')) === 0 || !!parseAmount(form.stock);
+  const dose = sameAmount ? doseOf(start) : parseAmount(form.amount, lang);
+  const amountOk = sameAmount || !form.amount.trim() || !!dose;
+  const unitOk = !form.amount.trim() || !!form.unit || (sameAmount && !before.unit);
+  const stock = /^0+$/.test(form.stock.trim()) ? 0 : parseAmount(form.stock, lang, MAX_STOCK);
+  const stockOk = !stockTyped || !form.stock.trim() || stock != null;
   const daysOk = form.frequency !== 'weekdays' || form.days.length > 0;
-  const units = [...new Set(['g', 'mg', 'µg', 'ml', t('unitCapsules'), t('unitTablets'), t('unitDrops'), t('unitIu'), ...(before.unit ? [before.unit] : [])])];
+  const chooseUnit = (unit: string) => {
+    if (unit === before.unit && !stockTyped) return edit({ unit, stock: before.stock });
+    const factor = unitFactor(form.unit, unit);
+    edit({ unit, stock: stock == null || !factor ? '' : numberText(stock * factor, lang, 4) });
+  };
+  const unitLost = !!before.stock && !form.stock && form.unit !== before.unit;
 
   const back = () => {
     if (left.current) return;
@@ -90,20 +102,28 @@ export default function EditSupplement() {
   };
   const write = () => leave(() => {
     const taken = intakesOf(library, start.id);
-    const amount = sameAmount ? start.dose.amount : parseAmount(form.amount)?.toString() ?? null;
+    const amount = sameAmount ? start.dose.amount : dose?.toString() ?? null;
+    const opened = { ...start, stock: library.supplements?.find((x) => x.id === start.id)?.stock ?? start.stock };
     const plan = { frequency: form.frequency, days: form.frequency === 'weekdays' ? [...form.days].sort() : null, every: form.frequency === 'every_x_days' ? form.every : null };
     const samePlan = form.frequency === before.frequency && form.days === before.days && form.every === before.every;
     const next = withDose({
-      ...start, name: form.name.trim(), time: form.time === before.time ? start.time : form.time, form: form.form, notes: form.notes.trim() || null,
+      ...opened, name: form.name.trim(), time: form.time === before.time ? start.time : form.time, form: form.form, notes: form.notes.trim() || null,
       plan: samePlan ? start.plan : plan,
     }, { amount, unit: form.unit }, taken);
-    saveSupplement(old ?? null, sameStock ? next : withRest(next, parseAmount(form.stock), taken));
+    saveSupplement(old ? opened : null, stockTyped ? withRest(next, stock, taken) : next);
   });
   const save = () => {
     if (id && !changed) return back();
     if (!form.name.trim()) return fail('nameMissing', nameField.current);
     if (!amountOk) return fail('amountInvalid', amountField.current);
-    if (!daysOk) return fail('pickDays');
+    if (!unitOk) {
+      page.current?.scrollTo({ y: 0 });
+      return fail('pickUnit');
+    }
+    if (!daysOk) {
+      page.current?.scrollTo({ y: daysAt.current });
+      return fail('pickDays');
+    }
     if (!stockOk) {
       setMore(true);
       return fail('stockInvalid', stockField.current);
@@ -112,6 +132,7 @@ export default function EditSupplement() {
     if (twin) confirm(t('nameTaken', { name: twin.name }), '', t('saveAnyway'), write);
     else write();
   };
+  const safety = <Text variant="small" color="muted">{t('supplementSafety')}</Text>;
   const input = [styles.input, { backgroundColor: c.card, color: c.text }];
 
   return (
@@ -122,7 +143,7 @@ export default function EditSupplement() {
           headerLeft: () => <Tap onPress={() => unlessEdited(back)} style={styles.cancel}><Text color="accentText">{t('cancel')}</Text></Tap>,
         }}
       />
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: space.l, gap: space.xl }}>
+      <ScrollView ref={page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: space.l, gap: space.xl }}>
         {!start.state.active && (
           <Card>
             <Text color="muted">{t('pauseBody')}</Text>
@@ -137,6 +158,7 @@ export default function EditSupplement() {
             placeholder={t('supplementName')}
             placeholderTextColor={c.muted}
             accessibilityLabel={t('supplementName')}
+            autoCorrect={false}
             autoFocus={!id}
             maxLength={80}
             maxFontSizeMultiplier={1.6}
@@ -149,7 +171,7 @@ export default function EditSupplement() {
             ref={amountField}
             value={form.amount}
             onChangeText={(amount) => edit({ amount })}
-            placeholder="5"
+            placeholder={t('amountExample')}
             placeholderTextColor={c.muted}
             accessibilityLabel={t('amountSpoken')}
             keyboardType="decimal-pad"
@@ -159,39 +181,43 @@ export default function EditSupplement() {
           />
           {tried && !amountOk && <Text variant="small" color="danger">{t('amountInvalid')}</Text>}
           <Chips>
-            {units.map((unit) => <Chip key={unit} label={unit} spoken={`${t('whichUnit')}: ${unit}`} mark="✓" on={form.unit === unit} onPress={() => edit({ unit })} />)}
+            {unitChoices(before.unit).map((unit) => <Chip key={unit} label={unitText(unit)} spoken={`${t('whichUnit')}: ${unitSpoken(unit)}`} mark="✓" on={form.unit === unit} onPress={() => chooseUnit(unit)} />)}
           </Chips>
+          {tried && !unitOk && <Text variant="small" color="danger">{t('pickUnit')}</Text>}
         </Field>
+        {!id && safety}
         <Field title={t('whenTaken')}>
           <Chips>
             {TIMES.map((time) => <Chip key={time} label={t(TIME_NAME[time])} icon={TIME_ICON[time]} on={form.time === time} onPress={() => edit({ time })} />)}
           </Chips>
         </Field>
-        <Field title={t('howOften')}>
-          <Chips>
-            {FREQUENCIES.map((f) => <Chip key={f} label={t(FREQUENCY_NAME[f])} mark="✓" on={form.frequency === f} onPress={() => edit({ frequency: f })} />)}
-          </Chips>
-          {form.frequency === 'weekdays' && (
+        <View onLayout={(e) => { daysAt.current = e.nativeEvent.layout.y; }}>
+          <Field title={t('howOften')}>
             <Chips>
-              {WEEK.map((d) => (
-                <Chip
-                  key={d}
-                  label={dayName(d)}
-                  spoken={longDay((d + 6) % 7)}
-                  mark="✓"
-                  on={form.days.includes(d)}
-                  onPress={() => edit({ days: form.days.includes(d) ? form.days.filter((x) => x !== d) : [...form.days, d] })}
-                />
-              ))}
+              {FREQUENCIES.map((f) => <Chip key={f} label={t(FREQUENCY_NAME[f])} mark="✓" on={form.frequency === f} onPress={() => edit({ frequency: f })} />)}
             </Chips>
-          )}
-          {tried && !daysOk && <Text variant="small" color="danger">{t('pickDays')}</Text>}
-          {form.frequency === 'every_x_days' && (
-            <Stepper label={t('everyDaysLabel')} value={String(form.every)} onStep={(by) => edit({ every: Math.min(EVERY[1], Math.max(EVERY[0], form.every + by)) })} />
-          )}
-        </Field>
+            {form.frequency === 'weekdays' && (
+              <Chips>
+                {WEEK.map((d) => (
+                  <Chip
+                    key={d}
+                    label={dayName(d)}
+                    spoken={longDay((d + 6) % 7)}
+                    mark="✓"
+                    on={form.days.includes(d)}
+                    onPress={() => edit({ days: form.days.includes(d) ? form.days.filter((x) => x !== d) : [...form.days, d] })}
+                  />
+                ))}
+              </Chips>
+            )}
+            {tried && !daysOk && <Text variant="small" color="danger">{t('pickDays')}</Text>}
+            {form.frequency === 'every_x_days' && (
+              <Stepper label={t('everyDaysLabel')} value={String(form.every)} onStep={(by) => edit({ every: Math.min(EVERY[1], Math.max(EVERY[0], form.every + by)) })} />
+            )}
+          </Field>
+        </View>
         {!more ? (
-          <Tap onPress={() => setMore(true)} style={[styles.more, { backgroundColor: c.card }]}>
+          <Tap onPress={() => setMore(true)} accessibilityState={{ expanded: false }} style={[styles.more, { backgroundColor: c.card }]}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text>{t('more')}</Text>
               <Text variant="small" color="muted">{[t('stock'), t('formLabel'), t('notes')].join(', ')}</Text>
@@ -200,24 +226,29 @@ export default function EditSupplement() {
           </Tap>
         ) : (
           <>
-            {/* Ohne Menge als Zahl lässt sich nicht mitzählen. */}
             <Field title={t('stock')}>
               <View style={[styles.withUnit, { backgroundColor: c.card }]}>
                 <TextInput
                   ref={stockField}
                   value={form.stock}
-                  onChangeText={(stock) => edit({ stock })}
+                  onChangeText={(text) => {
+                    setStockTyped(true);
+                    edit({ stock: text });
+                  }}
                   placeholder={t('optionalField')}
                   placeholderTextColor={c.muted}
-                  accessibilityLabel={`${t('stock')} ${form.unit ?? ''}`}
+                  accessibilityLabel={`${t('stock')} ${form.unit ? unitSpoken(form.unit) : ''}`}
                   keyboardType="decimal-pad"
-                  maxLength={9}
+                  maxLength={12}
                   maxFontSizeMultiplier={1.6}
                   style={[styles.bare, { color: c.text }]}
                 />
-                {form.unit && <Text color="muted">{form.unit}</Text>}
+                {form.unit && <Text color="muted">{unitText(form.unit)}</Text>}
               </View>
-              {tried && !stockOk ? <Text variant="small" color="danger">{t('stockInvalid')}</Text> : <Text variant="small" color="muted">{t('stockHint')}</Text>}
+              {tried && !stockOk && <Text variant="small" color="danger">{t('stockInvalid')}</Text>}
+              {unitLost && <Text variant="small" color="warn">{t('unitChanged')}</Text>}
+              <StockHint rest={stock} dose={dose} unit={form.unit} />
+              <Text variant="small" color="muted">{t('stockHint')}</Text>
             </Field>
             {id && !!doseOf(start) && (
               <Button label={t('refill')} kind="secondary" icon="plus" onPress={() => unlessEdited(() => router.replace({ pathname: '/supplement/refill', params: { id } }))} />
@@ -246,7 +277,7 @@ export default function EditSupplement() {
             <Text variant="small" color="muted">{t('pauseBody')}</Text>
           </View>
         )}
-        <Text variant="small" color="muted">{t('supplementSafety')}</Text>
+        {id && safety}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: keyboard ? space.m : insets.bottom + space.m, marginBottom: keyboard ?? 0, borderTopColor: c.line }]}>
         <Button label={t('save')} disabled={!ready} onPress={save} />

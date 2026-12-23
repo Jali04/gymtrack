@@ -34,9 +34,9 @@ export function SupplementDay({ day, isToday, show }: { day: string; isToday: bo
     change(ids, true);
     show(t('takenAll', { n: ids.length }), { label: t('undo'), onPress: () => change(ids, false) });
   };
-  const pause = (supplement: Supplement) => {
-    setActive(supplement.id, false);
-    show(t('pausedOne', { name: supplement.name }), { label: t('undo'), onPress: () => setActive(supplement.id, true) });
+  const activate = ({ id, name }: Supplement, active: boolean) => {
+    setActive(id, active);
+    show(t(active ? 'resumedOne' : 'pausedOne', { name }), active ? undefined : { label: t('undo'), onPress: () => setActive(id, true) });
   };
   const row = ({ supplement, taken }: DayItem) => (
     <SupplementRow
@@ -45,7 +45,7 @@ export function SupplementDay({ day, isToday, show }: { day: string; isToday: bo
       taken={taken}
       warn={isToday}
       onToggle={() => toggle(supplement, taken)}
-      onMenu={() => supplementMenu(supplement, () => pause(supplement))}
+      onMenu={() => supplementMenu(supplement, (active) => activate(supplement, active))}
     />
   );
 
@@ -58,11 +58,12 @@ export function SupplementDay({ day, isToday, show }: { day: string; isToday: bo
     );
   }
   const planned = items.filter((x) => x.due);
+  const done = { n: planned.filter((x) => x.taken).length, of: planned.length };
   const groups = TIMES.map((time) => ({ time, list: items.filter((x) => timeOf(x.supplement) === time) })).filter((g) => g.list.length);
   return (
     <Group
       title={t('supplements')}
-      right={planned.length > 0 && <Text variant="label" color="muted" style={{ marginRight: space.l }}>{t('takenOf', { n: planned.filter((x) => x.taken).length, of: planned.length })}</Text>}>
+      right={planned.length > 0 && <Text variant="label" color="muted" accessibilityLabel={t('takenOfSpoken', done)} style={{ marginRight: space.l }}>{t('takenOf', done)}</Text>}>
       {groups.map(({ time, list }, i) => {
         const open = list.filter((x) => !x.taken).map((x) => x.supplement.id);
         return (
@@ -82,6 +83,7 @@ export function SupplementDay({ day, isToday, show }: { day: string; isToday: bo
       {!groups.length && <Row first title={t('nothingPlanned')} />}
       {others.length > 0 && (
         <Row
+          expanded={openOthers}
           title={t('notPlanned', { n: others.length })}
           right={<Icon name={openOthers ? 'chevron.up' : 'chevron.down'} size={14} color="muted" />}
           onPress={() => setOpenOthers(!openOthers)}
@@ -113,34 +115,41 @@ function SupplementRow({ supplement, taken, warn, onToggle, onMenu }: {
   const shortage = warn ? shortageText(stockOf(supplement, intakesOf(library, supplement.id))) : '';
   const dose = doseText(supplement, lang);
   return (
-    <Tap
-      onPress={onToggle}
-      onLongPress={onMenu}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: taken }}
-      accessibilityLabel={[supplement.name, dose, shortage].filter(Boolean).join(', ')}
-      accessibilityActions={[{ name: 'options', label: t('supplementOptions') }]}
-      onAccessibilityAction={(e) => e.nativeEvent.actionName === 'options' && onMenu()}
-      style={styles.row}>
-      <View style={[styles.circle, { borderColor: taken ? c.accent : c.muted }, taken && { backgroundColor: c.accent }]}>
-        {taken && <Icon name="checkmark" size={14} color="onAccent" />}
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text>{supplement.name}</Text>
-        {(dose || shortage) && (
-          <Text variant="small" color="muted">
-            {dose}
-            {shortage && <Text variant="small" color="warn">{dose ? ` · ${shortage}` : shortage}</Text>}
-          </Text>
-        )}
-      </View>
-    </Tap>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Tap
+        onPress={onToggle}
+        onLongPress={onMenu}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: taken }}
+        accessibilityLabel={[supplement.name, dose, shortage].filter(Boolean).join(', ')}
+        accessibilityActions={[{ name: 'options', label: t('supplementOptions') }]}
+        onAccessibilityAction={(e) => e.nativeEvent.actionName === 'options' && onMenu()}
+        style={styles.row}>
+        <View style={[styles.circle, { borderColor: taken ? c.accent : c.muted }, taken && { backgroundColor: c.accent }]}>
+          {taken && <Icon name="checkmark" size={14} color="onAccent" />}
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text>{supplement.name}</Text>
+          {(dose || shortage) && (
+            <Text variant="small" color="muted">
+              {dose}
+              {shortage && <Text variant="small" color="warn">{dose ? ` · ${shortage}` : shortage}</Text>}
+            </Text>
+          )}
+        </View>
+      </Tap>
+      {!!shortage && (
+        <Tap onPress={() => openRefill(supplement.id)} accessibilityLabel={`${t('refill')}: ${supplement.name}`} style={styles.all}>
+          <Text variant="label" color="accentText">{t('refill')}</Text>
+        </Tap>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingLeft: space.l },
   all: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.l },
-  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l, paddingVertical: space.s },
+  row: { flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l, paddingVertical: space.s },
   circle: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

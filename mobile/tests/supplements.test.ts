@@ -4,6 +4,7 @@ import { join } from 'path';
 
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { dayKey, dayTime, shiftDay } from '../src/core/ease';
+import { mergeItem } from '../src/core/edits';
 import { fromSupplement, fromSupplementLog, supplementColumns, toSupplement } from '../src/core/rows';
 import {
   dayPlan, doseOf, intakesOf, isDueOn, logId, parseAmount, refilled, regularity, stockOf, withActive, withDose,
@@ -107,7 +108,7 @@ describe('wie in der Web-App', () => {
       const theirs = web(s, logs);
       const { level, remaining, daysLeft } = theirs.getSupplyStatus(theirs.sup);
       const mine = stockOf(s, intakesOf(library({ supplement_log: logs }), 's'));
-      expect(mine ?? { level: 'none', rest: null, days: null }).toEqual({ level, rest: remaining, days: daysLeft });
+      expect(mine ?? { level: 'none', rest: null, days: null }).toEqual({ level: mine?.level === 'last' ? 'last' : level, rest: remaining, days: daysLeft });
     }
   });
 
@@ -164,12 +165,34 @@ describe('Rechnen', () => {
     expect(refilled(s, 500, taken).stock).toEqual({ size: 585, takenThen: 3 });
     const more = withDose(s, { amount: '10', unit: 'g' }, taken);
     expect(more.stock).toEqual({ size: 85, takenThen: 3 });
-    expect(withDose(s, { amount: '5', unit: 'ml' }, taken).stock).toEqual(s.stock);
+    expect(withDose(s, { amount: '5000', unit: 'mg' }, taken).stock).toEqual({ size: 85_000, takenThen: 3 });
+    expect(withDose(s, { amount: '2', unit: 'Kapseln' }, taken).stock.size).toBeNull();
+    const empty = withDose(supplement({ stock: { size: 10, takenThen: 0 } }), { amount: '2', unit: 'g' }, taken);
+    expect(stockOf(empty, taken)).toEqual({ rest: 0, days: 0, level: 'empty' });
     expect(stockOf(supplement({ dose: { amount: '0.1', unit: 'g' }, stock: { size: 0.3, takenThen: 0 } }), ticks())!.days).toBe(3);
   });
+  it('warnt eine Woche vorher und bei der letzten Portion', () => {
+    const left = (size: number, plan = supplement().plan) => stockOf(supplement({ plan, stock: { size, takenThen: 0 } }), ticks())!.level;
+    expect([4, 5, 10, 35, 40].map((n) => left(n))).toEqual(['empty', 'last', 'low', 'low', 'ok']);
+    expect([5, 10].map((n) => left(n, { frequency: 'every_x_days', days: null, every: 14 }))).toEqual(['last', 'ok']);
+  });
+  it('Menge, Rhythmus, Vorrat und Pause werden nie aus zwei Ständen gemischt', () => {
+    const base = supplement({ stock: { size: 100, takenThen: 0 }, plan: { frequency: 'weekdays', days: [1], every: null } });
+    const pauses = [{ from: 1, to: null }];
+    const groups = {
+      dose: [{ amount: '10', unit: 'g' }, { amount: '5', unit: 'mg' }], plan: [{ frequency: 'daily', days: [1], every: null }, { frequency: 'weekdays', days: [2], every: null }],
+      stock: [{ size: 300, takenThen: 0 }, { size: 100, takenThen: 7 }], state: [{ active: false, pauses: [] }, { active: true, pauses }],
+    };
+    for (const [name, [mine, theirs]] of Object.entries(groups)) {
+      expect((mergeItem(base, { ...base, [name]: mine }, { ...base, [name]: theirs }) as any)[name]).toEqual(mine);
+    }
+  });
   it('versteht Kommas und lehnt Unklares ab', () => {
-    expect(['2,5', '0.125', '1000'].map(parseAmount)).toEqual([2.5, 0.125, 1000]);
-    expect(['', '0', '-1', '1,23456', 'zwei', '1.000,5', '999999'].map(parseAmount)).toEqual(Array(7).fill(null));
+    const de = (v: string) => parseAmount(v, 'de');
+    expect(['2,5', '0.125', '1000', '1,125', '1.5'].map(de)).toEqual([2.5, 0.125, 1000, 1.125, 1.5]);
+    expect(['', '0', '-1', '1,23456', 'zwei', '1.000,5', '999999', '1.000', '20.000'].map(de)).toEqual(Array(9).fill(null));
+    expect(['1,000', '1.125'].map((v) => parseAmount(v, 'en'))).toEqual([null, 1.125]);
+    expect(parseAmount('180000', 'de', 1_000_000)).toBe(180_000);
     expect(doseOf(supplement({ dose: { amount: '1 Messlöffel', unit: null } }))).toBeNull();
     expect(stockOf(supplement({ dose: { amount: '1 Messlöffel', unit: null }, stock: { size: 50, takenThen: 0 } }), ticks(1))).toEqual({ rest: 50, days: null, level: 'ok' });
   });
@@ -266,6 +289,31 @@ describe('Konto', () => {
     expect(mockDb.tables.supplement_log.find((x) => x.id === id)!.updated_at).toBe(ahead + 1);
     expect(app.getState()).toMatchObject({ edits: [], sync: 'idle' });
   });
+  it('woanders später zurückgenommen: der ältere Haken von hier kommt nicht wieder', async () => {
+    const id = logId('s', today);
+    const app = await signedIn();
+    app.setTaken(['s'], today, true);
+    const later = Date.now() + 60_000;
+    mockDb.tables.supplement_log.push({ id, user_id: 'anna', supp_id: 's', date: today, taken: true, updated_at: later });
+    mockDb.hooks.now = later + 1000;
+    await mockDb.client.from('supplement_log').delete().match({ id });
+    await app.syncNow();
+    expect(logs()).toEqual(['web']);
+    expect(intakesOf(own(app), 's').days.has(today)).toBe(false);
+    expect(app.getState()).toMatchObject({ edits: [], sync: 'idle' });
+  });
+  it('alte Löschmarke und abgebrochene Verbindung: der Haken geht trotzdem nicht verloren', async () => {
+    const id = logId('s', today);
+    mockDb.tables.supplement_log.push({ id, user_id: 'anna', supp_id: 's', date: today, taken: true, updated_at: Date.now() + 9_000_000 });
+    await mockDb.client.from('supplement_log').delete().match({ id });
+    const app = await signedIn();
+    app.setTaken(['s'], today, true);
+    mockDb.hooks.offline = true;
+    await app.syncNow();
+    mockDb.hooks.offline = false;
+    await app.syncNow();
+    expect(logs()).toEqual([id, 'web'].sort());
+  });
   it('gleichzeitig auf zwei Geräten abgehakt ergibt eine Zeile', async () => {
     const [a, b] = [await signedIn(), await signedIn()];
     a.setTaken(['s'], today, true);
@@ -338,6 +386,8 @@ describe('Konto', () => {
     app.adoptGuest();
     await app.syncNow();
     expect(mockDb.tables.supplements.map((x) => x.name)).toEqual(['Kreatin', 'Zink']);
+    // Der übernommene Haken von heute zieht nichts vom Vorrat im Konto ab.
+    expect(stockOf(first(app), intakesOf(own(app), 's'))!.rest).toBe(95);
     expect(logs()).toEqual([logId('g2', today), logId('s', today), 'web'].sort());
   });
 });

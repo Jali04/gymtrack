@@ -2,8 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { intakesOf, parseAmount, refilled, restOf } from '../../core/supplements';
-import { amountText } from '../../features/supplement';
+import { doseOf, intakesOf, MAX_STOCK, parseAmount, refilled, restOf } from '../../core/supplements';
+import { StockHint } from '../../features/StockHint';
+import { amountText, unitSpoken, unitText } from '../../features/supplement';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncSoon } from '../../state/account';
@@ -26,8 +27,9 @@ export default function Refill() {
   const rest = restOf(supplement, taken);
   const { unit } = supplement.dose;
 
+  const amount = parseAmount(text, lang, MAX_STOCK);
+
   const save = () => {
-    const amount = parseAmount(text);
     if (!amount) {
       haptic.warning();
       setTried(true);
@@ -42,7 +44,7 @@ export default function Refill() {
   };
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.l, gap: space.l }}>
+    <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.l, gap: space.l }}>
       <View style={{ gap: space.xs }}>
         <Text variant="title">{supplement.name}</Text>
         <Text color="muted">{rest == null ? t('refillFirst') : t('refillNow', { amount: amountText(rest, unit, lang) })}</Text>
@@ -53,16 +55,17 @@ export default function Refill() {
           onChangeText={setText}
           placeholder="0"
           placeholderTextColor={c.muted}
-          accessibilityLabel={`${t('refillAmount')} ${unit ?? ''}`}
+          accessibilityLabel={`${t('refillAmount')} ${unit ? unitSpoken(unit) : ''}`}
           keyboardType="decimal-pad"
           autoFocus
-          maxLength={8}
+          maxLength={12}
           maxFontSizeMultiplier={1.2}
           style={[styles.input, { color: c.text }]}
         />
-        {unit && <Text color="muted">{unit}</Text>}
+        {unit && <Text color="muted">{unitText(unit)}</Text>}
       </View>
-      {tried && !parseAmount(text) && <Text variant="small" color="danger">{t('amountInvalid')}</Text>}
+      {tried && !amount && <Text variant="small" color="danger">{t('amountInvalid')}</Text>}
+      <StockHint rest={amount && amount + (rest ?? 0)} dose={doseOf(supplement)} unit={unit} />
       <Button label={t('refillDone')} disabled={!text.trim()} onPress={save} />
       {rest != null && <Text variant="small" color="muted">{t('refillFix')}</Text>}
     </ScrollView>

@@ -223,8 +223,6 @@ export async function sendEdit(
     return null;
   };
   let sent = edit.sent ?? [];
-  // Nie im Konto gesehen und nie losgeschickt: Fehlt die Zeile nach dem Anlegen, war es nur eine alte Löschmarke.
-  const isNew = !edit.base && !sent.length;
   let { at } = edit;
   // Der hiesige Stand, nicht der vereinte: Was andere beigetragen haben, ist hier nie angekommen.
   const sending = (at: number) => {
@@ -270,12 +268,12 @@ export async function sendEdit(
         .upsert([added], { onConflict: 'id,user_id', ignoreDuplicates: true });
       if (error) throw error;
       const saved = await read();
-      if (!saved && isNew) {
-        // Die Uhr des Geräts, das gelöscht hat, ging vor.
-        const mark = await client.from('deleted_records').select('version')
+      if (!saved) {
+        // Vorher gelöscht, aber die Uhr des anderen Geräts ging vor: Dann gilt das Anlegen.
+        const mark = await client.from('deleted_records').select('version, deleted_at')
           .match({ user_id: userId, table_name: edit.table, record_id: edit.id }).maybeSingle();
         if (mark.error) throw mark.error;
-        if (Number(mark.data?.version) >= at) {
+        if (Number(mark.data?.version) >= at && Date.parse(mark.data!.deleted_at) <= edit.at) {
           at = Number(mark.data!.version) + 1;
           continue;
         }

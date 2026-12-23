@@ -801,8 +801,11 @@ function adoptSupplements(guest: Library, account: Library) {
     const suppId = target.get(x.suppId)?.id;
     return suppId && x.taken && !intakesOf(account, suppId).days.has(x.date) ? [{ ...x, id: logId(suppId, x.date), suppId }] : [];
   });
+  // Übernommene Haken sind vom Vorrat im Konto nie abgezogen worden.
+  const counted = (x: Supplement): Supplement => ({ ...x, stock: { ...x.stock, takenThen: x.stock.takenThen + logs.filter((l) => l.suppId === x.id).length } });
   saveItems([
-    ...(guest.supplements ?? []).filter((x) => target.get(x.id) === x).map((x): Change => ['supplements', x]),
+    ...[...target].filter(([id, x]) => x.id === id || (x.stock.size && logs.some((l) => l.suppId === x.id)))
+      .map(([id, x]): Change => ['supplements', x.id === id ? x : counted(x)]),
     ...logs.map((x): Change => ['supplement_log', x]),
   ]);
 }
