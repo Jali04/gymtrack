@@ -1,22 +1,33 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Workout } from '../../core/types';
+import { inArea, workoutDomain, type Area } from '../../core/exercises';
+import type { Library, Workout } from '../../core/types';
+import { mobilityMinutes, workSets } from '../../core/workout';
 import { dayText, minutesOf, monthText } from '../../features/history';
 import { t } from '../../lib/i18n';
 import { GUEST } from '../../state/storage';
 import { fullLibrary, useApp } from '../../state/store';
+import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
-import { Empty, Icon, Tap, Text } from '../../ui/kit';
+import { Button, Empty, Icon, Tap, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
-  const workouts = useApp(fullLibrary).workouts;
+  const library = useApp(fullLibrary);
+  const [chosen, setArea] = useState<Area>('all');
   const local = useApp((s) => s.localWorkouts);
   const guest = useApp((s) => s.scope === GUEST);
   const pending = new Set(guest ? [] : local.map((w) => w.id));
+
+  const domains = new Map(library.workouts.map((w) => [w.id, workoutDomain(library, w)]));
+  // Wer nur Kraft trainiert, braucht keinen Filter.
+  const filters = [...domains.values()].some((d) => d !== 'gym');
+  const area = filters ? chosen : 'all';
+  const workouts = library.workouts.filter((w) => inArea(domains.get(w.id) ?? 'gym', area));
 
   const sections: { title: string; data: Workout[] }[] = [];
   for (const w of workouts) {
@@ -32,25 +43,34 @@ export default function HistoryScreen() {
       stickySectionHeadersEnabled={false}
       contentContainerStyle={{ paddingTop: insets.top + space.l, paddingBottom: insets.bottom + 100, flexGrow: 1 }}
       ListHeaderComponent={
-        <View style={styles.header}>
-          <Text variant="hero" accessibilityRole="header">{t('tabHistory')}</Text>
-          <DevBadge />
+        <View style={{ paddingHorizontal: space.l, gap: space.l }}>
+          <View style={styles.header}>
+            <Text variant="hero" accessibilityRole="header">{t('tabHistory')}</Text>
+            <DevBadge />
+          </View>
+          {filters && <AreaFilter value={area} onChange={setArea} />}
         </View>
       }
-      ListEmptyComponent={<Empty title={t('noHistory')} body={t('noHistoryBody')} />}
+      ListEmptyComponent={area === 'all' ? <Empty title={t('noHistory')} body={t('noHistoryBody')} /> : (
+        <View style={{ padding: space.l, gap: space.m }}>
+          <Text color="muted">{t('noneInArea')}</Text>
+          <Button label={t('showAll')} kind="secondary" onPress={() => setArea('all')} />
+        </View>
+      )}
       renderSectionHeader={({ section }) => (
         <Text variant="label" color="muted" accessibilityRole="header" style={styles.month}>{section.title}</Text>
       )}
-      renderItem={({ item }) => <Item workout={item} pending={pending.has(item.id)} />}
+      renderItem={({ item }) => <Item library={library} workout={item} pending={pending.has(item.id)} />}
     />
   );
 }
 
-function Item({ workout, pending }: { workout: Workout; pending: boolean }) {
+function Item({ library, workout, pending }: { library: Library; workout: Workout; pending: boolean }) {
   const c = useColors();
-  const sets = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.type !== 'W').length, 0);
+  const sets = workSets(library, workout);
+  const mobility = mobilityMinutes(library, [workout]);
   const minutes = minutesOf(workout);
-  const details = [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`];
+  const details = [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobility && t('mobilityMinutes', { n: mobility })];
   return (
     <Tap
       onPress={() => router.push({ pathname: '/history/[id]', params: { id: workout.id } })}
@@ -66,7 +86,7 @@ function Item({ workout, pending }: { workout: Workout; pending: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space.l },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   month: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.s },
   item: {
     flexDirection: 'row', alignItems: 'center', minHeight: 64, marginHorizontal: space.l, paddingVertical: space.m,

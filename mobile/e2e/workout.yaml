@@ -8,6 +8,12 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 01-start
 - tapOn: 'Freies Training'
 - tapOn: 'Übung hinzufügen'
+# Der Filter zeigt nur Dehnen und Mobility.
+- tapOn: 'Mobility'
+- assertVisible: 'Hüftbeuger'
+- assertNotVisible: 'Bankdrücken'
+- takeScreenshot: 01b-filter
+- tapOn: 'Alle'
 - tapOn: 'Bankdrücken'
 - tapOn: 'Laufen'
 - takeScreenshot: 02-auswahl
