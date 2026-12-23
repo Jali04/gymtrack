@@ -474,12 +474,11 @@ function renderMilestones() {
   db.workouts.forEach(w => {
     if(!w.exercises) return;
     w.exercises.forEach(e => {
-      const key = e.isCustom ? 'custom:' + e.customName : e.exId;
-      if(!exCounts[key]) exCounts[key] = { name: getEntryName(e), dates: [], maxW: [] };
-      exCounts[key].dates.push(w.startTime || w.date);
+      if(!exCounts[e.exId]) exCounts[e.exId] = { id: e.exId, dates: [], maxW: [] };
+      exCounts[e.exId].dates.push(w.startTime || w.date);
       let m = 0;
       e.sets.forEach(s => { if(s.type!=='W' && s.weight > m) m = s.weight; });
-      exCounts[key].maxW.push(m);
+      exCounts[e.exId].maxW.push(m);
     });
   });
   
@@ -492,7 +491,7 @@ function renderMilestones() {
     const last = zipped[zipped.length-1];
     
     if (last.w > first.w && first.w > 0) {
-      const eName = x.name;
+      const eName = getExName(x.id);
       const diffTime = Math.abs(new Date(last.d).getTime() - new Date(first.d).getTime());
       const diffWeeks = Math.max(1, Math.round(diffTime / (1000 * 60 * 60 * 24 * 7)));
       const inc = last.w - first.w;
