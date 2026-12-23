@@ -50,16 +50,23 @@ export const same = (a: unknown, b: unknown) => canon(a) === canon(b);
 
 const isMap = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die spätere Änderung. */
-function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean): unknown {
-  if (same(local, base)) return remote;
+/**
+ * Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die
+ * spätere Änderung. `sent`: Steht dort, was von hier kam, hat es niemand anderes geändert.
+ */
+function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean, sent: unknown[] = []): unknown {
+  if (sent.some((x) => same(x, remote))) return local;
+  const maps = isMap(local) && isMap(remote);
+  if (same(local, base) && !(maps && sent.length)) return remote;
   if (same(remote, base) || same(local, remote)) return local;
   // Wochentage und Zielwerte einzeln vergleichen.
   if (isMap(local) && isMap(remote)) {
     const from = isMap(base) ? base : {};
     const keys = [...new Set([...Object.keys(remote), ...Object.keys(local)])];
     return Object.fromEntries(
-      keys.map((k) => [k, mergeValue(from[k], local[k], remote[k], localIsNewer)]).filter(([, v]) => v !== undefined),
+      keys
+        .map((k) => [k, mergeValue(from[k], local[k], remote[k], localIsNewer, sent.map((x) => (isMap(x) ? x[k] : undefined)))])
+        .filter(([, v]) => v !== undefined),
     );
   }
   return localIsNewer ? local : remote;
@@ -186,15 +193,14 @@ export async function sendEdit(
 
     const remote = from(to(row));
     // Ohne älteren Stand ist die Zeile das eigene Anlegen, dessen Antwort fehlte.
-    const start = edit.base ?? sent[0];
+    const start = edit.base ?? sent.findLast((x) => x.updated_at! <= Number(row.updated_at)) ?? sent[0];
     const base: Row = start ? from(start) : {};
-    const sentRows = sent.map(from);
     const localIsNewer = edit.at > Number(row.updated_at);
+    // Hat jemand die Zeile nach dieser Änderung angefasst, zählt ein gleicher Wert nicht als eigener.
+    const ownRows = localIsNewer || sent.some((x) => x.updated_at === Number(row.updated_at)) ? sent.map(from) : [];
     const changes: Row = {};
     for (const key of Object.keys(local)) {
-      // Steht dort, was von hier kam, hat es niemand anderes geändert.
-      const own = sentRows.some((x) => same(x[key], remote[key]));
-      const value = own ? local[key] : mergeValue(base[key], local[key], remote[key], localIsNewer);
+      const value = mergeValue(base[key], local[key], remote[key], localIsNewer, ownRows.map((x) => x[key]));
       if (!same(value, remote[key])) changes[key] = value ?? null;
     }
     if (!Object.keys(changes).length) return to(row);
