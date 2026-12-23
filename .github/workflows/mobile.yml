@@ -62,7 +62,7 @@ jobs:
     needs: check
     if: needs.check.outputs.build == 'true'
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: &ios-outputs
@@ -146,7 +146,23 @@ jobs:
           echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  /tmp/maestro.zip' | shasum -a 256 -c
           unzip -q /tmp/maestro.zip -d /tmp
           mkdir -p shots && cd shots
-          /tmp/maestro/bin/maestro --device "$UDID" test --debug-output debug ../e2e/workout.yaml
+          flow() {
+            local code=0
+            # Nach einem Absturz beendet sich Maestro manchmal nicht, deshalb höchstens 20 Minuten.
+            perl -e 'alarm shift; exec @ARGV' 1200 \
+              /tmp/maestro/bin/maestro --device "$UDID" test --debug-output debug ../e2e/workout.yaml > "$1" 2>&1 || code=$?
+            cat "$1"
+            return $code
+          }
+          if ! flow flow-1.log; then
+            # Ein echter Fehler in der App zählt sofort. Nur wenn Simulator oder
+            # Testwerkzeug selbst ausfallen, gibt es einen zweiten Anlauf.
+            if grep -q 'FAILED' flow-1.log; then exit 1; fi
+            echo '::warning::Simulator oder Testwerkzeug ausgefallen, zweiter Anlauf.'
+            xcrun simctl shutdown "$UDID" || true
+            xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+            flow flow-2.log
+          fi
       - name: Datenbank ist von der iCloud-Sicherung ausgenommen
         if: ${{ !cancelled() && env.UDID != '' }}
         run: |
@@ -171,7 +187,7 @@ jobs:
     needs: [check, ios1]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios1.result != 'skipped' && needs.ios1.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -182,7 +198,7 @@ jobs:
     needs: [check, ios2]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios2.result != 'skipped' && needs.ios2.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -193,7 +209,7 @@ jobs:
     needs: [check, ios3]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios3.result != 'skipped' && needs.ios3.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -204,7 +220,7 @@ jobs:
     needs: [check, ios4]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios4.result != 'skipped' && needs.ios4.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -215,7 +231,7 @@ jobs:
     needs: [check, ios5]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios5.result != 'skipped' && needs.ios5.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -226,7 +242,7 @@ jobs:
     needs: [check, ios6]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios6.result != 'skipped' && needs.ios6.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -237,7 +253,7 @@ jobs:
     needs: [check, ios7]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios7.result != 'skipped' && needs.ios7.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -248,7 +264,7 @@ jobs:
     needs: [check, ios8]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios8.result != 'skipped' && needs.ios8.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -259,7 +275,7 @@ jobs:
     needs: [check, ios9]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios9.result != 'skipped' && needs.ios9.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -270,7 +286,7 @@ jobs:
     needs: [check, ios10]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios10.result != 'skipped' && needs.ios10.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -281,7 +297,7 @@ jobs:
     needs: [check, ios11]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios11.result != 'skipped' && needs.ios11.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
