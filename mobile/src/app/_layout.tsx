@@ -10,7 +10,7 @@ import { t } from '../lib/i18n';
 import { clearIntervals } from '../lib/interval-notifications';
 import { startAccount } from '../state/account';
 import { langOf, useApp } from '../state/store';
-import { CancelButton } from '../ui/CancelButton';
+import { CancelButton, CloseButton } from '../ui/CancelButton';
 import { useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -57,7 +57,7 @@ function Screens() {
       <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: CancelButton }} />
       <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
-      <Stack.Screen name="template/[id]" options={{ presentation: 'modal', title: t('preview'), headerLeft: CancelButton }} />
+      <Stack.Screen name="template/[id]" options={{ presentation: 'modal', title: t('preview'), headerLeft: CloseButton }} />
       <Stack.Screen name="note" options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
       <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />

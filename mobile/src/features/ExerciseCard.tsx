@@ -9,7 +9,7 @@ import type { Library, Workout, WorkoutSet } from '../core/types';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
-import { restSecFor, useApp, workoutActions } from '../state/store';
+import { hasRest, restSecFor, useApp, workoutActions } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Card, Icon, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
@@ -66,7 +66,7 @@ export function ExerciseCard({
       ...(canWarmUp ? [{ label: t('addWarmup'), onPress: addWarmup }] : []),
       ...(type === 'strength' && usesPlates(library, entry) ? [{ label: t('plates'), onPress: () => router.push({ pathname: '/plates', params: { index } }) }] : []),
       ...(type === 'cardio' || type === 'time' ? [{ label: t('intervals'), onPress: () => router.push({ pathname: '/intervals', params: { index } }) }] : []),
-      ...(type === 'stretch' ? [] : [{ label: `${t('restLength')}: ${clock(rest)}`, onPress: chooseRest }]),
+      ...(type === 'stretch' ? [] : [{ label: `${t('restLength')}: ${hasRest(library, workout, entry) ? clock(rest) : t('off')}`, onPress: chooseRest }]),
       ...(index > 0 ? [{ label: t('moveUp'), onPress: () => workoutActions.moveExercise(index, -1) }] : []),
       ...(index < workout.exercises.length - 1
         ? [{ label: t('moveDown'), onPress: () => workoutActions.moveExercise(index, 1) }]
@@ -83,7 +83,7 @@ export function ExerciseCard({
     // Zwei Menüs nacheinander: iOS muss das erste erst schließen.
     setTimeout(
       () => menu(t('restLength'), [
-        { label: t('restAuto'), onPress: () => workoutActions.setRest(index, null) },
+        { label: t(hasRest(library, workout, { ...entry, restSec: undefined }) ? 'restAuto' : 'off'), onPress: () => workoutActions.setRest(index, null) },
         ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => workoutActions.setRest(index, sec) })),
       ]),
       350,

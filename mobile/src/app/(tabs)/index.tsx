@@ -6,6 +6,7 @@ import { inArea, templateDomain, templateExercises, type Area } from '../../core
 import { clock } from '../../core/format';
 import type { Library, Template, Workout } from '../../core/types';
 import { newWorkout, repeatWorkout, thisWeek, todaysPlan, workoutFromTemplate } from '../../core/workout';
+import { mobilityText } from '../../features/history';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
@@ -17,6 +18,7 @@ import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { space, TOUCH, useColors } from '../../ui/theme';
+import { useToday } from '../../ui/useToday';
 import { useNow } from '../../ui/useNow';
 
 function begin(workout: Workout) {
@@ -43,7 +45,8 @@ export default function TrainingScreen() {
   }, []);
 
   const [chosen, setArea] = useState<Area>('all');
-  const today = todaysPlan(library);
+  const date = useToday();
+  const today = todaysPlan(library, date);
   const others = library.templates
     .filter((x) => x.type === 'training' && !(today.kind === 'template' && x.id === today.template.id))
     .map((template) => ({ template, domain: templateDomain(library, template) }));
@@ -55,7 +58,7 @@ export default function TrainingScreen() {
 
   return (
     <Screen title={t('tabTraining')} right={<DevBadge />}>
-      {ready && <WeekLine library={library} />}
+      {ready && <WeekLine library={library} today={date} />}
       {ready && <SyncProblem />}
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
@@ -100,11 +103,11 @@ export default function TrainingScreen() {
   );
 }
 
-function WeekLine({ library }: { library: Library }) {
-  const { workouts, mobility } = thisWeek(library);
+function WeekLine({ library, today }: { library: Library; today: Date }) {
+  const { workouts, mobility } = thisWeek(library, today);
   const parts = [
     workouts && (workouts === 1 ? t('workoutCount') : t('workoutsCount', { n: workouts })),
-    mobility && t('mobilityMinutes', { n: mobility }),
+    mobilityText(mobility),
   ].filter(Boolean);
   if (!parts.length) return null;
   return <Text color="muted">{`${t('thisWeek')}: ${parts.join(' · ')}`}</Text>;
@@ -113,18 +116,19 @@ function WeekLine({ library }: { library: Library }) {
 /** Antippen zeigt die Übungen, „Starten“ daneben legt sofort los. */
 function TemplateRow({ library, template, first }: { library: Library; template: Template; first: boolean }) {
   const c = useColors();
+  const exercises = templateExercises(library, template).length;
   return (
     <View style={[styles.template, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-      <Tap onPress={() => preview(template)} accessibilityHint={t('preview')} style={styles.templateName}>
+      <Tap onPress={() => preview(template)} accessibilityHint={t('previewHint')} style={styles.templateName}>
         <Text>{template.name}</Text>
-        <Text variant="small" color="muted">{count(templateExercises(library, template).length)}</Text>
+        <Text variant="small" color="muted">{count(exercises)}</Text>
       </Tap>
-      <Tap
+      {exercises > 0 && <Tap
         onPress={() => begin(workoutFromTemplate(library, template))}
         accessibilityLabel={t('startNamed', { name: template.name })}
         style={styles.templateStart}>
         <Text variant="headline" color="accentText">{t('start')}</Text>
-      </Tap>
+      </Tap>}
     </View>
   );
 }
@@ -132,7 +136,7 @@ function TemplateRow({ library, template, first }: { library: Library; template:
 function TodayCard({ library, template }: { library: Library; template: Template }) {
   return (
     <Card style={{ gap: space.l }}>
-      <Tap onPress={() => preview(template)} accessibilityHint={t('preview')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+      <Tap onPress={() => preview(template)} accessibilityHint={t('previewHint')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
         <View style={{ flex: 1, gap: space.xs }}>
           <Text variant="label" color="accentText">{t('today')}</Text>
           <Text variant="hero">{template.name}</Text>

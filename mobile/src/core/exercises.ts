@@ -91,15 +91,12 @@ export function exerciseDomain(lib: Library, ex: Exercise): 'gym' | 'mobility' {
   return LEGACY_MOBILITY_CATEGORIES.includes(ex.category) ? 'mobility' : 'gym';
 }
 
-/**
- * Abteilung eines Eintrags. Zählt auch freie Übungen, die Web-App lässt sie weg.
- * `gone` gilt für Übungen, die es nicht mehr gibt.
- */
-export function entryDomain(lib: Library, entry: WorkoutEntry, gone: 'gym' | 'mobility' = 'gym'): 'gym' | 'mobility' {
+/** Zählt auch freie Übungen, die Web-App lässt sie weg. Unbekannt, wenn es die Übung nicht mehr gibt. */
+function knownDomain(lib: Library, entry: WorkoutEntry): 'gym' | 'mobility' | undefined {
   if (entryType(lib, entry) === 'stretch') return 'mobility';
   if (entry.isCustom) return LEGACY_MOBILITY_CATEGORIES.includes(entry.customCategory ?? '') ? 'mobility' : 'gym';
   const ex = findExercise(lib, entry.exId);
-  return ex ? exerciseDomain(lib, ex) : gone;
+  return ex && exerciseDomain(lib, ex);
 }
 
 function combine(domains: ('gym' | 'mobility')[]): Domain {
@@ -108,8 +105,15 @@ function combine(domains: ('gym' | 'mobility')[]): Domain {
   return mobility ? 'mobility' : 'gym';
 }
 
-export const workoutDomain = (lib: Library, workout: Workout): Domain =>
-  combine(workout.exercises.map((e) => entryDomain(lib, e, workout.domain === 'mobility' ? 'mobility' : 'gym')));
+/** Mit gelöschten Übungen gilt, was beim Beenden gespeichert wurde. */
+export function workoutDomain(lib: Library, workout: Workout): Domain {
+  const domains = workout.exercises.map((e) => knownDomain(lib, e));
+  const known = domains.filter((d) => d !== undefined);
+  return known.length < domains.length && workout.domain ? workout.domain : combine(known);
+}
+
+export const entryDomain = (lib: Library, entry: WorkoutEntry, workout: Workout): 'gym' | 'mobility' =>
+  knownDomain(lib, entry) ?? (workoutDomain(lib, workout) === 'mobility' ? 'mobility' : 'gym');
 
 /** Übungen der Vorlage. Gelöschte fallen weg, sie hätten nicht einmal einen Namen. */
 export const templateExercises = (lib: Library, template: Template): Exercise[] =>

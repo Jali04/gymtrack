@@ -106,6 +106,9 @@ export function ownRestSecOf(s: AppState): number | null {
 export function restSecFor(s: AppState, entry: WorkoutEntry, kind: SetKind = 'N'): number {
   return entry.restSec ?? ownRestSecOf(s) ?? autoRestSec(entryName(s.library, entry), entryType(s.library, entry), kind);
 }
+/** Mobility läuft ohne Pause weiter, außer man hat für die Übung selbst eine eingestellt. */
+export const hasRest = (library: Library, workout: Workout, entry: WorkoutEntry): boolean =>
+  entryType(library, entry) !== 'stretch' && (entryDomain(library, entry, workout) === 'gym' || !!entry.restSec);
 /** Gewicht der Stange für diese Übung, in der angezeigten Einheit. */
 export const barKey = (s: AppState, entry: WorkoutEntry) => `${unitOf(s)}:${entry.isCustom ? 'frei' : entry.exId}`;
 export const barOf = (s: AppState, entry: WorkoutEntry): number =>
@@ -307,14 +310,10 @@ export const workoutActions = {
     if (following?.type === 'D' && !following.done) return { kind: 'done', next: null, record };
     const partner = nextInSuperset(current.exercises, index);
     if (partner) return { kind: 'done', next: entryName(library, partner), record };
-    // Mobility läuft ohne Pause weiter, außer man hat für die Übung selbst eine eingestellt.
-    const rests = restEnabledOf(state) && entryType(library, entry) !== 'stretch' &&
-      (entryDomain(library, entry) === 'gym' || !!entry.restSec);
-    if (rests) {
-      // Nach dem Supersatz geht es wieder vorne los: Die längste Pause der Gruppe zählt.
-      const group = entry.supersetGroup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];
-      workoutActions.startRest(Math.max(...group.map((e) => restSecFor(state, e, filled.type))));
-    }
+    // Nach dem Supersatz geht es wieder vorne los: Die längste Pause der Gruppe zählt.
+    const group = entry.supersetGroup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];
+    const rests = group.filter((e) => hasRest(library, current, e)).map((e) => restSecFor(state, e, filled.type));
+    if (restEnabledOf(state) && rests.length) workoutActions.startRest(Math.max(...rests));
     return { kind: 'done', next: null, record };
   },
 

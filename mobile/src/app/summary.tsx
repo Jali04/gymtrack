@@ -45,7 +45,8 @@ export default function SummaryScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
           <Stat value={`${sum.minutes}`} label={t('minutesShort')} />
           {(sum.sets > 0 || workoutDomain(library, workout) !== 'mobility') && <Stat value={`${sum.sets}`} label={setsLabel} />}
-          {sum.mobility > 0 && <Stat value={`${sum.mobility}`} label={t('mobilityLabel')} />}
+          {sum.mobility.minutes > 0 && <Stat value={`${sum.mobility.minutes}`} label={t('mobilityLabel')} />}
+          {sum.mobility.sets > 0 && <Stat value={`${sum.mobility.sets}`} label={t(sum.mobility.sets === 1 ? 'mobilitySetLabel' : 'mobilitySetsLabel')} />}
           {volume != null && <Stat value={volume.toLocaleString(locale())} label={`${unit} ${t('volume')}`} />}
         </View>
         {sum.records.length > 0 && (
