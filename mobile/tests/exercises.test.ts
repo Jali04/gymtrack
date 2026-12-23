@@ -339,9 +339,13 @@ describe('Kategorie für ältere Web-Versionen', () => {
   });
   it('Körpergewicht am Namen steht auch für die Web-App dabei', () => {
     expect(edit('b', { ...newForm('Klimmzüge eng') }).flags).toMatchObject({ bodyweight: true });
-    const pullUps = withName(newForm(), 'Klimmzüge');
-    expect(withName({ ...pullUps, bodyweight: true }, 'Latzug').bodyweight).toBe(false);
-    expect(withName({ ...newForm('Rudern am'), bodyweight: true }, 'Rudern am Seil').bodyweight).toBe(true);
+    const pullUps = withName(newForm(), 'Klimmzüge', newForm());
+    expect(withName({ ...pullUps, bodyweight: true }, 'Latzug', newForm()).bodyweight).toBe(false);
+    const machine = edit('b', { ...withName(newForm(), 'Dip Maschine', newForm()), bodyweight: false });
+    expect(machine.flags).toMatchObject({ bodyweight: false });
+    const flagged = { ...newForm('Klimmzüge'), bodyweight: true };
+    expect(withName(withName(flagged, 'Klimm', flagged), 'Klimmzüge', flagged).bodyweight).toBe(true);
+    expect(withName({ ...newForm('Rudern am'), bodyweight: true }, 'Rudern am Seil', newForm('Rudern am')).bodyweight).toBe(true);
     expect(edit('b', { ...newForm('Rudern') }).flags).not.toHaveProperty('bodyweight');
   });
   it('Cardio ist nie Mobility, Dehnen immer', () => {
@@ -411,6 +415,29 @@ describe('ohne Konto', () => {
     expect(profile().exercise_flags.x1).toMatchObject({ bodyweight: true, muscles: { chest: 1 } });
     const squat = mockDb.tables.exercises.find((x) => x.name === 'Kniebeugen')!;
     expect(profile().exercise_flags[squat.id]).toMatchObject({ muscles: { quads: 1 } });
+  });
+
+  it('ein anderer Typ an einer Startübung geht mit', async () => {
+    const app = boot();
+    change(app, 'e8', { type: 'isometric' });
+    await app.signIn('a', 'b');
+    await app.syncNow();
+    expect(app.getState().guestWaiting).toBe(1);
+    app.adoptGuest();
+    await app.syncNow();
+    const press = mockDb.tables.exercises.find((x) => x.name === 'Beinpresse')!;
+    expect(profile().exercise_flags[press.id]).toMatchObject({ type: 'isometric' });
+  });
+
+  it('im Konto gelöschte Übungen behalten in alten Trainings ihren Namen', async () => {
+    const app = boot();
+    change(app, 'e3', { notes: 'Gürtel' });
+    mockDb.tables.workouts = [{ id: 'w', user_id: 'anna', date: 1, start_time: 1, updated_at: 1, exercises: [{ exId: 'e3', exName: 'Schrägbank', sets: [{ weight: 50, reps: 8 }] }] }];
+    await app.signIn('a', 'b');
+    await app.syncNow();
+    app.adoptGuest();
+    await app.syncNow();
+    expect(mockDb.tables.exercises.find((x) => x.name === 'Kreuzheben')!.id).not.toBe('e3');
   });
 
   it('Angaben zu einer wieder gelöschten Übung bieten nichts zum Übernehmen an', async () => {

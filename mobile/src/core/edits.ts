@@ -83,10 +83,11 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer
   if (sent.some((x) => same(x, remote))) return local;
   // Der Plan eines Programms gilt als Ganzes: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
   const maps = name !== 'schedule' && name !== 'exercise' && isMap(local) && isMap(remote);
-  if (same(local, base) && !(maps && sent.length)) return remote;
-  if (same(remote, base) || same(local, remote)) return local;
   // Ein Training Übung für Übung, solange überall dieselben in derselben Reihenfolge stehen.
-  if (name === 'exercises' && sameExercises(base, local) && sameExercises(base, remote)) {
+  const lists = name === 'exercises' && sameExercises(base, local) && sameExercises(base, remote);
+  if (same(local, base) && !((maps || lists) && sent.length)) return remote;
+  if (same(remote, base) || same(local, remote)) return local;
+  if (lists) {
     const [from, mine, theirs] = [base, local, remote] as Row[][];
     const own = sent.filter((x) => sameExercises(base, x)) as Row[][];
     return mine.map((e, i) => mergeValue(from[i], e, theirs[i], localIsNewer, own.map((x) => x[i]), 'exercise'));
@@ -214,6 +215,13 @@ export async function sendEdit(
 
     const local = from(edit.item);
     if (!row) {
+      // Woanders gelöscht, nachdem es hier geändert wurde: Das Löschen gilt. „Rückgängig“ hat keinen Stand im Konto (base).
+      if (edit.base) {
+        const { data: gone, error } = await client.from('deleted_records').select('deleted_at')
+          .match({ user_id: userId, table_name: edit.table, record_id: edit.id }).maybeSingle();
+        if (error) throw error;
+        if (gone && Date.parse(gone.deleted_at) > edit.at) return null;
+      }
       // Neu, oder woanders gelöscht und hier danach geändert. Eine ältere Kopie von
       // Gelöschtem überspringt die Datenbank; dann fehlt die Zeile beim Zurücklesen.
       const added = { ...local, id: edit.id, user_id: userId, updated_at: edit.at };

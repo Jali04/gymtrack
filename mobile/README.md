@@ -55,7 +55,7 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 - Vom Profil ändert sie nur `exercise_flags` und `active_program_id`, je Übung und Feld (Tabelle `profiles` in `src/core/edits.ts`).
 - Vor der ersten eigenen Übung in einem leeren Konto kommt die Startliste hinein (`ensureStartExercises`), sonst wäre sie danach weg.
 - Ohne Konto Entstandenes wird auf Wunsch übernommen: Übungen am Namen und Typ erkannt, fehlende angelegt (`src/core/exercise-edit.ts`).
-- Änderungen warten auf dem Gerät (`src/core/edits.ts`), bis das Konto sie bestätigt. Geschrieben werden nur die geänderten Spalten, und nur wenn die Zeile noch so ist wie gerade gelesen. Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Löschen lässt stehen, was woanders danach geändert wurde.
+- Änderungen warten auf dem Gerät (`src/core/edits.ts`), bis das Konto sie bestätigt. Geschrieben werden nur die geänderten Spalten, und nur wenn die Zeile noch so ist wie gerade gelesen. Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Löschen lässt stehen, was woanders danach geändert wurde. Wurde etwas im Web gelöscht, nachdem es hier geändert wurde, gilt das Löschen (`deleted_records.deleted_at`).
 - Lehnt die Datenbank eine Änderung ab, bleibt sie auf dem Gerät und hält die anderen nicht auf.
 - Ohne gültige Einwilligung wird weder gelesen noch geschrieben.
 - Ein Training verlässt die Warteschlange erst, wenn die Datenbank es bestätigt hat. Fehlt es später im Konto, wurde es dort gelöscht und kommt nicht zurück.

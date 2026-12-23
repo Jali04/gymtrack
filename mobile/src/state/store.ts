@@ -53,10 +53,13 @@ export interface AppState {
   guestWaiting: number;
 }
 
-/** Startübungen, zu denen jemand ohne Konto Körpergewicht oder Muskeln angegeben hat */
+/** Startübungen, zu denen jemand ohne Konto etwas angegeben hat. Archiviertes allein zählt nicht. */
 const guestFlagged = (edits: Edit[]) => {
   const { exercises, profile } = applyEdits(emptyLibrary(), edits);
-  return exercises.map((x) => x.id).filter((id) => profile.exerciseFlags[id]?.bodyweight || profile.exerciseFlags[id]?.muscles);
+  return exercises.map((x) => x.id).filter((id) => {
+    const { archived: _archived, ...own } = profile.exerciseFlags[id] ?? {};
+    return Object.keys(own).length > 0;
+  });
 };
 
 /** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */

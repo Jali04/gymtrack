@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
 import { fixedDomain, formOf, isTrained, newForm, usesMuscles, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
-import { findExercise, fold, isArchived, isBodyweightName } from '../../core/exercises';
+import { findExercise, fold, isArchived } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, detectedMuscles, groupShares } from '../../core/muscles';
 import { EX_TYPES } from '../../core/types';
@@ -142,7 +142,7 @@ export default function EditExercise() {
         <TextInput
           ref={nameField}
           defaultValue={form.name}
-          onChangeText={(name) => setForm((f) => withName(f, name))}
+          onChangeText={(name) => setForm((f) => withName(f, name, before))}
           placeholder={t('exerciseName')}
           accessibilityLabel={t('exerciseName')}
           placeholderTextColor={c.muted}
@@ -206,14 +206,12 @@ export default function EditExercise() {
                 <Text>{t('bodyweight')}</Text>
                 <Text variant="small" color="muted">{t('bodyweightHint')}</Text>
               </View>
-              {isBodyweightName(form.name) ? <Text variant="small" color="muted">{t('musclesDetected')}</Text> : (
-                <Switch
-                  value={form.bodyweight}
-                  onValueChange={(bodyweight) => edit({ bodyweight })}
-                  accessibilityLabel={t('bodyweight')}
-                  trackColor={{ true: c.accentText }}
-                />
-              )}
+              <Switch
+                value={form.bodyweight}
+                onValueChange={(bodyweight) => edit({ bodyweight })}
+                accessibilityLabel={t('bodyweight')}
+                trackColor={{ true: c.accentText }}
+              />
             </View>
           )}
           {!fixedDomain(form.type) && (
