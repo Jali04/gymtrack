@@ -34,8 +34,8 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
       if (op === 'update') hit.forEach((r) => Object.assign(r, copy(values)));
       else {
         const gone = (tables.deleted_records ??= []);
-        hit.forEach((r) => gone.push({ user_id: r.user_id, table_name: table, record_id: r.id, deleted_at: new Date(hooks.now ?? Date.now()).toISOString() }));
         hit.forEach((r) => markers.set(`${table}:${r.id}`, Math.max(r.updated_at, markers.get(`${table}:${r.id}`) ?? 0)));
+        hit.forEach((r) => gone.push({ user_id: r.user_id, table_name: table, record_id: r.id, version: markers.get(`${table}:${r.id}`), deleted_at: new Date(hooks.now ?? Date.now()).toISOString() }));
         tables[table] = rows().filter((r) => !hit.includes(r));
       }
       return answer(hit);
@@ -50,19 +50,27 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
       maybeSingle: async () => ({ data: copy(matching()[0] ?? null), error: null }),
       update: (v: Row) => ((op = 'update'), (values = v), query),
       delete: () => ((op = 'delete'), query),
-      upsert: async (added: Row[]) => {
-        hooks.before?.('insert', table);
-        if (hooks.offline) return { error: { message: 'offline' } };
-        calls.push({ table, op: 'insert', values: copy(added) });
-        if (hooks.reject) return { error: hooks.reject };
-        for (const r of added) {
-          const mark = `${table}:${r.id}`;
-          if (rows().some((x) => x.id === r.id) || r.updated_at <= (markers.get(mark) ?? -1)) continue;
-          markers.delete(mark);
-          tables.deleted_records = (tables.deleted_records ?? []).filter((x) => x.table_name !== table || x.record_id !== r.id);
-          rows().push(copy(r));
-        }
-        return answer(null);
+      upsert: (added: Row[]) => {
+        let returning = false;
+        const insert = async () => {
+          hooks.before?.('insert', table);
+          if (hooks.offline) return { data: null, error: { message: 'offline' } };
+          calls.push({ table, op: 'insert', values: copy(added) });
+          if (hooks.reject) return { data: null, error: hooks.reject };
+          const inserted: Row[] = [];
+          for (const r of added) {
+            const mark = `${table}:${r.id}`;
+            if (rows().some((x) => x.id === r.id) || r.updated_at <= (markers.get(mark) ?? -1)) continue;
+            markers.delete(mark);
+            tables.deleted_records = (tables.deleted_records ?? []).filter((x) => x.table_name !== table || x.record_id !== r.id);
+            rows().push(copy(r));
+            inserted.push(r);
+          }
+          // Wie in Postgres: Übersprungenes fehlt in der Antwort.
+          return answer(returning ? inserted : null);
+        };
+        const pending = { select: () => ((returning = true), pending), then: (ok: any, bad: any) => insert().then(ok, bad) };
+        return pending;
       },
       then: (ok: any, bad: any) => run().then(ok, bad),
     };

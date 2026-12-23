@@ -33,6 +33,8 @@ export function emptyLibrary(): Library {
     profile: { activeProgramId: null, exerciseFlags: {}, customCategories: {}, weekStatus: {}, settings: {} },
     workouts: [],
     measurements: [],
+    supplements: [],
+    supplement_log: [],
   };
 }
 

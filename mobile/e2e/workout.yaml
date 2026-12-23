@@ -258,6 +258,24 @@ name: Training von Anfang bis Ende
 - swipe:
     start: '50%,35%'
     end: '50%,85%'
+# Supplement anlegen, abhaken und die Liste ansehen.
+- tapOn: 'Ernährung'
+- assertVisible: 'Noch keine Supplements'
+- takeScreenshot: 09m-ernaehrung-leer
+- tapOn: 'Supplement hinzufügen'
+- inputText: 'Kreatin'
+- tapOn: 'Menge pro Einnahme'
+- inputText: '5'
+- takeScreenshot: 09n-supplement
+- tapOn: 'Speichern'
+- tapOn: 'Kreatin, 5 g'
+- assertVisible: '1 von 1'
+- takeScreenshot: 09o-ernaehrung
+- tapOn: 'Supplements verwalten'
+- assertVisible: 'Kreatin.*'
+- takeScreenshot: 09p-supplements
+- tapOn:
+    point: '8%,9%'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
 - scrollUntilVisible:

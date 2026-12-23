@@ -1,4 +1,4 @@
-// Änderungen an Vorlagen, Programmen, Übungen, gespeicherten Trainings, Messungen und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
+// Änderungen an Vorlagen, Programmen, Übungen, gespeicherten Trainings, Messungen, Supplements und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
 //
 // Jede Änderung merkt sich den Stand, von dem sie ausging. Beim Hochladen wird
 // nur geschrieben, was sich hier geändert hat, und nur, wenn die Zeile im Konto
@@ -7,11 +7,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  fromExercise, fromMeasurement, fromProfileFields, fromProgram, fromTemplate, fromWorkoutFields, PROFILE_ID, profileColumns, toExercise, toMeasurement, toProfileFields, toProgram, toTemplate, toWorkout,
+  fromExercise, fromMeasurement, fromProfileFields, fromProgram, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, profileColumns, supplementColumns, toExercise, toMeasurement, toProfileFields, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout,
   type ProfileFields, type Row,
 } from './rows';
 import { SignedOut } from './sync';
-import type { Exercise, Library, Measurement, Program, Template, Workout } from './types';
+import type { Exercise, Library, Measurement, Program, Supplement, SupplementLog, Template, Workout } from './types';
 
 export interface EditableTypes {
   templates: Template;
@@ -19,6 +19,8 @@ export interface EditableTypes {
   exercises: Exercise;
   workouts: Workout;
   measurements: Measurement;
+  supplements: Supplement;
+  supplement_log: SupplementLog;
   /** Nur die Felder, die diese App ändern darf. Der Rest des Profils bleibt unberührt. */
   profiles: ProfileFields;
 }
@@ -40,13 +42,21 @@ export interface Edit {
   rev: number;
 }
 
-const MAPPING = {
+interface Mapping {
+  from: (item: Item) => Row;
+  to: (r: Row) => Item;
+  /** Vom verglichenen Stand zu den echten Spalten. `stored` ist die ganze Zeile aus dem Konto, null beim Anlegen. */
+  columns?: (changes: Row, stored: Row | null) => Row;
+}
+const MAPPING: Record<EditTable, Mapping> = {
   templates: { from: fromTemplate as (item: Item) => Row, to: toTemplate as (r: Row) => Item },
   programs: { from: fromProgram as (item: Item) => Row, to: toProgram as (r: Row) => Item },
   exercises: { from: fromExercise as (item: Item) => Row, to: toExercise as (r: Row) => Item },
   workouts: { from: fromWorkoutFields as (item: Item) => Row, to: toWorkout as (r: Row) => Item },
   measurements: { from: fromMeasurement as (item: Item) => Row, to: toMeasurement as (r: Row) => Item },
-  profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item },
+  supplements: { from: fromSupplement as (item: Item) => Row, to: toSupplement as (r: Row) => Item, columns: supplementColumns },
+  supplement_log: { from: fromSupplementLog as (item: Item) => Row, to: toSupplementLog as (r: Row) => Item },
+  profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item, columns: profileColumns },
 };
 
 export const profileFields = ({ profile }: Library): ProfileFields => ({
@@ -81,14 +91,19 @@ const sameExercises = (a: unknown, b: unknown) =>
   Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((e, i) => e.exId === b[i].exId && e.customName === b[i].customName);
 
 /**
+ * Gilt als Ganzes. Der Plan eines Programms: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
+ * Ein Zeitraum: Anfang von hier und Ende von dort ergäben keinen. Bei Supplements gehören Menge und Einheit,
+ * Rhythmus, Vorrat und Zählerstand sowie Pause und Zeiträume zusammen.
+ */
+const WHOLE = ['schedule', 'exercise', 'absence', 'dose', 'plan', 'stock', 'state'];
+
+/**
  * Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die
  * spätere Änderung. `sent`: Steht dort, was von hier kam, hat es niemand anderes geändert.
  */
 function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean, sent: unknown[] = [], name = ''): unknown {
   if (sent.some((x) => same(x, remote))) return local;
-  // Der Plan eines Programms gilt als Ganzes: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
-  // Auch ein Zeitraum: Anfang von hier und Ende von dort ergäben keinen.
-  const maps = name !== 'schedule' && name !== 'exercise' && name !== 'absence' && isMap(local) && isMap(remote);
+  const maps = !WHOLE.includes(name) && isMap(local) && isMap(remote);
   // Ein Training Übung für Übung, solange überall dieselben in derselben Reihenfolge stehen.
   const lists = name === 'exercises' && sameExercises(base, local) && sameExercises(base, remote);
   const spans = name === 'absences' && Array.isArray(local) && Array.isArray(remote);
@@ -192,7 +207,7 @@ const TRIES = 4;
 export async function sendEdit(
   client: SupabaseClient, userId: string, edit: Edit, stillHere: () => boolean, onSend: (sent: Item[]) => void = () => {},
 ): Promise<Item | null> {
-  const { from, to } = MAPPING[edit.table];
+  const { from, to, columns = (changes) => changes } = MAPPING[edit.table];
   // Vom Profil gibt es genau eine Zeile, ihre ID ist die des Kontos.
   const isProfile = edit.table === 'profiles';
   const key: Record<string, string> = isProfile ? { id: userId } : { user_id: userId, id: edit.id };
@@ -208,6 +223,9 @@ export async function sendEdit(
     return null;
   };
   let sent = edit.sent ?? [];
+  // Nie im Konto gesehen und nie losgeschickt: Fehlt die Zeile nach dem Anlegen, war es nur eine alte Löschmarke.
+  const isNew = !edit.base && !sent.length;
+  let { at } = edit;
   // Der hiesige Stand, nicht der vereinte: Was andere beigetragen haben, ist hier nie angekommen.
   const sending = (at: number) => {
     sent = [...sent.filter((x) => x.updated_at !== at), { ...edit.item!, updated_at: at }];
@@ -245,15 +263,25 @@ export async function sendEdit(
       }
       // Neu, oder woanders gelöscht und hier danach geändert. Eine ältere Kopie von
       // Gelöschtem überspringt die Datenbank; dann fehlt die Zeile beim Zurücklesen.
-      const added = { ...local, id: edit.id, user_id: userId, updated_at: edit.at };
-      sending(edit.at);
+      const added = { ...columns(local, null), id: edit.id, user_id: userId, updated_at: at };
+      sending(at);
       if (!stillHere()) throw new Error('account changed');
       const { error } = await client.from(edit.table)
         .upsert([added], { onConflict: 'id,user_id', ignoreDuplicates: true });
       if (error) throw error;
       const saved = await read();
+      if (!saved && isNew) {
+        // Die Uhr des Geräts, das gelöscht hat, ging vor.
+        const mark = await client.from('deleted_records').select('version')
+          .match({ user_id: userId, table_name: edit.table, record_id: edit.id }).maybeSingle();
+        if (mark.error) throw mark.error;
+        if (Number(mark.data?.version) >= at) {
+          at = Number(mark.data!.version) + 1;
+          continue;
+        }
+      }
       if (!saved) return null;
-      if (Number(saved.updated_at) === edit.at) return to(saved);
+      if (Number(saved.updated_at) === at) return to(saved);
       continue;
     }
 
@@ -274,10 +302,27 @@ export async function sendEdit(
     changes.updated_at = Math.max(edit.at, Number(row.updated_at) + 1);
     sending(changes.updated_at);
     const { data, error } = await client.from(edit.table)
-      .update(isProfile ? profileColumns(changes, row) : changes)
+      .update(columns(changes, row))
       .match(key).eq('updated_at', row.updated_at).select('*');
     if (error) throw error;
     if (data.length) return to(data[0]);
   }
   throw new Error('row keeps changing');
+}
+
+/** Was oft in mehreren Zeilen auf einmal entsteht */
+const TOGETHER: EditTable[] = ['supplement_log'];
+export const isFresh = (e: Edit) => TOGETHER.includes(e.table) && !!e.item && !e.base && !e.sent;
+
+/**
+ * Legt neue Zeilen einer Tabelle in einer Anfrage an und gibt die angelegten zurück. Was fehlt, gab es
+ * schon oder hat eine Löschmarke: Das regelt sendEdit einzeln.
+ */
+export async function sendFresh(client: SupabaseClient, userId: string, edits: Edit[]): Promise<Item[]> {
+  const { from, to, columns = (changes) => changes } = MAPPING[edits[0].table];
+  const rows = edits.map((e) => ({ ...columns(from(e.item!), null), id: e.id, user_id: userId, updated_at: e.at }));
+  const { data, error } = await client.from(edits[0].table)
+    .upsert(rows, { onConflict: 'id,user_id', ignoreDuplicates: true }).select('*');
+  if (error) throw error;
+  return data.map(to);
 }

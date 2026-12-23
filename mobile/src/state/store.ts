@@ -1,18 +1,19 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
-import { addEdit, applyEdits, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
+import { addEdit, applyEdits, editFor, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
 import {
   adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
 } from '../core/exercise-edit';
-import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
+import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
 import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { fromExercise, fromProgram, PROFILE_ID } from '../core/rows';
-import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, SetKind, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import { intakesOf, logId } from '../core/supplements';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, isOld, withoutEffort,
@@ -65,7 +66,8 @@ const guestFlagged = (edits: Edit[]) => {
 
 /** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */
 const guestItems = (edits: Edit[]) => new Set([
-  ...edits.filter((e) => e.item && e.table !== 'profiles').map((e) => e.id), ...guestFlagged(edits),
+  // Haken gehören zu ihrem Supplement.
+  ...edits.filter((e) => e.item && e.table !== 'profiles' && e.table !== 'supplement_log').map((e) => e.id), ...guestFlagged(edits),
   ...absencesOf(applyEdits(emptyLibrary(), edits)).map((a) => a.id),
 ]).size;
 
@@ -446,10 +448,13 @@ export function saveItem<K extends EditTable>(table: K, item: EditableTypes[K]) 
 }
 
 export function deleteItem(table: Exclude<EditTable, 'profiles' | 'workouts'>, id: string) {
-  if (!isReady(state)) return;
+  if (isReady(state)) setEdits(withoutItem(state.edits, table, id));
+}
+
+function withoutItem(edits: Edit[], table: Exclude<EditTable, 'profiles' | 'workouts'>, id: string): Edit[] {
   const inAccount = state.scope !== GUEST || state.library[table]?.some((x) => x.id === id);
   // Ohne Konto gibt es niemanden, dem man das Löschen mitteilen müsste.
-  setEdits(inAccount ? addEdit(state.edits, state.library, table, id, null) : state.edits.filter((e) => e.table !== table || e.id !== id));
+  return inAccount ? addEdit(edits, state.library, table, id, null) : edits.filter((e) => e.table !== table || e.id !== id);
 }
 
 /* ---- Gespeicherte Trainings ---- */
@@ -616,6 +621,32 @@ export function saveMeasurement(opened: Measurement | null, values: Omit<Measure
   saveItem('measurements', opened && now ? mergeItem(opened, edited, now) : edited);
 }
 
+/* ---- Supplements ---- */
+
+/** Wie bei den Messungen. */
+export const supplementsReady = (s: AppState) => isReady(s) && !!s.library.supplements && !!s.library.supplement_log;
+
+/** `opened` ist der Stand beim Öffnen des Formulars, null bei einem neuen. */
+export function saveSupplement(opened: Supplement | null, edited: Supplement) {
+  const now = opened && fullLibrary(state).supplements?.find((x) => x.id === opened.id);
+  const next = opened && now ? mergeItem(opened, edited, now) : edited;
+  if (!same(next, now)) saveItem('supplements', next);
+}
+
+/** Setzt oder entfernt die Haken eines Tages. */
+export function setTaken(ids: string[], day: string, taken: boolean) {
+  if (!supplementsReady(state)) return;
+  const library = fullLibrary(state);
+  const logs = library.supplement_log ?? [];
+  if (taken) {
+    const open = ids.filter((id) => !intakesOf(library, id).days.has(day));
+    return saveItems(open.map((suppId): Change => ['supplement_log', { id: logId(suppId, day), suppId, date: day, taken: true }]));
+  }
+  // Die Web-App kann für denselben Tag mehrere Zeilen angelegt haben.
+  const rows = logs.filter((x) => x.taken && x.date === day && ids.includes(x.suppId));
+  setEdits(rows.reduce((edits, x) => withoutItem(edits, 'supplement_log', x.id), state.edits));
+}
+
 export const pickCreated = (created: string | null) => set({ created });
 
 /** Leere Sätze im laufenden Training passen nach einem neuen Typ nicht mehr. */
@@ -701,13 +732,21 @@ function tidy(x: Template): Template {
 /* ---- Konto (benutzt von account.ts) ---- */
 
 /** Vor dem Hochladen festhalten, was losgeschickt wird, falls die Antwort ausbleibt. */
-export function editSending(edit: Edit, sent: Edit['sent']) {
-  setEdits(state.edits.map((e) => (e.table === edit.table && e.id === edit.id ? { ...e, sent } : e)));
+export function editSending(edits: Edit[], sent: (e: Edit) => Edit['sent']) {
+  setEdits(state.edits.map((e) => {
+    const out = editFor(edits, e.table, e.id);
+    return out ? { ...e, sent: sent(out) } : e;
+  }));
 }
 
 /** Erst in die Kontokopie übernehmen, dann aus der Warteschlange nehmen. */
+export function editsSaved(done: (readonly [Edit, Edit['item']])[]) {
+  if (!done.length) return;
+  saveLibrary(done.reduce((library, [sent, saved]) => withSaved(library, sent.table, sent.id, saved), state.library), state.lastSync);
+  setEdits(done.reduce((edits, [sent, saved]) => settleEdit(edits, sent, saved), state.edits));
+}
+
 export function editSaved(sent: Edit, saved: Edit['item']) {
-  saveLibrary(withSaved(state.library, sent.table, sent.id, saved), state.lastSync);
   if (sent.table === 'workouts') {
     // Der Stand im Konto zählt jetzt auch dann, wenn das Training selbst noch auf das Hochladen gewartet hat.
     setLocalWorkouts(state.localWorkouts.filter((w) => w.id !== sent.id));
@@ -718,7 +757,7 @@ export function editSaved(sent: Edit, saved: Edit['item']) {
       set({ pastUndo: { ...pastUndo, before: { ...pastUndo.before, updated_at } } });
     }
   }
-  setEdits(settleEdit(state.edits, sent, saved));
+  editsSaved([[sent, saved]]);
 }
 
 export function setLocalWorkouts(localWorkouts: Workout[]) {
@@ -755,6 +794,19 @@ export function switchScope(scope: string) {
 /** Trainings, die ohne Konto entstanden sind. */
 export const guestWorkouts = () => (state.scope === GUEST ? [] : storage.localWorkouts(GUEST));
 
+/** Gleicher Name heißt gleiches Supplement. Dann gelten die Angaben im Konto, und nur die Haken kommen dazu. */
+function adoptSupplements(guest: Library, account: Library) {
+  const target = new Map((guest.supplements ?? []).map((x) => [x.id, account.supplements?.find((y) => fold(y.name) === fold(x.name)) ?? x]));
+  const logs = (guest.supplement_log ?? []).flatMap((x): SupplementLog[] => {
+    const suppId = target.get(x.suppId)?.id;
+    return suppId && x.taken && !intakesOf(account, suppId).days.has(x.date) ? [{ ...x, id: logId(suppId, x.date), suppId }] : [];
+  });
+  saveItems([
+    ...(guest.supplements ?? []).filter((x) => target.get(x.id) === x).map((x): Change => ['supplements', x]),
+    ...logs.map((x): Change => ['supplement_log', x]),
+  ]);
+}
+
 /** Übernimmt auf Wunsch alles, was ohne Konto entstanden ist, ins angemeldete Konto. */
 export function adoptGuest() {
   const workouts = guestWorkouts();
@@ -780,6 +832,7 @@ export function adoptGuest() {
   ]);
   if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
   saveItems((guest.measurements ?? []).map((m): Change => ['measurements', m]));
+  adoptSupplements(guest, account);
   const goal = guest.profile.settings.weeklyGoal;
   if (goal && !account.profile.settings.weeklyGoal) saveWeeklyGoal(goal);
   saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));

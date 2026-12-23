@@ -171,6 +171,37 @@ export interface Measurement {
   updated_at?: number;
 }
 
+/** Zusammengehörige Werte stehen in einer Gruppe, damit beim Abgleich nie Teile zweier Geräte gemischt werden. */
+export interface Supplement {
+  id: string;
+  name: string;
+  form: string | null;
+  /** Tageszeit: morgens, mittags, vor_training, nach_training, abends, egal */
+  time: string | null;
+  /** Der Connector erlaubt für die Menge auch freien Text. */
+  dose: { amount: string | null; unit: string | null };
+  /** `days`: 0 = Sonntag, gilt nur für „weekdays“, `every` nur für „every_x_days“ */
+  plan: { frequency: string | null; days: number[] | null; every: number | null };
+  /** `size`: Bestand beim letzten Auffüllen, in der Einheit der Menge. `takenThen`: Einnahmen bis dahin. */
+  stock: { size: number | null; takenThen: number };
+  state: { active: boolean; pauses: { from: number; to: number | null }[] };
+  color: string | null;
+  notes: string | null;
+  scoop: string | null;
+  createdAt: number;
+  updated_at?: number;
+}
+
+/** Ein Haken. Keine Zeile heißt: nicht genommen. */
+export interface SupplementLog {
+  id: string;
+  suppId: string;
+  /** 2026-12-23, nach der Uhr des Geräts */
+  date: string;
+  taken: boolean;
+  updated_at?: number;
+}
+
 /** Alles, was die App aus dem Konto liest. Änderungen gehen über core/edits.ts. */
 export interface Library {
   exercises: Exercise[];
@@ -178,6 +209,8 @@ export interface Library {
   programs: Program[];
   profile: Profile;
   workouts: Workout[];
-  /** Fehlt in Kontokopien aus älteren App-Versionen, bis zum nächsten Abgleich. */
+  /** Was optional ist, fehlt in Kontokopien aus älteren App-Versionen bis zum nächsten Abgleich. */
   measurements?: Measurement[];
+  supplements?: Supplement[];
+  supplement_log?: SupplementLog[];
 }
