@@ -553,7 +553,7 @@ async function fetchLastDeletion() {
 
 // The account is gone, its data stays on this device (js/auth.js).
 function forgetSyncAccount() {
-  [SYNC_MEMORY_KEY, RESTORED_KEY, 'dscpln_last_account', 'gym_profile_updated_at', 'gym_nutrition_goals_updated_at']
+  [SYNC_MEMORY_KEY, RESTORED_KEY, NEW_PROFILE_KEY, 'dscpln_last_account', 'dscpln_unconfirmed_account', 'dscpln_last_cloud_sync', 'gym_profile_updated_at', 'gym_nutrition_goals_updated_at']
     .forEach(key => localStorage.removeItem(key));
 }
 
