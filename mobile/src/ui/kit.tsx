@@ -43,7 +43,6 @@ const MATERIAL = {
   'doc.text.fill': 'description',
   'dumbbell.fill': 'fitness_center',
   ellipsis: 'more_horiz',
-  'figure.arms.open': 'accessibility_new',
   'figure.core.training': 'exercise',
   'figure.flexibility': 'self_improvement',
   'figure.run': 'directions_run',

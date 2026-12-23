@@ -7,7 +7,7 @@ import { langOf, unitOf, useApp } from '../state/store';
 import { Row } from '../ui/kit';
 import { Spark } from '../ui/LineChart';
 import { exerciseIcon } from './icons';
-import { chartPoints, METRIC_NAME, valueText } from './progress';
+import { chartPoints, METRIC_SHORT, valueText } from './progress';
 import { t } from '../lib/i18n';
 
 const SPARK_POINTS = 12;
@@ -19,13 +19,14 @@ export function ExerciseLine({ library, curve, first }: { library: Library; curv
   const ex = findExercise(library, curve.exId);
   if (!ex) return null;
   const last = curve.points.findLast((p) => !p.eased) ?? curve.points[curve.points.length - 1];
+  const spark = chartPoints(curve.points.filter((p) => !p.eased)).slice(-SPARK_POINTS);
   return (
     <Row
       first={first}
       icon={exerciseIcon(library, ex)}
       title={ex.name}
-      detail={`${valueText(curve.metric, last.value, unit, lang)} · ${t(METRIC_NAME[curve.metric])}`}
-      right={<Spark points={chartPoints(curve.points).slice(-SPARK_POINTS)} />}
+      detail={`${valueText(curve.metric, last.value, unit, lang)} · ${t(METRIC_SHORT[curve.metric])}`}
+      right={spark.length > 1 ? <Spark points={spark} /> : undefined}
       onPress={() => router.push({ pathname: '/progress/[id]', params: { id: ex.id } })}
     />
   );

@@ -17,7 +17,7 @@ mobile/src/ui/body-paths.ts (native App).
 
 Nicht übernommen wurden die Render- und Interaktionskomponenten des Pakets;
 das Zeichnen, Einfärben und die Zuordnung der Regionen zu Muskelgruppen sind
-eigene Implementierungen in js/muscles.js und mobile/src/ui/BodyMap.tsx.
+eigene Implementierungen in js/muscles.js und mobile/src/features/BodyMap.tsx.
 
 Die Pfaddaten selbst sind inhaltlich unverändert; sie wurden lediglich aus den
 ES-Modulen des Pakets in eine einzelne Datei ohne Build-Schritt überführt.

@@ -454,7 +454,7 @@ export function recordIn(sets: WorkoutSet[], before: Best | null, name: string):
   if (!before) return null;
   const now = best(sets);
   if (before.weight && now.weight > before.weight + WEIGHT_TOLERANCE_KG) return { name, kind: 'weight', value: now.weight };
-  if (before.e1rm && now.e1rm > before.e1rm * 1.001) return { name, kind: 'e1rm', value: Math.round(now.e1rm) };
+  if (before.e1rm && now.e1rm > before.e1rm * 1.001) return { name, kind: 'e1rm', value: now.e1rm };
   if (before.reps && now.reps > before.reps) return { name, kind: 'reps', value: now.reps };
   return null;
 }

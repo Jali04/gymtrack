@@ -48,6 +48,9 @@ export function shortDate(time: number): string {
   return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...year });
 }
 
+/** Kurz genug für eine Zeile in der Liste */
+export const METRIC_SHORT: Record<Metric, TextKey> = { ...METRIC_NAME, e1rm: 'metricE1rmShort', load: 'metricLoadShort', reps: 'metricRepsShort' };
+
 export const setsText = (n: number, lang: Lang) => (n === 1 ? t('setsPerWeekOne') : t('setsPerWeek', { n: numberText(n, lang) }));
 
 export const chartPoints = (points: Point[]) => points.map(({ time, value, eased }) => ({ time, value, pale: eased }));

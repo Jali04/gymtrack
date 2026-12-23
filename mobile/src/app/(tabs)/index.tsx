@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { inArea, templateDomain, templateExercises, type Area } from '../../core/exercises';
 import { absenceOn, dayKey } from '../../core/ease';
@@ -10,6 +10,7 @@ import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '
 import { newWorkout, repeatWorkout, thisWeek, workoutFromTemplate } from '../../core/workout';
 import { ABSENCE_ICON, ABSENCE_NAME, rangeText } from '../../features/absence';
 import { mobilityText } from '../../features/history';
+import { LoadingCard } from '../../features/LoadingCard';
 import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
@@ -238,25 +239,6 @@ function RunningCard({ workout }: { workout: Workout }) {
 }
 
 /** Direkt nach dem Anmelden, bis Übungen und Vorlagen aus dem Konto da sind. */
-function LoadingCard() {
-  const sync = useApp((s) => s.sync);
-  if (sync === 'syncing') {
-    return (
-      <Card style={{ alignItems: 'center' }}>
-        <ActivityIndicator />
-        <Text color="muted">{t('loadingAccount')}</Text>
-      </Card>
-    );
-  }
-  if (sync === 'consent' || sync === 'expired') return <SyncProblem />;
-  return (
-    <Card>
-      <Text variant="headline">{t('loadingFailed')}</Text>
-      <Button label={t('retry')} onPress={() => void syncNow()} />
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   template: { flexDirection: 'row', alignItems: 'stretch' },
