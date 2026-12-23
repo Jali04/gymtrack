@@ -11,6 +11,8 @@ const _authArrivedViaEmailLink = /(?:^|[#&?])(access_token|code|token_hash)=|typ
   .test((location.hash || '') + '&' + (location.search || ''));
 // The account whose data this device last merged with the cloud.
 const LAST_ACCOUNT_KEY = 'dscpln_last_account';
+// Signed in, but the question in runPostSignInSync is not answered yet.
+const UNCONFIRMED_ACCOUNT_KEY = 'dscpln_unconfirmed_account';
 
 // A request that never answers would keep the sync (one run at a time) blocked
 // until the next app start, so every request, body included, ends after 60 s.
@@ -72,7 +74,8 @@ function setupAuthListeners() {
 
     // A session that already existed on this device before this update counts
     // as the device's account (no extra question for existing users).
-    if (event === 'INITIAL_SESSION' && user && !_authArrivedViaEmailLink && !localStorage.getItem(LAST_ACCOUNT_KEY)) {
+    if (event === 'INITIAL_SESSION' && user && !_authArrivedViaEmailLink && !localStorage.getItem(LAST_ACCOUNT_KEY) &&
+        localStorage.getItem(UNCONFIRMED_ACCOUNT_KEY) !== user.id) {
       localStorage.setItem(LAST_ACCOUNT_KEY, user.id);
     }
 
@@ -125,10 +128,12 @@ async function runPostSignInSync(user) {
       localStorage.getItem(LAST_ACCOUNT_KEY) !== user.id) {
     const de = (typeof lang === 'undefined' || lang !== 'en');
     const email = user.email || '?';
+    localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id);
     const ok = typeof showConfirm === 'function' && await showConfirm(de
       ? `Du bist jetzt als ${email} angemeldet. Die Daten auf diesem Gerät mit diesem Konto zusammenführen? Nur bestätigen, wenn das dein Konto ist.`
       : `You are now signed in as ${email}. Merge the data on this device with this account? Only confirm if this is your account.`,
       { confirmText: de ? 'Ja, mein Konto' : 'Yes, my account' });
+    localStorage.removeItem(UNCONFIRMED_ACCOUNT_KEY);
     if (!ok) {
       try { await window.supabaseClient.auth.signOut({ scope: 'local' }); } catch (e) { /* stays local anyway */ }
       showToast(de ? 'Abgemeldet. Deine Daten bleiben auf diesem Gerät.' : 'Signed out. Your data stays on this device.');

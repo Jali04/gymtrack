@@ -426,13 +426,16 @@ function _isQuotaError(e) {
 }
 
 // Central persistence — quota-safe. All gymdb writes go through here.
+let _storageFull = false; // the last attempt to store the data failed
 function _persistDb() {
   _reconcilePhotos();
   try {
     localStorage.setItem('gymdb', _serializeDb());
     _quotaWarned = false;
+    _storageFull = false;
     return true;
   } catch (e) {
+    _storageFull = true;
     if (_isQuotaError(e)) {
       console.error('[Storage] localStorage quota exceeded:', e);
       if (!_quotaWarned && typeof showToast === 'function') {
@@ -615,7 +618,7 @@ async function restoreAutoBackup() {
   try { imported = JSON.parse(rec.json); }
   catch (e) { if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'Backup corrupted.':'Backup beschädigt.'); return; }
 
-  if (typeof prepareSyncForRestore === 'function') prepareSyncForRestore();
+  pauseSync();
   db = imported;
   // Move restored photos into IndexedDB first so the slim blob fits the quota.
   _idbPhotoIds = new Set();
@@ -627,8 +630,13 @@ async function restoreAutoBackup() {
     }
   }
   try { runMigrations(db, true); } catch (e) {}
-  _persistDb();
-  if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'✓ Backup restored':'✓ Backup wiederhergestellt');
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  if (_persistDb()) {
+    confirmRestoreForSync();
+    showToast(en ? '✓ Backup restored' : '✓ Backup wiederhergestellt');
+  } else {
+    showToast(en ? '⚠️ Not restored, storage is full. Your data is unchanged.' : '⚠️ Nicht wiederhergestellt, Speicher voll. Deine Daten sind unverändert.');
+  }
   setTimeout(() => location.reload(), 400);
 }
 

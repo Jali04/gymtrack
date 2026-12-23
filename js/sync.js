@@ -47,6 +47,9 @@ const _hasFields = (...fields) => row => fields.every(f => row[f] != null && !Nu
 
 // getTimestamp returns 0 for a record without a stamp: nobody changed it on this
 // device (built-in exercises, for example), so it must never beat the cloud copy.
+// It is uploaded as the oldest possible version: the database then also refuses
+// it if the record was deleted before.
+const UNSTAMPED = 1;
 const SYNC_MAPPINGS = {
   exercises: {
     isUploadable: _hasFields('name'),
@@ -60,7 +63,7 @@ const SYNC_MAPPINGS = {
       // Abteilung (gym | mobility). Fällt auf die Herleitung zurück, falls ein
       // Objekt das Feld noch nicht trägt.
       domain: item.domain || (typeof getExerciseDomain === 'function' ? getExerciseDomain(item) : 'gym'),
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -90,7 +93,7 @@ const SYNC_MAPPINGS = {
       template_name: item.templateName || null,
       notes: item.notes || null,
       domain: item.domain || (typeof resolveWorkoutDomain === 'function' ? resolveWorkoutDomain(item) : 'gym'),
-      updated_at: (_toMs(item.updated_at) || _toMs(item.date) || Date.now())
+      updated_at: (_toMs(item.updated_at) || _toMs(item.date) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -139,7 +142,7 @@ const SYNC_MAPPINGS = {
       type: item.type || 'training',
       exercise_ids: item.exerciseIds,
       domain: item.domain || (typeof resolveDomainForExerciseIds === 'function' ? resolveDomainForExerciseIds(item.exerciseIds) : 'gym'),
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -165,7 +168,7 @@ const SYNC_MAPPINGS = {
       id: item.id,
       name: item.name,
       schedule: item.schedule,
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -229,7 +232,7 @@ const SYNC_MAPPINGS = {
       },
       supply: item.supplySize ? Number(item.supplySize) : null,
       active: item.active !== false,
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => {
       const weekdaysObj = dbItem.weekdays && typeof dbItem.weekdays === 'object' && !Array.isArray(dbItem.weekdays) ? dbItem.weekdays : null;
@@ -265,7 +268,7 @@ const SYNC_MAPPINGS = {
       supp_id: item.supId,
       date: item.date,
       taken: item.taken !== false,
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -305,7 +308,7 @@ const SYNC_MAPPINGS = {
       title: item.title,
       history: item.history,
       created: Number(item.created || Date.now()),
-      updated_at: (_toMs(item.updated_at) || _toMs(item.created) || Date.now())
+      updated_at: (_toMs(item.updated_at) || _toMs(item.created) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -332,7 +335,7 @@ const SYNC_MAPPINGS = {
       grams: Number(item.grams),
       logged_amount: item.loggedAmount != null ? Number(item.loggedAmount) : null,
       logged_unit: item.loggedUnit || 'g',
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -363,7 +366,7 @@ const SYNC_MAPPINGS = {
       fat: Number(item.fat),
       serving_size: Number(item.servingSize || 100),
       is_custom: item.isCustom !== false,
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -389,7 +392,7 @@ const SYNC_MAPPINGS = {
       content: item.content || '',
       active: item.active === true,
       sort_order: Number(item.sortOrder || 0),
-      updated_at: (_toMs(item.updated_at) || Date.now())
+      updated_at: (_toMs(item.updated_at) || UNSTAMPED)
     }),
     toLocal: dbItem => ({
       id: dbItem.id,
@@ -493,7 +496,7 @@ function _syncConsentOk() {
    What was deleted on other devices is in the cloud table deleted_records.
    ============================================= */
 const SYNC_MEMORY_KEY = 'dscpln_sync_memory';
-// Set after a backup was restored: everything in it is wanted, also what was deleted since.
+// When a backup was restored here: what had been deleted until then is wanted again.
 const RESTORED_KEY = 'dscpln_sync_restored';
 
 function _readMemory(userId) {
@@ -510,8 +513,9 @@ function _updateMemory(userId, change) {
   try {
     localStorage.setItem(SYNC_MEMORY_KEY, JSON.stringify(m));
   } catch (e) {
-    // Storage full: no memory is better than an outdated one.
+    // Storage full: the merge base may be missing, but never outdated.
     localStorage.removeItem(SYNC_MEMORY_KEY);
+    try { localStorage.setItem(SYNC_MEMORY_KEY, JSON.stringify({ user: userId, deleted: m.deleted })); } catch (e2) { /* ignore */ }
   }
 }
 
@@ -520,13 +524,14 @@ function _deletedHere(m, table) {
   return m.deleted[table] || (m.deleted[table] = {});
 }
 
-// Called right before a backup replaces the data (js/db.js); the app reloads
-// afterwards. A sync that is still running must not store anything anymore.
+// Restoring a backup (js/db.js): pause first, so that neither a running sync nor
+// a save stores or sends anything until the app reloads. Confirm only once the
+// backup is stored.
 let _syncPaused = false;
-function prepareSyncForRestore() {
-  _syncPaused = true;
+function pauseSync() { _syncPaused = true; }
+function confirmRestoreForSync() {
   localStorage.removeItem(SYNC_MEMORY_KEY);
-  localStorage.setItem(RESTORED_KEY, '1');
+  localStorage.setItem(RESTORED_KEY, String(Date.now()));
 }
 
 // The account is gone, its data stays on this device (js/auth.js).
@@ -632,12 +637,12 @@ function _pushDeletes(table, ids, userId) {
   });
 }
 
-// What was deleted on any device: { table: { id: version } }, see
+// What was deleted on any device: { table: { id: { version, at } } }, see
 // supabase/migrations/20261223150000_deleted_records.sql.
 async function _fetchDeletions(userId) {
   const byTable = {};
   for (const row of await _fetchAllRows('deleted_records', userId)) {
-    (byTable[row.table_name] || (byTable[row.table_name] = {}))[row.record_id] = Number(row.version);
+    (byTable[row.table_name] || (byTable[row.table_name] = {}))[row.record_id] = { version: Number(row.version), at: Date.parse(row.deleted_at) };
   }
   return byTable;
 }
@@ -662,8 +667,6 @@ async function _runSyncAll() {
 
   // 1. Sync User Profile (Active Program + Week Status)
   const failed = [];
-  // First run with field-by-field merging: keep a copy of the state before it.
-  if (!_readMemory(user.id).profile && typeof maybeAutoBackup === 'function') await maybeAutoBackup(true);
   if (!await _enqueueWrite(() => syncUserProfile(user.id, true))) failed.push('profiles');
   if (!await _enqueueWrite(() => syncNutritionGoals(user.id))) failed.push('nutrition_goals');
 
@@ -691,7 +694,8 @@ async function _runSyncAll() {
       if (/abort/i.test(`${e && e.name} ${e && e.message}`)) break;
     }
   }
-  if (_syncPaused) return { failed: ['paused'] }; // a backup is being restored
+  // Signed out, account switched or backup being restored in the meantime.
+  if (!_canUpload(user.id)) return { failed: ['aborted'] };
   // Remember when this device last completed a full cloud sync, so the
   // settings can show it honestly next to the local snapshot.
   if (!failed.length) {
@@ -777,14 +781,14 @@ function _isUntouchedProfile(p) {
 // _adoptRemoteCurrentWorkout.
 const PROFILE_MAPS = ['week_status', 'custom_categories', 'exercise_flags', 'settings'];
 
-function _localProfile() {
+function _localProfile(src = db) {
   return {
-    active_program_id: (db.activeProgram && db.activeProgram.id) || null,
-    week_status: db.weekStatus || { weekKey: 0, mode: 'normal' },
-    custom_categories: db.customCategories || {},
-    exercise_flags: db.exerciseFlags || {},
-    settings: db.settings || {},
-    current_workout: db.currentWorkout || null
+    active_program_id: (src.activeProgram && src.activeProgram.id) || null,
+    week_status: src.weekStatus || { weekKey: 0, mode: 'normal' },
+    custom_categories: src.customCategories || {},
+    exercise_flags: src.exerciseFlags || {},
+    settings: src.settings || {},
+    current_workout: src.currentWorkout || null
   };
 }
 
@@ -796,6 +800,12 @@ function _applyProfile(merged, before) {
   if (!_same(merged.custom_categories, before.custom_categories)) db.customCategories = merged.custom_categories;
   if (!_same(merged.exercise_flags, before.exercise_flags)) db.exerciseFlags = merged.exercise_flags;
   if (!_same(merged.settings, before.settings)) db.settings = merged.settings;
+  _acceptFields('activeProgram', 'weekStatus', 'customCategories', 'exerciseFlags', 'settings');
+}
+
+// Taken over from the cloud, so not a change made on this device.
+function _acceptFields(...keys) {
+  if (window._lastSyncedDb) keys.forEach(key => { window._lastSyncedDb[key] = _clone(db[key]); });
 }
 
 /* Reads the cloud profile, merges it field by field with this device and writes
@@ -815,6 +825,8 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
     if (!_canUpload(userId)) return true;
 
     const memory = _readMemory(userId);
+    // Sign-up creates the row, so one that was there before cannot be missing.
+    if (!remote && memory.profile) throw new Error('profile not readable');
     const local = _localProfile();
     let merged = local;
     let changed = Object.keys(local);
@@ -848,22 +860,23 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
         merged.current_workout = db.currentWorkout;
         changed = changed.filter(col => col !== 'current_workout');
       }
-      if (typeof _persistDb === 'function') _persistDb();
+      _persistDb();
       // Until the write below succeeds, the cloud still has its own values.
-      _rememberProfile(userId, Object.assign({}, remote, { current_workout: (memory.profile || remote).current_workout || null }));
-      localStorage.setItem('gym_profile_updated_at', String(remoteTs));
+      _rememberProfile(userId, Object.assign({}, remote, { current_workout: (memory.profile || remote).current_workout || null }), remoteTs);
     } else {
       // New account: must not blank out this device's settings, muscles, program.
       if (remote) localStorage.setItem(NEW_PROFILE_KEY, userId);
     }
 
     const sent = _clone(merged);
-    if (changed.length && !await _writeProfile(userId, sent, changed, remote)) {
+    let writtenAt = remote && Number(remote.updated_at);
+    if (changed.length) writtenAt = await _writeProfile(userId, sent, changed, remote);
+    if (writtenAt === false) {
       // Someone else wrote in between: read and merge again.
       if (attempt < 4) return await syncUserProfile(userId, adoptWorkout, attempt + 1);
       throw new Error('profile keeps changing');
     }
-    _rememberProfile(userId, sent, true);
+    _rememberProfile(userId, sent, writtenAt);
     return true;
   } catch (e) {
     console.error('[Sync] Failed to sync user profile:', e);
@@ -871,13 +884,16 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
   }
 }
 
-function _rememberProfile(userId, row, done) {
+// If the storage is full, the device restarts with older values. It must not take
+// those for a change made here later, so the cloud state is not remembered then.
+const _storageOk = () => typeof _storageFull === 'undefined' || !_storageFull;
+
+function _rememberProfile(userId, row, updatedAt) {
+  if (!_storageOk()) return;
   const profile = {};
   for (const col of ['active_program_id', ...PROFILE_MAPS, 'current_workout']) profile[col] = row[col];
-  _updateMemory(userId, m => {
-    m.profile = profile;
-    if (done && _same(_localProfile(), profile)) delete m.profileChangedAt;
-  });
+  _updateMemory(userId, m => { m.profile = profile; });
+  localStorage.setItem('gym_profile_updated_at', String(updatedAt));
 }
 
 // Two devices can each have added an absence, so the list is merged by entry.
@@ -885,12 +901,12 @@ function _withMergedAbsences(merged, base, local, remote, localIsNewer) {
   if (!merged || !Array.isArray(merged.absences)) return merged;
   const byId = ws => Object.fromEntries(((ws && ws.absences) || []).map(a => [a.id, a]));
   const absences = Object.values(_mergeMap(byId(base), byId(local), byId(remote), localIsNewer))
-    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+    .sort((a, b) => (a.from + a.id < b.from + b.id ? -1 : 1)); // same order on every device
   return Object.assign({}, merged, { absences });
 }
 
 // Writes single columns. With `basedOn` only if the row is still the one that
-// was read, returns false if it is not.
+// was read. Returns its new timestamp, or false if someone else wrote first.
 async function _writeProfile(userId, row, columns, basedOn) {
   const now = _nextStamp(basedOn ? basedOn.updated_at : localStorage.getItem('gym_profile_updated_at'));
   const payload = { id: userId, updated_at: now };
@@ -909,14 +925,13 @@ async function _writeProfile(userId, row, columns, basedOn) {
     const { error } = await safeUpsert('profiles', payload);
     if (error) throw error;
   }
-  localStorage.setItem('gym_profile_updated_at', String(now));
-  return true;
+  return now;
 }
 
 const GOAL_FIELDS = ['calories', 'protein', 'carbs', 'fat'];
 const _goalsOf = src => Object.fromEntries(GOAL_FIELDS.map(f => [f, Number((src && src[f]) || 0)]));
 
-async function syncNutritionGoals(userId) {
+async function syncNutritionGoals(userId, attempt = 1) {
   try {
     const { data: remoteRow, error } = await window.supabaseClient
       .from('nutrition_goals')
@@ -927,7 +942,13 @@ async function syncNutritionGoals(userId) {
     if (!_canUpload(userId)) return true;
 
     const memory = _readMemory(userId);
+    if (!remoteRow && memory.goals) throw new Error('goals not readable');
     const local = _goalsOf(db.nutritionGoals);
+    const remember = (values, updatedAt) => {
+      if (!_storageOk()) return;
+      _updateMemory(userId, m => { m.goals = values; });
+      localStorage.setItem('gym_nutrition_goals_updated_at', String(updatedAt));
+    };
     let goals = local;
     if (remoteRow) {
       const remote = _goalsOf(remoteRow);
@@ -939,19 +960,25 @@ async function syncNutritionGoals(userId) {
       if (!_same(goals, local)) {
         // Body details of the calorie calculator exist on this device only: keep them.
         db.nutritionGoals = Object.assign({}, db.nutritionGoals, goals);
-        if (typeof _persistDb === 'function') _persistDb();
+        _acceptFields('nutritionGoals');
+        _persistDb();
       }
-      _updateMemory(userId, m => { m.goals = remote; });
-      localStorage.setItem('gym_nutrition_goals_updated_at', String(remoteTs));
+      remember(remote, remoteTs);
       if (_same(goals, remote)) return true;
     }
     const now = _nextStamp(remoteRow && remoteRow.updated_at);
-    const { error: upsertError } = await window.supabaseClient
-      .from('nutrition_goals')
-      .upsert({ user_id: userId, ...goals, updated_at: now });
-    if (upsertError) throw upsertError;
-    localStorage.setItem('gym_nutrition_goals_updated_at', String(now));
-    _updateMemory(userId, m => { m.goals = goals; });
+    const row = { user_id: userId, ...goals, updated_at: now };
+    const table = window.supabaseClient.from('nutrition_goals');
+    const { data, error: writeError } = remoteRow
+      ? await table.update(row).eq('user_id', userId).eq('updated_at', remoteRow.updated_at).select('user_id')
+      : await table.upsert(row);
+    if (writeError) throw writeError;
+    if (remoteRow && !data.length) {
+      // Someone else wrote in between: read and merge again.
+      if (attempt < 4) return await syncNutritionGoals(userId, attempt + 1);
+      throw new Error('goals keep changing');
+    }
+    remember(goals, now);
     return true;
   } catch (e) {
     console.error('[Sync] Failed to sync nutrition goals:', e);
@@ -963,10 +990,12 @@ async function syncNutritionGoals(userId) {
 let _goalsQueued = false;
 function syncNutritionGoalsUpdate() {
   const userId = _syncUserId();
-  if (!userId) return;
+  if (!userId || _syncPaused) return;
   const memory = _readMemory(userId);
-  if (memory.goals && _same(memory.goals, _goalsOf(db.nutritionGoals))) return;
-  _updateMemory(userId, m => { m.goalsChangedAt = Date.now(); });
+  const goals = _goalsOf(db.nutritionGoals);
+  if (memory.goals && _same(memory.goals, goals)) return;
+  const last = window._lastSyncedDb;
+  if (!last || !_same(goals, _goalsOf(last.nutritionGoals))) _updateMemory(userId, m => { m.goalsChangedAt = Date.now(); });
   if (_goalsQueued || !_canUpload(userId)) return;
   _goalsQueued = true;
   _enqueueWrite(() => { _goalsQueued = false; return _canUpload(userId) && syncNutritionGoals(userId); });
@@ -983,8 +1012,8 @@ async function syncTable(table, userId, deletedInCloud) {
   if (!_canUpload(userId)) return;
 
   // No await from here until the result is stored, so nothing typed gets lost.
-  const deletedHere = _deletedHere(_readMemory(userId), table);
-  const restored = !!localStorage.getItem(RESTORED_KEY);
+  const deletedHere = Object.assign({}, _deletedHere(_readMemory(userId), table), _deletedSinceStart[table]);
+  const restoredAt = Number(localStorage.getItem(RESTORED_KEY) || 0);
   const localArray = db[localKey] || [];
   const remoteMap = new Map(remoteData.map(item => [mapping.getDbId(item), item]));
   const localMap = new Map(localArray.map(item => [mapping.getLocalId(item), item]));
@@ -1026,8 +1055,10 @@ async function syncTable(table, userId, deletedInCloud) {
       }
     } else if (localItem) {
       const localTs = mapping.getTimestamp(localItem);
-      if (restored && localTs <= deletedInCloud[id]) localItem.updated_at = _nextStamp(deletedInCloud[id]);
-      else if (localTs <= deletedInCloud[id] || localTs <= deletedHere[id] || _isUnusedBuiltIn(table, localItem, remoteData)) {
+      const marker = deletedInCloud[id];
+      if (marker && localTs <= marker.version && marker.at <= restoredAt) {
+        localItem.updated_at = _nextStamp(marker.version);
+      } else if ((marker && localTs <= marker.version) || localTs <= deletedHere[id]) {
         removed.push(id);
         continue;
       }
@@ -1053,8 +1084,7 @@ async function syncTable(table, userId, deletedInCloud) {
   db[localKey] = mergedArray;
   _acceptIntoSnapshot(localKey, pulled, removed);
   // Route through the quota-safe persister so pulled photos migrate to IndexedDB
-  const stored = typeof _persistDb === 'function' ? _persistDb() : (localStorage.setItem('gymdb', JSON.stringify(db)), true);
-  if (stored !== false) {
+  if (_persistDb()) {
     // Changed elsewhere after the deletion here: it is back.
     _updateMemory(userId, m => {
       const pending = _deletedHere(m, table);
@@ -1067,22 +1097,9 @@ async function syncTable(table, userId, deletedInCloud) {
   if (uploadable.length < upsertQueue.length) {
     console.warn(`[Sync] ${upsertQueue.length - uploadable.length} ${table} record(s) kept local only (missing required fields)`);
   }
-  if (deleteQueue.length) await _pushDeletes(table, deleteQueue, userId);
-  if (uploadable.length) {
-    console.log(`[Sync] Pushing ${uploadable.length} records to ${table}`);
-    await _pushRows(table, uploadable, userId);
-  }
-}
-
-// A new phone starts with built-in exercises and foods. If the account already
-// has some but not this one, it was deleted there.
-function _isUnusedBuiltIn(table, item, remoteData) {
-  if (!remoteData.length || item.updated_at) return false;
-  if (table === 'food_library') return typeof _isBuiltInFood === 'function' && _isBuiltInFood(item);
-  if (table !== 'exercises' || typeof _isBuiltInExercise !== 'function' || !_isBuiltInExercise(item)) return false;
-  const inWorkout = w => !!w && (w.exercises || []).some(e => String(e.exId) === String(item.id));
-  return !(db.workouts || []).some(inWorkout) && !inWorkout(db.currentWorkout) &&
-    !(db.templates || []).some(t => (t.exerciseIds || []).some(id => String(id) === String(item.id)));
+  if (uploadable.length) console.log(`[Sync] Pushing ${uploadable.length} records to ${table}`);
+  // Both queued right away: what is changed or deleted from now on goes out later.
+  await Promise.all([_pushDeletes(table, deleteQueue, userId), _pushRows(table, uploadable, userId)]);
 }
 
 // What a sync brought in or removed is not a change made on this device.
@@ -1131,7 +1148,7 @@ async function syncAiChats(userId, deletedInCloud) {
           upsertQueue.push(mapping.toDb(localItem));
         }
       }
-    } else if (localItem && mapping.getTimestamp(localItem) <= deletedInCloud[id]) {
+    } else if (localItem && deletedInCloud[id] && mapping.getTimestamp(localItem) <= deletedInCloud[id].version) {
       delete localChats[id];
     } else if (localItem) {
       upsertQueue.push(mapping.toDb(localItem));
@@ -1153,6 +1170,10 @@ async function syncAiChats(userId, deletedInCloud) {
   }
 }
 
+// Also what the cloud has confirmed already: a full sync that is just running may
+// have read the rows before.
+const _deletedSinceStart = {};
+
 // Background upload of single records. A failure is not lost: the record is
 // newer than the cloud row, so the next full sync sends it again.
 function syncTableItems(tableName, items) {
@@ -1165,6 +1186,7 @@ function syncTableItems(tableName, items) {
     const pending = _deletedHere(m, tableName);
     items.forEach(item => { delete pending[item.id]; });
   });
+  items.forEach(item => { delete (_deletedSinceStart[tableName] || {})[item.id]; });
   if (!_canUpload(userId)) return;
 
   const rows = items.map(mapping.toDb).filter(row => !mapping.isUploadable || mapping.isUploadable(row));
@@ -1176,10 +1198,10 @@ function syncTableItems(tableName, items) {
 function syncDeleteTableItems(tableName, items) {
   const userId = _syncUserId();
   if (!userId || !items.length) return;
-  _updateMemory(userId, m => {
-    const pending = _deletedHere(m, tableName);
-    items.forEach(item => { pending[item.id] = Math.max(Date.now(), SYNC_MAPPINGS[tableName].getTimestamp(item)); });
-  });
+  const deleted = {};
+  items.forEach(item => { deleted[item.id] = Math.max(Date.now(), SYNC_MAPPINGS[tableName].getTimestamp(item)); });
+  _deletedSinceStart[tableName] = Object.assign(_deletedSinceStart[tableName] || {}, deleted);
+  _updateMemory(userId, m => { Object.assign(_deletedHere(m, tableName), deleted); });
   if (!_canUpload(userId)) return;
   _pushDeletes(tableName, items.map(item => item.id), userId)
     .catch(e => console.error(`[Sync Background Error] Delete from ${tableName} failed:`, e));
@@ -1189,10 +1211,16 @@ function syncDeleteTableItems(tableName, items) {
 let _profileQueued = false;
 function syncProfileUpdate() {
   const userId = _syncUserId();
-  if (!userId) return;
+  if (!userId || _syncPaused) return;
   const memory = _readMemory(userId);
-  if (memory.profile && _same(memory.profile, _localProfile())) return;
-  _updateMemory(userId, m => { m.profileChangedAt = Date.now(); });
+  const local = _localProfile();
+  if (memory.profile && _same(memory.profile, local)) return;
+  // Compared with the previous save: a new set in the running workout does not
+  // make an older, still unsent setting newer.
+  const last = window._lastSyncedDb && _localProfile(window._lastSyncedDb);
+  if (!last || !_same({ ...local, current_workout: null }, { ...last, current_workout: null })) {
+    _updateMemory(userId, m => { m.profileChangedAt = Date.now(); });
+  }
   if (_profileQueued || !_canUpload(userId)) return;
   _profileQueued = true;
   _enqueueWrite(async () => {
@@ -1202,8 +1230,7 @@ function syncProfileUpdate() {
     const base = _readMemory(userId).profile;
     const local = _clone(_localProfile());
     if (base && Object.keys(local).every(col => col === 'current_workout' || _same(local[col], base[col]))) {
-      await _writeProfile(userId, local, ['current_workout']);
-      _rememberProfile(userId, local, true);
+      _rememberProfile(userId, local, await _writeProfile(userId, local, ['current_workout']));
     } else {
       await syncUserProfile(userId);
     }
@@ -1236,6 +1263,7 @@ function initChangeDetection() {
 // Finds what changed since the last save, stamps it and sends it. The stamps are
 // set without an account or connection too, so a later sync knows what is newer.
 function detectAndSyncChanges() {
+  if (_syncPaused) return;
   if (!window._lastSyncedDb) {
     initChangeDetection();
     return;
@@ -1265,7 +1293,7 @@ function detectAndSyncChanges() {
     syncTableItems(table, changedItems);
   }
   // save() stored the data before the stamps were set.
-  if (stamped && typeof _persistDb === 'function') _persistDb();
+  if (stamped) _persistDb();
 
   // 2. Sync AI Chats
   let currentChats = {};
