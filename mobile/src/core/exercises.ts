@@ -1,0 +1,121 @@
+// Herleitung von Typ und Abteilung, gleich wie js/db.js in der Web-App.
+
+import { EX_TYPES } from './types';
+import type { Domain, ExType, Exercise, Library, Workout, WorkoutEntry } from './types';
+
+const LEGACY_CATEGORY_TYPE: Record<string, ExType> = { Cardio: 'cardio', Dehnen: 'stretch' };
+const LEGACY_MOBILITY_CATEGORIES = ['Dehnen', 'Mobility', 'Stretching'];
+
+/** Übungen, mit denen auch die Web-App ohne Konto startet (gleiche IDs). */
+export const DEFAULT_EXERCISES: Exercise[] = [
+  { id: 'e1', name: 'Bankdrücken', category: 'Brust' },
+  { id: 'e2', name: 'Kniebeugen', category: 'Beine' },
+  { id: 'e3', name: 'Kreuzheben', category: 'Rücken' },
+  { id: 'e4', name: 'Schulterdrücken', category: 'Schultern' },
+  { id: 'e5', name: 'Klimmzüge', category: 'Rücken' },
+  { id: 'e6', name: 'Bizeps Curls', category: 'Arme' },
+  { id: 'e7', name: 'Trizeps Dips', category: 'Arme' },
+  { id: 'e8', name: 'Beinpresse', category: 'Beine' },
+  { id: 'e9', name: 'Laufen', category: 'Cardio' },
+  { id: 'e10', name: 'Hüftbeuger', category: 'Dehnen' },
+];
+
+export function emptyLibrary(): Library {
+  return {
+    exercises: DEFAULT_EXERCISES,
+    templates: [],
+    programs: [],
+    profile: { activeProgramId: null, exerciseFlags: {}, customCategories: {}, weekStatus: {}, settings: {} },
+    workouts: [],
+  };
+}
+
+function isExType(v: unknown): v is ExType {
+  return EX_TYPES.includes(v as ExType);
+}
+
+function categoryType(lib: Library, category: string | undefined): ExType {
+  const own = category ? lib.profile.customCategories[category] : undefined;
+  if (isExType(own)) return own;
+  return (category && LEGACY_CATEGORY_TYPE[category]) || 'strength';
+}
+
+export function findExercise(lib: Library, id: string | undefined): Exercise | undefined {
+  return id == null ? undefined : lib.exercises.find((e) => e.id === id);
+}
+
+export function exerciseType(lib: Library, ex: Exercise | undefined): ExType {
+  if (!ex) return 'strength';
+  const flag = lib.profile.exerciseFlags[ex.id]?.type;
+  return isExType(flag) ? flag : categoryType(lib, ex.category);
+}
+
+export function entryType(lib: Library, entry: WorkoutEntry): ExType {
+  if (isExType(entry.exType)) return entry.exType;
+  if (entry.isCustom) return categoryType(lib, entry.customCategory);
+  return exerciseType(lib, findExercise(lib, entry.exId));
+}
+
+export function entryName(lib: Library, entry: WorkoutEntry): string {
+  if (entry.isCustom) return entry.customName || '?';
+  return findExercise(lib, entry.exId)?.name ?? entry.exName ?? '?';
+}
+
+const nameOf = (lib: Library, entry: WorkoutEntry) =>
+  entryName(lib, entry).toLowerCase().normalize('NFC').replace(/-/g, ' ');
+
+/** Hier bedeutet mehr Gewicht mehr Hilfe, also leichter. */
+export const isAssisted = (lib: Library, entry: WorkoutEntry) => /assist|unterstützt|gravitron/.test(nameOf(lib, entry));
+
+/** Eingetragen wird nur Zusatzgewicht: laut Einstellung der Übung oder am Namen erkannt. */
+export const isBodyweight = (lib: Library, entry: WorkoutEntry): boolean =>
+  !!(entry.exId && lib.profile.exerciseFlags[entry.exId]?.bodyweight) ||
+  (/klimmz|pull ?ups?\b|chin ?ups?\b|dips?\b|liegestütz|push ?ups?\b/.test(nameOf(lib, entry)) && !isAssisted(lib, entry));
+
+/** Mit freier Stange: Leichter als die Stange geht nicht. */
+export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {
+  const name = nameOf(lib, entry);
+  return /bankdrück|bench press|kniebeuge|squat|kreuzheben|deadlift|langhantel|barbell/.test(name) &&
+    !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|maschine|machine|multipresse|smith|goblet|hack|bulgar|split|kabel|cable/.test(name);
+};
+
+/** Scheibenrechner nur dort, wo Scheiben gesteckt werden können. */
+export const usesPlates = (lib: Library, entry: WorkoutEntry): boolean =>
+  !isBodyweight(lib, entry) && !isAssisted(lib, entry) &&
+  !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|kabel|cable/.test(nameOf(lib, entry));
+
+export function exerciseDomain(lib: Library, ex: Exercise): 'gym' | 'mobility' {
+  if (exerciseType(lib, ex) === 'stretch') return 'mobility';
+  const flag = lib.profile.exerciseFlags[ex.id]?.domain;
+  if (flag === 'gym' || flag === 'mobility') return flag;
+  return LEGACY_MOBILITY_CATEGORIES.includes(ex.category) ? 'mobility' : 'gym';
+}
+
+export function workoutDomain(lib: Library, workout: Workout): Domain {
+  let gym = false;
+  let mobility = false;
+  for (const entry of workout.exercises) {
+    const ex = findExercise(lib, entry.exId);
+    if (!ex) continue;
+    if (exerciseDomain(lib, ex) === 'mobility') mobility = true;
+    else gym = true;
+  }
+  if (gym && mobility) return 'mixed';
+  return mobility ? 'mobility' : 'gym';
+}
+
+/** Übungen für die Auswahl: archivierte fehlen, häufig benutzte stehen oben. */
+export function pickerExercises(lib: Library, query: string): Exercise[] {
+  const usage = new Map<string, number>();
+  for (const w of lib.workouts) {
+    for (const e of w.exercises) if (e.exId) usage.set(e.exId, (usage.get(e.exId) ?? 0) + 1);
+  }
+  const q = fold(query);
+  return lib.exercises
+    .filter((e) => !lib.profile.exerciseFlags[e.id]?.archived && fold(e.name).includes(q))
+    .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.name.localeCompare(b.name));
+}
+
+function fold(s: string): string {
+  return s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}

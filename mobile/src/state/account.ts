@@ -1,0 +1,132 @@
+// Anmelden, Einwilligung und Abgleich.
+import { AppState as NativeAppState } from 'react-native';
+
+import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
+import { ConsentMissing, downloadLibrary, requireConsent, SignedOut, uploadWorkouts } from '../core/sync';
+import type { TextKey } from '../lib/i18n';
+import { supabase } from '../lib/supabase';
+import { getState, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { GUEST, storage } from './storage';
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Lädt eigene Trainings hoch und holt die Daten aus dem Konto. Läuft nie doppelt. */
+export function syncNow(): Promise<void> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    do {
+      again = false;
+      await runSync();
+    } while (again);
+  })().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function runSync() {
+  const { scope } = getState();
+  if (!supabase || scope === GUEST) return;
+  // Wer sich währenddessen ab- oder ummeldet, bekommt keine fremden Daten.
+  const stillHere = () => getState().scope === scope;
+  setAccount({ sync: 'syncing' });
+  try {
+    await requireConsent(supabase, scope);
+    if (!stillHere()) return;
+
+    const saved = new Set(await uploadWorkouts(supabase, scope, getState().localWorkouts));
+    if (!stillHere()) return;
+    // Bestätigt gespeichert: ab jetzt zählt das Konto. So wird ein dort später
+    // gelöschtes Training nicht noch einmal hochgeladen.
+    markUploaded(saved);
+
+    const library = await downloadLibrary(supabase, scope);
+    if (!stillHere()) return;
+    saveLibrary(library, Date.now());
+    // Übrig ist nur, was die Datenbank abgelehnt hat oder gerade erst dazukam.
+    setAccount({ sync: getState().localWorkouts.length && !again ? 'failed' : 'idle' });
+  } catch (error) {
+    if (!stillHere()) return;
+    if (error instanceof ConsentMissing) setAccount({ sync: 'consent' });
+    else if (error instanceof SignedOut) setAccount({ sync: 'expired' });
+    else setAccount({ sync: 'failed' });
+  }
+}
+
+export type SignInResult = { ok: true; needsConsent: boolean } | { ok: false; message: TextKey };
+
+export async function signIn(email: string, password: string): Promise<SignInResult> {
+  if (!supabase) return { ok: false, message: 'devLocal' };
+  if (getState().current && getState().scope === GUEST) return { ok: false, message: 'finishFirst' };
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) {
+    if (error.code === 'invalid_credentials') return { ok: false, message: 'signInFailed' };
+    if (error.code === 'email_not_confirmed') return { ok: false, message: 'signInUnconfirmed' };
+    if (error.status === 429) return { ok: false, message: 'tooMany' };
+    return { ok: false, message: 'signInOffline' };
+  }
+  const before = getState().scope;
+  switchScope(data.user.id);
+  // Abgelaufene Sitzung, und jetzt meldet sich jemand anderes an.
+  if (before !== data.user.id) dropAccountCopy(before);
+  setAccount({ email: data.user.email ?? null, sync: 'idle' });
+  const needsConsent = !hasHealthConsent(data.user);
+  if (needsConsent) setAccount({ sync: 'consent' });
+  else void syncNow();
+  return { ok: true, needsConsent };
+}
+
+export async function giveConsent(): Promise<boolean> {
+  if (!supabase) return false;
+  // Steht im Konto inzwischen eine gleiche oder neuere Einwilligung, bleibt sie unverändert.
+  const { data, error: offline } = await supabase.auth.getUser();
+  if (offline) return false;
+  if (!hasHealthConsent(data.user)) {
+    const { error } = await supabase.auth.updateUser({ data: healthConsentMetadata() });
+    if (error) return false;
+  }
+  void syncNow();
+  return true;
+}
+
+/** Entfernt die Kopie der Kontodaten. Noch nicht hochgeladene Trainings bleiben. */
+function dropAccountCopy(scope: string) {
+  if (scope === GUEST) return;
+  storage.saveLastSync(scope, null);
+  storage.saveLibrary(scope, null);
+}
+
+/**
+ * Meldet ab. Die Kopie der Kontodaten verschwindet vom Gerät; noch nicht
+ * hochgeladene Trainings bleiben im Bereich dieses Kontos liegen.
+ */
+export async function signOut() {
+  const { scope } = getState();
+  switchScope(GUEST);
+  setAccount({ email: null, sync: 'idle' });
+  dropAccountCopy(scope);
+  await supabase?.auth.signOut({ scope: 'local' }).catch(() => {});
+}
+
+let started = false;
+
+/** Einmal beim App-Start: Sitzung wiederherstellen und bei Rückkehr in die App abgleichen. */
+export function startAccount() {
+  if (started || !supabase) return;
+  started = true;
+  void supabase.auth.getSession().then(({ data }) => {
+    if (data.session) setAccount({ email: data.session.user.email ?? null });
+    void syncNow();
+  });
+  NativeAppState.addEventListener('change', (s) => {
+    // Beim Wechsel zwischen Apps nicht jedes Mal den ganzen Verlauf laden.
+    const { lastSync, localWorkouts } = getState();
+    const stale = !lastSync || Date.now() - lastSync > 5 * 60_000;
+    if (s === 'active' && (stale || localWorkouts.length)) void syncNow();
+  });
+}

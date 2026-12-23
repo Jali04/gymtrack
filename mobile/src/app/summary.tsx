@@ -1,0 +1,80 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { weightText } from '../core/format';
+import { summarize } from '../core/workout';
+import { locale, t, type TextKey } from '../lib/i18n';
+import { GUEST } from '../state/storage';
+import { fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
+import { Button, Card, Icon, Text } from '../ui/kit';
+import { space, useColors } from '../ui/theme';
+
+/** Dann lädt nichts von selbst hoch, die Person muss etwas tun. */
+const WAITING: Partial<Record<SyncStatus, TextKey>> = { expired: 'savedExpired', consent: 'savedConsent' };
+
+export default function SummaryScreen() {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const library = useApp(fullLibrary);
+  const unit = useApp(unitOf);
+  const lang = useApp(langOf);
+  const guest = useApp((s) => s.scope === GUEST);
+  const pending = useApp((s) => s.localWorkouts.some((w) => w.id === id));
+  const sync = useApp((s) => s.sync);
+  const workout = library.workouts.find((w) => w.id === id);
+  if (!workout) return null;
+  const sum = summarize(library, workout);
+  const volume = sum.volumeKg == null ? null : Math.round(unit === 'lbs' ? sum.volumeKg * 2.2046226218 : sum.volumeKg);
+
+  const setsWord = t(sum.sets === 1 ? 'setsOne' : 'sets');
+  const setsLabel = sum.warmups ? `${setsWord} + ${sum.warmups} ${t('warmups')}` : setsWord;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, padding: space.l, paddingBottom: insets.bottom + space.l, paddingTop: insets.top + space.xl }}>
+      <ScrollView contentContainerStyle={{ gap: space.l, flexGrow: 1, justifyContent: 'center' }}>
+        <View style={{ alignItems: 'center', gap: space.s, marginBottom: space.l }}>
+          <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="checkmark" size={34} color="onAccent" />
+          </View>
+          <Text variant="hero">{t('wellDone')}</Text>
+          <Text color="muted">{workout.templateName ?? t('freeWorkout')}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: space.m }}>
+          <Stat value={`${sum.minutes}`} label={t('minutesShort')} />
+          <Stat value={`${sum.sets}`} label={setsLabel} />
+          {volume != null && <Stat value={volume.toLocaleString(locale())} label={`${unit} ${t('volume')}`} />}
+        </View>
+        {sum.records.length > 0 && (
+          <Card>
+            <Text variant="label" color="accentText">{t('records')}</Text>
+            {sum.records.map((r) => (
+              <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+                <Icon name="trophy.fill" color="accentText" />
+                <Text style={{ flex: 1 }}>{r.name}</Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text variant="headline">{r.kind === 'reps' ? `${r.value} ${t('repsLong')}` : `${weightText(r.value, unit, lang)} ${unit}`}</Text>
+                  {r.kind === 'e1rm' && <Text variant="small" color="muted">{t('estimated1rm')}</Text>}
+                </View>
+              </View>
+            ))}
+          </Card>
+        )}
+        <Text variant="small" color="muted" style={{ textAlign: 'center' }}>
+          {t(guest ? 'savedLocal' : !pending ? 'savedCloud' : WAITING[sync] ?? 'savedPending')}
+        </Text>
+      </ScrollView>
+      <Button label={t('close')} onPress={() => router.back()} />
+    </View>
+  );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <Card style={{ flex: 1, alignItems: 'center', gap: space.xs, paddingHorizontal: space.s }}>
+      <Text variant="title" numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{label}</Text>
+    </Card>
+  );
+}

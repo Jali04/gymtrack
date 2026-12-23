@@ -1,0 +1,68 @@
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { t } from '../lib/i18n';
+import { clearIntervals } from '../lib/interval-notifications';
+import { startAccount } from '../state/account';
+import { langOf, useApp } from '../state/store';
+import { CancelButton } from '../ui/CancelButton';
+import { useColors } from '../ui/theme';
+
+void SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const c = useColors();
+  const lang = useApp(langOf);
+  const base = useColorScheme() === 'light' ? DefaultTheme : DarkTheme;
+  const theme = {
+    ...base,
+    colors: { ...base.colors, primary: c.accentText, background: c.bg, card: c.bg, text: c.text, border: c.line },
+  };
+
+  useEffect(() => {
+    startAccount();
+    // Wurde die App mitten in Intervallen beendet, sollen deren Töne nicht weiterlaufen.
+    void clearIntervals();
+    void SplashScreen.hideAsync();
+  }, []);
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(c.bg);
+  }, [c.bg]);
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <StatusBar style="auto" />
+        {/* key: Nach einem Sprachwechsel werden alle Texte neu gesetzt. */}
+        <Screens key={lang} />
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+/** Eigene Komponente, weil der React-Compiler die Titel sonst nur einmal berechnet. */
+function Screens() {
+  const c = useColors();
+  // Ab iOS 26 ist die Kopfzeile sonst durchsichtig und liegt über dem Inhalt.
+  const solid = { headerTransparent: false, headerStyle: { backgroundColor: c.bg }, contentStyle: { backgroundColor: c.bg } };
+  return (
+    <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', ...solid }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: '' }} />
+      {/* Seitenblatt: nach unten wischen legt das Training beiseite, es läuft weiter. */}
+      <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />
+      <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: CancelButton }} />
+      <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="note" options={{ presentation: 'formSheet', title: t('note'), sheetAllowedDetents: [0.5], sheetGrabberVisible: true }} />
+      <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
+      <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />
+      <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />
+      <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
+      <Stack.Screen name="history/[id]" options={{ title: '' }} />
+    </Stack>
+  );
+}

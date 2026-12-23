@@ -1,0 +1,105 @@
+import { router } from 'expo-router';
+import { useRef, useState } from 'react';
+import { FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { pickerExercises } from '../core/exercises';
+import type { WorkoutEntry } from '../core/types';
+import { haptic } from '../lib/haptics';
+import { t } from '../lib/i18n';
+import { fullLibrary, useApp, workoutActions } from '../state/store';
+import { Button, Icon, Row, Text } from '../ui/kit';
+import { radius, space, useColors } from '../ui/theme';
+
+/** Mehrere Übungen auf einmal auswählen, häufig benutzte stehen oben. */
+export default function ExercisesScreen() {
+  const c = useColors();
+  const insets = useSafeAreaInsets();
+  const library = useApp(fullLibrary);
+  const current = useApp((s) => s.current);
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+
+  const list = pickerExercises(library, query);
+  const inWorkout = new Set(current?.exercises.map((e) => e.exId));
+  const free = query.trim();
+  const freeTaken = current?.exercises.some((e) => e.isCustom && e.customName === free);
+
+  const added = useRef(false);
+  const add = (entries: WorkoutEntry[]) => {
+    // Doppelt getippt, während das Blatt zugeht: nur einmal hinzufügen.
+    if (added.current) return;
+    added.current = true;
+    haptic.press();
+    workoutActions.addExercises(entries);
+    router.back();
+  };
+  const toggle = (id: string) => {
+    // Sonst liegt der Knopf zum Hinzufügen hinter der Tastatur.
+    Keyboard.dismiss();
+    haptic.tap();
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <TextInput
+        value={query}
+        onChangeText={setQuery}
+        placeholder={t('searchExercise')}
+        accessibilityLabel={t('searchExercise')}
+        placeholderTextColor={c.muted}
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+        returnKeyType="search"
+        style={[styles.search, { backgroundColor: c.field, color: c.text }]}
+      />
+      <FlatList
+        data={list}
+        keyExtractor={(e) => e.id}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+        renderItem={({ item, index }) => {
+          const taken = inWorkout.has(item.id);
+          const on = picked.includes(item.id);
+          return (
+            <Row
+              first={index === 0}
+              title={item.name}
+              detail={taken ? t('alreadyIn') : undefined}
+              onPress={taken ? undefined : () => toggle(item.id)}
+              selected={on}
+              right={
+                <View style={[styles.mark, on || taken ? { backgroundColor: on ? c.accent : c.field } : { borderWidth: 2, borderColor: c.muted }]}>
+                  {(on || taken) && <Icon name="checkmark" size={13} color={on ? 'onAccent' : 'muted'} />}
+                </View>
+              }
+            />
+          );
+        }}
+        ListEmptyComponent={<Text color="muted" style={{ padding: space.l }}>{t('noMatch')}</Text>}
+        ListFooterComponent={
+          free && !freeTaken && !list.some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
+            <Row
+              title={t('addAsFree', { name: free })}
+              onPress={() => add([{ isCustom: true, customName: free, exType: 'strength', sets: [] }])}
+              right={<Icon name="plus" size={15} color="accentText" />}
+            />
+          ) : undefined
+        }
+      />
+      {picked.length > 0 && (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + space.m, backgroundColor: c.bg, borderTopColor: c.line }]}>
+          <Button label={t('addCount', { n: picked.length })} onPress={() => add(picked.map((exId) => ({ exId, sets: [] })))} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  search: { height: 46, margin: space.l, marginTop: space.s, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, fontSize: 17 },
+  mark: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  footer: { padding: space.l, borderTopWidth: StyleSheet.hairlineWidth },
+});
