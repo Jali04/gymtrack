@@ -8,7 +8,7 @@ import {
 import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import { fromExercise, PROFILE_ID, type ProfileFields } from '../core/rows';
+import { fromExercise, PROFILE_ID } from '../core/rows';
 import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
@@ -47,10 +47,10 @@ export interface AppState {
 }
 
 /** Startübungen, zu denen jemand ohne Konto Körpergewicht oder Muskeln angegeben hat */
-const guestFlagged = (edits: Edit[]) => edits.flatMap((e) =>
-  e.table === 'profiles' && e.item
-    ? Object.entries((e.item as ProfileFields).exerciseFlags).filter(([, f]) => f.bodyweight || f.muscles).map(([id]) => id)
-    : []);
+const guestFlagged = (edits: Edit[]) => {
+  const { exercises, profile } = applyEdits(emptyLibrary(), edits);
+  return exercises.map((x) => x.id).filter((id) => profile.exerciseFlags[id]?.bodyweight || profile.exerciseFlags[id]?.muscles);
+};
 
 /** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */
 const guestItems = (edits: Edit[]) => new Set([
@@ -418,6 +418,10 @@ export function deleteItem(table: Exclude<EditTable, 'profiles'>, id: string) {
 
 /* ---- Übungen ---- */
 
+/** Trainiert, oder schon im Konto und damit vielleicht auf einem anderen Gerät trainiert. */
+export const keepsType = (s: AppState, id: string): boolean =>
+  (s.scope !== GUEST && s.library.exercises.some((x) => x.id === id)) || isTrained(fullLibrary(s), s.current, id);
+
 const withFlags = (library: Library, flags: Record<string, ExerciseFlags>): Change[] => {
   const fields = profileFields(library);
   const exerciseFlags = { ...fields.exerciseFlags, ...flags };
@@ -437,8 +441,7 @@ export const exerciseActions = {
     const library = fullLibrary(state);
     const old = findExercise(library, id ?? undefined);
     const newType = !!old && before.type !== form.type && exerciseType(library, old) !== form.type;
-    const inAccount = state.scope !== GUEST && state.library.exercises.some((x) => x.id === old?.id);
-    const replaces = newType && (inAccount || isTrained(library, state.current, old.id));
+    const replaces = newType && keepsType(state, old.id);
     const target = old && !replaces ? old.id : uid();
     const { exercise, flags } = editedExercise(library, old, target, before, form);
     const changed = !old || replaces || !same(fromExercise(exercise), fromExercise(old));
