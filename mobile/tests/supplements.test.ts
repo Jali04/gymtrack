@@ -52,9 +52,10 @@ async function signedIn(): Promise<App> {
 }
 
 const today = dayKey(NOW);
-const supplement = (patch: Partial<Supplement> = {}): Supplement => ({
-  id: 's', name: 'Kreatin', form: 'powder', time: 'morgens', dose: { amount: '5', unit: 'g' }, plan: { frequency: 'daily', days: null, every: null },
-  stock: { size: null, takenThen: 0 }, state: { active: true, pauses: [] }, color: null, notes: null, scoop: null, createdAt: NOW - 40 * DAY, ...patch,
+type Patch = Partial<Omit<Supplement, 'dose'>> & { dose?: { amount: string; unit: string | null }; stock?: { size: number | null; takenThen: number } };
+const supplement = ({ dose, stock, ...patch }: Patch = {}): Supplement => ({
+  id: 's', name: 'Kreatin', form: 'powder', time: 'morgens', dose: { ...(dose ?? { amount: '5', unit: 'g' }), stock: stock?.size ?? null, takenThen: stock?.takenThen ?? 0 }, plan: { frequency: 'daily', days: null, every: null },
+  state: { active: true, pauses: [] }, color: null, notes: null, scoop: null, createdAt: NOW - 40 * DAY, ...patch,
 });
 const tick = (ago: number, suppId = 's', id = ''): SupplementLog => ({ id: id || logId(suppId, shiftDay(today, -ago)), suppId, date: shiftDay(today, -ago), taken: true });
 const ticks = (...ago: number[]) => intakesOf(library({ supplement_log: ago.map((a) => tick(a)) }), 's');
@@ -65,7 +66,7 @@ function web(s: Supplement, logs: SupplementLog[]) {
   const db = {
     supplements: [{
       id: s.id, name: s.name, dosage: s.dose.amount, frequency: s.plan.frequency, frequencyDays: s.plan.days, frequencyValue: s.plan.every,
-      supplySize: s.stock.size, lastRefillTakenCount: s.stock.takenThen, active: s.state.active, pausePeriods: s.state.pauses, createdAt: s.createdAt, updated_at: s.updated_at,
+      supplySize: s.dose.stock, lastRefillTakenCount: s.dose.takenThen, active: s.state.active, pausePeriods: s.state.pauses, createdAt: s.createdAt, updated_at: s.updated_at,
     }] as any[],
     supplementLog: logs.map((x) => ({ id: x.id, supId: x.suppId, date: x.date, taken: x.taken })),
   };
@@ -75,7 +76,7 @@ function web(s: Supplement, logs: SupplementLog[]) {
 
 describe('wie in der Web-App', () => {
   const day = (ago: number) => dayTime(shiftDay(today, -ago));
-  const cases: Record<string, Partial<Supplement>> = {
+  const cases: Record<string, Patch> = {
     täglich: {},
     Wochentage: { plan: { frequency: 'weekdays', days: [0, 2, 5], every: null } },
     'ohne Wochentag': { plan: { frequency: 'weekdays', days: null, every: null } },
@@ -130,7 +131,7 @@ describe('wie in der Web-App', () => {
     for (const s of [supplement(), supplement({ plan: { frequency: 'weekdays', days: [1, 3], every: null }, stock: { size: 90, takenThen: 4 }, notes: 'x', state: { active: false, pauses: [{ from: 5, to: null }] } })]) {
       const row = { id: s.id, updated_at: 9, ...supplementColumns(fromSupplement(s), null) };
       expect(toSupplement(row)).toEqual({ ...s, updated_at: 9 });
-      expect(toSupplement(mapping.supplements.toDb(mapping.supplements.toLocal(row)))).toMatchObject({ ...s, plan: { ...s.plan, days: s.plan.days ?? [] } });
+      expect(toSupplement(mapping.supplements.toDb(mapping.supplements.toLocal(row)))).toMatchObject(s);
     }
     const log = { id: 'l', ...fromSupplementLog(tick(0)), updated_at: 9 };
     expect(mapping.supplement_log.toDb(mapping.supplement_log.toLocal(log))).toEqual(log);
@@ -162,11 +163,11 @@ describe('Rechnen', () => {
   it('füllt auf und behält beim Ändern der Menge den Rest', () => {
     const s = supplement({ stock: { size: 100, takenThen: 0 } });
     const taken = ticks(0, 1, 2);
-    expect(refilled(s, 500, taken).stock).toEqual({ size: 585, takenThen: 3 });
+    expect(refilled(s, 500, taken).dose).toMatchObject({ stock: 585, takenThen: 3 });
     const more = withDose(s, { amount: '10', unit: 'g' }, taken);
-    expect(more.stock).toEqual({ size: 85, takenThen: 3 });
-    expect(withDose(s, { amount: '5000', unit: 'mg' }, taken).stock).toEqual({ size: 85_000, takenThen: 3 });
-    expect(withDose(s, { amount: '2', unit: 'Kapseln' }, taken).stock.size).toBeNull();
+    expect(more.dose).toMatchObject({ stock: 85, takenThen: 3 });
+    expect(withDose(s, { amount: '5000', unit: 'mg' }, taken).dose).toMatchObject({ stock: 85_000, takenThen: 3 });
+    expect(withDose(s, { amount: '2', unit: 'Kapseln' }, taken).dose.stock).toBeNull();
     const empty = withDose(supplement({ stock: { size: 10, takenThen: 0 } }), { amount: '2', unit: 'g' }, taken);
     expect(stockOf(empty, taken)).toEqual({ rest: 0, days: 0, level: 'empty' });
     expect(stockOf(supplement({ dose: { amount: '0.1', unit: 'g' }, stock: { size: 0.3, takenThen: 0 } }), ticks())!.days).toBe(3);
@@ -180,8 +181,8 @@ describe('Rechnen', () => {
     const base = supplement({ stock: { size: 100, takenThen: 0 }, plan: { frequency: 'weekdays', days: [1], every: null } });
     const pauses = [{ from: 1, to: null }];
     const groups = {
-      dose: [{ amount: '10', unit: 'g' }, { amount: '5', unit: 'mg' }], plan: [{ frequency: 'daily', days: [1], every: null }, { frequency: 'weekdays', days: [2], every: null }],
-      stock: [{ size: 300, takenThen: 0 }, { size: 100, takenThen: 7 }], state: [{ active: false, pauses: [] }, { active: true, pauses }],
+      dose: [{ ...base.dose, amount: '5000', unit: 'mg', stock: 100_000 }, { ...base.dose, stock: 600 }], plan: [{ frequency: 'daily', days: [1], every: null }, { frequency: 'weekdays', days: [2], every: null }],
+      state: [{ active: false, pauses: [] }, { active: true, pauses }],
     };
     for (const [name, [mine, theirs]] of Object.entries(groups)) {
       expect((mergeItem(base, { ...base, [name]: mine }, { ...base, [name]: theirs }) as any)[name]).toEqual(mine);
@@ -244,7 +245,7 @@ describe('Konto', () => {
   it('zwei Geräte: Verschiedenes bleibt beides, der Vorrat als Ganzes vom späteren', async () => {
     const app = await signedIn();
     const s = first(app);
-    app.saveSupplement(s, { ...s, notes: 'hier', stock: { size: 300, takenThen: 1 } });
+    app.saveSupplement(s, { ...s, notes: 'hier', dose: { ...s.dose, stock: 300, takenThen: 1 } });
     Object.assign(row(), { name: 'Creatin', supply: 600, updated_at: Date.now() + 60_000, weekdays: { ...row().weekdays, lastRefillTakenCount: 7 } });
     await app.syncNow();
     expect(row()).toMatchObject({ name: 'Creatin', supply: 600, weekdays: { notes: 'hier', lastRefillTakenCount: 7, spaeter: 'x' } });
@@ -314,6 +315,24 @@ describe('Konto', () => {
     await app.syncNow();
     expect(logs()).toEqual([id, 'web'].sort());
   });
+  it('lag schon im Konto und wurde dort gelöscht: kommt nicht wieder, auch wenn die Uhr hier vorgeht', async () => {
+    const app = await signedIn();
+    app.setTaken(['s'], today, true);
+    mockDb.hooks.loseAnswer = true;
+    await app.syncNow();
+    mockDb.hooks.now = Date.now() - 60_000;
+    await mockDb.client.from('supplement_log').delete().match({ id: logId('s', today) });
+    await app.syncNow();
+    expect(logs()).toEqual(['web']);
+    expect(app.getState().edits).toEqual([]);
+  });
+  it('das Formular der Web-App täuscht keinen neuen Rhythmus vor', async () => {
+    const app = await signedIn();
+    app.saveSupplement(first(app), { ...first(app), plan: { frequency: 'weekdays', days: [1], every: null } });
+    Object.assign(row(), { updated_at: Date.now() + 60_000, weekdays: { ...row().weekdays, days: [], frequencyValue: 2, notes: 'Web' } });
+    await app.syncNow();
+    expect(row()).toMatchObject({ frequency: 'weekdays', weekdays: { days: [1], notes: 'Web' } });
+  });
   it('gleichzeitig auf zwei Geräten abgehakt ergibt eine Zeile', async () => {
     const [a, b] = [await signedIn(), await signedIn()];
     a.setTaken(['s'], today, true);
@@ -376,13 +395,14 @@ describe('Konto', () => {
     const guest = boot();
     guest.saveSupplement(null, supplement({ id: 'g1', name: ' kreatin ' }));
     guest.saveSupplement(null, supplement({ id: 'g2', name: 'Zink' }));
-    guest.setTaken(['g1', 'g2'], today, true);
+    guest.saveSupplement(null, supplement({ id: 'g3', name: 'KREATIN' }));
+    guest.setTaken(['g1', 'g2', 'g3'], today, true);
     guest.setTaken(['g1'], shiftDay(today, -1), true);
     guest.setTaken(['g2'], shiftDay(today, -2), true);
     guest.setTaken(['g2'], shiftDay(today, -2), false);
-    expect(guest.getState().edits).toHaveLength(5);
+    expect(guest.getState().edits).toHaveLength(7);
     const app = await signedIn();
-    expect(app.getState().guestWaiting).toBe(2);
+    expect(app.getState().guestWaiting).toBe(3);
     app.adoptGuest();
     await app.syncNow();
     expect(mockDb.tables.supplements.map((x) => x.name)).toEqual(['Kreatin', 'Zink']);

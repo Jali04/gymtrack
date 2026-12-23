@@ -27,8 +27,8 @@ const FREQUENCY_NAME: Record<(typeof FREQUENCIES)[number], TextKey> = { daily: '
 const EVERY = [2, 30] as const;
 
 const blank = (): Supplement => ({
-  id: `sup_${uid()}`, name: '', form: null, time: 'egal', dose: { amount: null, unit: null }, plan: { frequency: 'daily', days: null, every: null },
-  stock: { size: null, takenThen: 0 }, state: { active: true, pauses: [] }, color: null, notes: null, scoop: null, createdAt: Date.now(),
+  id: `sup_${uid()}`, name: '', form: null, time: 'egal', dose: { amount: null, unit: null, stock: null, takenThen: 0 }, plan: { frequency: 'daily', days: null, every: null },
+  state: { active: true, pauses: [] }, color: null, notes: null, scoop: null, createdAt: Date.now(),
 });
 
 export default function EditSupplement() {
@@ -53,6 +53,7 @@ export default function EditSupplement() {
   const [more, setMore] = useState(!!(before.stock || before.notes));
   // Unberührt gilt beim Speichern der Stand von dann: Vielleicht wurde währenddessen woanders aufgefüllt.
   const [stockTyped, setStockTyped] = useState(false);
+  const [unitLost, setUnitLost] = useState(false);
   const [tried, setTried] = useState(false);
   const left = useRef(false);
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -72,11 +73,12 @@ export default function EditSupplement() {
   const stockOk = !stockTyped || !form.stock.trim() || stock != null;
   const daysOk = form.frequency !== 'weekdays' || form.days.length > 0;
   const chooseUnit = (unit: string) => {
+    setUnitLost(false);
     if (unit === before.unit && !stockTyped) return edit({ unit, stock: before.stock });
     const factor = unitFactor(form.unit, unit);
+    setUnitLost(!!form.stock.trim() && !factor);
     edit({ unit, stock: stock == null || !factor ? '' : numberText(stock * factor, lang, 4) });
   };
-  const unitLost = !!before.stock && !form.stock && form.unit !== before.unit;
 
   const back = () => {
     if (left.current) return;
@@ -103,7 +105,9 @@ export default function EditSupplement() {
   const write = () => leave(() => {
     const taken = intakesOf(library, start.id);
     const amount = sameAmount ? start.dose.amount : dose?.toString() ?? null;
-    const opened = { ...start, stock: library.supplements?.find((x) => x.id === start.id)?.stock ?? start.stock };
+    const now = library.supplements?.find((x) => x.id === start.id)?.dose;
+    const sameDose = now && now.amount === start.dose.amount && now.unit === start.dose.unit;
+    const opened = sameDose ? { ...start, dose: now } : start;
     const plan = { frequency: form.frequency, days: form.frequency === 'weekdays' ? [...form.days].sort() : null, every: form.frequency === 'every_x_days' ? form.every : null };
     const samePlan = form.frequency === before.frequency && form.days === before.days && form.every === before.every;
     const next = withDose({
@@ -233,6 +237,7 @@ export default function EditSupplement() {
                   value={form.stock}
                   onChangeText={(text) => {
                     setStockTyped(true);
+                    setUnitLost(false);
                     edit({ stock: text });
                   }}
                   placeholder={t('optionalField')}

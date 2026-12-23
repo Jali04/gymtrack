@@ -178,12 +178,13 @@ export interface Supplement {
   form: string | null;
   /** Tageszeit: morgens, mittags, vor_training, nach_training, abends, egal */
   time: string | null;
-  /** Der Connector erlaubt für die Menge auch freien Text. */
-  dose: { amount: string | null; unit: string | null };
+  /**
+   * Menge je Einnahme, der Connector erlaubt auch freien Text. `stock`: Bestand beim letzten Auffüllen, `takenThen`:
+   * Einnahmen bis dahin. Der Bestand steht in der Einheit der Menge, deshalb gehört beides zusammen.
+   */
+  dose: { amount: string | null; unit: string | null; stock: number | null; takenThen: number };
   /** `days`: 0 = Sonntag, gilt nur für „weekdays“, `every` nur für „every_x_days“ */
   plan: { frequency: string | null; days: number[] | null; every: number | null };
-  /** `size`: Bestand beim letzten Auffüllen, in der Einheit der Menge. `takenThen`: Einnahmen bis dahin. */
-  stock: { size: number | null; takenThen: number };
   state: { active: boolean; pauses: { from: number; to: number | null }[] };
   color: string | null;
   notes: string | null;

@@ -117,9 +117,9 @@ export function regularity(s: Supplement, taken: Intakes, today: string): { take
 const round = (n: number) => Math.round(n * 10_000) / 10_000;
 
 /** null bei freiem Text wie „1 Messlöffel“. Damit lässt sich kein Vorrat ausrechnen. */
-export function doseOf(s: Pick<Supplement, 'dose'>): number | null {
+export function doseOf(s: Supplement): number | null {
   const n = Number(s.dose.amount);
-  return s.dose.amount != null && n > 0 ? n : null;
+  return n > 0 ? n : null;
 }
 
 /** Größer als null, höchstens vier Nachkommastellen, mit Komma oder Punkt. „1.000“ könnte eins oder tausend heißen und gilt nicht. */
@@ -141,8 +141,8 @@ export function unitFactor(from: string | null, to: string | null): number | nul
 
 /** Was laut App noch da ist, in der Einheit der Menge */
 export function restOf(s: Supplement, taken: Intakes): number | null {
-  if (!s.stock.size) return null;
-  return round(Math.max(0, s.stock.size - Math.max(0, taken.total - s.stock.takenThen) * (doseOf(s) ?? 0)));
+  if (!s.dose.stock) return null;
+  return round(Math.max(0, s.dose.stock - Math.max(0, taken.total - s.dose.takenThen) * (doseOf(s) ?? 0)));
 }
 
 function perWeek({ plan }: Supplement): number {
@@ -173,7 +173,7 @@ export const servings = (rest: number, dose: number) => Math.floor(round(rest / 
 export function withRest(s: Supplement, rest: number | null, taken: Intakes): Supplement {
   // Null als Bestand heißt in den Daten „zählt nicht mit“. Leer ist deshalb: eine Portion, und die ist genommen.
   const empty = rest === 0 ? doseOf(s) : null;
-  return { ...s, stock: empty ? { size: empty, takenThen: taken.total - 1 } : { size: rest || null, takenThen: taken.total } };
+  return { ...s, dose: { ...s.dose, ...(empty ? { stock: empty, takenThen: taken.total - 1 } : { stock: rest || null, takenThen: taken.total }) } };
 }
 
 /** Eine neue Packung kommt zum Rest dazu. */
@@ -181,11 +181,12 @@ export const refilled = (s: Supplement, amount: number, taken: Intakes): Supplem
   withRest(s, round((restOf(s, taken) ?? 0) + amount), taken);
 
 /** Die neue Menge gilt ab jetzt. Der Vorrat wird vorher mit der alten abgerechnet und wenn möglich umgerechnet. */
-export function withDose(s: Supplement, dose: Supplement['dose'], taken: Intakes): Supplement {
-  if (dose.amount === s.dose.amount && dose.unit === s.dose.unit) return s;
+export function withDose(s: Supplement, { amount, unit }: Pick<Supplement['dose'], 'amount' | 'unit'>, taken: Intakes): Supplement {
+  if (amount === s.dose.amount && unit === s.dose.unit) return s;
+  const next = { ...s, dose: { ...s.dose, amount, unit } };
   const rest = restOf(s, taken);
-  const factor = unitFactor(s.dose.unit, dose.unit);
-  return rest == null ? { ...s, dose } : withRest({ ...s, dose }, factor && round(rest * factor), taken);
+  const factor = unitFactor(s.dose.unit, unit);
+  return rest == null ? next : withRest(next, factor && round(rest * factor), taken);
 }
 
 /* ---- Pausieren ---- */
