@@ -1,0 +1,57 @@
+// Aufwärmsätze und Hantelscheiben. Gerechnet wird in der angezeigten Einheit,
+// weil Scheiben und Stufen in kg und lbs verschieden sind.
+import { weightIn, toKg, type Unit } from './format';
+import type { Profile, WorkoutSet } from './types';
+
+const WARMUP_STEPS = [
+  { share: 0.4, reps: 8 },
+  { share: 0.6, reps: 5 },
+  { share: 0.8, reps: 3 },
+];
+
+/** Steigerung bis kurz vor das Arbeitsgewicht, nie unter `min` (Stange). Leichte Gewichte brauchen nur einen Aufwärmsatz. */
+export function warmupSets(topKg: number, unit: Unit, min = 0): WorkoutSet[] {
+  const top = weightIn(topKg, unit);
+  const step = unit === 'lbs' ? 5 : 2.5;
+  const steps = top < (unit === 'lbs' ? 45 : 20) ? [{ share: 0.5, reps: 8 }] : WARMUP_STEPS;
+  const weights = new Set<number>();
+  const sets: WorkoutSet[] = [];
+  for (const { share, reps } of steps) {
+    const value = Math.max(min, Math.round((top * share) / step) * step);
+    if (value <= 0 || value >= top || weights.has(value)) continue;
+    weights.add(value);
+    sets.push({ type: 'W', weight: toKg(String(value), unit), reps, rpe: null, done: false });
+  }
+  return sets;
+}
+
+export const BARS: Record<Unit, number[]> = { kg: [20, 15, 10], lbs: [45, 35, 25] };
+const PLATES: Record<Unit, number[]> = { kg: [25, 20, 15, 10, 5, 2.5, 1.25], lbs: [45, 35, 25, 10, 5, 2.5] };
+
+/** Stange und Scheiben aus der Web-App. Deren kg-Vorgabe gilt nicht für lbs. */
+export function equipment(settings: Profile['settings'], unit: Unit): { bar: number; plates: number[] } {
+  const same = (settings.unit === 'lbs' ? 'lbs' : 'kg') === unit;
+  const plates = (Array.isArray(settings.plates) ? settings.plates : []).map(Number).filter((n) => n > 0).sort((a, b) => b - a);
+  const untouched = unit === 'lbs' && plates.join() === PLATES.kg.join();
+  const bar = Number(settings.barWeight);
+  return {
+    bar: same && bar > 0 && !(unit === 'lbs' && bar === BARS.kg[0]) ? bar : BARS[unit][0],
+    plates: same && plates.length && !untouched ? plates : PLATES[unit],
+  };
+}
+
+/** Scheiben für eine Seite, große zuerst. `missing` ist, was am Gesamtgewicht fehlt. */
+export function platesPerSide(target: number, bar: number, plates: number[]): { plates: number[]; missing: number } | null {
+  if (target < bar) return null;
+  // In Gramm rechnen, sonst fehlt durch Rundung manchmal eine Scheibe.
+  let left = Math.round(((target - bar) / 2) * 1000);
+  const used: number[] = [];
+  for (const plate of [...plates].sort((a, b) => b - a)) {
+    const size = Math.round(plate * 1000);
+    while (size > 0 && left >= size) {
+      used.push(plate);
+      left -= size;
+    }
+  }
+  return { plates: used, missing: (left * 2) / 1000 };
+}

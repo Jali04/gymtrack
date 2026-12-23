@@ -1,0 +1,127 @@
+// Datenformen der Web-App (js/db.js, js/workout.js). Sie werden hier nur
+// beschrieben, nicht verändert: beide Apps lesen und schreiben dieselben Zeilen.
+
+export const EX_TYPES = ['strength', 'cardio', 'stretch', 'isometric', 'time'] as const;
+export type ExType = (typeof EX_TYPES)[number];
+export type Domain = 'gym' | 'mobility' | 'mixed';
+export type SetKind = 'N' | 'W' | 'D';
+
+/** Ein Satz. Welche Felder vorkommen, hängt vom Übungstyp ab. Gewicht immer in kg. */
+export interface WorkoutSet {
+  type?: SetKind;
+  weight?: number | null;
+  reps?: number | null;
+  rpe?: number | null;
+  km?: number | null;
+  time?: string;
+  pace?: string;
+  minutes?: number | null;
+  secs?: number | null;
+  done?: boolean;
+  doneAt?: number;
+  restActualSec?: number;
+  pr?: boolean;
+  /** Nur im laufenden Training: feste Kennung der Zeile. Wird beim Beenden entfernt. */
+  key?: string;
+  /** Nur im laufenden Training: seit wann die Zeit dieses Satzes läuft. */
+  holdAt?: number;
+  [key: string]: unknown;
+}
+
+/** Absolvierte Intervalle (Web-App: hiitSets). */
+export interface IntervalSet {
+  mode?: string;
+  workSec?: number;
+  restSec?: number;
+  rounds?: number;
+  totalSec?: number;
+}
+
+export interface WorkoutEntry {
+  exId?: string;
+  sets: WorkoutSet[];
+  note?: string;
+  isCustom?: boolean;
+  customName?: string;
+  /** Name beim Beenden, damit der Verlauf lesbar bleibt, wenn die Übung gelöscht wird. */
+  exName?: string;
+  customCategory?: string;
+  exType?: ExType;
+  restSec?: number;
+  supersetGroup?: string;
+  timerSec?: number;
+  hiitSets?: IntervalSet[];
+  /** Wie bei WorkoutSet: nur im laufenden Training. */
+  key?: string;
+  [key: string]: unknown;
+}
+
+export interface Workout {
+  id: string;
+  date: number;
+  startTime: number;
+  endTime?: number | null;
+  exercises: WorkoutEntry[];
+  templateId?: string | null;
+  templateName?: string | null;
+  notes?: string | null;
+  domain?: Domain;
+  updated_at?: number;
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  category: string;
+  notes?: string | null;
+  domain?: Domain;
+}
+
+export interface Template {
+  id: string;
+  name: string;
+  type: string;
+  exerciseIds: string[];
+  domain?: Domain;
+}
+
+export interface Program {
+  id: string;
+  name: string;
+  /** Wochentag (0 = Sonntag) → Vorlagen-ID */
+  schedule: Record<string, string>;
+}
+
+export interface ExerciseFlags {
+  type?: ExType;
+  domain?: Domain;
+  archived?: boolean;
+  bodyweight?: boolean;
+}
+
+export interface Profile {
+  activeProgramId: string | null;
+  exerciseFlags: Record<string, ExerciseFlags>;
+  customCategories: Record<string, string>;
+  /** Krank/Urlaub/Unterwegs und Wiedereinstieg (js/absences.js, js/comeback.js) */
+  weekStatus: {
+    mode?: string;
+    absences?: { mode?: string; from?: string; to?: string | null }[];
+    comeback?: { status?: string; startedAt?: number; sessions?: number; expiresAt?: number };
+  };
+  settings: {
+    unit?: 'kg' | 'lbs';
+    barWeight?: number;
+    plates?: number[];
+    restTimer?: { enabled?: boolean; sec?: number; sound?: boolean };
+  };
+}
+
+/** Alles, was die App aus dem Konto liest. Wird nie zurückgeschrieben. */
+export interface Library {
+  exercises: Exercise[];
+  templates: Template[];
+  programs: Program[];
+  profile: Profile;
+  workouts: Workout[];
+}

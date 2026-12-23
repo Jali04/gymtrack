@@ -1,0 +1,24 @@
+import { NativeTabs } from 'expo-router/native-tabs';
+
+import { t } from '../../lib/i18n';
+import { useColors } from '../../ui/theme';
+
+export default function TabLayout() {
+  const c = useColors();
+  return (
+    <NativeTabs tintColor={c.accentText} minimizeBehavior="onScrollDown">
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Icon sf="dumbbell.fill" md="fitness_center" />
+        <NativeTabs.Trigger.Label>{t('tabTraining')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="history">
+        <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
+        <NativeTabs.Trigger.Label>{t('tabHistory')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="settings">
+        <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />
+        <NativeTabs.Trigger.Label>{t('tabSettings')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}

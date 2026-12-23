@@ -1,0 +1,59 @@
+# DSCPLN für iPhone und Android
+
+Native App mit React Native (Expo, TypeScript). Sie ersetzt die Web-App Schritt für Schritt; beide benutzen dieselbe Datenbank. Erster Schritt: Anmelden, Training starten, Sätze eintragen, Pausentimer mit Mitteilung. Zuerst iPhone, danach Android.
+
+## Starten
+
+```sh
+cd mobile
+npm ci
+npm run typecheck   # Typen
+npm test            # Logik, Speicher, Abgleich
+npm run web         # Vorschau im Browser (ohne Haptik und Mitteilungen)
+```
+
+Ein iPhone-Build braucht einen Mac. Den übernimmt GitHub (`.github/workflows/mobile.yml`): Er baut die App, spielt den Kernablauf im Simulator durch (`e2e/workout.yaml`) und legt Bilder und eine unsignierte Test-App als Artefakt ab. Die Ordner `ios/` und `android/` werden erzeugt und nicht eingecheckt.
+
+## Auf dem eigenen iPhone testen (Windows, ohne Kosten)
+
+**Die Testversion ist mit der Test-Datenbank verbunden, nicht mit deinem echten Konto.** Ohne Test-Konto speichert sie nur auf dem Handy. Echte Trainings weiter in der Web-App führen.
+
+1. Auf GitHub unter „Actions“ den letzten grünen Lauf von „Mobile App“ öffnen, das Artefakt `DSCPLN-Dev-iPhone` laden und entpacken. Darin liegt `DSCPLN-Dev.ipa`. Artefakte bleiben 14 Tage; neu bauen geht dort mit „Run workflow“.
+2. [Sideloadly](https://sideloadly.io) installieren. Findet es das iPhone nicht, iTunes von der Apple-Seite statt aus dem Microsoft Store nehmen.
+3. iPhone per USB anschließen und „Vertrauen“ tippen.
+4. Die `.ipa` in Sideloadly ziehen und mit einer Apple-ID signieren. Sideloadly ist kein Programm von Apple und fragt nach dem Passwort, darum am besten eine eigene Apple-ID nur dafür anlegen.
+5. Auf dem iPhone unter „Einstellungen → Allgemein → VPN und Geräteverwaltung“ dem Profil vertrauen und unter „Datenschutz & Sicherheit“ den Entwicklermodus einschalten.
+
+Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. Updates immer mit **derselben Apple-ID** darüber installieren, dann bleiben die Trainings erhalten.
+
+## Test und Produktion
+
+| | DSCPLN Dev | DSCPLN |
+|---|---|---|
+| `APP_VARIANT` | nicht gesetzt oder `development` | `production` |
+| App-ID | `app.dscpln.dev` | `DSCPLN_APP_ID` (noch nicht entschieden) |
+| Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod |
+| Erkennbar an | gelbem DEV im Icon und in der App | |
+
+Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt). Dort nur Testdaten verwenden, nie echte kopieren.
+
+Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
+
+## Aufbau
+
+- `src/core/`: Regeln ohne Oberfläche (Übungstypen, Sätze, Rekorde, Abgleich). Mit Tests.
+- `src/state/`: Zustand und Speicher auf dem Gerät, je Konto getrennt.
+- `src/lib/`: Verbindung zum Handy (Speicher, Schlüsselbund, Mitteilungen, Haptik, Texte DE/EN).
+- `src/features/`, `src/ui/`: Bausteine der Oberfläche.
+- `src/app/`: die Bildschirme; der Dateiname ist die Adresse.
+
+## Regeln für Daten
+
+- Die App liest das Konto und legt Trainings **neu an**. Sie ändert und löscht dort nichts und schreibt nicht ins Profil. Bevor sich das ändert, muss der Abgleich der Web-App angepasst werden: Ein offener Web-Tab überschreibt sonst die Änderungen.
+- Ohne gültige Einwilligung wird weder gelesen noch geschrieben.
+- Ein Training verlässt die Warteschlange erst, wenn die Datenbank es bestätigt hat. Fehlt es später im Konto, wurde es dort gelöscht und kommt nicht zurück.
+- Gleich bleiben müssen Einwilligungstext, Produktiv-Adresse und Standardübungen. `tests/web-parity.test.ts` vergleicht sie mit den Dateien der Web-App.
+- Restfall: Geht die Bestätigung nach dem Hochladen verloren und wird das Training vor dem nächsten Abgleich im Web gelöscht, legt die App es noch einmal an. Ganz lösbar ist das erst mit Lösch-Markierungen.
+- Vom Profil landen nur die Felder auf dem Gerät, die diese App braucht (`toProfile`).
+- Die Datenbank auf dem Gerät ist von der iCloud- und Google-Sicherung ausgenommen (`modules/no-backup`, `allowBackup: false`). Trainings ohne Konto überstehen deshalb keinen Handywechsel.
+- Gewichte immer in kg, Anstrengung immer als RPE, Übungstyp an jedem Eintrag.
