@@ -427,8 +427,11 @@ async function exportToNotesReadable() {
         let setLine = `    ${si + 1}.`;
         if (st.type && st.type !== 'N') setLine += ` [${st.type}]`;
         if (st.weight != null && st.reps != null) setLine += ` ${st.weight} kg × ${st.reps} Wdh`;
-        else if (st.distance != null) setLine += ` ${st.distance} km`;
-        if (st.time != null) setLine += ` / ${st.time} min`;
+        else if (st.reps != null) setLine += ` ${st.reps} Wdh`;
+        else if (st.km != null) setLine += ` ${st.km} km`;
+        else if (st.minutes != null) setLine += ` ${st.minutes} min`;
+        else if (st.secs != null) setLine += `${Number(st.weight) ? ` ${st.weight} kg` : ''} ${st.secs} s`;
+        if (st.time) setLine += ` / ${st.time} min`;
         if (st.rpe != null) setLine += `  RPE ${st.rpe}`;
         lines.push(setLine);
       });

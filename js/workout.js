@@ -2373,6 +2373,7 @@ function reindexSets() {
 function saveSets() {
   const rows = document.querySelectorAll('#setsContainer .set-row');
   const sets = [];
+  let badWeight = null; // first weight field that is not a number
   const type = currentExType;
 
   rows.forEach(row => {
@@ -2382,11 +2383,16 @@ function saveSets() {
     const { weight: oldWeight, reps: oldReps, secs: _s, minutes: _m, km: _k, time: _t, pace: _p, ...rest } = old;
     const add = set => {
       const merged = { ...rest, ...set };
-      if (set.weight !== oldWeight || set.reps !== oldReps) delete merged.pr;
+      if (set.weight !== oldWeight || set.reps !== oldReps || set.type === 'W') delete merged.pr;
       sets.push(merged);
     };
     // An untouched weight stays exact: lbs are shown rounded.
-    const kg = el => (oldWeight != null && el.value === String(fmtWeightNum(oldWeight)) ? oldWeight : toKg(el.value));
+    const kg = el => {
+      if (oldWeight != null && el.value === String(fmtWeightNum(oldWeight))) return oldWeight;
+      const value = toKg(el.value);
+      if (value == null && el.value.trim() && !badWeight) badWeight = el;
+      return value;
+    };
     let sType = 'N';
     let rpe = null;
     const typeBtn = row.querySelector('.set-type-btn');
@@ -2416,6 +2422,12 @@ function saveSets() {
     }
   });
 
+  // A typo must not silently turn into "no weight".
+  if (badWeight) {
+    showToast(lang === 'en' ? `"${badWeight.value}" is not a valid weight` : `„${badWeight.value}“ ist kein gültiges Gewicht`);
+    badWeight.focus();
+    return;
+  }
   if (sets.length === 0) { showAlert(t('minValidSet')); return; }
 
   // Edit-past-workout mode
