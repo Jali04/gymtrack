@@ -1,7 +1,7 @@
 // Supplements: was an einem Tag dran ist, wie lange der Vorrat reicht und wie regelmäßig jemand sie nimmt.
 // Fälligkeit, Pausen und Vorrat rechnen wie js/supplements.js, siehe tests/supplements.test.ts.
 import { dayKey, dayTime, daysBetween, shiftDay } from './ease';
-import { parseNum } from './format';
+import { parseNum, type Lang } from './format';
 import type { Library, Supplement, SupplementLog } from './types';
 
 export const TIMES = ['morgens', 'mittags', 'vor_training', 'nach_training', 'abends', 'egal'] as const;
@@ -90,7 +90,8 @@ export function dayPlan(lib: Library, day: string): { items: DayItem[]; others: 
     const taken = intakes.days.has(day);
     const due = isDueOn(supplement, day, intakes);
     if (due || taken) items.push({ supplement, due, taken });
-    else if (existsOn(supplement, day)) others.push(supplement);
+    // Auch vor dem Tag, an dem es angelegt wurde: Vielleicht wurde es da schon genommen.
+    else if (!isPausedOn(supplement, day)) others.push(supplement);
   }
   return { items, others };
 }
@@ -99,7 +100,8 @@ export function dayPlan(lib: Library, day: string): { items: DayItem[]; others: 
 export function regularity(s: Supplement, taken: Intakes, today: string): { taken: number; of: number } | null {
   const days = Array.from({ length: WINDOW }, (_, i) => shiftDay(today, -i))
     .filter((d) => existsOn(s, d) && (d !== today || taken.days.has(d)));
-  if (!days.length) return null;
+  // Bei einem Rhythmus so lang wie das Fenster käme es auf den einzelnen Tag an.
+  if (!days.length || (s.plan.frequency === 'every_x_days' && Number(s.plan.every) >= WINDOW)) return null;
   if (s.plan.frequency === 'every_x_days') {
     // Jede Einnahme verschiebt die nächste. Gezählt wird, wie viele in die Zeit gepasst hätten.
     const of = Math.max(1, Math.floor(days.length / (s.plan.every || 1)));
@@ -120,11 +122,21 @@ export function doseOf(s: Pick<Supplement, 'dose'>): number | null {
   return s.dose.amount != null && n > 0 ? n : null;
 }
 
-/** Größer als null, höchstens vier Nachkommastellen, mit Komma oder Punkt. */
-export function parseAmount(text: string): number | null {
-  if (!/^\s*\d+([.,]\d{1,4})?\s*$/.test(text)) return null;
+/** Größer als null, höchstens vier Nachkommastellen, mit Komma oder Punkt. „1.000“ könnte eins oder tausend heißen und gilt nicht. */
+export function parseAmount(text: string, lang: Lang, max = 100_000): number | null {
+  const thousands = lang === 'de' ? /^[1-9]\d{0,2}\.\d{3}$/ : /^[1-9]\d{0,2},\d{3}$/;
+  if (!/^\d+([.,]\d{1,4})?$/.test(text.trim()) || thousands.test(text.trim())) return null;
   const n = parseNum(text);
-  return n && n > 0 && n <= 100_000 ? n : null;
+  return n && n > 0 && n <= max ? n : null;
+}
+/** Eine Packung in µg ergibt große Zahlen. */
+export const MAX_STOCK = 1_000_000_000;
+
+const GRAMS: Record<string, number> = { g: 1, mg: 1e-3, 'µg': 1e-6 };
+/** Womit sich ein Vorrat umrechnet, null wenn das nicht geht. Bei IE hängt es vom Stoff ab. */
+export function unitFactor(from: string | null, to: string | null): number | null {
+  if (from === to || !from) return 1;
+  return to && GRAMS[from] && GRAMS[to] ? GRAMS[from] / GRAMS[to] : null;
 }
 
 /** Was laut App noch da ist, in der Einheit der Menge */
@@ -142,31 +154,38 @@ export interface Stock {
   rest: number;
   /** Tage, die er noch reicht. null, wenn es sich nicht ausrechnen lässt */
   days: number | null;
-  level: 'ok' | 'low' | 'empty';
+  level: 'ok' | 'low' | 'last' | 'empty';
 }
 export function stockOf(s: Supplement, taken: Intakes): Stock | null {
   const rest = restOf(s, taken);
   const dose = doseOf(s);
   if (rest == null) return null;
   if (!dose) return { rest, days: null, level: 'ok' };
-  const intakes = Math.floor(round(rest / dose));
+  const intakes = servings(rest, dose);
   const week = perWeek(s);
   const days = week ? Math.floor(round((intakes * 7) / week)) : null;
-  return { rest, days, level: intakes < 1 ? 'empty' : days != null && days <= LOW_DAYS ? 'low' : 'ok' };
+  // Bei „alle zwei Wochen“ reicht auch die letzte Portion noch länger als eine Woche.
+  return { rest, days, level: intakes < 1 ? 'empty' : intakes === 1 ? 'last' : days != null && days <= LOW_DAYS ? 'low' : 'ok' };
 }
+export const servings = (rest: number, dose: number) => Math.floor(round(rest / dose));
 
-/** Ab jetzt ist so viel da. */
-export const withRest = (s: Supplement, rest: number | null, taken: Intakes): Supplement =>
-  ({ ...s, stock: { size: rest || null, takenThen: taken.total } });
+/** Ab jetzt ist so viel da. null = nicht mitzählen */
+export function withRest(s: Supplement, rest: number | null, taken: Intakes): Supplement {
+  // Null als Bestand heißt in den Daten „zählt nicht mit“. Leer ist deshalb: eine Portion, und die ist genommen.
+  const empty = rest === 0 ? doseOf(s) : null;
+  return { ...s, stock: empty ? { size: empty, takenThen: taken.total - 1 } : { size: rest || null, takenThen: taken.total } };
+}
 
 /** Eine neue Packung kommt zum Rest dazu. */
 export const refilled = (s: Supplement, amount: number, taken: Intakes): Supplement =>
   withRest(s, round((restOf(s, taken) ?? 0) + amount), taken);
 
-/** Die neue Menge gilt ab jetzt. Der Vorrat wird vorher mit der alten abgerechnet. */
+/** Die neue Menge gilt ab jetzt. Der Vorrat wird vorher mit der alten abgerechnet und wenn möglich umgerechnet. */
 export function withDose(s: Supplement, dose: Supplement['dose'], taken: Intakes): Supplement {
   if (dose.amount === s.dose.amount && dose.unit === s.dose.unit) return s;
-  return { ...(s.stock.size && dose.amount !== s.dose.amount ? withRest(s, restOf(s, taken), taken) : s), dose };
+  const rest = restOf(s, taken);
+  const factor = unitFactor(s.dose.unit, dose.unit);
+  return rest == null ? { ...s, dose } : withRest({ ...s, dose }, factor && round(rest * factor), taken);
 }
 
 /* ---- Pausieren ---- */

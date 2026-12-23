@@ -263,16 +263,18 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Noch keine Supplements'
 - takeScreenshot: 09m-ernaehrung-leer
 - tapOn: 'Supplement hinzufügen'
+- tapOn: 'Name, zum Beispiel Kreatin'
 - inputText: 'Kreatin'
 - tapOn: 'Menge pro Einnahme'
 - inputText: '5'
+- tapOn: 'Einheit: Gramm.*'
 - takeScreenshot: 09n-supplement
 - tapOn: 'Speichern'
 - tapOn: 'Kreatin, 5 g'
-- assertVisible: '1 von 1'
+- assertVisible: '1 von 1 genommen'
 - takeScreenshot: 09o-ernaehrung
 - tapOn: 'Supplements verwalten'
-- assertVisible: 'Kreatin.*'
+- assertVisible: 'Kreatin.*Täglich.*'
 - takeScreenshot: 09p-supplements
 - tapOn:
     point: '8%,9%'

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { dayKey, dayTime, shiftDay } from '../core/ease';
 import { haptic } from '../lib/haptics';
@@ -12,16 +12,20 @@ export function dayTitle(day: string, today: string): string {
   return new Date(dayTime(day)).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'long' });
 }
 
+const spokenDay = (day: string) => new Date(dayTime(day)).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+
 /** Tag davor, Tag danach. In die Zukunft geht es nicht. */
 export function DayBar({ day, now, onChange }: { day: string; now: Date; onChange: (day: string) => void }) {
   const c = useColors();
   const today = dayKey(now.getTime());
+  const go = (to: string) => {
+    haptic.tap();
+    onChange(to);
+    AccessibilityInfo.announceForAccessibility(to === today ? t('today') : spokenDay(to));
+  };
   const step = (icon: IconName, label: string, to: string) => (
     <Tap
-      onPress={() => {
-        haptic.tap();
-        onChange(to);
-      }}
+      onPress={() => go(to)}
       disabled={to > today}
       accessibilityLabel={label}
       accessibilityState={{ disabled: to > today }}
@@ -32,14 +36,12 @@ export function DayBar({ day, now, onChange }: { day: string; now: Date; onChang
   return (
     <View style={styles.bar}>
       {step('chevron.left', t('previousDay'), shiftDay(day, -1))}
-      <View style={styles.middle}>
-        <Text variant="headline" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>{dayTitle(day, today)}</Text>
-        {day !== today && (
-          <Tap onPress={() => onChange(today)} hitSlop={{ top: space.s, bottom: space.m, left: space.l, right: space.l }}>
-            <Text variant="label" color="accentText">{t('backToToday')}</Text>
-          </Tap>
-        )}
-      </View>
+      {day === today ? <View style={styles.middle}><Text variant="headline">{t('today')}</Text></View> : (
+        <Tap onPress={() => go(today)} accessibilityLabel={`${spokenDay(day)}. ${t('backToToday')}`} style={styles.middle}>
+          <Text variant="headline" style={{ textAlign: 'center' }}>{dayTitle(day, today)}</Text>
+          <Text variant="label" color="accentText" style={{ textAlign: 'center' }}>{t('backToToday')}</Text>
+        </Tap>
+      )}
       {step('chevron.right', t('nextDay'), shiftDay(day, 1))}
     </View>
   );

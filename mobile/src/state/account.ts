@@ -77,7 +77,7 @@ async function sendAllFresh(client: NonNullable<typeof supabase>, scope: string,
     if (!stillHere()) return done;
     saved.forEach((x) => done.add(x.id));
     editsSaved(block.flatMap((e) => saved.filter((x) => x.id === e.id).map((x) => [e, x] as const)));
-    // Der Rest liegt sicher nicht dort und geht einzeln hinaus.
+    // Der Rest wurde nicht angelegt: Es gibt ihn dort schon, oder er wurde gelöscht. Das klärt sich einzeln.
     editSending(block.filter((e) => !done.has(e.id)), () => undefined);
   }
   return done;

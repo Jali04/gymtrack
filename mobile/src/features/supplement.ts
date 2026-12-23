@@ -15,15 +15,44 @@ export const TIME_NAME: Record<Time, TextKey> = {
   morgens: 'timeMorgens', mittags: 'timeMittags', abends: 'timeAbends', vor_training: 'timeVor', nach_training: 'timeNach', egal: 'timeEgal',
 };
 export const TIME_ICON: Record<Time, IconName> = {
-  morgens: 'sunrise.fill', mittags: 'sun.max.fill', abends: 'moon.zzz.fill', vor_training: 'dumbbell.fill', nach_training: 'dumbbell.fill', egal: 'timer',
+  morgens: 'sunrise.fill', mittags: 'sun.max.fill', abends: 'moon.zzz.fill', vor_training: 'dumbbell.fill', nach_training: 'dumbbell.fill', egal: 'calendar',
 };
+
+interface UnitName { stored: string[]; name: TextKey | null; one?: TextKey; spoken?: TextKey }
+/** Die Einheit steht als Text in den Daten, auch in der jeweils anderen Sprache. */
+const UNITS: UnitName[] = [
+  { stored: ['g'], name: null, spoken: 'unitG' },
+  { stored: ['mg'], name: null, spoken: 'unitMg' },
+  { stored: ['µg'], name: null, spoken: 'unitUg' },
+  { stored: ['ml'], name: null, spoken: 'unitMl' },
+  { stored: ['Kapseln', 'capsules'], name: 'unitCapsules', one: 'unitCapsule' },
+  { stored: ['Tabletten', 'tablets'], name: 'unitTablets', one: 'unitTablet' },
+  { stored: ['Tropfen', 'drops'], name: 'unitDrops', one: 'unitDrop' },
+  { stored: ['IE', 'IU'], name: 'unitIu', spoken: 'unitIuLong' },
+];
+const unitOf = (unit: string) => UNITS.find((u) => u.stored.includes(unit));
+export function unitText(unit: string, amount?: number): string {
+  const known = unitOf(unit);
+  const key = amount === 1 ? known?.one ?? known?.name : known?.name;
+  return key ? t(key) : unit;
+}
+export function unitSpoken(unit: string): string {
+  const spoken = unitOf(unit)?.spoken;
+  return spoken ? `${t(spoken)} (${unitText(unit)})` : unitText(unit);
+}
+/** Steht so auf Kapseln, nie auf der ganzen Packung */
+export const isTiny = (unit: string) => ['mg', 'µg', 'IE', 'IU'].includes(unit);
+/** Zur Auswahl. Was schon gespeichert ist, bleibt in seiner Schreibweise. */
+export function unitChoices(saved: string | null): string[] {
+  const known = UNITS.map((u) => (saved && u.stored.includes(saved) ? saved : u.name ? t(u.name) : u.stored[0]));
+  return saved && !known.includes(saved) ? [...known, saved] : known;
+}
 
 /** „5 g“, „1 Kapsel“, „1 Messlöffel“ */
 export function amountText(amount: number | string | null, unit: string | null, lang: Lang): string {
-  const one = Number(amount) === 1;
-  const name = one && unit === t('unitCapsules') ? t('unitCapsule') : one && unit === t('unitTablets') ? t('unitTablet') : unit;
-  const n = amount == null || amount === '' ? '' : Number.isFinite(Number(amount)) ? numberText(Number(amount), lang, 4) : String(amount);
-  return [n, n && name].filter(Boolean).join(' ');
+  if (amount == null || amount === '') return '';
+  const n = Number(amount);
+  return [Number.isFinite(n) ? numberText(n, lang, 4) : String(amount), unit && unitText(unit, n)].filter(Boolean).join(' ');
 }
 export const doseText = (s: Supplement, lang: Lang) => amountText(s.dose.amount, s.dose.unit, lang);
 
@@ -39,18 +68,19 @@ export function planText({ plan }: Supplement): string {
 /** Nur wenn es knapp wird, sonst lenkt es ab. */
 export function shortageText(stock: Stock | null): string {
   if (!stock || stock.level === 'ok') return '';
-  if (stock.level === 'empty') return t('stockEmpty');
-  return stock.days! > 1 ? t('stockDays', { n: stock.days! }) : stock.days === 1 ? t('stockDay') : t('stockLast');
+  if (stock.level !== 'low') return t(stock.level === 'empty' ? 'stockEmpty' : 'stockLast');
+  return stock.days === 1 ? t('stockDay') : t('stockDays', { n: stock.days! });
 }
 export function stockText(s: Supplement, stock: Stock | null, lang: Lang): string {
   if (!stock) return '';
-  return shortageText(stock) || t('stockLeft', { amount: amountText(stock.rest, s.dose.unit, lang) });
+  const amount = amountText(stock.rest, s.dose.unit, lang);
+  return shortageText(stock) || (stock.days ? t('stockLeftDays', { amount, n: stock.days }) : t('stockLeft', { amount }));
 }
 
 export function regularityText(s: Supplement, taken: Intakes, today: string): string {
   const r = regularity(s, taken, today);
   if (!r) return '';
-  return t(s.plan.frequency === 'every_x_days' ? 'takenOften' : r.of === 1 ? 'takenRegularlyDay' : 'takenRegularly', { n: r.taken, of: r.of });
+  return t(s.plan.frequency === 'every_x_days' ? 'takenOften' : 'takenRegularly', { n: r.taken, of: r.of });
 }
 
 export function pausedText(s: Supplement): string {
@@ -67,11 +97,12 @@ export function setActive(id: string, active: boolean) {
   syncSoon();
 }
 
-export function supplementMenu(s: Supplement, onPause: () => void) {
+export function supplementMenu(s: Supplement, onActive: (active: boolean) => void) {
   menu(s.name, [
     // Bei freiem Text wie „1 Messlöffel“ lässt sich nicht mitzählen.
     ...(doseOf(s) ? [{ label: t('refill'), onPress: () => openRefill(s.id) }] : []),
     { label: t('edit'), onPress: () => openSupplement(s.id) },
-    { label: t('pauseIt'), onPress: onPause },
+    // An Tagen vor der Pause steht es auch pausiert in der Liste.
+    { label: t(s.state.active ? 'pauseIt' : 'resumeIt'), onPress: () => onActive(!s.state.active) },
   ]);
 }
