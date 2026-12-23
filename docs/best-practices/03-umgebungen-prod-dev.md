@@ -4,12 +4,12 @@
 
 ## Ist-Zustand
 
-- **Ein** Supabase-Projekt (`delftllxvzpkbdarqdpd`) ist gleichzeitig Entwicklung und Produktion.
+- **Zwei Supabase-Projekte:** Prod (`delftllxvzpkbdarqdpd`) und seit 2026-12-22 „DSCPLN Dev“ mit reinen Testdaten. Die native Entwicklungs-App nutzt nur Dev, die Web-App weiterhin nur Prod.
 - `js/config.js` hat URL und Key fest eingetragen.
 - GitHub Pages deployt `main` direkt auf https://jali04.github.io/gymtrack/.
 - Edge Function `mcp` wird von Hand deployed, Stub gepinnt auf einen Commit.
 
-Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passiert in Prod. Stand 2026-12-12 gibt es weiterhin kein Dev-Projekt. Auch die Einwilligungsabfrage, der Passwort-Reset und der Sync-Fix aus PR #73 konnten deshalb nur lokal ohne echtes Supabase getestet werden; ein Dev-Projekt hätte den Sync-Ausfall aus PR #72 vor dem Release gezeigt.
+Neue Migrationen laufen zuerst in Dev, dann mit OK in Prod. Für Web-App und MCP-Connector fehlt die Trennung noch. Warum sie wichtig ist: Die Einwilligungsabfrage, der Passwort-Reset und der Sync-Fix aus PR #73 konnten ohne Dev-Projekt nur lokal getestet werden; es hätte den Sync-Ausfall aus PR #72 vor dem Release gezeigt.
 
 ## Zielbild
 
@@ -51,7 +51,7 @@ Das bedeutet: Jede Schemaänderung, jeder Testaccount und jeder MCP-Test passier
 
 ## Native App
 
-Die Dev-App („DSCPLN Dev“) hat eine eigene App-ID und nutzt nur das Dev-Projekt; sie lehnt die Prod-Projekt-ID im Code ab. Nur Builds der Store-App (TestFlight und Store) kennen Prod. Bis es das Dev-Projekt gibt, läuft sie rein lokal. Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), Ablauf in [10](10-native-apps-app-stores.md).
+Die Dev-App („DSCPLN Dev“) hat eine eigene App-ID und nutzt nur das Dev-Projekt; sie lehnt die Prod-Projekt-ID im Code ab. Nur Builds der Store-App (TestFlight und Store) kennen Prod. Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), Ablauf in [10](10-native-apps-app-stores.md).
 
 ## Eigene Domain
 

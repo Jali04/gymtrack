@@ -20,7 +20,7 @@
 
 ## React Native: was zu beachten ist
 
-- **Dev und Prod:** „DSCPLN Dev“ und Store-App haben eigene App-IDs und Icons und sind nebeneinander installierbar. Dev-Builds lehnen das Prod-Projekt im Code ab. Das Dev-Projekt gibt es noch nicht (siehe [03](03-umgebungen-prod-dev.md)); bis dahin läuft die Dev-App ohne Cloud, nur mit Daten auf dem Gerät.
+- **Dev und Prod:** „DSCPLN Dev“ und Store-App haben eigene App-IDs und Icons und sind nebeneinander installierbar. Dev-Builds lehnen das Prod-Projekt im Code ab. Das Dev-Projekt gibt es seit 2026-12-22 (siehe [03](03-umgebungen-prod-dev.md)).
 - **Daten:** Der `localStorage` der Web-App ist in der nativen App nicht vorhanden, Daten kommen über den Cloud-Sync. Wer die Web-App ohne Konto nutzt, braucht Konto oder Import. Fortschrittsfotos liegen nur auf dem Gerät und brauchen einen eigenen Weg.
 - **Schreiben:** Am Anfang legt die native App nur eigene neue Workouts an. Genaue Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile).
 - **Links:** Auth-Mails und die OAuth-Zustimmung öffnen die Web-App, danach meldet man sich in der App an. Deep Links später, dann Supabase-Redirect-URLs ergänzen (Prod-Schritt).
