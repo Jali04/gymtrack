@@ -377,3 +377,29 @@ it('beim Abmelden bleibt nichts zum Bearbeiten oder Zurückholen übrig', async 
   app.switchScope('guest');
   expect(app.getState()).toMatchObject({ past: null, pastBase: null, pastUndo: null });
 });
+
+it('eine Notiz an einer leer gespeicherten Übung bleibt, eine neue leere Übung nicht', async () => {
+  mockDb.tables.workouts = [fromWorkout(past('w', { exercises: [bench(80), { exId: 'e9', exType: 'cardio', sets: [] }] }), 'anna')];
+  const app = await signedIn();
+  app.pastActions.open('w');
+  app.pastActions.setNote(1, 'Knie');
+  app.pastActions.save();
+  await app.syncNow();
+  expect(row('w')!.exercises).toMatchObject([{ exId: 'e1' }, { exId: 'e9', note: 'Knie', sets: [] }]);
+});
+
+it('Rückgängig nach verlorener Antwort nimmt auch den angekommenen Satz zurück', async () => {
+  mockDb.tables.workouts = [fromWorkout(past('w'), 'anna')];
+  const app = await signedIn();
+  change(app, 'w', 90);
+  mockDb.hooks.loseAnswer = true;
+  await app.syncNow();
+  expect(row('w')!.exercises[0].sets[0].weight).toBe(90);
+  const web = JSON.parse(JSON.stringify(row('w')!.exercises));
+  web[1].sets[0].reps = 6;
+  Object.assign(row('w')!, { exercises: web, updated_at: row('w')!.updated_at + 1 });
+  await new Promise((done) => setTimeout(done, 5));
+  app.pastActions.undo();
+  await app.syncNow();
+  expect(row('w')!.exercises).toMatchObject([{ sets: [{ weight: 80 }] }, { sets: [{ reps: 6 }] }]);
+});

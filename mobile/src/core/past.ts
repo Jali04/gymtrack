@@ -19,12 +19,14 @@ export const changedEntries = (before: Workout, draft: Workout): WorkoutEntry[] 
 
 function editedEntry(lib: Library, before: Workout, draft: Workout, e: WorkoutEntry): WorkoutEntry | null {
   if (isIn(before.exercises, e)) return e;
-  const oldSets = before.exercises.filter((x) => (e.isCustom ? x.customName === e.customName : x.exId === e.exId)).flatMap((x) => x.sets);
+  const old = before.exercises.filter((x) => (e.isCustom ? x.customName === e.customName : x.exId === e.exId));
+  const oldSets = old.flatMap((x) => x.sets);
   // Was schon vorher ohne Werte dastand, bleibt. Nur neue und geleerte Sätze fallen weg.
   const sets = e.sets.filter((s) => setHasData(s) || isIn(oldSets, s));
   // Ein neuer, leer gebliebener Satz ist keine Änderung.
   if (isIn(before.exercises, { ...e, sets })) return { ...e, sets };
-  if (!entryHasData({ ...e, sets })) return null;
+  // Stand die Übung schon vorher leer da, bleibt sie, zum Beispiel mit einer neuen Notiz.
+  if (!entryHasData({ ...e, sets })) return old.length && !old.some(entryHasData) ? { ...e, sets } : null;
   const known = e.isCustom ? undefined : findExercise(lib, e.exId);
   const next: WorkoutEntry = {
     ...e, sets,

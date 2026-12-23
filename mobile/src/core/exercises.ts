@@ -78,8 +78,7 @@ export const isBodyweightName = (name: string): boolean =>
 
 /** Eingetragen wird nur Zusatzgewicht: laut Einstellung der Übung oder am Namen erkannt. */
 export const isBodyweight = (lib: Library, entry: WorkoutEntry): boolean =>
-  !!(entry.exId && lib.profile.exerciseFlags[entry.exId]?.bodyweight) ||
-  isBodyweightName(entryName(lib, entry));
+  (entry.exId ? lib.profile.exerciseFlags[entry.exId]?.bodyweight : undefined) ?? isBodyweightName(entryName(lib, entry));
 
 /** Mit freier Stange: Leichter als die Stange geht nicht. */
 export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {

@@ -6,7 +6,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
   const markers = new Map<string, number>();
   const calls: { table: string; op: string; values?: any }[] = [];
   /** Läuft vor der Antwort auf einen Schreibvorgang, `fail` lässt die Antwort danach verloren gehen. */
-  const hooks: { before?: (op: string, table: string) => void; loseAnswer?: boolean; offline?: boolean; reject?: any; failContains?: any } = {};
+  const hooks: { before?: (op: string, table: string) => void; loseAnswer?: boolean; offline?: boolean; reject?: any; failContains?: any; now?: number } = {};
   const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
   const from = (table: string) => {
@@ -33,6 +33,8 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
       const hit = matching();
       if (op === 'update') hit.forEach((r) => Object.assign(r, copy(values)));
       else {
+        const gone = (tables.deleted_records ??= []);
+        hit.forEach((r) => gone.push({ user_id: r.user_id, table_name: table, record_id: r.id, deleted_at: new Date(hooks.now ?? Date.now()).toISOString() }));
         hit.forEach((r) => markers.set(`${table}:${r.id}`, Math.max(r.updated_at, markers.get(`${table}:${r.id}`) ?? 0)));
         tables[table] = rows().filter((r) => !hit.includes(r));
       }
@@ -57,6 +59,7 @@ export function fakeDb(tables: Record<string, Row[]> = {}) {
           const mark = `${table}:${r.id}`;
           if (rows().some((x) => x.id === r.id) || r.updated_at <= (markers.get(mark) ?? -1)) continue;
           markers.delete(mark);
+          tables.deleted_records = (tables.deleted_records ?? []).filter((x) => x.table_name !== table || x.record_id !== r.id);
           rows().push(copy(r));
         }
         return answer(null);
