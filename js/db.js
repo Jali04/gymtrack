@@ -618,11 +618,11 @@ async function restoreAutoBackup() {
   try { imported = JSON.parse(rec.json); }
   catch (e) { if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'Backup corrupted.':'Backup beschädigt.'); return; }
 
-  pauseSync();
+  const en = (typeof lang !== 'undefined' && lang === 'en');
+  showToast(en ? 'Restoring the backup…' : 'Sicherung wird wiederhergestellt…');
   const lastDeletion = await fetchLastDeletion();
   // Move restored photos into IndexedDB first so the slim blob fits the quota.
-  // `db` stays the current data until then: a save in between must not store a
-  // backup the sync does not know about.
+  // `db` stays the current data until then, and saving and syncing go on as usual.
   _idbPhotoIds = new Set();
   if (Array.isArray(imported.progressPics)) {
     for (const p of imported.progressPics) {
@@ -632,8 +632,9 @@ async function restoreAutoBackup() {
     }
   }
   try { runMigrations(imported, true); } catch (e) {}
+  // No await from here on.
+  pauseSync();
   db = imported;
-  const en = (typeof lang !== 'undefined' && lang === 'en');
   if (_persistDb()) {
     confirmRestoreForSync(lastDeletion);
     showToast(en ? '✓ Backup restored' : '✓ Backup wiederhergestellt');
