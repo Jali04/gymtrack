@@ -15,6 +15,10 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
         <NativeTabs.Trigger.Label>{t('tabHistory')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="progress">
+        <NativeTabs.Trigger.Icon sf="chart.line.uptrend.xyaxis" md="trending_up" />
+        <NativeTabs.Trigger.Label>{t('tabProgress')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />
         <NativeTabs.Trigger.Label>{t('tabSettings')}</NativeTabs.Trigger.Label>

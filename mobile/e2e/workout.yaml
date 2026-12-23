@@ -206,6 +206,25 @@ name: Training von Anfang bis Ende
 - tapOn: 'Training löschen'
 - tapOn: 'Rückgängig'
 - assertVisible: 'Freies Training.*'
+- tapOn: 'Kalender anzeigen'
+- assertVisible: '.*trainiert'
+- takeScreenshot: 09e-kalender
+- tapOn: 'Kalender ausblenden'
+# Fortschritt: Übersicht, Muskeln und die Seite einer Übung.
+- tapOn: 'Fortschritt'
+- assertVisible: '1 von 3 Trainings'
+- takeScreenshot: 09f-fortschritt
+- scrollUntilVisible:
+    element: 'Rekorde'
+- takeScreenshot: 09g-fortschritt-unten
+- scrollUntilVisible:
+    element: 'Bankdrücken.*'
+    direction: UP
+- tapOn: 'Bankdrücken.*'
+- assertVisible: 'Bestwerte'
+- takeScreenshot: 09h-uebung
+- tapOn:
+    point: '8%,9%'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
 - scrollUntilVisible:

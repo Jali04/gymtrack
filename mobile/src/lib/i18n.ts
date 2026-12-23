@@ -125,6 +125,20 @@ const de = {
   language: 'Sprache', unit: 'Einheit', restSound: 'Ton am Ende der Pause', about: 'Über DSCPLN', version: 'Version',
   notificationsOff: 'Mitteilungen sind aus', notificationsOffBody: 'Ohne sie meldet sich die Pause bei gesperrtem Handy nicht.',
   openSettings: 'Öffnen', disclaimer: 'DSCPLN ist kein Medizinprodukt und ersetzt keinen ärztlichen Rat.',
+  // Fortschritt
+  tabProgress: 'Fortschritt', noProgress: 'Noch nichts zu sehen', noProgressBody: 'Nach deinem ersten Training siehst du hier, wie es läuft.',
+  goalOf: '{n} von {goal} Trainings', goalReached: 'Wochenziel erreicht', weeksShown: 'Trainings je Woche', weekPaused: 'Pause', streakWeeks: '{n} Wochen in Folge am Ziel', streakWeek: '1 Woche am Ziel', weekOf: 'Woche ab {date}', goalLine: 'Ziel: {goal}',
+  metricE1rm: 'Geschätztes Maximum', metricLoad: 'Gewicht × Wiederholungen', metricReps: 'Meiste Wiederholungen', metricAdded: 'Zusatzgewicht', metricSecs: 'Längste Zeit', metricKm: 'Strecke', metricMinutes: 'Dauer',
+  metricE1rmHint: 'So viel würdest du etwa einmal schaffen. Gerechnet aus deinem besten Satz.', metricLoadHint: 'Du trainierst meist mit mehr als 10 Wiederholungen. Dafür ist das genauer als ein geschätztes Maximum.',
+  range3m: '3 Monate', range1y: '1 Jahr', rangeAll: 'Alles', easedPoint: 'Leichter trainiert', easedLegend: 'Blasse Punkte: bewusst leichter trainiert, zählt nicht für den Trend.',
+  curveSummary: '{name}: von {from} auf {to}, {n} Trainings', curveOne: '{name}: {to}, 1 Training', oneMore: 'Ab dem zweiten Training siehst du hier eine Kurve.', noneInRange: 'Kein Training in diesem Zeitraum.', noCurveAssisted: 'Mit Unterstützung bedeutet mehr Gewicht mehr Hilfe. Deshalb gibt es hier keine Kurve und keine Rekorde.',
+  bests: 'Bestwerte', bestWeight: 'Schwerstes Gewicht', bestPace: 'Schnellstes Tempo', recentWorkouts: 'Letzte Trainings', yourExercises: 'Deine Übungen', allExercises: 'Alle Übungen ({n})', neverTrained: 'Diese Übung hast du noch nicht trainiert.',
+  allRecords: 'Alle Rekorde ({n})', noRecords: 'Noch keine Rekorde', noRecordsBody: 'Der erste Wert einer Übung ist dein Startpunkt. Danach zählt jede Verbesserung.', wasBefore: 'vorher {value}',
+  musclesWeek: 'Sätze je Muskel und Woche', musclesAverage: 'Schnitt deiner letzten {n} normalen Wochen', musclesThisWeek: 'Nur diese Woche. Einen Schnitt gibt es nach zwei ganzen Wochen.', musclesInfo: 'Nebenmuskeln zählen halb. Aufwärmsätze, Pausen und Deload-Wochen zählen nicht.', musclesOrientation: 'Das ist eine grobe Orientierung. Für viele reichen 5 bis 10 Sätze gut aus, mehr bringt oft nur noch wenig dazu.', helperMuscle: 'Arbeitet bei anderen Übungen mit', setsPerWeek: '{n} Sätze', setsPerWeekOne: '1 Satz',
+  levelNone: 'Keine Sätze', levelLow: 'Wenig', levelSolid: 'Solide', levelHigh: 'Viel', levelVeryHigh: 'Sehr viel', bodyFront: 'Vorne', bodyBack: 'Hinten', allMuscles: 'Alle Muskeln',
+  stuckTitle: '{name} steht seit {n} Wochen', stuckBody: 'Seit {n} Trainings kein neuer Bestwert. Oft hilft: ein Satz mehr, ein anderer Wiederholungsbereich oder mehr Schlaf und Essen.',
+  deloadTitle: 'Zeit für eine leichtere Woche?', deloadHintBody: 'Mehrere Übungen waren zuletzt deutlich schwächer als sonst. Eine Woche mit weniger Gewicht und Sätzen hilft oft. Bei Schmerzen oder Krankheit pausiere lieber ganz.', planDeload: 'Deload eintragen',
+  showCalendar: 'Kalender anzeigen', hideCalendar: 'Kalender ausblenden', previousMonth: 'Voriger Monat', nextMonth: 'Nächster Monat', noneThatDay: 'An diesem Tag hast du nicht trainiert.', noneThatMonth: 'In diesem Monat hast du nicht trainiert.', trainedOn: 'trainiert', showProgress: 'Zeigt den Fortschritt',
 };
 
 export type TextKey = keyof typeof de;
@@ -244,6 +258,20 @@ const en: Record<TextKey, string> = {
   language: 'Language', unit: 'Unit', restSound: 'Sound when rest ends', about: 'About DSCPLN', version: 'Version',
   notificationsOff: 'Notifications are off', notificationsOffBody: 'Without them you get no alert when the phone is locked.',
   openSettings: 'Open', disclaimer: 'DSCPLN is not a medical device and does not replace medical advice.',
+  // Fortschritt
+  tabProgress: 'Progress', noProgress: 'Nothing to see yet', noProgressBody: 'After your first workout you can see here how it is going.',
+  goalOf: '{n} of {goal} workouts', goalReached: 'Weekly goal reached', weeksShown: 'Workouts per week', weekPaused: 'Break', streakWeeks: '{n} weeks on target in a row', streakWeek: '1 week on target', weekOf: 'Week of {date}', goalLine: 'Goal: {goal}',
+  metricE1rm: 'Estimated max', metricLoad: 'Weight × reps', metricReps: 'Most reps', metricAdded: 'Added weight', metricSecs: 'Longest time', metricKm: 'Distance', metricMinutes: 'Duration',
+  metricE1rmHint: 'Roughly what you could lift once, based on your best set.', metricLoadHint: 'You mostly train with more than 10 reps. This is more accurate for that than an estimated max.',
+  range3m: '3 months', range1y: '1 year', rangeAll: 'All', easedPoint: 'Lighter on purpose', easedLegend: 'Pale dots: lighter on purpose, not part of the trend.',
+  curveSummary: '{name}: from {from} to {to}, {n} workouts', curveOne: '{name}: {to}, 1 workout', oneMore: 'You will see a curve here from the second workout on.', noneInRange: 'No workout in this period.', noCurveAssisted: 'With assistance, more weight means more help. That is why there is no curve and no records here.',
+  bests: 'Personal bests', bestWeight: 'Heaviest weight', bestPace: 'Fastest pace', recentWorkouts: 'Recent workouts', yourExercises: 'Your exercises', allExercises: 'All exercises ({n})', neverTrained: 'You have not trained this exercise yet.',
+  allRecords: 'All records ({n})', noRecords: 'No records yet', noRecordsBody: 'The first value of an exercise is your starting point. After that every improvement counts.', wasBefore: 'before: {value}',
+  musclesWeek: 'Sets per muscle and week', musclesAverage: 'Average of your last {n} normal weeks', musclesThisWeek: 'This week only. You get an average after two full weeks.', musclesInfo: 'Secondary muscles count half. Warm-ups, breaks and deload weeks do not count.', musclesOrientation: 'This is a rough guide. For many people 5 to 10 sets are plenty, and more often adds only a little.', helperMuscle: 'Also works in other exercises', setsPerWeek: '{n} sets', setsPerWeekOne: '1 set',
+  levelNone: 'No sets', levelLow: 'Low', levelSolid: 'Solid', levelHigh: 'High', levelVeryHigh: 'Very high', bodyFront: 'Front', bodyBack: 'Back', allMuscles: 'All muscles',
+  stuckTitle: '{name} has been flat for {n} weeks', stuckBody: 'No new best in {n} workouts. What often helps: one more set, a different rep range, or more sleep and food.',
+  deloadTitle: 'Time for a lighter week?', deloadHintBody: 'Several exercises were clearly weaker than usual lately. A week with less weight and fewer sets often helps. If you are in pain or sick, rest completely instead.', planDeload: 'Add a deload',
+  showCalendar: 'Show calendar', hideCalendar: 'Hide calendar', previousMonth: 'Previous month', nextMonth: 'Next month', noneThatDay: 'You did not train on this day.', noneThatMonth: 'You did not train in this month.', trainedOn: 'trained', showProgress: 'Shows your progress',
 };
 
 const TEXTS = { de, en };

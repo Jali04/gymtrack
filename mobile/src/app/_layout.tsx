@@ -71,6 +71,10 @@ function Screens() {
       <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />
       <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />
       <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
+      <Stack.Screen name="progress/[id]" options={{ title: '' }} />
+      <Stack.Screen name="progress/list" options={{ title: t('yourExercises') }} />
+      <Stack.Screen name="progress/muscles" options={{ title: t('muscles') }} />
+      <Stack.Screen name="progress/records" options={{ title: t('records') }} />
       <Stack.Screen name="history/[id]" options={{ title: '' }} />
       <Stack.Screen name="history/edit" options={{ presentation: 'modal', title: t('editWorkout'), headerBackVisible: false, gestureEnabled: false }} />
     </Stack>

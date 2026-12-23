@@ -70,7 +70,7 @@ const plainName = (name: string) => name.toLowerCase().normalize('NFC').replace(
 const nameOf = (lib: Library, entry: WorkoutEntry) => plainName(entryName(lib, entry));
 
 /** Hier bedeutet mehr Gewicht mehr Hilfe, also leichter. */
-const ASSISTED = /assist|unterstützt|gravitron/;
+const ASSISTED = /assist|unterstütz|gravitron/;
 export const isAssisted = (lib: Library, entry: WorkoutEntry) => ASSISTED.test(nameOf(lib, entry));
 
 export const isBodyweightName = (name: string): boolean =>

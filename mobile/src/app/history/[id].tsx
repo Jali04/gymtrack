@@ -2,8 +2,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { entryName } from '../../core/exercises';
-import type { Workout, WorkoutSet } from '../../core/types';
+import { entryDomain, entryName, findExercise } from '../../core/exercises';
+import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../../core/types';
 import { dayText, intervalText, minutesOf, setText } from '../../features/history';
 import { PastUndo } from '../../features/PastUndo';
 import { haptic } from '../../lib/haptics';
@@ -16,6 +16,10 @@ import { space, TOUCH } from '../../ui/theme';
 /** Arbeitssätze werden wie im Training ohne Aufwärm- und Dropsätze gezählt. */
 const workNumber = (sets: WorkoutSet[], k: number) =>
   sets.slice(0, k + 1).filter((s) => (s.type ?? 'N') === 'N').length;
+
+/** Freie und gelöschte Übungen und Mobility haben keine Kurve. */
+const hasProgress = (library: Library, workout: Workout, e: WorkoutEntry) =>
+  !e.isCustom && !!findExercise(library, e.exId) && entryDomain(library, e, workout) === 'gym';
 
 export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -70,7 +74,15 @@ export default function WorkoutDetail() {
         </View>
         {workout.exercises.map((e, i) => (
           <Card key={i} style={{ gap: space.s }}>
-            <Text variant="headline">{entryName(library, e)}</Text>
+            {hasProgress(library, workout, e) ? (
+              <Tap
+                onPress={() => router.push({ pathname: '/progress/[id]', params: { id: e.exId! } })}
+                accessibilityHint={t('showProgress')}
+                style={{ minHeight: TOUCH, marginVertical: -space.s, flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+                <Text variant="headline" style={{ flex: 1 }}>{entryName(library, e)}</Text>
+                <Icon name="chart.line.uptrend.xyaxis" size={17} color="accentText" />
+              </Tap>
+            ) : <Text variant="headline">{entryName(library, e)}</Text>}
             {!!e.note && <Text variant="small" color="muted">{e.note}</Text>}
             {e.sets.map((s, k) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>

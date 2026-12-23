@@ -21,7 +21,7 @@ const HINT: Record<AbsenceMode, TextKey> = { sick: 'sickHint', vacation: 'vacati
 export default function EditAbsence() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, mode: preset } = useLocalSearchParams<{ id?: string; mode?: AbsenceMode }>();
   const library = useApp(fullLibrary);
   const ready = useApp(isReady);
   const today = dayKey(Date.now());
@@ -29,7 +29,7 @@ export default function EditAbsence() {
     const old = absencesOf(library).find((a) => a.id === id);
     return old
       ? { mode: old.mode, from: old.from, end: old.to, week: old.mode === 'deload' ? lastDay(old) : shiftDay(old.from, 6) }
-      : { mode: 'sick' as AbsenceMode, from: today, end: null as string | null, week: shiftDay(today, 6) };
+      : { mode: preset && MODES.includes(preset) ? preset : 'sick', from: today, end: null as string | null, week: shiftDay(today, 6) };
   });
   const [form, setForm] = useState(before);
   const left = useRef(false);
