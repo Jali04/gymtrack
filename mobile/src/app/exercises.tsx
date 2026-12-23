@@ -3,11 +3,12 @@ import { useRef, useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { pickerExercises } from '../core/exercises';
+import { pickerExercises, type Area } from '../core/exercises';
 import type { WorkoutEntry } from '../core/types';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { fullLibrary, useApp, workoutActions } from '../state/store';
+import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
 
@@ -18,9 +19,12 @@ export default function ExercisesScreen() {
   const library = useApp(fullLibrary);
   const current = useApp((s) => s.current);
   const [query, setQuery] = useState('');
+  const [area, setArea] = useState<Area>('all');
   const [picked, setPicked] = useState<string[]>([]);
 
-  const list = pickerExercises(library, query);
+  const list = pickerExercises(library, query, area);
+  // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
+  const elsewhere = area !== 'all' && !list.length && pickerExercises(library, query).length > 0;
   const inWorkout = new Set(current?.exercises.map((e) => e.exId));
   const free = query.trim();
   const freeTaken = current?.exercises.some((e) => e.isCustom && e.customName === free);
@@ -54,6 +58,7 @@ export default function ExercisesScreen() {
         returnKeyType="search"
         style={[styles.search, { backgroundColor: c.field, color: c.text }]}
       />
+      <AreaFilter value={area} onChange={setArea} style={{ marginHorizontal: space.l, marginBottom: space.s }} />
       <FlatList
         data={list}
         keyExtractor={(e) => e.id}
@@ -78,12 +83,22 @@ export default function ExercisesScreen() {
             />
           );
         }}
-        ListEmptyComponent={<Text color="muted" style={{ padding: space.l }}>{t('noMatch')}</Text>}
+        ListEmptyComponent={
+          <View style={{ padding: space.l, gap: space.s }}>
+            <Text color="muted">{t('noMatch')}</Text>
+            {elsewhere && <Button label={t('showAll')} kind="secondary" onPress={() => setArea('all')} />}
+          </View>
+        }
         ListFooterComponent={
-          free && !freeTaken && !list.some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
+          free && !freeTaken && !pickerExercises(library, query).some((e) => e.name.toLowerCase() === free.toLowerCase()) ? (
             <Row
               title={t('addAsFree', { name: free })}
-              onPress={() => add([{ isCustom: true, customName: free, exType: 'strength', sets: [] }])}
+              onPress={() => add([
+                area === 'mobility'
+                  // Kategorie: Ältere Versionen der Web-App erkennen den Typ nur daran.
+                  ? { isCustom: true, customName: free, customCategory: 'Dehnen', exType: 'stretch', sets: [] }
+                  : { isCustom: true, customName: free, exType: 'strength', sets: [] },
+              ])}
               right={<Icon name="plus" size={15} color="accentText" />}
             />
           ) : undefined

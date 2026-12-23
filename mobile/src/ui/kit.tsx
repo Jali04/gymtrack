@@ -119,7 +119,7 @@ export function Row({
     </>
   );
   const style = [styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }];
-  return onPress ? <Tap onPress={onPress} accessibilityState={selected == null ? undefined : { selected }} style={style}>{content}</Tap> : <View style={style}>{content}</View>;
+  return onPress ? <Tap onPress={onPress} accessibilityState={selected == null ? undefined : { selected }} style={style}>{content}</Tap> : <View accessible={right == null} style={style}>{content}</View>;
 }
 
 export function Empty({ title, body }: { title: string; body?: string }) {
