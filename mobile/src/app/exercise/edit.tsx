@@ -10,6 +10,7 @@ import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, detectedMuscles, groupShares } from '../../core/muscles';
 import { EX_TYPES } from '../../core/types';
 import { muscleName, musclesText, TYPE_TEXT } from '../../features/exercise-text';
+import { TYPE_ICON } from '../../features/icons';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -140,7 +141,7 @@ export default function EditExercise() {
           <Text variant="label" color="muted" accessibilityRole="header">{t('exerciseType')}</Text>
           <Chips>
             {EX_TYPES.map((type) => (
-              <Chip key={type} label={t(TYPE_TEXT[type].name)} on={form.type === type} mark="✓" onPress={() => setForm((f) => withType(f, type))} />
+              <Chip key={type} label={t(TYPE_TEXT[type].name)} icon={TYPE_ICON[type]} on={form.type === type} mark="✓" onPress={() => setForm((f) => withType(f, type))} />
             ))}
           </Chips>
           <Text variant="small" color="muted">{t(TYPE_TEXT[form.type].hint)}</Text>

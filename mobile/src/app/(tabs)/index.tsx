@@ -7,6 +7,7 @@ import { clock } from '../../core/format';
 import type { Library, Template, Workout } from '../../core/types';
 import { newWorkout, repeatWorkout, thisWeek, todaysPlan, workoutFromTemplate } from '../../core/workout';
 import { mobilityText } from '../../features/history';
+import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
@@ -16,7 +17,7 @@ import { GUEST } from '../../state/storage';
 import { fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
-import { Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
+import { Badge, Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { space, TOUCH, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
@@ -72,7 +73,10 @@ export default function TrainingScreen() {
           {today.kind === 'rest' && (
             <Card>
               <Text variant="label" color="accentText">{t('today')}</Text>
-              <Text variant="title">{t('restDay')}</Text>
+              <View style={styles.line}>
+                <Icon name="moon.zzz.fill" size={22} color="accentText" />
+                <Text variant="title" style={{ flex: 1 }}>{t('restDay')}</Text>
+              </View>
               <Text color="muted">{t('restDayBody')}</Text>
             </Card>
           )}
@@ -100,11 +104,11 @@ export default function TrainingScreen() {
           <Group title={t('templates')} right={library.templates.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
             {templates.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
             {!library.templates.length && (
-              <Row first title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
+              <Row first icon="plus" title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
             )}
           </Group>
           <Group>
-            <Row first title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
+            <Row first icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
           </Group>
         </View>
       )}
@@ -135,8 +139,11 @@ function TemplateRow({ library, template, first }: { library: Library; template:
         accessibilityActions={[{ name: 'longpress', label: t('more') }]}
         onAccessibilityAction={() => templateMenu(template)}
         style={styles.templateName}>
-        <Text>{template.name}</Text>
-        <Text variant="small" color="muted">{count(exercises)}</Text>
+        <Badge icon={templateIcon(library, template)} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text>{template.name}</Text>
+          <Text variant="small" color="muted">{count(exercises)}</Text>
+        </View>
       </Tap>
       {exercises > 0 && <Tap
         onPress={() => begin(workoutFromTemplate(library, template))}
@@ -199,7 +206,8 @@ function LoadingCard() {
 }
 
 const styles = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   template: { flexDirection: 'row', alignItems: 'stretch' },
-  templateName: { flex: 1, minHeight: 60, justifyContent: 'center', gap: 2, paddingLeft: space.l, paddingVertical: space.m },
+  templateName: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingLeft: space.l, paddingVertical: space.m },
   templateStart: { minWidth: TOUCH, justifyContent: 'center', paddingHorizontal: space.l },
 });

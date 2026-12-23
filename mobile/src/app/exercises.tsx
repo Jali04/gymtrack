@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { findExercises, fold, type Area } from '../core/exercises';
 import type { WorkoutEntry } from '../core/types';
+import { exerciseIcon } from '../features/icons';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { draftActions, fullLibrary, isReady, pickCreated, useApp, workoutActions } from '../state/store';
@@ -83,6 +84,7 @@ export default function ExercisesScreen() {
           return (
             <Row
               first={index === 0}
+              icon={exerciseIcon(library, item)}
               title={item.name}
               detail={taken ? t('alreadyIn') : undefined}
               onPress={taken ? undefined : () => toggle(item.id)}
