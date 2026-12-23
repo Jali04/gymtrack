@@ -57,9 +57,11 @@ Ein Backup, das nie zurückgespielt wurde, ist kein Backup. Einmal pro Quartal: 
 Häufigster echter Fall: „Ich habe aus Versehen alles gelöscht." Da RLS-Tabellen `updated_at` haben, aber gelöschte Zeilen weg sind, überlegen: **Soft Delete** (`deleted_at`) für Workouts. Das hilft auch beim Sync (Löschungen sauber auf andere Geräte übertragen).
 
 ## Abgleich zwischen Geräten (Web, seit v5.58)
-- Jedes Gerät merkt sich je Konto, welche Einträge es zuletzt in der Cloud gesehen hat und was es selbst gelöscht hat (`dscpln_sync_memory`), dazu den letzten Stand von Profil und Zielen (`dscpln_sync_profile`). So lässt sich „anderswo gelöscht“ von „hier neu“ unterscheiden, und beim Profil wird Feld für Feld zusammengeführt.
-- Verliert die Cloud Einträge, entfernen die Geräte sie ebenfalls, außer es fehlt fast alles auf einmal. **Nach dem Einspielen eines Supabase-Backups** fehlen die Einträge seit dem Backup: vorher den Schlüsselnamen in `js/sync.js` ändern und ausliefern, dann laden die Geräte sie wieder hoch.
-- Löschungen stehen nicht in der Datenbank. Eine App-Version vor v5.58 kann Gelöschtes deshalb kurz zurückholen, das löschende Gerät räumt es beim nächsten Abgleich wieder weg.
+- **Löschungen** merkt sich die Datenbank in `deleted_records` (Tabelle, ID, letzter Zeitstempel, kein Inhalt), per Trigger, also auch bei alten App-Versionen. Andere Geräte entfernen den Eintrag dann ebenfalls. Fehlt ein Eintrag nur, ohne Merker, wird er wieder hochgeladen: „fehlt“ heißt nie „gelöscht“.
+- Eine alte Kopie eines gelöschten Eintrags weist die Datenbank ab. Eine neuere (Rückgängig, spätere Änderung, wiederhergestellte Sicherung) gilt und entfernt den Merker. Eine Web-Version vor v5.58 stempelt manche Kopien beim Speichern neu und kann Gelöschtes deshalb noch zurückbringen, bis das Gerät aktualisiert ist.
+- **Profil und Ziele** werden mit dem letzten bekannten Cloud-Stand (`dscpln_sync_memory`) Feld für Feld zusammengeführt. Geschrieben werden nur geänderte Spalten und nur, wenn die Zeile seit dem Lesen gleich geblieben ist.
+- Neue synchronisierte Tabelle: in einer Migration beide Trigger (`remember_deleted`, `skip_deleted_copy`) anlegen, in `schema.sql` in die Liste aufnehmen (prüft `tools/check-sync.mjs`).
+- Zeitstempel eines Eintrags sind immer größer als sein vorheriger, auch bei falsch gehender Geräteuhr. Der MCP-Connector macht das noch nicht.
 - Tests: `node tools/test-sync.mjs` (mehrere Geräte gegen eine nachgebaute Cloud).
 
 ## Performance der DB

@@ -471,7 +471,10 @@ async function handleDeleteAccount() {
        : 'Dein Konto wurde gelöscht. Sollen auch die Daten auf diesem Gerät gelöscht werden? Sonst nutzt du die App offline damit weiter.',
     { danger: true, confirmText: en ? 'Delete on this device' : 'Auf diesem Gerät löschen', title: en ? 'Account deleted' : 'Konto gelöscht' });
   if (wipeHere) await wipeLocalData();
-  else showToast(en ? 'Account deleted.' : 'Konto gelöscht.');
+  else {
+    if (typeof forgetSyncAccount === 'function') forgetSyncAccount();
+    showToast(en ? 'Account deleted.' : 'Konto gelöscht.');
+  }
 }
 
 // Removes every DSCPLN key from this device, keeps only language and theme.

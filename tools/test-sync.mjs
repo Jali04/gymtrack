@@ -1,6 +1,7 @@
 // Runs js/sync.js on several simulated devices against a simulated cloud that
 // behaves like the real one where it matters: at most 1000 rows per request,
-// jsonb keys in another order, writes that can fail.
+// jsonb keys in another order, writes that can fail, and the triggers of
+// supabase/migrations/20261223150000_deleted_records.sql.
 // Usage: node tools/test-sync.mjs [path to another sync.js]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,10 +21,21 @@ class FakeDate extends Date {
 const wait = ms => { now += ms; };
 
 class Cloud {
-  constructor() { this.tables = {}; this.writes = []; }
+  constructor() { this.tables = {}; this.writes = []; this.remembersDeletions = true; this.serial = 0; }
   rows(table) { return this.tables[table] || (this.tables[table] = new Map()); }
   get(table, id) { return this.rows(table).get(String(id)); }
   put(table, row) { this.rows(table).set(String(row.id ?? row.user_id), copy(row)); }
+
+  delete(table, row) {
+    this.rows(table).delete(String(row.id));
+    if (this.remembersDeletions) this.rows('deleted_records').set(table + '/' + row.id, { id: ++this.serial, user_id: row.user_id, table_name: table, record_id: row.id, version: row.updated_at });
+  }
+  insert(table, row) {
+    const mark = this.rows('deleted_records').get(table + '/' + row.id);
+    if (mark && row.updated_at <= mark.version) return;
+    this.rows('deleted_records').delete(table + '/' + row.id);
+    this.put(table, { ...this.get(table, row.id ?? row.user_id), ...row });
+  }
 
   client(device) {
     const cloud = this;
@@ -32,9 +44,10 @@ class Cloud {
       const before = device.beforeRequest;
       if (before) { device.beforeRequest = null; await before(q); }
       if (device.offline) return { data: null, error: { message: 'offline' } };
+      if (table === 'deleted_records' && !cloud.remembersDeletions) return { data: null, error: { code: 'PGRST205', message: 'no table' } };
       const matching = [...cloud.rows(table).values()].filter(row => filters.every(f => f(row)));
       if (op === 'select') {
-        let data = matching;
+        let data = device.anonymous ? [] : matching;
         if (order) data = data.sort((a, b) => (a[order] < b[order] ? -1 : 1));
         const total = data.length;
         data = data.slice(0, Math.min(limit ?? 1000, 1000)).map(row => shuffle(copy(row)));
@@ -42,19 +55,23 @@ class Cloud {
         if (device.afterSelect) await device.afterSelect(table);
         return answer;
       }
+      if (device.anonymous) return { data: null, error: { code: '42501', message: 'row-level security' } };
       cloud.writes.push({ op, table, device: device.name, payload: payload && copy(payload) });
-      if (op === 'delete') matching.forEach(row => cloud.rows(table).delete(String(row.id)));
-      if (op === 'upsert') [].concat(payload).forEach(row => {
-        cloud.put(table, { ...cloud.get(table, row.id ?? row.user_id), ...row });
-      });
+      if (op === 'delete') matching.forEach(row => cloud.delete(table, row));
+      if (op === 'upsert') [].concat(payload).forEach(row => cloud.insert(table, row));
+      if (op === 'update') {
+        matching.forEach(row => cloud.put(table, { ...row, ...payload }));
+        return { data: matching.map(row => ({ id: row.id })), error: null };
+      }
       return { error: null };
     };
     return {
       from(table) {
         const q = { op: 'select', table, filters: [] };
         const api = {
-          select: (_c, o) => { q.op = 'select'; q.count = o && o.count; return api; },
+          select: (_c, o) => { if (q.op !== 'update') q.op = 'select'; q.count = o && o.count; return api; },
           upsert: payload => { q.op = 'upsert'; q.payload = payload; return api; },
+          update: payload => { q.op = 'update'; q.payload = payload; return api; },
           delete: () => { q.op = 'delete'; return api; },
           eq: (c, v) => { q.filters.push(r => String(r[c]) === String(v)); return api; },
           gt: (c, v) => { q.filters.push(r => r[c] > v); return api; },
@@ -85,11 +102,12 @@ class Device {
   // Like closing and opening the app: only the storage survives.
   boot() {
     const { storage } = this;
+    const device = this;
     const quiet = () => {};
     const window = { currentSession: { user: { id: this.user } }, _syncedUserId: this.user, supabaseClient: this.cloud.client(this) };
     this.window = window;
     this.ctx = vm.createContext({
-      window, Date: FakeDate, setTimeout, clearTimeout, db: JSON.parse(storage.gymdb),
+      window, Date: class extends FakeDate { static now() { return now + (device.clock || 0); } }, setTimeout, clearTimeout, db: JSON.parse(storage.gymdb),
       console: { log: quiet, warn: quiet, error: quiet },
       document: { addEventListener: quiet },
       localStorage: {
@@ -98,6 +116,7 @@ class Device {
         removeItem: k => { delete storage[k]; }
       },
       _persistDb: () => { storage.gymdb = JSON.stringify(this.ctx.db); return true; },
+      hasHealthConsent: () => !this.noConsent,
       maybeAutoBackup: async () => { this.backups++; return true; },
       _isBuiltInExercise: x => x.id === 'e1' && x.name === 'Bankdrücken',
       _isBuiltInFood: x => x.id === 'f1' && x.name === 'Banane'
@@ -162,7 +181,6 @@ test('Gelöschtes kommt über ein anderes Gerät nicht zurück', async () => {
   a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
   await b.sync();
   assert.deepEqual(ids(b.db.workouts), ['w2']);
-  assert.equal(b.backups, 1, 'vorher Sicherung auf dem Gerät');
   await b.save(); await a.sync();
   assert.deepEqual(ids(a.db.workouts), ['w2']);
   assert.equal(cloud.get('workouts', 'w1'), undefined);
@@ -181,7 +199,7 @@ test('Eine alte App-Version holt Gelöschtes nicht dauerhaft zurück', async () 
   const { cloud, a } = await twoDevices();
   const old = copy(cloud.get('workouts', 'w1'));
   a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
-  cloud.put('workouts', old);
+  cloud.insert('workouts', old);
   await a.sync();
   assert.deepEqual(ids(a.db.workouts), ['w2']);
   assert.equal(cloud.get('workouts', 'w1'), undefined);
@@ -255,20 +273,85 @@ test('Während des Abgleichs Gespeichertes geht nicht verloren', async () => {
   assert.ok(cloud.get('workouts', 'neu'));
 });
 
-test('Verschwindet fast alles aus der Cloud, behält das Gerät seine Daten', async () => {
-  const { cloud, a } = await twoDevices(d => { for (let i = 0; i < 30; i++) d.workouts.push(workout('x' + i, { updated_at: now })); });
+test('Verliert die Cloud Einträge ohne Löschung, lädt das Gerät sie wieder hoch', async () => {
+  const { cloud, a } = await twoDevices();
   cloud.rows('workouts').clear();
   await a.sync();
-  assert.equal(a.db.workouts.length, 32);
+  assert.equal(a.db.workouts.length, 2);
+  assert.equal(cloud.rows('workouts').size, 2);
 });
 
-test('Wiederhergestellte Sicherung wird nicht gleich wieder gelöscht', async () => {
+test('Leere Antworten ohne gültige Anmeldung löschen nichts', async () => {
+  const { a } = await twoDevices();
+  a.anonymous = true; await a.sync();
+  assert.deepEqual(ids(a.db.workouts), ['w1', 'w2']);
+  assert.equal(a.db.settings.barWeight, 20);
+});
+
+const restore = (device, backup) => { device.ctx.prepareSyncForRestore(); device.storage.gymdb = JSON.stringify(backup); };
+
+test('Wiederhergestellte Sicherung bleibt auf allen Geräten', async () => {
   const { cloud, a, b } = await twoDevices();
+  const backup = copy(b.db);
   a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
-  const backup = copy(b.db); await b.sync();
-  b.storage.gymdb = JSON.stringify(backup); b.ctx.forgetSyncMemory(); b.boot(); await b.sync();
+  await b.sync();
+  assert.deepEqual(ids(b.db.workouts), ['w2']);
+  restore(b, backup); b.boot(); await b.sync(); wait(1000);
+  await a.sync(); await b.sync();
+  assert.deepEqual(ids(a.db.workouts), ['w1', 'w2']);
   assert.deepEqual(ids(b.db.workouts), ['w1', 'w2']);
   assert.ok(cloud.get('workouts', 'w1'));
+});
+
+test('Wiederherstellen während eines laufenden Abgleichs', async () => {
+  const { a, b } = await twoDevices();
+  const backup = copy(b.db);
+  a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
+  b.afterSelect = async table => { if (table === 'workouts') { b.afterSelect = null; restore(b, backup); } };
+  await b.sync();
+  assert.deepEqual(ids(JSON.parse(b.storage.gymdb).workouts), ['w1', 'w2']);
+  b.boot(); await b.sync(); await a.sync();
+  assert.deepEqual(ids(a.db.workouts), ['w1', 'w2']);
+});
+
+test('Ohne die neue Tabelle in der Cloud läuft der Abgleich weiter', async () => {
+  const { cloud, a, b } = await twoDevices();
+  cloud.remembersDeletions = false;
+  a.db.workouts.push(workout('w3')); await a.save(); wait(1000);
+  const { failed } = await b.sync();
+  assert.equal(failed.length, 0);
+  assert.deepEqual(ids(b.db.workouts), ['w1', 'w2', 'w3']);
+});
+
+test('Nachgehende Geräteuhr: Ändern, Löschen und Rückgängig gelten trotzdem', async () => {
+  const { cloud, a, b } = await twoDevices();
+  b.db.templates[0].name = 'von B'; await b.save(); wait(1000);
+  await a.sync(); a.clock = -3600e3;
+  Object.assign(a.db.templates[0], { name: 'von A', updated_at: now + a.clock }); await a.save(); wait(1000);
+  await b.sync();
+  assert.equal(b.db.templates[0].name, 'von A');
+  const w = a.db.workouts.find(x => x.id === 'w1');
+  a.offline = true; a.db.workouts = a.db.workouts.filter(x => x !== w); await a.save(); wait(1000);
+  a.offline = false; await a.sync();
+  assert.equal(cloud.get('workouts', 'w1'), undefined);
+  a.db.workouts.push(w); await a.save(); await b.sync();
+  assert.deepEqual(ids(b.db.workouts), ['w1', 'w2']);
+});
+
+test('Zweiter Tab mit alter Liste holt Gelöschtes nicht zurück', async () => {
+  const { cloud, a } = await twoDevices();
+  const stale = a.ctx;
+  a.boot();
+  a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
+  await stale.syncAll(); await settle();
+  assert.equal(cloud.get('workouts', 'w1'), undefined);
+});
+
+test('Ohne Einwilligung wird nichts gelesen und nichts geschrieben', async () => {
+  const cloud = new Cloud(); const a = new Device(cloud, 'A');
+  a.noConsent = true; let reads = 0; a.afterSelect = () => { reads++; };
+  a.db.workouts.push(workout('w1')); await a.save(); await a.sync();
+  assert.equal(reads + cloud.writes.length, 0);
 });
 
 test('Neues Handy: Standardübungen überschreiben und beleben nichts', async () => {
@@ -341,6 +424,45 @@ test('Profil: erster Start mit der neuen Version, neuere Cloud gewinnt', async (
   Object.assign(cloud.get('profiles', 'u1'), { settings: { barWeight: 12 }, updated_at: now });
   a.boot(); await a.sync();
   assert.equal(a.db.settings.barWeight, 12);
+});
+
+test('Profil: gleichzeitiges Schreiben verdrängt nichts', async () => {
+  const { cloud, a, b } = await twoDevices();
+  a.afterSelect = async table => {
+    if (table !== 'profiles') return;
+    a.afterSelect = null;
+    b.db.exerciseFlags = { e5: { type: 'time' } }; await b.save(); wait(10);
+  };
+  a.db.settings.barWeight = 15; await a.save(); await settle();
+  const p = cloud.get('profiles', 'u1');
+  assert.deepEqual(p.exercise_flags, { e5: { type: 'time' } });
+  assert.equal(p.settings.barWeight, 15);
+});
+
+test('Profil: zwei Geräte tragen je eine Pause ein', async () => {
+  const { cloud, a, b } = await twoDevices();
+  a.db.weekStatus = { ...a.db.weekStatus, absences: [{ id: 'x', from: '2026-12-01' }] }; await a.save(); wait(1000);
+  b.db.weekStatus = { ...b.db.weekStatus, absences: [{ id: 'y', from: '2026-11-01' }] }; await b.save(); wait(1000);
+  await a.sync();
+  assert.deepEqual(ids(cloud.get('profiles', 'u1').week_status.absences), ['x', 'y']);
+  assert.deepEqual(ids(a.db.weekStatus.absences), ['x', 'y']);
+});
+
+test('Offline verworfenes Training läuft nicht wieder an', async () => {
+  const { cloud, a } = await twoDevices();
+  a.db.currentWorkout = { id: 'run', startTime: now, exercises: [] }; await a.save(); wait(1000);
+  a.offline = true; a.db.currentWorkout = null; await a.save(); wait(1000);
+  a.offline = false; a.boot(); await a.sync();
+  assert.equal(a.db.currentWorkout, null);
+  assert.equal(cloud.get('profiles', 'u1').current_workout, null);
+});
+
+test('Laufendes Training hier wird nicht durch ein anderes ersetzt', async () => {
+  const { a, b } = await twoDevices();
+  a.db.currentWorkout = { id: 'hier', startTime: now, exercises: [] }; a.ctx._persistDb();
+  b.db.currentWorkout = { id: 'dort', startTime: now, exercises: [] }; await b.save();
+  await a.sync();
+  assert.equal(a.db.currentWorkout.id, 'hier');
 });
 
 test('Ernährungsziele: nur echte Änderungen, Körperangaben bleiben auf dem Gerät', async () => {
