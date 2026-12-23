@@ -20,7 +20,7 @@
 
 ## React Native: was zu beachten ist
 
-- **Dev und Prod:** „DSCPLN Dev“ und Store-App haben eigene App-IDs und Icons und sind nebeneinander installierbar. Dev-Builds lehnen das Prod-Projekt im Code ab. Das Dev-Projekt gibt es noch nicht (siehe [03](03-umgebungen-prod-dev.md)); bis dahin läuft die Dev-App ohne Cloud, nur mit Daten auf dem Gerät.
+- **Dev und Prod:** „DSCPLN Dev“ und Store-App haben eigene App-IDs und Icons und sind nebeneinander installierbar. Dev-Builds lehnen das Prod-Projekt im Code ab. Das Dev-Projekt gibt es seit 2026-12-22 (siehe [03](03-umgebungen-prod-dev.md)).
 - **Daten:** Der `localStorage` der Web-App ist in der nativen App nicht vorhanden, Daten kommen über den Cloud-Sync. Wer die Web-App ohne Konto nutzt, braucht Konto oder Import. Fortschrittsfotos liegen nur auf dem Gerät und brauchen einen eigenen Weg.
 - **Schreiben:** Am Anfang legt die native App nur eigene neue Workouts an. Genaue Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile).
 - **Links:** Auth-Mails und die OAuth-Zustimmung öffnen die Web-App, danach meldet man sich in der App an. Deep Links später, dann Supabase-Redirect-URLs ergänzen (Prod-Schritt).
@@ -66,8 +66,8 @@
 - Ehrliche Beschreibung des Claude-Connectors: optional, benötigt eigenes Claude-Konto.
 
 ## Reihenfolge
-1. Herzstück für das iPhone: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung. Auch hier zuerst die alte Version prüfen. Anmeldung und Abgleich zunächst nur gegen Attrappen.
-2. Supabase-Dev-Projekt (nach OK), Anmeldung und Abgleich echt testen, Test auf Jalis iPhone.
+1. Herzstück für das iPhone (gebaut): Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung.
+2. Anmeldung und Abgleich gegen das Dev-Projekt testen, Test auf Jalis iPhone.
 3. Wenn es gefällt: weitere Bereiche, jeweils mit Prüfung der alten Version und Jalis Entscheidung.
 4. Rechtliches und Store-Unterlagen (Datenschutz, Impressum, Kontolöschung, Privacy Label), endgültige App-ID.
 5. TestFlight, danach App Store.
