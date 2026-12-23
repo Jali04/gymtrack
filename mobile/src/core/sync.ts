@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { hasHealthConsent } from './consent';
 import { START_EXERCISES } from './exercises';
-import { fromExercise, fromWorkout, toExercise, toMeasurement, toProfile, toProgram, toTemplate, toWorkout } from './rows';
+import { fromExercise, fromWorkout, toExercise, toMeasurement, toProfile, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout } from './rows';
 import type { Library, Workout } from './types';
 
 const PAGE = 1000; // Supabase liefert höchstens 1000 Zeilen pro Anfrage
@@ -92,12 +92,15 @@ async function readAll(client: SupabaseClient, table: string, userId: string): P
 }
 
 export async function downloadLibrary(client: SupabaseClient, userId: string): Promise<Library> {
-  const [exercises, templates, programs, workouts, measurements, profile] = await Promise.all([
+  const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, profile] = await Promise.all([
     readAll(client, 'exercises', userId),
     readAll(client, 'templates', userId),
     readAll(client, 'programs', userId),
     readAll(client, 'workouts', userId),
     readAll(client, 'measurements', userId),
+    readAll(client, 'supplements', userId),
+    // Immer alle: Der Vorrat zählt jede Einnahme.
+    readAll(client, 'supplement_log', userId),
     client
       .from('profiles')
       .select('active_program_id, exercise_flags, custom_categories, week_status, settings, updated_at')
@@ -117,5 +120,7 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     profile: toProfile(profile.data),
     workouts: workouts.map(toWorkout),
     measurements: measurements.map(toMeasurement),
+    supplements: supplements.map(toSupplement),
+    supplement_log: supplementLog.map(toSupplementLog),
   };
 }
