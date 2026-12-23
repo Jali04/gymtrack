@@ -29,6 +29,11 @@ export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
   muscles: ownMuscles(lib, ex),
 });
 
+/** Neuer Name im Formular. Sagt nur der alte „Körpergewicht“, gilt die Angabe für den neuen nicht mehr. */
+export const withName = (form: ExerciseForm, name: string): ExerciseForm => ({
+  ...form, name, bodyweight: form.bodyweight && !(isBodyweightName(form.name) && !isBodyweightName(name)),
+});
+
 /** Bei diesen Typen steht der Bereich fest. */
 export const fixedDomain = (type: ExType): ExerciseForm['domain'] | null =>
   type === 'stretch' ? 'mobility' : type === 'cardio' ? 'gym' : null;
@@ -75,7 +80,7 @@ export function editedExercise(
   const { type } = next;
   const name = next.name.trim();
   // Die Web-App erkennt Körpergewicht nicht am Namen, sie kennt nur die Angabe.
-  if ((!old || name !== now.name) && type === 'strength' && isBodyweightName(name)) next.bodyweight = true;
+  if ((!old || name !== now.name || type !== now.type) && type === 'strength' && isBodyweightName(name)) next.bodyweight = true;
   const domain = fixedDomain(type) ?? next.domain;
 
   const { archived, ...flags }: ExerciseFlags = { ...(old && lib.profile.exerciseFlags[old.id]) };

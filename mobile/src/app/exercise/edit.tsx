@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
-import { fixedDomain, formOf, isTrained, newForm, usesMuscles, withType, type ExerciseForm } from '../../core/exercise-edit';
+import { fixedDomain, formOf, isTrained, newForm, usesMuscles, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
 import { findExercise, fold, isArchived, isBodyweightName } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, detectedMuscles, groupShares } from '../../core/muscles';
@@ -14,7 +14,7 @@ import { TYPE_ICON } from '../../features/icons';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
-import { exerciseActions, fullLibrary, isReady, pickCreated, useApp } from '../../state/store';
+import { exerciseActions, fullLibrary, isReady, keepsType, pickCreated, useApp } from '../../state/store';
 import { Chip, Chips } from '../../ui/Chip';
 import { confirm, menu } from '../../ui/dialogs';
 import { Button, Card, Icon, Tap, Text } from '../../ui/kit';
@@ -50,6 +50,7 @@ export default function EditExercise() {
   const isNew = !params.id;
   const archived = !!exercise && isArchived(library, exercise.id);
   const trained = !!exercise && isTrained(library, current, exercise.id);
+  const replaced = useApp((s) => !!exercise && keepsType(s, exercise.id));
   const detected = detectedMuscles(library, { name: form.name, category: exercise?.category ?? '' });
   const muscles = form.muscles ?? detected;
   const shares = groupShares(library, muscles);
@@ -84,7 +85,7 @@ export default function EditExercise() {
       const id = exerciseActions.save(exercise?.id ?? null, before, form);
       if (params.pick) pickCreated(id);
     });
-    const newType = trained && form.type !== before.type;
+    const newType = replaced && form.type !== before.type;
     const askType = () => {
       between.current = false;
       if (newType) confirm(t('newTypeTitle'), t('newTypeBody', { name: before.name }), t('newTypeConfirm'), write);
@@ -141,7 +142,7 @@ export default function EditExercise() {
         <TextInput
           ref={nameField}
           defaultValue={form.name}
-          onChangeText={(name) => edit({ name })}
+          onChangeText={(name) => setForm((f) => withName(f, name))}
           placeholder={t('exerciseName')}
           accessibilityLabel={t('exerciseName')}
           placeholderTextColor={c.muted}

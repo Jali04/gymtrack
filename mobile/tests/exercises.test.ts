@@ -1,6 +1,6 @@
 // Übungen vom Formular bis ins Konto, mit echtem Speicher-Code.
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
-import { editedExercise, formOf, newForm, withType, type ExerciseForm } from '../src/core/exercise-edit';
+import { editedExercise, formOf, newForm, withName, withType, type ExerciseForm } from '../src/core/exercise-edit';
 import { exerciseDomain, exerciseType, findExercise, findExercises } from '../src/core/exercises';
 import { cycleMuscle, detectedMuscles } from '../src/core/muscles';
 import type { Workout } from '../src/core/types';
@@ -339,6 +339,9 @@ describe('Kategorie für ältere Web-Versionen', () => {
   });
   it('Körpergewicht am Namen steht auch für die Web-App dabei', () => {
     expect(edit('b', { ...newForm('Klimmzüge eng') }).flags).toMatchObject({ bodyweight: true });
+    const pullUps = withName(newForm(), 'Klimmzüge');
+    expect(withName({ ...pullUps, bodyweight: true }, 'Latzug').bodyweight).toBe(false);
+    expect(withName({ ...newForm('Rudern am'), bodyweight: true }, 'Rudern am Seil').bodyweight).toBe(true);
     expect(edit('b', { ...newForm('Rudern') }).flags).not.toHaveProperty('bodyweight');
   });
   it('Cardio ist nie Mobility, Dehnen immer', () => {
@@ -408,6 +411,13 @@ describe('ohne Konto', () => {
     expect(profile().exercise_flags.x1).toMatchObject({ bodyweight: true, muscles: { chest: 1 } });
     const squat = mockDb.tables.exercises.find((x) => x.name === 'Kniebeugen')!;
     expect(profile().exercise_flags[squat.id]).toMatchObject({ muscles: { quads: 1 } });
+  });
+
+  it('Angaben zu einer wieder gelöschten Übung bieten nichts zum Übernehmen an', async () => {
+    const app = boot();
+    app.exerciseActions.remove(add(app, { name: 'Dips' }));
+    await app.signIn('a', 'b');
+    expect(app.getState().guestWaiting).toBe(0);
   });
 
   it('eigene Übungen bekommen auch dort Name und Pause', () => {
