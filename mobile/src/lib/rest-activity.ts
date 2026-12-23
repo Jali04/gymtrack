@@ -1,6 +1,6 @@
 // Countdown auf dem Sperrbildschirm und in der Dynamic Island (nur iPhone).
-// iOS zählt selbst herunter und zeigt am Ende „Pause beendet“, auch wenn die
-// App schläft. Verschwinden kann die Anzeige erst, wenn die App wieder offen ist.
+// iOS zählt selbst herunter und zeigt danach „Pause beendet“, auch wenn die App
+// schläft (bei Pausen unter 2 Minuten steht erst kurz 0:00 da). Verschwinden kann die Anzeige erst, wenn die App wieder offen ist.
 import { requireOptionalNativeModule } from 'expo';
 import { AppState } from 'react-native';
 
