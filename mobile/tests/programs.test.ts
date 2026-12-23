@@ -154,7 +154,7 @@ describe('Speichern', () => {
       const app = await signedIn();
       change(app, { days: spread(['a', 'b', 'c']) });
       const web = { '1': 'b', '2': 'a', '4': 'c', '5': 'd' };
-      Object.assign(mockDb.tables.programs[0], { schedule: web, updated_at: Date.now() + (newer ? 60_000 : -1) });
+      Object.assign(mockDb.tables.programs[0], { schedule: web, updated_at: Date.now() + (newer ? 60_000 : -60_000) });
       await app.syncNow();
       expect(mockDb.tables.programs[0].schedule).toEqual(newer ? web : { '1': 'a', '3': 'b', '5': 'c' });
       mockDisk.clear();
@@ -165,12 +165,14 @@ describe('Speichern', () => {
   it('lehnt die Datenbank das Programm ab, wird es im Konto auch nicht aktiv', async () => {
     const app = await signedIn();
     app.programActions.save(null, fresh, { ...fresh, name: 'Neu', active: true });
+    app.exerciseActions.setArchived(lib(app).exercises[0].id, true);
     mockDb.hooks.before = (_op, table) => {
       mockDb.hooks.reject = table === 'programs' ? { code: 'PGRST204' } : undefined;
     };
     await app.syncNow();
     expect(app.getState().sync).toBe('failed');
     expect(profile().active_program_id).toBeNull();
+    expect(Object.values(profile().exercise_flags)).toMatchObject([{ archived: true }]);
     mockDb.hooks.before = undefined;
     mockDb.hooks.reject = undefined;
     await app.syncNow();

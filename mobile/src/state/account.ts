@@ -41,6 +41,16 @@ const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'w
 const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
 const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => rank(a) - rank(b));
 
+/**
+ * Hat die Datenbank ein Programm abgelehnt, darf es dort auch nicht aktiv werden. Der Rest des
+ * Profils geht trotzdem hinaus. Mit anderer `rev` bleibt das Programm in der Warteschlange.
+ */
+function withoutProgram(edit: Edit, missing: Set<string>): Edit {
+  const item = edit.item as ProfileFields;
+  if (edit.table !== 'profiles' || !missing.has(item.activeProgramId ?? '')) return edit;
+  return { ...edit, rev: -1, item: { ...item, activeProgramId: (edit.base as ProfileFields | null)?.activeProgramId ?? null } as ProfileFields };
+}
+
 async function runSync() {
   const { scope } = getState();
   if (!supabase || scope === GUEST) return;
@@ -67,8 +77,6 @@ async function runSync() {
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
     for (const edit of firstLoad ? [] : inOrder(getState().edits)) {
       try {
-        // Ohne sein Programm wäre im Konto eines aktiv, das es dort nicht gibt.
-        if (edit.table === 'profiles' && missing.has((edit.item as ProfileFields).activeProgramId ?? '')) continue;
         if (edit.table === 'exercises' && !started) await ensureStartExercises(supabase, scope);
         if (!stillHere()) return;
         started ||= edit.table === 'exercises';
@@ -79,9 +87,10 @@ async function runSync() {
           continue;
         }
         if (!stillHere()) return;
-        const item = await sendEdit(supabase, scope, edit, stillHere, (sent) => editSending(edit, sent));
+        const out = withoutProgram(edit, missing);
+        const item = await sendEdit(supabase, scope, out, stillHere, (sent) => editSending(out, sent));
         if (!stillHere()) return;
-        editSaved(edit, item);
+        editSaved(out, item);
       } catch (error) {
         if (!stillHere()) return;
         if (!/^\w{5}$|^PGRST\d+$/.test((error as { code?: string }).code ?? '')) throw error;

@@ -106,7 +106,10 @@ describe('Löschen', () => {
   it('woanders gelöscht: hier Unverändertes kommt nicht zurück, hier danach Geändertes schon', async () => {
     const { db, change } = setup();
     const edit = change({ name: 'Danach geändert' })[0];
+    db.hooks.now = edit.at + 50;
     await send(db, change(null)[0]);
+    expect(await send(db, edit)).toBeNull(); // erst geändert, dann woanders gelöscht
+    db.tables.deleted_records[0].deleted_at = new Date(edit.at - 50).toISOString();
     expect(await send(db, { ...edit, at: 100 })).toBeNull();
     expect(db.tables.templates).toEqual([]);
     await send(db, edit);
