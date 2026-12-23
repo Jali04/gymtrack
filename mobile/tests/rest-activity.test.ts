@@ -24,9 +24,11 @@ const setAppState = (state: string) => {
   (AppState as { currentState: string }).currentState = state;
   (AppState.addEventListener as jest.Mock).mock.calls[0][1](state);
 };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const wait = (ms: number) => jest.advanceTimersByTimeAsync(ms);
+const settle = () => wait(20);
 
 beforeEach(() => {
+  jest.useFakeTimers();
   mockCalls.length = 0;
   mockShow = async () => {};
 });
@@ -68,18 +70,17 @@ test('ein Fehler von iOS hält spätere Aufrufe nicht auf', async () => {
 });
 
 test('läuft die Pause bei offener App ab, verschwindet die Anzeige von selbst', async () => {
-  syncRestActivity({ endAt: Date.now() + 30, totalSec: 90 });
-  setAppState('active');
-  await settle();
+  syncRestActivity(startRest(90));
+  await wait(89_000);
   expect(mockCalls).toEqual(['show pause|restOver']);
-  await settle();
+  await wait(2000);
   expect(mockCalls).toEqual(['show pause|restOver', 'end']);
 });
 
 test('bei gesperrtem Handy bleibt sie stehen, bis die App wieder offen ist', async () => {
-  syncRestActivity({ endAt: Date.now() + 5, totalSec: 90 });
+  syncRestActivity(startRest(90));
   setAppState('background');
-  await settle();
+  await wait(100_000);
   expect(mockCalls).toEqual(['show pause|restOver']);
   setAppState('active');
   await settle();
