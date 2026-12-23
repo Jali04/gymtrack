@@ -64,7 +64,7 @@ function setupAuthListeners() {
     updateAuthModalUI(user);
 
     if (user && _authArrivedViaEmailLink && localStorage.getItem(LAST_ACCOUNT_KEY) !== user.id) {
-      localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id);
+      try { localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id); } catch (e) { /* storage full: asked anyway, just not after a reload */ }
     }
 
     // The user opened the reset link from the email: the client is now signed
@@ -133,7 +133,7 @@ async function runPostSignInSync(user) {
       localStorage.getItem(LAST_ACCOUNT_KEY) !== user.id) {
     const de = (typeof lang === 'undefined' || lang !== 'en');
     const email = user.email || '?';
-    localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id);
+    try { localStorage.setItem(UNCONFIRMED_ACCOUNT_KEY, user.id); } catch (e) { /* storage full */ }
     const ok = typeof showConfirm === 'function' && await showConfirm(de
       ? `Du bist jetzt als ${email} angemeldet. Die Daten auf diesem Gerät mit diesem Konto zusammenführen? Nur bestätigen, wenn das dein Konto ist.`
       : `You are now signed in as ${email}. Merge the data on this device with this account? Only confirm if this is your account.`,

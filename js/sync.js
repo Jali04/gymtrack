@@ -497,7 +497,8 @@ function _syncConsentOk() {
    ============================================= */
 const SYNC_MEMORY_KEY = 'dscpln_sync_memory';
 // After a backup was restored: what had been deleted until then is wanted again.
-// 'new', then the last deletion marker found by the first sync afterwards.
+// Holds the last deletion marker at that time. 'new' if the cloud was not
+// reachable: then the first sync afterwards fills it in.
 const RESTORED_KEY = 'dscpln_sync_restored';
 
 function _readMemory(userId) {
@@ -530,9 +531,24 @@ function _deletedHere(m, table) {
 // backup is stored.
 let _syncPaused = false;
 function pauseSync() { _syncPaused = true; }
-function confirmRestoreForSync() {
+function confirmRestoreForSync(lastDeletion) {
   localStorage.removeItem(SYNC_MEMORY_KEY);
-  localStorage.setItem(RESTORED_KEY, 'new');
+  localStorage.setItem(RESTORED_KEY, lastDeletion == null ? 'new' : String(lastDeletion));
+}
+
+// The newest deletion marker of this account, null if it cannot be read now.
+// Queued, so that a deletion still on its way from here is included.
+async function fetchLastDeletion() {
+  const user = window.currentSession && window.currentSession.user;
+  if (!window.supabaseClient || !user || _syncUserId() !== user.id || !_syncConsentOk()) return null;
+  const read = _enqueueWrite(async () => {
+    const { data, error } = await window.supabaseClient.from('deleted_records').select('id')
+      .eq('user_id', user.id).order('id', { ascending: false }).limit(1);
+    if (error) throw error;
+    return data.length ? Number(data[0].id) : 0;
+  });
+  const timeout = new Promise(resolve => setTimeout(() => resolve(null), 3000));
+  return Promise.race([read.catch(() => null), timeout]);
 }
 
 // The account is gone, its data stays on this device (js/auth.js).
@@ -1063,7 +1079,7 @@ async function syncTable(table, userId, deletedInCloud) {
       const marker = deletedInCloud[id];
       if (marker && localTs <= marker.version && marker.serial <= restoredUpTo) {
         localItem.updated_at = _nextStamp(marker.version);
-      } else if ((marker && localTs <= marker.version) || localTs <= deletedHere[id] || _isRemovedBuiltIn(table, localItem, remoteData)) {
+      } else if ((marker && localTs <= marker.version) || localTs <= deletedHere[id]) {
         removed.push(id);
         continue;
       }
@@ -1105,17 +1121,6 @@ async function syncTable(table, userId, deletedInCloud) {
   if (uploadable.length) console.log(`[Sync] Pushing ${uploadable.length} records to ${table}`);
   // Both queued right away: what is changed or deleted from now on goes out later.
   await Promise.all([_pushDeletes(table, deleteQueue, userId), _pushRows(table, uploadable, userId)]);
-}
-
-// A new phone starts with built-in exercises and foods. If the account has some
-// of them but not this one, it was deleted, maybe before deleted_records existed.
-function _isRemovedBuiltIn(table, item, remoteData) {
-  const builtIn = table === 'exercises' ? DEFAULT_EXERCISES : table === 'food_library' ? DEFAULT_FOODS : [];
-  const isBuiltIn = x => builtIn.some(d => d.id === x.id);
-  if (item.updated_at || !isBuiltIn(item) || !remoteData.some(isBuiltIn)) return false;
-  const uses = w => !!w && (w.exercises || []).some(e => e.exId === item.id);
-  return !(db.workouts || []).some(uses) && !uses(db.currentWorkout) &&
-    !(db.templates || []).some(t => (t.exerciseIds || []).includes(item.id));
 }
 
 // What a sync brought in or removed is not a change made on this device.

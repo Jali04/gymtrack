@@ -619,6 +619,7 @@ async function restoreAutoBackup() {
   catch (e) { if (typeof showToast === 'function') showToast((typeof lang!=='undefined'&&lang==='en')?'Backup corrupted.':'Backup beschädigt.'); return; }
 
   pauseSync();
+  const lastDeletion = await fetchLastDeletion();
   // Move restored photos into IndexedDB first so the slim blob fits the quota.
   // `db` stays the current data until then: a save in between must not store a
   // backup the sync does not know about.
@@ -634,7 +635,7 @@ async function restoreAutoBackup() {
   db = imported;
   const en = (typeof lang !== 'undefined' && lang === 'en');
   if (_persistDb()) {
-    confirmRestoreForSync();
+    confirmRestoreForSync(lastDeletion);
     showToast(en ? '✓ Backup restored' : '✓ Backup wiederhergestellt');
   } else {
     showToast(en ? '⚠️ Not restored, storage is full. Your data is unchanged.' : '⚠️ Nicht wiederhergestellt, Speicher voll. Deine Daten sind unverändert.');

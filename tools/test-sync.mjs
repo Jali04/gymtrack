@@ -40,7 +40,7 @@ class Cloud {
   client(device) {
     const cloud = this;
     const run = async q => {
-      const { op, table, payload, filters, order, limit, single, count } = q;
+      const { op, table, payload, filters, order, descending, limit, single, count } = q;
       const before = device.beforeRequest;
       if (before) { device.beforeRequest = null; await before(q); }
       if (device.brokenTable === table) return { data: null, error: { message: 'broken' } };
@@ -49,7 +49,7 @@ class Cloud {
       const matching = [...cloud.rows(table).values()].filter(row => filters.every(f => f(row)));
       if (op === 'select') {
         let data = device.anonymous ? [] : matching;
-        if (order) data = data.sort((a, b) => (a[order] < b[order] ? -1 : 1));
+        if (order) data = data.sort((a, b) => (a[order] < b[order] ? -1 : 1) * (descending ? -1 : 1));
         const total = data.length;
         data = data.slice(0, Math.min(limit ?? 1000, 1000)).map(row => shuffle(copy(row)));
         const answer = { data: single ? data[0] ?? null : data, error: null, count: count ? total : null };
@@ -77,7 +77,7 @@ class Cloud {
           eq: (c, v) => { q.filters.push(r => String(r[c]) === String(v)); return api; },
           gt: (c, v) => { q.filters.push(r => r[c] > v); return api; },
           in: (c, vs) => { q.filters.push(r => vs.map(String).includes(String(r[c]))); return api; },
-          order: c => { q.order = c; return api; },
+          order: (c, o) => { q.order = c; q.descending = !!o && o.ascending === false; return api; },
           limit: n => { q.limit = n; return api; },
           maybeSingle: () => { q.single = true; return api; },
           then: (ok, fail) => run(q).then(ok, fail)
@@ -122,9 +122,7 @@ class Device {
         return !this.full;
       },
       hasHealthConsent: () => !this.noConsent,
-      _storageFull: false,
-      DEFAULT_EXERCISES: [{ id: 'e1', name: 'Bankdrücken' }, { id: 'e2', name: 'Kniebeugen' }],
-      DEFAULT_FOODS: []
+      _storageFull: false
     });
     vm.runInContext(source, this.ctx, { filename: 'sync.js' });
     this.ctx.initChangeDetection();
@@ -327,6 +325,20 @@ test('Nach dem Wiederherstellen gelten spätere Löschungen anderer Geräte', as
   assert.deepEqual(ids(b.db.workouts), ['w2']);
 });
 
+test('Wiederhergestellt, danach woanders gelöscht, erst dann Abgleich: bleibt gelöscht', async () => {
+  const { a, b } = await twoDevices();
+  const backup = copy(b.db);
+  b.db.workouts = b.db.workouts.filter(w => w.id !== 'w2'); b.saveNow(); // still on its way
+  b.ctx.pauseSync();
+  const last = await b.ctx.fetchLastDeletion();
+  b.storage.gymdb = JSON.stringify(backup); b.ctx.confirmRestoreForSync(last); wait(1000);
+  await a.sync();
+  a.db.workouts = a.db.workouts.filter(w => w.id !== 'w1'); await a.save(); wait(1000);
+  b.boot(); await b.sync(); await a.sync();
+  assert.deepEqual(ids(b.db.workouts), ['w2']);
+  assert.deepEqual(ids(a.db.workouts), ['w2']);
+});
+
 test('Speichern kurz vor dem Neuladen nach dem Wiederherstellen löscht nichts', async () => {
   const { cloud, b } = await twoDevices();
   b.ctx.pauseSync(); b.ctx.db.workouts = []; await b.save(); b.ctx.confirmRestoreForSync();
@@ -412,19 +424,6 @@ test('Neues Handy: Standardübungen überschreiben und beleben nichts', async ()
   const b = new Device(cloud, 'B', seeds()); await b.sync();
   assert.deepEqual(Array.from(b.db.exercises, e => e.name), ['Tiefe Kniebeugen']);
   assert.deepEqual([...cloud.rows('exercises').values()].map(e => e.name), ['Tiefe Kniebeugen']);
-});
-
-test('Neues Handy: vor der neuen Tabelle Gelöschtes kommt nicht zurück, Fehlendes bleibt', async () => {
-  const seeds = () => { const d = emptyDb(); d.exercises = [{ id: 'e1', name: 'Bankdrücken' }, { id: 'e2', name: 'Kniebeugen' }]; return d; };
-  const cloud = new Cloud();
-  cloud.put('exercises', { id: 'e2', user_id: 'u1', name: 'Kniebeugen', category: '', updated_at: now });
-  const a = new Device(cloud, 'A', seeds()); await a.sync();
-  assert.deepEqual(ids(a.db.exercises), ['e2']);
-  // Only native app + Claude so far: the account never had the built-in ones.
-  const other = new Cloud();
-  other.put('exercises', { id: 'x1', user_id: 'u1', name: 'Eigene', category: '', updated_at: now });
-  const b = new Device(other, 'B', seeds()); await b.sync();
-  assert.deepEqual(ids(b.db.exercises), ['e1', 'e2', 'x1']);
 });
 
 test('Löschung in einem Konto betrifft kein anderes Konto', async () => {
