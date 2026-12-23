@@ -80,13 +80,14 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: sudo xcode-select -s /Applications/Xcode_26.6.app
       # Ändert sich nur der Testablauf, wird die fertige App wiederverwendet statt 20 Minuten neu gebaut.
+      # Wer Build-Schritte, Xcode- oder Node-Version oder env hier ändert, zählt die Nummer im Schlüssel hoch.
       - id: built
         uses: actions/cache/restore@v4
         with: &built-app
           path: |
             mobile/build/Build/Products/Release-iphonesimulator/*.app
             mobile/ipa/DSCPLN-Dev.ipa
-          key: ios-app-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js', '.github/workflows/mobile.yml') }}
+          key: ios-app-1-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js') }}
       - run: npm ci
         if: steps.built.outputs.cache-hit != 'true'
       - name: Xcode-Projekt erzeugen
@@ -138,7 +139,8 @@ jobs:
       - name: Ablauf durchspielen
         env:
           MAESTRO_CLI_NO_ANALYTICS: '1'
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: '180000'
+          # An langsamen Tagen braucht der Mac von GitHub dafür mehrere Minuten.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
         run: |
           curl -fsSL -o /tmp/maestro.zip https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip
           echo '8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  /tmp/maestro.zip' | shasum -a 256 -c
