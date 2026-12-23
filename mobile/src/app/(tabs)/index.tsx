@@ -103,10 +103,10 @@ export default function TrainingScreen() {
       {!current && ready && (
         <View style={{ gap: space.m }}>
           {filters && <AreaFilter value={area} onChange={setArea} />}
-          <Group title={t('templates')} right={library.templates.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
+          <Group title={t('templates')} right={others.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
             {templates.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
-            {!library.templates.length && (
-              <Row first icon="plus" title={t('newTemplate')} detail={t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
+            {!others.length && (
+              <Row first icon="plus" title={t('newTemplate')} detail={library.templates.length ? undefined : t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={create} />
             )}
           </Group>
           <Group>
@@ -158,18 +158,28 @@ function TemplateRow({ library, template, first }: { library: Library; template:
   );
 }
 
-function TodayCard({ library, program, template }: { library: Library; program: Program; template: Template }) {
+function TodayCard({ library, program, template, done }: { library: Library; program: Program; template: Template; done: boolean }) {
+  // Der Reihe nach steht hier schon das nächste Training, an festen Tagen das von heute.
+  const label = done && !program.inOrder ? 'doneToday' : program.inOrder ? 'upNext' : 'today';
   return (
     <Card style={{ gap: space.l }}>
+      {done && program.inOrder && (
+        <View style={styles.line}>
+          <Icon name="checkmark" color="accentText" />
+          <Text color="muted" style={{ flex: 1 }}>{t('doneTodayBody')}</Text>
+        </View>
+      )}
       <Tap onPress={() => preview(template)} accessibilityHint={t('previewHint')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
         <View style={{ flex: 1, gap: space.xs }}>
-          <Text variant="label" color="accentText">{t(program.inOrder ? 'upNext' : 'today')}</Text>
-          <Text variant="hero">{template.name}</Text>
+          <Text variant="label" color="accentText">{t(label)}</Text>
+          <Text variant={done ? 'title' : 'hero'}>{template.name}</Text>
           <Text color="muted">{count(templateExercises(library, template).length)}</Text>
         </View>
-        <Icon name="chevron.right" size={14} color="muted" />
+        <Icon name={done && !program.inOrder ? 'checkmark' : 'chevron.right'} size={done && !program.inOrder ? 22 : 14} color={done && !program.inOrder ? 'accentText' : 'muted'} />
       </Tap>
-      <Button label={t('start')} icon="play.fill" onPress={() => begin(workoutFromTemplate(library, template))} />
+      {!(done && !program.inOrder) && (
+        <Button label={t('start')} icon="play.fill" kind={done ? 'secondary' : 'primary'} onPress={() => begin(workoutFromTemplate(library, template))} />
+      )}
     </Card>
   );
 }

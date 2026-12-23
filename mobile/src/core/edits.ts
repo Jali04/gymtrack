@@ -74,18 +74,19 @@ const isMap = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.i
  * Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die
  * spätere Änderung. `sent`: Steht dort, was von hier kam, hat es niemand anderes geändert.
  */
-function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean, sent: unknown[] = []): unknown {
+function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean, sent: unknown[] = [], name = ''): unknown {
   if (sent.some((x) => same(x, remote))) return local;
-  const maps = isMap(local) && isMap(remote);
+  // Der Plan eines Programms gilt als Ganzes: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
+  const maps = name !== 'schedule' && isMap(local) && isMap(remote);
   if (same(local, base) && !(maps && sent.length)) return remote;
   if (same(remote, base) || same(local, remote)) return local;
-  // Wochentage und Zielwerte einzeln vergleichen.
-  if (isMap(local) && isMap(remote)) {
+  // Zielwerte und Angaben zu Übungen einzeln vergleichen.
+  if (maps) {
     const from = isMap(base) ? base : {};
     const keys = [...new Set([...Object.keys(remote), ...Object.keys(local)])];
     return Object.fromEntries(
       keys
-        .map((k) => [k, mergeValue(from[k], local[k], remote[k], localIsNewer, sent.map((x) => (isMap(x) ? x[k] : undefined)))])
+        .map((k) => [k, mergeValue(from[k], local[k], remote[k], localIsNewer, sent.map((x) => (isMap(x) ? x[k] : undefined)), k)])
         .filter(([, v]) => v !== undefined),
     );
   }
@@ -224,7 +225,7 @@ export async function sendEdit(
     const ownRows = isProfile || localIsNewer || sent.some((x) => x.updated_at === Number(row.updated_at)) ? sent.map(from) : [];
     const changes: Row = {};
     for (const key of Object.keys(local)) {
-      const value = mergeValue(base[key], local[key], remote[key], localIsNewer, ownRows.map((x) => x[key]));
+      const value = mergeValue(base[key], local[key], remote[key], localIsNewer, ownRows.map((x) => x[key]), key);
       if (!same(value, remote[key])) changes[key] = value ?? null;
     }
     if (!Object.keys(changes).length) return to(row);

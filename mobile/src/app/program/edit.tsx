@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
@@ -40,6 +40,11 @@ export default function EditProgram() {
   const units = unitsOf(form.days);
   const templates = library.templates.filter((x) => x.type === 'training');
   const nameOf = (template: string) => library.templates.find((x) => x.id === template)?.name ?? t('templateDeleted');
+
+  const unitText = (template: string | null) => (template ? nameOf(template) : t('restDay'));
+  // Bei großer Schrift passen Tag und Vorlage nicht nebeneinander.
+  const bigText = useWindowDimensions().fontScale > 1.2;
+  const replaced = library.programs.find((x) => x.id === library.profile.activeProgramId && x.id !== id);
 
   const leave = (action: () => void) => {
     // Doppelt getippt, während das Blatt zugeht: nur einmal.
@@ -132,7 +137,8 @@ export default function EditProgram() {
                 key={day}
                 first={day === 0}
                 title={longDay(day)}
-                right={<Text color={template ? 'accentText' : 'muted'} style={styles.day}>{template ? nameOf(template) : t('restDay')}</Text>}
+                detail={bigText ? unitText(template) : undefined}
+                right={bigText ? undefined : <Text color={template ? 'accentText' : 'muted'} style={styles.day}>{unitText(template)}</Text>}
                 onPress={() => chooseDay(day)}
               />
             ))}
@@ -142,8 +148,10 @@ export default function EditProgram() {
           <Card style={{ padding: 0, gap: 0 }}>
             {units.map((template, i) => (
               <View key={i} style={[styles.unit, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-                <View style={[styles.number, { backgroundColor: c.field }]}><Text variant="label" color="accentText">{i + 1}</Text></View>
-                <Text style={{ flex: 1 }}>{nameOf(template)}</Text>
+                <View accessible style={styles.unitName}>
+                  <View style={[styles.number, { backgroundColor: c.field }]}><Text variant="label" color="accentText">{i + 1}</Text></View>
+                  <Text style={{ flex: 1 }}>{nameOf(template)}</Text>
+                </View>
                 <IconButton icon="ellipsis" label={`${t('more')}: ${nameOf(template)}`} onPress={() => unitMenu(i)} />
               </View>
             ))}
@@ -157,7 +165,7 @@ export default function EditProgram() {
           <Row
             first
             title={t('activeProgram')}
-            detail={t('activeProgramHint')}
+            detail={form.active && replaced ? t('replacesProgram', { name: replaced.name }) : t('activeProgramHint')}
             right={<Switch value={form.active} onValueChange={(active) => edit({ active })} accessibilityLabel={t('activeProgram')} trackColor={{ true: c.accentText }} />}
           />
         </Group>
@@ -174,7 +182,8 @@ const styles = StyleSheet.create({
   cancel: { minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s },
   name: { minHeight: 52, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, fontSize: 20, fontWeight: '700' },
   day: { flexShrink: 1, maxWidth: '62%', textAlign: 'right' },
-  unit: { flexDirection: 'row', alignItems: 'center', minHeight: 60, gap: space.m, paddingLeft: space.l, paddingRight: space.s },
+  unit: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingLeft: space.l, paddingRight: space.s },
+  unitName: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s },
   number: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   footer: { padding: space.l, borderTopWidth: StyleSheet.hairlineWidth },
 });

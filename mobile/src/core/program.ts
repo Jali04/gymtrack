@@ -45,7 +45,8 @@ export function programOf(form: ProgramForm, id: string, old?: Program): Program
 export type Today =
   | { kind: 'none' }
   | { kind: 'rest'; program: Program }
-  | { kind: 'template'; program: Program; template: Template };
+  /** `done`: Für heute ist es geschafft. */
+  | { kind: 'template'; program: Program; template: Template; done: boolean };
 
 const training = (lib: Library, id: string) => lib.templates.find((x) => x.id === id && x.type !== 'rest' && x.type !== 'couch');
 
@@ -53,31 +54,32 @@ const training = (lib: Library, id: string) => lib.templates.find((x) => x.id ==
 export function todaysPlan(lib: Library, now = new Date()): Today {
   const program = lib.programs.find((p) => p.id === lib.profile.activeProgramId);
   if (!program) return { kind: 'none' };
+  const today = lib.workouts.filter((w) => new Date(w.startTime).toDateString() === now.toDateString());
   if (program.inOrder) {
     const template = nextUnit(lib, program);
-    return template ? { kind: 'template', program, template } : { kind: 'none' };
+    const done = today.some((w) => unitsOf(daysOf(program)).includes(w.templateId ?? ''));
+    return template ? { kind: 'template', program, template, done } : { kind: 'none' };
   }
   const id = program.schedule[String(now.getDay())];
   if (!id) return { kind: 'rest', program };
   if (!lib.templates.some((x) => x.id === String(id))) return { kind: 'none' }; // Vorlage gelöscht
   const template = training(lib, String(id));
-  return template ? { kind: 'template', program, template } : { kind: 'rest', program };
+  return template ? { kind: 'template', program, template, done: today.some((w) => w.templateId === template.id) } : { kind: 'rest', program };
 }
 
 /**
  * Die Vorlage nach der zuletzt trainierten. Steht eine mehrmals im Programm (A, B, A, C),
- * entscheidet die Reihenfolge der bisherigen Trainings, welche gemeint war.
+ * gilt die Stelle, zu der auch die Trainings davor am besten passen.
  */
 function nextUnit(lib: Library, program: Program): Template | undefined {
   const units = unitsOf(daysOf(program)).flatMap((id) => training(lib, id) ?? []);
-  let last = -1;
-  for (const w of [...lib.workouts].sort((a, b) => a.startTime - b.startTime)) {
-    for (let step = 1; step <= units.length; step++) {
-      const at = (last + step) % units.length;
-      if (units[at].id !== w.templateId) continue;
-      last = at;
-      break;
-    }
-  }
-  return units[(last + 1) % units.length];
+  const done = lib.workouts
+    .filter((w) => units.some((x) => x.id === w.templateId))
+    .sort((a, b) => b.startTime - a.startTime)
+    .slice(0, units.length);
+  const fits = units.map((_, at) => {
+    const wrong = done.findIndex((w, back) => units[(at - back + units.length) % units.length].id !== w.templateId);
+    return wrong < 0 ? done.length : wrong;
+  });
+  return done.length ? units[(fits.indexOf(Math.max(...fits)) + 1) % units.length] : units[0];
 }
