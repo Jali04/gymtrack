@@ -19,7 +19,7 @@ import { t } from '../lib/i18n';
 import { syncNow } from '../state/account';
 import { fullLibrary, getState, langOf, showsEffort, unitOf, useApp, workoutActions } from '../state/store';
 import { confirm, menu, notice } from '../ui/dialogs';
-import { Button, Card, Empty, IconButton, Tap, Text } from '../ui/kit';
+import { Button, Card, Empty, Icon, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { useKeyboardHeight } from '../ui/useKeyboardHeight';
 import { useNow } from '../ui/useNow';
@@ -52,9 +52,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
       <View style={{ flex: 1, paddingBottom: keyboard ?? 0 }}>
         <Toast message={message} onDone={hide} />
         <SetScroll count={workout.exercises.length}>
-          {easeIn && workout.exercises.length > 0 && (
-            <Card><Text variant="small">{t(easeIn === 'sick' ? 'easeInSick' : 'easeIn')}</Text></Card>
-          )}
+          {easeIn && workout.exercises.length > 0 && <EaseCard kind={easeIn} />}
           {!workout.exercises.length && <Empty icon="dumbbell.fill" title={t('emptyWorkout')} body={t('emptyWorkoutBody')} />}
           {workout.exercises.map((e, i) => (
             <ExerciseCard
@@ -77,6 +75,20 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
         {keyboard == null ? <RestBar /> : <KeyboardBar onMessage={show} />}
       </View>
     </View>
+  );
+}
+
+const EASE_TEXT = { sick: 'easeInSick', claude: 'easeInClaude', break: 'easeIn', deload: 'easeInDeload' } as const;
+
+function EaseCard({ kind }: { kind: keyof typeof EASE_TEXT }) {
+  return (
+    <Card style={{ gap: space.m }}>
+      <View style={{ flexDirection: 'row', gap: space.m }}>
+        <Icon name={kind === 'sick' ? 'bed.double.fill' : 'leaf.fill'} color="accentText" />
+        <Text variant="small" style={{ flex: 1 }}>{t(EASE_TEXT[kind])}</Text>
+      </View>
+      {(kind === 'break' || kind === 'deload') && <Button label={t('trainNormally')} kind="secondary" onPress={workoutActions.trainNormally} />}
+    </Card>
   );
 }
 
