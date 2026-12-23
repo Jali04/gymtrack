@@ -26,8 +26,8 @@ export interface Edit {
   base: Item | null;
   /** Zeitstempel dieser Änderung */
   at: number;
-  /** Zuletzt losgeschickter Stand mit seinem Stempel. Er kann im Konto liegen, auch wenn die Antwort fehlte. */
-  sent?: Item;
+  /** Losgeschickte Stände mit ihrem Stempel. Ohne Antwort weiß man nicht, welcher davon im Konto liegt. */
+  sent?: Item[];
   /** Zählt hoch, damit eine Änderung während des Hochladens nicht verloren geht. */
   rev: number;
 }
@@ -128,7 +128,7 @@ const TRIES = 4;
  * `onSend` hält vor jedem Schreiben fest, was losgeschickt wird.
  */
 export async function sendEdit(
-  client: SupabaseClient, userId: string, edit: Edit, stillHere: () => boolean, onSend: (sent: Item) => void = () => {},
+  client: SupabaseClient, userId: string, edit: Edit, stillHere: () => boolean, onSend: (sent: Item[]) => void = () => {},
 ): Promise<Item | null> {
   const { from, to } = MAPPING[edit.table];
   const read = async (): Promise<Row | null> => {
@@ -141,9 +141,10 @@ export async function sendEdit(
     if (!own.data) throw new SignedOut();
     return null;
   };
-  let sent = edit.sent;
-  const sending = (row: Row) => {
-    sent = to(row);
+  let sent = edit.sent ?? [];
+  // Der hiesige Stand, nicht der vereinte: Was andere beigetragen haben, ist hier nie angekommen.
+  const sending = (at: number) => {
+    sent = [...sent.filter((x) => x.updated_at !== at), { ...edit.item!, updated_at: at }];
     onSend(sent);
   };
 
@@ -154,7 +155,12 @@ export async function sendEdit(
     if (!edit.item) {
       if (!row) return null;
       // Woanders später geändert: Dann bleibt es.
-      if (Number(row.updated_at) > Math.max(edit.base?.updated_at ?? 0, sent?.updated_at ?? 0)) return to(row);
+      const { base } = edit;
+      const seen = !base ? false
+        // Kontokopien aus älteren App-Versionen haben noch keinen Stempel.
+        : base.updated_at == null ? same(from(base), from(to(row)))
+        : Number(row.updated_at) <= base.updated_at;
+      if (!seen && !sent.some((x) => x.updated_at === Number(row.updated_at))) return to(row);
       const { data, error } = await client.from(edit.table).delete()
         .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('id');
       if (error) throw error;
@@ -167,7 +173,7 @@ export async function sendEdit(
       // Neu, oder woanders gelöscht und hier danach geändert. Eine ältere Kopie von
       // Gelöschtem überspringt die Datenbank; dann fehlt die Zeile beim Zurücklesen.
       const added = { ...local, id: edit.id, user_id: userId, updated_at: edit.at };
-      sending(added);
+      sending(edit.at);
       if (!stillHere()) throw new Error('account changed');
       const { error } = await client.from(edit.table)
         .upsert([added], { onConflict: 'id,user_id', ignoreDuplicates: true });
@@ -179,19 +185,21 @@ export async function sendEdit(
     }
 
     const remote = from(to(row));
-    // Liegt der losgeschickte Stand dort, geht es von ihm aus weiter. Ohne älteren
-    // Stand ist er das Anlegen, dessen Antwort fehlte.
-    const start = sent && (!edit.base || sent.updated_at === Number(row.updated_at)) ? sent : edit.base;
+    // Ohne älteren Stand ist die Zeile das eigene Anlegen, dessen Antwort fehlte.
+    const start = edit.base ?? sent[0];
     const base: Row = start ? from(start) : {};
+    const sentRows = sent.map(from);
     const localIsNewer = edit.at > Number(row.updated_at);
     const changes: Row = {};
     for (const key of Object.keys(local)) {
-      const value = mergeValue(base[key], local[key], remote[key], localIsNewer);
+      // Steht dort, was von hier kam, hat es niemand anderes geändert.
+      const own = sentRows.some((x) => same(x[key], remote[key]));
+      const value = own ? local[key] : mergeValue(base[key], local[key], remote[key], localIsNewer);
       if (!same(value, remote[key])) changes[key] = value ?? null;
     }
     if (!Object.keys(changes).length) return to(row);
     changes.updated_at = Math.max(edit.at, Number(row.updated_at) + 1);
-    sending({ ...row, ...changes });
+    sending(changes.updated_at);
     const { data, error } = await client.from(edit.table)
       .update(changes)
       .eq('user_id', userId).eq('id', edit.id).eq('updated_at', row.updated_at).select('*');

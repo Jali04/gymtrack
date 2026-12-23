@@ -5,7 +5,7 @@ import { addEdit, applyEdits, mergeItem, same, settleEdit, withSaved, type Edit,
 import { emptyLibrary, entryDomain, entryName, entryType, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import type { ExType, IntervalSet, Library, Program, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExType, IntervalSet, Library, SetKind, Target, Template, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   adoptTemplate, adoptWorkout, bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, valuesAreOld, withoutEffort,
@@ -436,7 +436,7 @@ function tidy(x: Template): Template {
 /* ---- Konto (benutzt von account.ts) ---- */
 
 /** Vor dem Hochladen festhalten, was losgeschickt wird, falls die Antwort ausbleibt. */
-export function editSending(edit: Edit, sent: Template | Program) {
+export function editSending(edit: Edit, sent: Edit['sent']) {
   setEdits(state.edits.map((e) => (e.table === edit.table && e.id === edit.id ? { ...e, sent } : e)));
 }
 
