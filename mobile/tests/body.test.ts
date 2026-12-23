@@ -251,6 +251,18 @@ describe('Sonderfälle', () => {
     expect(profile().settings.weeklyGoal).toBe(4);
     expect(profile().exercise_flags).toEqual({ e1: { archived: true }, e2: { archived: true } });
   });
+  it('alte Änderung ist gerade unterwegs: Das Ziel aus der Web-App bleibt', async () => {
+    const app = await withOldEdit();
+    Object.assign(profile(), { updated_at: Date.now() - 1000, settings: { ...profile().settings, weeklyGoal: 4 } });
+    mockDb.hooks.before = () => {
+      mockDb.hooks.before = undefined;
+      app.exerciseActions.setArchived('e2', true);
+    };
+    await app.syncNow();
+    await app.syncNow();
+    expect(profile().settings.weeklyGoal).toBe(4);
+    expect(profile().exercise_flags).toEqual({ e1: { archived: true }, e2: { archived: true } });
+  });
   it('alte Änderung wartet: Das hier gesetzte Ziel geht nicht verloren', async () => {
     const app = await withOldEdit();
     app.saveWeeklyGoal(5);
