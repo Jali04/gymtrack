@@ -790,12 +790,15 @@ const NEW_PROFILE_KEY = 'dscpln_new_profile';
 // trigger, all defaults, but updated_at = now). App pushes carry `settings`;
 // the connector and very old app versions may have written only week_status.
 function _isUntouchedProfile(p) {
-  const empty = m => !m || Object.keys(m).length === 0;
-  const ws = p.week_status || {};
-  const defaultWeek = !ws.weekKey && (!ws.mode || ws.mode === 'normal') &&
-    Object.keys(ws).every(k => k === 'weekKey' || k === 'mode');
-  return defaultWeek && !p.active_program_id && !p.current_workout &&
-    empty(p.settings) && empty(p.exercise_flags) && empty(p.custom_categories);
+  return !p.active_program_id && !p.current_workout && PROFILE_MAPS.every(col => _isUnwritten(col, p[col]));
+}
+
+// The column still has the value the database gave it at sign-up.
+function _isUnwritten(col, value) {
+  if (!value) return true;
+  if (col !== 'week_status') return Object.keys(value).length === 0;
+  return !value.weekKey && (!value.mode || value.mode === 'normal') &&
+    Object.keys(value).every(k => k === 'weekKey' || k === 'mode');
 }
 
 // Columns of the profile the app syncs. The running workout is not merged, see
@@ -861,11 +864,15 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
       if (remoteTs > localTs) localStorage.removeItem(NEW_PROFILE_KEY);
 
       merged = { current_workout: local.current_workout };
-      merged.active_program_id = _mergeValue(base.active_program_id, local.active_program_id, remote.active_program_id, localIsNewer);
+      // On this device's first sync a column nobody wrote to says nothing: the native
+      // app writes single columns, so a new account can have just one of them filled.
+      const unwritten = col => remote[col] == null || (!memory.profile && _isUnwritten(col, remote[col]));
+      merged.active_program_id = !memory.profile && !remote.active_program_id ? local.active_program_id
+        : _mergeValue(base.active_program_id, local.active_program_id, remote.active_program_id, localIsNewer);
       for (const col of PROFILE_MAPS) {
         // null = column never written; it must not wipe this device's values.
         // A setting the cloud row lacks keeps its local default (bar weight, plates, …).
-        merged[col] = remote[col] == null ? local[col]
+        merged[col] = unwritten(col) ? local[col]
           : _mergeMap(base[col], local[col], remote[col], localIsNewer, col === 'settings' || (col === 'exercise_flags' && !memory.profile));
       }
       merged.week_status = _withMergedAbsences(merged.week_status, base.week_status, local.week_status, remote.week_status, localIsNewer);

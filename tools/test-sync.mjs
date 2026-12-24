@@ -509,6 +509,34 @@ test('Profil: erster Start mit der neuen Version, neuere Cloud gewinnt', async (
   assert.equal(a.db.settings.barWeight, 12);
 });
 
+test('Profil: neues Konto, die Handy-App hat schon ein Feld geschrieben, hier bleibt alles erhalten', async () => {
+  const cloud = new Cloud();
+  const start = emptyDb();
+  start.programs = [{ id: 'p1', name: 'Plan', schedule: {}, updated_at: now }];
+  start.activeProgram = { id: 'p1' };
+  start.weekStatus = { weekKey: 5, mode: 'sick', absences: [{ id: 'x', mode: 'sick', from: '2026-12-20', to: null }] };
+  start.customCategories = { c1: 'Eigene' };
+  start.exerciseFlags = { e5: { type: 'time' } };
+  cloud.put('profiles', { id: 'u1', active_program_id: null, week_status: { mode: 'normal', weekKey: 0 }, custom_categories: {}, settings: {}, exercise_flags: { e6: { archived: true } }, current_workout: null, updated_at: now + 500 });
+  wait(1000);
+  const a = new Device(cloud, 'A', start);
+  await a.sync();
+  const p = cloud.get('profiles', 'u1');
+  assert.equal(a.db.activeProgram.id, 'p1'); assert.equal(p.active_program_id, 'p1');
+  assert.equal(p.week_status.mode, 'sick'); assert.deepEqual(ids(p.week_status.absences), ['x']);
+  assert.deepEqual(p.custom_categories, { c1: 'Eigene' });
+  assert.equal(p.settings.barWeight, 20);
+  assert.deepEqual(p.exercise_flags, { e5: { type: 'time' }, e6: { archived: true } });
+});
+
+test('Profil: danach beendet ein anderes Gerät das Programm, das gilt auch hier', async () => {
+  const { cloud, a } = await twoDevices(s => { s.activeProgram = { id: 'p1' }; });
+  Object.assign(cloud.get('profiles', 'u1'), { active_program_id: null, week_status: { weekKey: 0, mode: 'normal' }, updated_at: now });
+  await a.sync();
+  assert.equal(a.db.activeProgram, null);
+  assert.equal(a.db.weekStatus.weekKey, 0);
+});
+
 test('Profil: gleichzeitiges Schreiben verdrängt nichts', async () => {
   const { cloud, a, b } = await twoDevices();
   a.afterSelect = async table => {
