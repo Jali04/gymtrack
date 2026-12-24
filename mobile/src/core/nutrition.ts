@@ -1,0 +1,148 @@
+// Ernährung: Mahlzeiten eines Tages, Summen, Lebensmittel und Richtwerte.
+// Gespeichert wird wie in js/nutrition.js, siehe tests/nutrition.test.ts.
+import { shiftDay } from './ease';
+import { fold } from './exercises';
+import type { Lang } from './format';
+import { parseAmount } from './supplements';
+import type { Food, FoodEntry, FoodLog, GoalValues, Library, MealPlan, Nutrients } from './types';
+
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+export type Meal = (typeof MEALS)[number];
+/** Ohne Angabe zeigt auch die Web-App einen Eintrag als Snack. */
+export const mealOf = (x: FoodLog): Meal => MEALS.find((m) => m === x.meal) ?? 'snack';
+/** Vorauswahl nach Uhrzeit, wie in der Web-App */
+export const mealAt = (hour: number): Meal => (hour < 5 || hour >= 18 ? 'dinner' : hour < 11 ? 'breakfast' : hour < 15 ? 'lunch' : 'snack');
+
+export const MAX_GRAMS = 5000;
+export const MAX_KCAL = 5000;
+
+/* ---- Tag ---- */
+
+// Einträge werden nie verändert, nur ersetzt. Je Fassung genügt ein Durchgang.
+const byDay = new WeakMap<FoodLog[], Map<string, FoodLog[]>>();
+export function logsOn(lib: Library, day: string): FoodLog[] {
+  const logs = lib.nutrition_logs;
+  if (!logs) return [];
+  let days = byDay.get(logs);
+  if (!days) {
+    days = new Map();
+    for (const x of logs) days.set(x.date, [...(days.get(x.date) ?? []), x]);
+    byDay.set(logs, days);
+  }
+  return days.get(day) ?? [];
+}
+
+export function sumOf(logs: FoodLog[]): Nutrients {
+  const sum = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const { entry } of logs) for (const key of NUTRIENTS) sum[key] += entry[key];
+  return sum;
+}
+export const NUTRIENTS = ['calories', 'protein', 'carbs', 'fat'] as const;
+export const MACROS = ['protein', 'carbs', 'fat'] as const;
+
+/** Nur Kalorien eingetragen: Gewicht, Kohlenhydrate und Fett sind unbekannt. */
+export const isQuick = (e: FoodEntry) => !(e.grams > 0);
+
+/** Was sich in eine leere Mahlzeit übernehmen lässt */
+export const dayBefore = (lib: Library, day: string, meal: Meal): FoodLog[] => logsOn(lib, shiftDay(day, -1)).filter((x) => mealOf(x) === meal);
+
+/** Jedes Lebensmittel einmal, mit der zuletzt gegessenen Menge */
+export function recentOf(lib: Library, search = '', max = 20): FoodLog[] {
+  const seen = new Set<string>();
+  const query = fold(search);
+  return [...(lib.nutrition_logs ?? [])]
+    .sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0))
+    .filter(({ entry }) => {
+      const name = fold(entry.name);
+      if (seen.has(name) || !name.includes(query)) return false;
+      seen.add(name);
+      return true;
+    })
+    .slice(0, max);
+}
+
+/* ---- Mengen ---- */
+
+const tenth = (n: number) => Math.round(n * 10) / 10;
+
+/** Werte für `grams`, ausgehend von den Werten für `from.grams`. Gerundet wie in der Web-App. */
+export function portion(name: string, from: Nutrients & { grams: number }, grams: number): FoodEntry {
+  const f = grams / from.grams;
+  return {
+    name, calories: Math.round(from.calories * f), protein: tenth(from.protein * f), carbs: tenth(from.carbs * f), fat: tenth(from.fat * f),
+    grams, amount: grams, unit: 'g',
+  };
+}
+
+export const quickEntry = (name: string, calories: number, protein: number): FoodEntry => ({
+  name, calories: Math.round(calories), protein: tenth(protein), carbs: 0, fat: 0, grams: 0, amount: null, unit: 'g',
+});
+
+const PIECES: [RegExp, number][] = [
+  [/(^|\s)(voll|hühner)?(ei|eier|eggs?)(\s|$|\()/, 60],
+  [/banan/, 120],
+  [/(^|\s)(apfel|äpfel|apples?)(\s|$)/, 150],
+  [/(^|\s)(scheiben?|slices?)(\s|$)/, 35],
+  [/(^|\s)(tomaten?|tomato(es)?)(\s|$)/, 80],
+  [/(^|\s)(kartoffeln?|potato(es)?)(\s|$)/, 100],
+];
+/** Was ein Stück ungefähr wiegt, wenn es sich am Namen erkennen lässt. Gewichte wie in der Web-App. */
+export const pieceWeight = (name: string): number | null => PIECES.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? null;
+
+/** Wie parseAmount, aber null ist erlaubt. */
+export const parseValue = (text: string, lang: Lang, max: number): number | null => (/^0+([.,]0*)?$/.test(text.trim()) ? 0 : parseAmount(text, lang, max));
+
+/* ---- Lebensmittel ---- */
+
+export function foodsOf(lib: Library, search = ''): Food[] {
+  const query = fold(search);
+  const starts = (x: Food) => fold(x.name).startsWith(query);
+  return (lib.food_library ?? [])
+    .filter((x) => fold(x.name).includes(query))
+    .sort((a, b) => Number(starts(b)) - Number(starts(a)) || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+}
+export const foodNamed = (lib: Library, name: string) => lib.food_library?.find((x) => fold(x.name) === fold(name));
+
+/**
+ * Die Web-App merkt sich „Stück“, fragt die Werte aber je nach Weg je Stück oder je 100 g ab.
+ * Was gemeint war, weiß nur, wer es eingetragen hat.
+ */
+export const isUnclear = (x: Food) => x.per.size === 1;
+
+/** Von den Werten eines Stücks zu denen von 100 g */
+export function per100(piece: Nutrients, grams: number): Nutrients {
+  const { calories, protein, carbs, fat } = portion('', { ...piece, grams }, 100);
+  return { calories, protein, carbs, fat };
+}
+
+export type FoodProblem = 'kcalTooHigh' | 'tooMuch' | 'mismatch';
+/** Werte je 100 g. `mismatch` kann stimmen, etwa bei Alkohol oder vielen Ballaststoffen. */
+export function foodProblem({ calories, protein, carbs, fat }: Nutrients): FoodProblem | null {
+  if (calories > 902) return 'kcalTooHigh';
+  // Gerundete Angaben dürfen etwas über 100 g ergeben.
+  if (protein + carbs + fat > 102) return 'tooMuch';
+  const sum = macroKcal({ protein, carbs, fat });
+  return Math.abs(sum - calories) > Math.max(30, 0.25 * Math.max(sum, calories)) ? 'mismatch' : null;
+}
+
+export const macroKcal = ({ protein, carbs, fat }: Omit<Nutrients, 'calories'>) => 4 * protein + 4 * carbs + 9 * fat;
+
+/* ---- Richtwerte ---- */
+
+/** Die Web-App legt diese Werte bei jedem neuen Konto ab. Niemand hat sie ausgesucht. */
+const WEB_DEFAULT: GoalValues = { calories: 2000, protein: 150, carbs: 200, fat: 70 };
+
+/** null, solange nichts festgelegt ist */
+export function goalsOf(lib: Library): GoalValues | null {
+  const goals = lib.nutrition_goals?.[0]?.goals;
+  if (!goals || !(goals.calories > 0) || NUTRIENTS.every((k) => goals[k] === WEB_DEFAULT[k])) return null;
+  return goals;
+}
+
+/* ---- Ernährungsplan ---- */
+
+/** Der aktive Plan, sonst der erste mit Text */
+export function mealPlanOf(lib: Library): MealPlan | null {
+  const plans = (lib.meal_plans ?? []).filter((x) => x.content.trim()).sort((a, b) => a.order - b.order);
+  return plans.find((x) => x.active) ?? plans[0] ?? null;
+}

@@ -1,4 +1,4 @@
-// Änderungen an Vorlagen, Programmen, Übungen, gespeicherten Trainings, Messungen, Supplements und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
+// Änderungen an Vorlagen, Programmen, Übungen, gespeicherten Trainings, Messungen, Supplements, Ernährung und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
 //
 // Jede Änderung merkt sich den Stand, von dem sie ausging. Beim Hochladen wird
 // nur geschrieben, was sich hier geändert hat, und nur, wenn die Zeile im Konto
@@ -7,11 +7,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  fromExercise, fromMeasurement, fromProfileFields, fromProgram, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, profileColumns, supplementColumns, toExercise, toMeasurement, toProfileFields, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout,
+  foodColumns, foodLogColumns, fromExercise, fromFood, fromFoodLog, fromMeasurement, fromNutritionGoals, fromProfileFields, fromProgram, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, nutritionGoalsColumns, profileColumns, supplementColumns, toExercise, toFood, toFoodLog, toMeasurement, toNutritionGoals, toProfileFields, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout,
   type ProfileFields, type Row,
 } from './rows';
 import { SignedOut } from './sync';
-import type { Exercise, Library, Measurement, Program, Supplement, SupplementLog, Template, Workout } from './types';
+import type { Exercise, Food, FoodLog, Library, Measurement, NutritionGoals, Program, Supplement, SupplementLog, Template, Workout } from './types';
 
 export interface EditableTypes {
   templates: Template;
@@ -21,6 +21,9 @@ export interface EditableTypes {
   measurements: Measurement;
   supplements: Supplement;
   supplement_log: SupplementLog;
+  nutrition_logs: FoodLog;
+  nutrition_goals: NutritionGoals;
+  food_library: Food;
   /** Nur die Felder, die diese App ändern darf. Der Rest des Profils bleibt unberührt. */
   profiles: ProfileFields;
 }
@@ -56,6 +59,9 @@ const MAPPING: Record<EditTable, Mapping> = {
   measurements: { from: fromMeasurement as (item: Item) => Row, to: toMeasurement as (r: Row) => Item },
   supplements: { from: fromSupplement as (item: Item) => Row, to: toSupplement as (r: Row) => Item, columns: supplementColumns },
   supplement_log: { from: fromSupplementLog as (item: Item) => Row, to: toSupplementLog as (r: Row) => Item },
+  nutrition_logs: { from: fromFoodLog as (item: Item) => Row, to: toFoodLog as (r: Row) => Item, columns: foodLogColumns },
+  nutrition_goals: { from: fromNutritionGoals as (item: Item) => Row, to: toNutritionGoals as (r: Row) => Item, columns: nutritionGoalsColumns },
+  food_library: { from: fromFood as (item: Item) => Row, to: toFood as (r: Row) => Item, columns: foodColumns },
   profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item, columns: profileColumns },
 };
 
@@ -93,9 +99,10 @@ const sameExercises = (a: unknown, b: unknown) =>
 /**
  * Gilt als Ganzes. Der Plan eines Programms: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
  * Ein Zeitraum: Anfang von hier und Ende von dort ergäben keinen. Bei Supplements gehören Menge, Einheit
- * und Vorrat, der Rhythmus sowie Pause und Zeiträume zusammen.
+ * und Vorrat, der Rhythmus sowie Pause und Zeiträume zusammen. Kalorien und Nährstoffe gelten für eine
+ * bestimmte Menge, Richtwerte ergeben zusammen den Tag.
  */
-const WHOLE = ['schedule', 'exercise', 'absence', 'dose', 'plan', 'state'];
+const WHOLE = ['schedule', 'exercise', 'absence', 'dose', 'plan', 'state', 'entry', 'per', 'goals'];
 
 /**
  * Wer seit dem gemeinsamen Stand etwas geändert hat, gewinnt. Haben es beide, die
@@ -210,16 +217,19 @@ export async function sendEdit(
   const { from, to, columns = (changes) => changes } = MAPPING[edit.table];
   // Vom Profil gibt es genau eine Zeile, ihre ID ist die des Kontos.
   const isProfile = edit.table === 'profiles';
-  const key: Record<string, string> = isProfile ? { id: userId } : { user_id: userId, id: edit.id };
+  // Richtwerte ebenso, aber die Zeile kann noch fehlen.
+  const isGoals = edit.table === 'nutrition_goals';
+  const own: Record<string, string> = isGoals ? { user_id: userId } : { user_id: userId, id: edit.id };
+  const key: Record<string, string> = isProfile ? { id: userId } : own;
   const read = async (): Promise<Row | null> => {
     const { data, error } = await client.from(edit.table).select('*').match(key).maybeSingle();
     if (error) throw error;
     if (data) return data;
     if (isProfile) throw new SignedOut();
     // Nach einer abgelaufenen Sitzung fehlt alles, ohne Fehler. Das heißt nicht „gelöscht“.
-    const own = await client.from('profiles').select('id').eq('id', userId).maybeSingle();
-    if (own.error) throw own.error;
-    if (!own.data) throw new SignedOut();
+    const profile = await client.from('profiles').select('id').eq('id', userId).maybeSingle();
+    if (profile.error) throw profile.error;
+    if (!profile.data) throw new SignedOut();
     return null;
   };
   let sent = edit.sent ?? [];
@@ -261,11 +271,11 @@ export async function sendEdit(
       }
       // Neu, oder woanders gelöscht und hier danach geändert. Eine ältere Kopie von
       // Gelöschtem überspringt die Datenbank; dann fehlt die Zeile beim Zurücklesen.
-      const added = { ...columns(local, null), id: edit.id, user_id: userId, updated_at: at };
+      const added = { ...columns(local, null), ...own, updated_at: at };
       sending(at);
       if (!stillHere()) throw new Error('account changed');
       const { error } = await client.from(edit.table)
-        .upsert([added], { onConflict: 'id,user_id', ignoreDuplicates: true });
+        .upsert([added], { onConflict: isGoals ? 'user_id' : 'id,user_id', ignoreDuplicates: true });
       if (error) throw error;
       const saved = await read();
       if (!saved) {
@@ -312,7 +322,7 @@ export async function sendEdit(
 }
 
 /** Was oft in mehreren Zeilen auf einmal entsteht */
-const TOGETHER: EditTable[] = ['supplement_log'];
+const TOGETHER: EditTable[] = ['supplement_log', 'nutrition_logs'];
 export const isFresh = (e: Edit) => TOGETHER.includes(e.table) && !!e.item && !e.base && !e.sent;
 
 /**

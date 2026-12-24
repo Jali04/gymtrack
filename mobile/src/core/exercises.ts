@@ -1,5 +1,6 @@
 // Herleitung von Typ und Abteilung, gleich wie js/db.js in der Web-App.
 
+import { START_FOODS } from './start-foods';
 import { EX_TYPES } from './types';
 import type { Domain, ExType, Exercise, Library, Template, Workout, WorkoutEntry } from './types';
 
@@ -35,6 +36,10 @@ export function emptyLibrary(): Library {
     measurements: [],
     supplements: [],
     supplement_log: [],
+    nutrition_logs: [],
+    nutrition_goals: [],
+    food_library: START_FOODS,
+    meal_plans: [],
   };
 }
 
