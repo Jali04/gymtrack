@@ -34,6 +34,8 @@ const config: ExpoConfig = {
     allowBackup: false,
     adaptiveIcon: { backgroundColor: '#09090b', foregroundImage: './assets/icon-maskable.png' },
   },
+  // Texte, die iOS selbst zeigt. Der Ordner zählt im Mac-Build zum Schlüssel des Zwischenspeichers.
+  locales: { de: './config/locales/de.json', en: './config/locales/en.json' },
   web: { output: 'single' },
   plugins: [
     'expo-router',
@@ -43,6 +45,15 @@ const config: ExpoConfig = {
     // Nur lokale Mitteilungen (Pausentimer). Ohne Push-Berechtigung lässt sich
     // die App auch mit einer kostenlosen Apple-ID signieren.
     ['expo-notifications', { enableRemoteNotifications: false }],
+    // Nur Barcodes. Ohne die Angaben kämen Texte und Rechte fürs Mikrofon dazu.
+    ['expo-camera', {
+      cameraPermission: 'DSCPLN uses the camera only to scan food barcodes. No images are saved or sent.',
+      microphonePermission: false,
+      recordAudioAndroid: false,
+      // EAN und UPC liest iOS selbst, ohne ZXing. Auf Android fehlt damit der Scanner: Dort bräuchte es
+      // Google ML Kit, das Gerätedaten an Google sendet. Vor dem ersten Android-Build entscheiden.
+      barcodeScannerEnabled: false,
+    }],
     './modules/rest-activity/plugin',
     ['expo-splash-screen', { backgroundColor: '#09090b', image: './assets/icon.png', imageWidth: 120 }],
   ],

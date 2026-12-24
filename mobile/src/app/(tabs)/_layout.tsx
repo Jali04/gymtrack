@@ -11,6 +11,10 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf="dumbbell.fill" md="fitness_center" />
         <NativeTabs.Trigger.Label>{t('tabTraining')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="nutrition">
+        <NativeTabs.Trigger.Icon sf="fork.knife" md="restaurant" />
+        <NativeTabs.Trigger.Label>{t('tabNutrition')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="history">
         <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
         <NativeTabs.Trigger.Label>{t('tabHistory')}</NativeTabs.Trigger.Label>

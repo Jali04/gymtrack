@@ -92,7 +92,13 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
       - name: Xcode-Projekt erzeugen
         if: steps.built.outputs.cache-hit != 'true'
-        run: npx expo prebuild -p ios
+        run: |
+          npx expo prebuild -p ios
+          # Die Kamera ist nur für Barcodes da: Begründung ja, Mikrofon nein.
+          plist=ios/DSCPLNDev/Info.plist
+          plutil -extract NSCameraUsageDescription raw "$plist"
+          if plutil -extract NSMicrophoneUsageDescription raw "$plist"; then echo "Mikrofon-Text in $plist"; exit 1; fi
+          grep -rq NSCameraUsageDescription ios/DSCPLNDev/Supporting/de.lproj || { echo 'Deutscher Kamera-Text fehlt'; find ios -name '*.lproj' -not -path '*/Pods/*'; exit 1; }
       - name: Für den Simulator bauen
         if: steps.built.outputs.cache-hit != 'true'
         run: |

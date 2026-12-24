@@ -1,6 +1,6 @@
 // Übersetzung zwischen Supabase-Zeilen und App-Daten, gleich wie js/sync.js.
 
-import type { Domain, Exercise, Measurement, Profile, Program, Template, Workout, WorkoutEntry } from './types';
+import type { Domain, Exercise, Food, FoodLog, MealPlan, Measurement, NutritionGoals, Profile, Program, Supplement, SupplementLog, Template, Workout, WorkoutEntry } from './types';
 
 export type Row = Record<string, any>;
 
@@ -78,8 +78,8 @@ export const fromProfileFields = (x: ProfileFields): Row => ({
  * Die Einstellungen sind eine einzige Spalte. Ausgangspunkt ist immer die ganze Zeile aus dem
  * Konto, sonst wären alle Einstellungen weg, die diese App nicht kennt.
  */
-export function profileColumns({ weekly_goal, ...changes }: Row, stored: Row): Row {
-  return weekly_goal == null ? changes : { ...changes, settings: { ...(isMap(stored.settings) ? stored.settings : {}), weeklyGoal: weekly_goal } };
+export function profileColumns({ weekly_goal, ...changes }: Row, stored: Row | null): Row {
+  return weekly_goal == null ? changes : { ...changes, settings: { ...(isMap(stored?.settings) ? stored.settings : {}), weeklyGoal: weekly_goal } };
 }
 
 /** Nur was diese App braucht. Der Rest des Profils kommt nicht aufs Gerät. */
@@ -102,6 +102,99 @@ export const toMeasurement = (r: Row): Measurement => ({
 });
 
 export const fromMeasurement = (x: Measurement): Row => ({ date: x.date, weight: x.weight, bf: x.bf || null, note: x.note || null });
+
+/** Vieles steht in der jsonb-Spalte `weekdays`. Sehr alte Zeilen haben dort nur die Wochentage. */
+const metaOf = (r: Row): Row => (Array.isArray(r.weekdays) ? { days: r.weekdays } : isMap(r.weekdays) ? r.weekdays : {});
+const textOrNull = (v: unknown) => (v == null || v === '' ? null : String(v));
+
+export const toSupplement = (r: Row): Supplement => {
+  const meta = metaOf(r);
+  return {
+    id: String(r.id),
+    name: String(r.name ?? ''),
+    form: textOrNull(r.form),
+    time: textOrNull(r.time),
+    dose: { amount: textOrNull(r.dosage), unit: textOrNull(r.unit), stock: Number(r.supply) || null, takenThen: Number(meta.lastRefillTakenCount) || 0 },
+    // Die Web-App füllt immer beides aus. Was zum Rhythmus nicht gehört, soll keine Änderung vortäuschen.
+    plan: {
+      frequency: textOrNull(r.frequency),
+      days: r.frequency === 'weekdays' && Array.isArray(meta.days) ? meta.days : null,
+      every: r.frequency === 'every_x_days' ? Number(meta.frequencyValue) || null : null,
+    },
+    state: { active: r.active !== false, pauses: Array.isArray(meta.pausePeriods) ? meta.pausePeriods : [] },
+    color: textOrNull(meta.color),
+    notes: textOrNull(meta.notes),
+    scoop: textOrNull(meta.scoopSize),
+    createdAt: Number(meta.createdAt) || Number(r.updated_at) || 0,
+    updated_at: Number(r.updated_at) || 0,
+  };
+};
+
+export const fromSupplement = ({ id: _id, updated_at: _at, ...fields }: Supplement): Row => fields;
+
+/** Verteilt die Gruppen auf Spalten und jsonb. Was dort sonst noch steht, bleibt. */
+export function supplementColumns(changes: Row, stored: Row | null): Row {
+  const { dose, plan, state, color, notes, scoop, createdAt, ...columns } = changes;
+  const old = stored ? metaOf(stored) : {};
+  const meta = {
+    ...(plan && { days: plan.days, frequencyValue: plan.every }),
+    ...(dose && { lastRefillTakenCount: dose.takenThen }),
+    ...(state && { pausePeriods: state.pauses }),
+    ...(color !== undefined && { color }),
+    ...(notes !== undefined && { notes }),
+    ...(scoop !== undefined && { scoopSize: scoop }),
+    // Ohne Anlagedatum gilt der Stempel der Zeile, und der ändert sich mit jedem Schreiben.
+    ...(!old.createdAt && { createdAt: stored ? Number(stored.updated_at) : createdAt }),
+  };
+  return {
+    ...columns,
+    ...(dose && { dosage: dose.amount, unit: dose.unit, supply: dose.stock }),
+    ...(plan && { frequency: plan.frequency }),
+    ...(state && { active: state.active }),
+    ...(Object.keys(meta).length && { weekdays: { ...old, ...meta } }),
+  };
+}
+
+export const toSupplementLog = (r: Row): SupplementLog => ({
+  id: String(r.id), suppId: String(r.supp_id), date: String(r.date), taken: r.taken !== false, updated_at: Number(r.updated_at) || 0,
+});
+export const fromSupplementLog = (x: SupplementLog): Row => ({ supp_id: x.suppId, date: x.date, taken: x.taken });
+
+const nutrients = (r: Row) => ({ calories: Number(r.calories) || 0, protein: Number(r.protein) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0 });
+
+export const toFoodLog = (r: Row): FoodLog => ({
+  id: String(r.id),
+  date: String(r.date),
+  meal: String(r.time_of_day ?? ''),
+  entry: { name: String(r.name ?? ''), ...nutrients(r), grams: Number(r.grams) || 0, amount: Number(r.logged_amount) || null, unit: textOrNull(r.logged_unit) },
+  updated_at: Number(r.updated_at) || 0,
+});
+export const fromFoodLog = (x: FoodLog): Row => ({ date: x.date, time_of_day: x.meal, entry: x.entry });
+export function foodLogColumns({ entry, ...columns }: Row): Row {
+  if (!entry) return columns;
+  const { amount, unit, ...values } = entry;
+  return { ...columns, ...values, logged_amount: amount, logged_unit: unit };
+}
+
+/** Die Zeile hat keine eigene Kennung, sie gehört zum Konto. */
+export const GOALS_ID = 'goals';
+export const toNutritionGoals = (r: Row): NutritionGoals => ({ id: GOALS_ID, goals: nutrients(r), updated_at: Number(r.updated_at) || 0 });
+export const fromNutritionGoals = (x: NutritionGoals): Row => ({ goals: x.goals });
+export const nutritionGoalsColumns = ({ goals }: Row): Row => ({ ...goals });
+
+export const toFood = (r: Row): Food => ({
+  id: String(r.id), name: String(r.name ?? ''), per: { ...nutrients(r), size: Number(r.serving_size) || 100 }, custom: r.is_custom !== false, updated_at: Number(r.updated_at) || 0,
+});
+export const fromFood = (x: Food): Row => ({ name: x.name, per: x.per, is_custom: x.custom });
+export function foodColumns({ per, ...columns }: Row): Row {
+  if (!per) return columns;
+  const { size, ...values } = per;
+  return { ...columns, ...values, serving_size: size };
+}
+
+export const toMealPlan = (r: Row): MealPlan => ({
+  id: String(r.id), name: String(r.name ?? ''), content: String(r.content ?? ''), active: r.active === true, order: Number(r.sort_order) || 0,
+});
 
 export const toWorkout = (r: Row): Workout => ({
   id: String(r.id),

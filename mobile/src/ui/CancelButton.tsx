@@ -13,3 +13,4 @@ const BackButton = ({ text }: { text: TextKey }) => (
 /** Ein Blatt hat auf dem iPhone von selbst keinen Knopf zum Schließen. */
 export const CancelButton = () => <BackButton text="cancel" />;
 export const CloseButton = () => <BackButton text="close" />;
+export const DoneButton = () => <BackButton text="noteDone" />;

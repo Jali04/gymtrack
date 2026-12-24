@@ -3,11 +3,11 @@ import { AppState as NativeAppState } from 'react-native';
 
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
-import { editFor, sendEdit, type Edit, type EditTable } from '../core/edits';
-import { ConsentMissing, downloadLibrary, ensureStartExercises, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
+import { editFor, isFresh, sendEdit, sendFresh, type Edit, type EditTable } from '../core/edits';
+import { ConsentMissing, downloadLibrary, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
-import { editSaved, editSending, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { editSaved, editSending, editsSaved, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
 import { GUEST, storage } from './storage';
 
 let running: Promise<void> | null = null;
@@ -30,6 +30,13 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+let soon: ReturnType<typeof setTimeout> | undefined;
+/** Für Haken, die kurz nacheinander gesetzt werden: ein Abgleich für alle. */
+export function syncSoon() {
+  clearTimeout(soon);
+  soon = setTimeout(() => void syncNow(), 1500);
+}
+
 /**
  * Programme vor dem Profil: Die Web-App beendet ein aktives Programm, das sie nicht kennt.
  * Eine Vorlage darin darf dafür kurz fehlen.
@@ -37,7 +44,9 @@ export function syncNow(): Promise<void> {
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
  * Gelöscht wird zuletzt und andersherum: eine Übung erst, wenn kein Training und keine Vorlage mehr darauf zeigt.
  */
-const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements'];
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_goals', 'food_library', 'nutrition_logs'];
+/** Muss vor der ersten eigenen Zeile im Konto stehen. */
+const START = { exercises: ensureStartExercises, food_library: ensureStartFoods } as Partial<Record<EditTable, typeof ensureStartExercises>>;
 const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
 const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => rank(a) - rank(b));
 
@@ -49,6 +58,34 @@ function withoutProgram(edit: Edit, missing: Set<string>): Edit {
   const item = edit.item as ProfileFields;
   if (edit.table !== 'profiles' || !missing.has(item.activeProgramId ?? '')) return edit;
   return { ...edit, rev: -1, item: { ...item, activeProgramId: (edit.base as ProfileFields | null)?.activeProgramId ?? null } as ProfileFields };
+}
+
+const isRejected = (error: unknown) => /^\w{5}$|^PGRST\d+$/.test((error as { code?: string }).code ?? '');
+const FRESH_BLOCK = 50;
+
+/** Legt Haken und Mahlzeiten gemeinsam an, einzeln bräuchte jede Zeile vier Anfragen. Gibt zurück, was damit erledigt ist. */
+async function sendAllFresh(client: NonNullable<typeof supabase>, scope: string, stillHere: () => boolean, fresh: Edit[]) {
+  const done = new Set<string>();
+  const blocks = [...new Set(fresh.map((e) => e.table))].flatMap((table) => {
+    const list = fresh.filter((e) => e.table === table);
+    return Array.from({ length: Math.ceil(list.length / FRESH_BLOCK) }, (_, i) => list.slice(i * FRESH_BLOCK, (i + 1) * FRESH_BLOCK));
+  });
+  for (const block of blocks) {
+    // Ohne Antwort weiß man nicht, ob sie angekommen sind.
+    editSending(block, (e) => [e.item!]);
+    let saved: Awaited<ReturnType<typeof sendFresh>> = [];
+    try {
+      saved = await sendFresh(client, scope, block);
+    } catch (error) {
+      if (!isRejected(error)) throw error;
+    }
+    if (!stillHere()) return done;
+    saved.forEach((x) => done.add(x.id));
+    editsSaved(block.flatMap((e) => saved.filter((x) => x.id === e.id).map((x) => [e, x] as const)));
+    // Der Rest wurde nicht angelegt: Es gibt ihn dort schon, oder er wurde gelöscht. Das klärt sich einzeln.
+    editSending(block.filter((e) => !done.has(e.id)), () => undefined);
+  }
+  return done;
 }
 
 async function runSync() {
@@ -72,14 +109,21 @@ async function runSync() {
     // Lehnt die Datenbank eine Änderung ab, bleibt sie liegen und hält die übrigen nicht auf.
     let rejected = false;
     const firstLoad = getState().lastSync == null;
-    let started = false;
+    const started = new Set<EditTable>();
     const missing = new Set<string>();
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
-    for (const edit of firstLoad ? [] : inOrder(getState().edits)) {
+    const waiting = firstLoad ? [] : inOrder(getState().edits);
+    let together: Set<string> | null = null;
+    for (const edit of waiting) {
       try {
-        if (edit.table === 'exercises' && !started) await ensureStartExercises(supabase, scope);
+        if (isFresh(edit)) {
+          together ??= await sendAllFresh(supabase, scope, stillHere, waiting.filter(isFresh));
+          if (!stillHere()) return;
+          if (together.has(edit.id)) continue;
+        }
+        if (!started.has(edit.table)) await START[edit.table]?.(supabase, scope);
         if (!stillHere()) return;
-        started ||= edit.table === 'exercises';
+        started.add(edit.table);
         if (edit.table === 'exercises' && !edit.item && await trainedInAccount(supabase, scope, edit.id)) {
           if (!stillHere()) return;
           keepTrained(edit.id);
@@ -88,12 +132,12 @@ async function runSync() {
         }
         if (!stillHere()) return;
         const out = withoutProgram(edit, missing);
-        const item = await sendEdit(supabase, scope, out, stillHere, (sent) => editSending(out, sent));
+        const item = await sendEdit(supabase, scope, out, stillHere, (sent) => editSending([out], () => sent));
         if (!stillHere()) return;
         editSaved(out, item);
       } catch (error) {
         if (!stillHere()) return;
-        if (!/^\w{5}$|^PGRST\d+$/.test((error as { code?: string }).code ?? '')) throw error;
+        if (!isRejected(error)) throw error;
         rejected = true;
         if (edit.table === 'programs' && edit.item) missing.add(edit.id);
       }
@@ -156,6 +200,8 @@ function dropAccountCopy(scope: string) {
   if (scope === GUEST) return;
   storage.saveLastSync(scope, null);
   storage.saveLibrary(scope, null);
+  storage.saveBody(scope, null);
+  storage.saveProducts(scope, null);
 }
 
 /**

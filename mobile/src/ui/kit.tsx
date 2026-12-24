@@ -30,6 +30,7 @@ const MATERIAL = {
   'archivebox.fill': 'inventory_2',
   'arrow.counterclockwise': 'undo',
   'arrow.triangle.2.circlepath': 'sync',
+  'barcode.viewfinder': 'barcode_scanner',
   'bed.double.fill': 'sick',
   'bell.slash.fill': 'notifications_off',
   calendar: 'calendar_month',
@@ -49,6 +50,7 @@ const MATERIAL = {
   'figure.strengthtraining.functional': 'sports_gymnastics',
   'flame.fill': 'local_fire_department',
   'forward.end.fill': 'skip_next',
+  'fork.knife': 'restaurant',
   globe: 'language',
   'hand.raised.fill': 'back_hand',
   'icloud.slash': 'cloud_off',
@@ -56,8 +58,11 @@ const MATERIAL = {
   'leaf.fill': 'eco',
   'lightbulb.fill': 'lightbulb',
   'list.bullet': 'format_list_bulleted',
+  magnifyingglass: 'search',
   'moon.zzz.fill': 'bedtime',
+  'pause.fill': 'pause',
   'person.crop.circle.fill': 'account_circle',
+  'pills.fill': 'pill',
   'play.fill': 'play_arrow',
   plus: 'add',
   'rectangle.portrait.and.arrow.right': 'logout',
@@ -66,6 +71,7 @@ const MATERIAL = {
   'square.and.arrow.up.fill': 'upload',
   'stop.fill': 'stop',
   'sun.max.fill': 'sunny',
+  'sunrise.fill': 'wb_twilight',
   timer: 'timer',
   'trash.fill': 'delete',
   'trophy.fill': 'emoji_events',
@@ -171,10 +177,10 @@ export function Group({ title, right, children }: PropsWithChildren<{ title?: st
 }
 
 export function Row({
-  title, detail, icon, onPress, right, first, danger, selected, quiet,
+  title, detail, icon, onPress, right, first, danger, selected, expanded, quiet,
 }: {
   title: string; detail?: string; icon?: IconName; onPress?: () => void; right?: ReactNode; first?: boolean;
-  danger?: boolean; selected?: boolean;
+  danger?: boolean; selected?: boolean; expanded?: boolean;
   /** Symbol in Grau, wo Limette schon etwas anderes heißt */
   quiet?: boolean;
 }) {
@@ -190,7 +196,7 @@ export function Row({
     </>
   );
   const style = [styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }];
-  return onPress ? <Tap onPress={onPress} accessibilityState={selected == null ? undefined : { selected }} style={style}>{content}</Tap> : <View accessible={right == null} style={style}>{content}</View>;
+  return onPress ? <Tap onPress={onPress} accessibilityState={selected == null && expanded == null ? undefined : { selected, expanded }} style={style}>{content}</Tap> : <View accessible={right == null} style={style}>{content}</View>;
 }
 
 export function Empty({ icon, title, body }: { icon?: IconName; title: string; body?: string }) {
