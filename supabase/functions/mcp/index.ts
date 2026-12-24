@@ -193,23 +193,25 @@ async function timesTaken(sb: SupabaseClient, suppId: string): Promise<number> {
 }
 
 // Same as _getSupplyRemaining in js/supplements.js: pack size minus everything taken since the last refill.
-// Without a readable dosage nothing can be subtracted.
+// Without a dosage nothing is subtracted; with one that is not a number ("5 g") the rest is unknown.
 async function supplyLeft(sb: SupabaseClient, s: Row): Promise<number | undefined> {
   const [supply, dosage] = [num(s.supply), dosageOf(s)]
   if (!supply || supply <= 0) return undefined
-  if (!dosage) return supply
+  if (!dosage) return String(s.dosage ?? '').trim() ? undefined : supply
   const since = Math.max(0, await timesTaken(sb, s.id) - (num(s.weekdays?.lastRefillTakenCount) ?? 0))
   return Math.max(0, Math.round((supply - since * dosage) * 10_000) / 10_000)
 }
 
 const dosageOf = (s: Row) => num(String(s.dosage ?? '').trim().replace(',', '.'))
 
-// How the apps store what is there now. Both read an empty supply field as "not tracked",
-// so an empty pack is one dose that has already been taken.
-function stockFields(left: number, dosage: number | null, taken: number) {
-  if (left > 0) return { supply: left, lastRefillTakenCount: taken }
-  if (!dosage) throw new Error('An empty supply needs a numeric dosage. Set the dosage first, or supply to null to stop tracking.')
-  return { supply: dosage, lastRefillTakenCount: taken - 1 }
+// The apps store the pack size and count intakes since the last refill. What is left is set by
+// moving that starting point, so the pack size stays right for the next refill.
+function stockFields(left: number, pack: number | null, dosage: number | null, taken: number) {
+  const supply = pack || left || dosage
+  if (!supply || (supply !== left && !dosage)) {
+    throw new Error('An empty supply needs a numeric dosage. Set the dosage first, or supply to null to stop tracking.')
+  }
+  return { supply, lastRefillTakenCount: supply === left ? taken : taken - (supply - left) / dosage! }
 }
 
 // Optional targets of a template, e.g. { "Bankdrücken": "3 × 8-12" }
@@ -870,7 +872,7 @@ function suppFields(args: Row, current: Row = {}) {
     ? { days: current.weekdays } // legacy rows stored the weekday list directly
     : { ...(current.weekdays && typeof current.weekdays === 'object' ? current.weekdays : {}) }
   if (args.name !== undefined) patch.name = cleanName(args.name, 'name')
-  if (args.dosage !== undefined) patch.dosage = args.dosage === null ? null : String(args.dosage).slice(0, 30)
+  if (args.dosage !== undefined) patch.dosage = args.dosage === null ? null : String(args.dosage).trim().slice(0, 30).replace(/^(\d+),(\d+)$/, '$1.$2')
   if (args.unit !== undefined) patch.unit = args.unit === null ? null : String(args.unit).slice(0, 30)
   if (args.form !== undefined) {
     if (args.form !== null && !SUPP_FORMS.includes(args.form)) throw new Error(`form must be one of ${SUPP_FORMS.join(', ')}`)
@@ -1324,7 +1326,7 @@ const writeTools: Tool[] = [
       }
       const now = Date.now()
       const { patch, meta } = suppFields({ frequency: 'daily', time_of_day: 'egal', ...args })
-      const stock = patch.supply == null ? null : stockFields(patch.supply, dosageOf(patch), 0)
+      const stock = patch.supply == null ? null : stockFields(patch.supply, null, dosageOf(patch), 0)
       const row = {
         id: newId('sup_'),
         name,
@@ -1409,9 +1411,10 @@ const writeTools: Tool[] = [
       if (args.supply === undefined && num(sup.supply) && patch.unit !== undefined && patch.unit !== sup.unit) {
         throw new Error('The supply is tracked in the old unit. Pass supply in the new unit as well (null to stop tracking).')
       }
-      const left = args.supply !== undefined ? patch.supply : dosageOf(next) !== dosageOf(sup) ? await supplyLeft(sb, sup) : undefined
+      const left = args.supply !== undefined ? patch.supply : dosageOf(next) && dosageOf(next) !== dosageOf(sup) ? await supplyLeft(sb, sup) : undefined
       if (left != null) {
-        const stock = stockFields(left, dosageOf(next), await timesTaken(sb, sup.id))
+        // A given amount is a new pack, unless it is empty.
+        const stock = stockFields(left, args.supply ? null : num(sup.supply), dosageOf(next), await timesTaken(sb, sup.id))
         patch.supply = stock.supply
         meta.lastRefillTakenCount = stock.lastRefillTakenCount
       }
