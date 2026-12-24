@@ -5,7 +5,7 @@
    Claude account; Claude then reads their data with their permission.
    ============================================= */
 
-const CLAUDE_CONNECTORS_URL = 'https://claude.ai/settings/connectors';
+const CLAUDE_CONNECTORS_URL = 'https://claude.ai/customize/connectors';
 const CLAUDE_NEW_CHAT_URL   = 'https://claude.ai/new';
 
 function _ccEn() { return (typeof lang !== 'undefined' && lang === 'en'); }
@@ -109,13 +109,13 @@ function renderClaudeConnect() {
 
   const steps = en ? [
     'Copy the connector URL above.',
-    'In Claude open <strong>Settings → Connectors</strong> and tap <strong>Add custom connector</strong>.',
+    'In Claude open <strong>Customize → Connectors</strong> and tap <strong>Add custom connector</strong>.',
     'Name it <strong>DSCPLN</strong>, paste the URL and add it.',
     'Tap <strong>Connect</strong>, sign in with your DSCPLN account and tap <strong>Allow</strong>.',
     'Done. Ask your questions here or in any Claude chat.',
   ] : [
     'Kopier oben die Connector-URL.',
-    'Öffne in Claude <strong>Einstellungen → Connectors</strong> und tippe auf <strong>Eigenen Connector hinzufügen</strong>.',
+    'Öffne in Claude <strong>Anpassen → Connectors</strong> und tippe auf <strong>Eigenen Connector hinzufügen</strong>.',
     'Gib als Namen <strong>DSCPLN</strong> ein, füg die URL ein und bestätige.',
     'Tippe auf <strong>Verbinden</strong>, melde dich mit deinem DSCPLN-Konto an und tippe auf <strong>Erlauben</strong>.',
     'Fertig. Stell deine Fragen hier oder in jedem Claude-Chat.',
