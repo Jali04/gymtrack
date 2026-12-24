@@ -281,6 +281,11 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09w-fotos-leer
 - tapOn: 'Foto hinzufügen'
 - tapOn: 'Aus der Mediathek wählen'
+# Die Auswahl kommt auf langsamen Macs spät. Liegt sie davor, ist die Seite nicht mehr „sichtbar“.
+- extendedWaitUntil:
+    notVisible: 'Noch keine Fotos'
+    timeout: 20000
+    optional: true
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: 09x-foto-auswahl
@@ -297,6 +302,9 @@ name: Training von Anfang bis Ende
 - tapOn:
     text: 'Abbrechen|Cancel'
     optional: true
+- extendedWaitUntil:
+    visible: 'Foto hinzufügen'
+    timeout: 15000
 - tapOn:
     point: '8%,9%'
 - scrollUntilVisible:
