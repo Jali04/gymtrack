@@ -50,7 +50,7 @@ export default function EditFood() {
   };
   const cancel = () => {
     const back = () => leave(() => router.back());
-    if (changed && form.name + form.calories) confirm(t('discardChanges'), '', t('intervalDiscard'), back, true, t('keepEditing'));
+    if (changed) confirm(t('discardChanges'), '', t('intervalDiscard'), back, true, t('keepEditing'));
     else back();
   };
   const fail = (message: TextKey) => {
@@ -111,11 +111,11 @@ export default function EditFood() {
           <Segments label={t('basisQuestion')} value={form.basis} onChange={(basis) => edit({ basis })} options={[['100', '100 g'], ['piece', t('onePieceShort')]]} />
         </Card>
       )}
-      {form.basis === 'piece' && <Group><NumberRow first title={t('pieceWeight')} unit="g" value={form.piece} onChange={(piece) => edit({ piece })} placeholder="0" /></Group>}
+      {form.basis === 'piece' && <Group><NumberRow first title={t('pieceWeight')} unit="g" value={form.piece} onChange={(piece) => edit({ piece })} /></Group>}
       <View style={{ gap: space.s }}>
         <Group title={form.basis === 'piece' ? t('valuesPerPiece') : t('valuesPer100')}>
           {NUTRIENTS.map((k, i) => (
-            <NumberRow key={k} first={i === 0} title={t(NUTRIENT_NAME[k])} unit={k === 'calories' ? 'kcal' : 'g'} value={form[k]} onChange={(v) => edit({ [k]: v })} autoFocus={i === 0 && !old && !!before.name} placeholder="0" />
+            <NumberRow key={k} first={i === 0} title={t(NUTRIENT_NAME[k])} unit={k === 'calories' ? 'kcal' : 'g'} value={form[k]} onChange={(v) => edit({ [k]: v })} autoFocus={i === 0 && !old && !!before.name} />
           ))}
         </Group>
         <Text variant="small" color="muted">{t('valuesHint')}</Text>

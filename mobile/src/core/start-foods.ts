@@ -1,4 +1,4 @@
-import type { Food } from './types';
+import type { Food, GoalValues } from './types';
 
 const food = (id: string, name: string, calories: number, protein: number, carbs: number, fat: number): Food => ({
   id, name, per: { calories, protein, carbs, fat, size: 100 }, custom: false,
@@ -14,3 +14,7 @@ export const START_FOODS: Food[] = [
   food('f7', 'Erdnussbutter', 620, 25, 13, 50),
   food('f8', 'Banane', 90, 1.1, 20, 0.2),
 ];
+
+/** Diese Richtwerte legt die Web-App bei jedem neuen Konto ab. Niemand hat sie ausgesucht. */
+const START_GOALS: GoalValues = { calories: 2000, protein: 150, carbs: 200, fat: 70 };
+export const isStartGoals = (goals: GoalValues) => (Object.keys(START_GOALS) as (keyof GoalValues)[]).every((k) => goals[k] === START_GOALS[k]);

@@ -18,6 +18,7 @@ export function GoalCard({ day }: { day: string }) {
   const left = goals ? Math.round(goals.calories) - Math.round(sum.calories) : 0;
   const status = goals && (left >= 0 ? t('kcalLeft', { n: whole(left) }) : t('kcalOver', { n: whole(-left) }));
   const eaten = goals ? t('ofKcal', { n: whole(goals.calories) }) : t('kcalEaten');
+  const quick = logs.filter((x) => isQuick(x.entry));
   const macros = MACROS.map((key) => ({
     key, name: t(NUTRIENT_NAME[key]), of: goals?.[key] ?? 0,
     text: goals ? t('gramsOf', { n: whole(sum[key]), of: whole(goals[key]) }) : `${whole(sum[key])} g`,
@@ -44,7 +45,7 @@ export function GoalCard({ day }: { day: string }) {
           </View>
         ))}
       </View>
-      {logs.some((x) => isQuick(x.entry)) && <Text variant="small" color="muted">{t('quickMissing')}</Text>}
+      {quick.length > 0 && <Text variant="small" color="muted">{t(quick.some((x) => !x.entry.protein) ? 'quickMissingAll' : 'quickMissing')}</Text>}
       {!goals && <Button label={t('setGoals')} kind="secondary" onPress={open} />}
     </Card>
   );
@@ -57,7 +58,7 @@ function Bar({ part, height }: { part: number; height: number }) {
   const c = useColors();
   return (
     <View style={[styles.bar, { height, backgroundColor: c.field }]}>
-      <View style={{ width: `${Math.min(1, Math.max(0, part)) * 100}%`, height, borderRadius: radius.field, backgroundColor: c.accent }} />
+      <View style={{ width: `${Math.min(1, Math.max(0, part)) * 100}%`, height, borderRadius: radius.field, backgroundColor: c.accentText }} />
     </View>
   );
 }

@@ -2,7 +2,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { suggestGoals, type BodyData } from '../src/core/calorie-goal';
+import { goalProblem, suggestGoals, type BodyData } from '../src/core/calorie-goal';
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { dayKey, shiftDay } from '../src/core/ease';
 import { mergeItem } from '../src/core/edits';
@@ -126,6 +126,11 @@ describe('Lebensmittel', () => {
     expect([v(1550, 13, 59, 7), v(400, 50, 50, 20), v(43, 0.5, 3.6, 0), v(230, 0, 0, 0), v(370, 1, 5, 1), v(900, 0, 0, 100), v(0, 0, 0, 0)])
       .toEqual(['kcalTooHigh', 'tooMuch', null, 'mismatch', 'mismatch', null, null]);
   });
+  it('schätzt kein Stückgewicht, wo der Name etwas anderes meint', () => {
+    expect(['Kartoffel Chips', 'Cherry Tomaten', 'Bananenbrot', 'Egg noodles', 'Bananensaft'].map(pieceWeight)).toEqual([null, null, null, null, null]);
+    expect(['Banane', 'Kartoffeln', 'Vollei (Größe M)', '2 Scheiben Brot'].map(pieceWeight)).toEqual([120, 100, 60, 35]);
+    expect(parseValue(',5', 'de', 10)).toBe(0.5);
+  });
   it('rechnet Werte je Stück um', () => {
     expect(per100({ calories: 86, protein: 7.5, carbs: 0.4, fat: 5.9 }, 60)).toEqual({ calories: 143, protein: 12.5, carbs: 0.7, fat: 9.8 });
   });
@@ -144,6 +149,15 @@ describe('Richtwerte', () => {
     expect(suggestGoals(body).goals).toEqual({ calories: 2260, protein: 160, carbs: 243, fat: 72 });
     expect(suggestGoals({ ...body, sex: 'female', weight: 60, height: 165, activity: 'low' })).toMatchObject({ goals: { calories: 1330, protein: 96, carbs: 142, fat: 42 }, raised: true });
     expect(suggestGoals({ ...body, sex: 'female', weight: 100, height: 165, age: 40, activity: 'low' }).goals).toEqual({ calories: 1680, protein: 131, carbs: 161, fat: 57 });
+  });
+  it('warnt vor zu niedrigen Zielen, auch aus dem Rechner, und bremst nahe am Untergewicht', () => {
+    const old = { ...body, sex: 'female' as const, activity: 'low' as const, aim: 'maintain' as const };
+    const small = suggestGoals({ ...old, weight: 55, height: 155, age: 75 }).goals.calories;
+    const tiny = suggestGoals({ ...old, weight: 36, height: 140, age: 88 }).goals.calories;
+    expect([small, goalProblem(small, 'female'), tiny, goalProblem(tiny, 'female')]).toEqual([1180, 'low', 760, 'tooLow']);
+    expect([goalProblem(1250), goalProblem(1250, 'female'), goalProblem(1500)]).toEqual(['low', null, null]);
+    expect(suggestGoals({ ...body, sex: 'female', weight: 51, height: 165 })).toMatchObject({ burned: 1910, goals: { calories: 1720 } });
+    expect(suggestGoals({ ...body, weight: 60, height: 165, age: 75, activity: 'low' })).toMatchObject({ goals: { calories: 1500 }, holds: true });
   });
   it('bleibt für jeden Körper über Grundumsatz und Mindestmenge, und die Nährstoffe passen dazu', () => {
     const sexes = ['male', 'female', 'none'] as const;
@@ -275,6 +289,44 @@ describe('Abgleich', () => {
     expect(inAccount('food_library').map((x) => x.name).sort()).toEqual(['Hähnchen', 'Skyr', 'Tofu']);
     expect(inAccount('nutrition_goals')).toMatchObject([{ calories: 1900 }]);
     expect(inAccount('nutrition_logs').map((x) => x.time_of_day).sort()).toEqual(['breakfast', 'lunch']);
+  });
+  it('ein ohne Konto berichtigtes Startlebensmittel gilt auch im Konto', async () => {
+    const guest = boot();
+    const mine = { ...START_FOODS[0].per, calories: 355 };
+    guest.saveFood(START_FOODS[0], { ...START_FOODS[0], per: mine });
+    guest.storage.saveBody('guest', { height: 170 });
+    const app = await signedIn();
+    app.adoptGuest();
+    await app.syncNow();
+    expect(inAccount('food_library').filter((x) => x.name === 'Haferflocken')).toMatchObject([{ calories: 355 }]);
+    expect([app.storage.body('guest'), app.storage.body(user)]).toEqual([{}, { height: 170 }]);
+  });
+  it('eigene Richtwerte schlagen die Startwerte, die das Web inzwischen angelegt hat', async () => {
+    const app = await signedIn();
+    app.saveNutritionGoals({ calories: 2300, protein: 140, carbs: 275, fat: 70 });
+    mockDb.tables.nutrition_goals = [{ user_id: user, calories: 2000, protein: 150, carbs: 200, fat: 70, updated_at: Date.now() + 60_000 }];
+    await app.syncNow();
+    expect(inAccount('nutrition_goals')).toMatchObject([{ calories: 2300 }]);
+  });
+  it('echte, spätere Richtwerte aus dem Web bleiben', async () => {
+    const app = await signedIn();
+    app.saveNutritionGoals({ calories: 2300, protein: 140, carbs: 275, fat: 70 });
+    mockDb.tables.nutrition_goals = [{ user_id: user, calories: 1900, protein: 150, carbs: 200, fat: 50, updated_at: Date.now() + 60_000 }];
+    await app.syncNow();
+    expect(inAccount('nutrition_goals')).toMatchObject([{ calories: 1900 }]);
+  });
+  it('Rückgängig überschreibt nicht, was woanders inzwischen geändert wurde', async () => {
+    const app = await signedIn();
+    const [id] = app.addFoodLogs([oats], today, 'lunch');
+    await app.syncNow();
+    const log = app.getState().library.nutrition_logs!.find((x) => x.id === id)!;
+    app.removeFoodLogs([id]);
+    const row = mockDb.tables.nutrition_logs.find((x: any) => x.id === id)!;
+    Object.assign(row, { calories: 999, updated_at: Date.now() + 60_000 });
+    await app.syncNow();
+    app.restoreFoodLog(log);
+    await app.syncNow();
+    expect(inAccount('nutrition_logs').find((x) => x.id === id)).toMatchObject({ calories: 999 });
   });
   it('Angaben aus dem Rechner bleiben auf dem Gerät und verschwinden beim Abmelden', async () => {
     const app = await signedIn();

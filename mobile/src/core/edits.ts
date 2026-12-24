@@ -10,8 +10,9 @@ import {
   foodColumns, foodLogColumns, fromExercise, fromFood, fromFoodLog, fromMeasurement, fromNutritionGoals, fromProfileFields, fromProgram, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, nutritionGoalsColumns, profileColumns, supplementColumns, toExercise, toFood, toFoodLog, toMeasurement, toNutritionGoals, toProfileFields, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout,
   type ProfileFields, type Row,
 } from './rows';
+import { isStartGoals } from './start-foods';
 import { SignedOut } from './sync';
-import type { Exercise, Food, FoodLog, Library, Measurement, NutritionGoals, Program, Supplement, SupplementLog, Template, Workout } from './types';
+import type { Exercise, Food, FoodLog, GoalValues, Library, Measurement, NutritionGoals, Program, Supplement, SupplementLog, Template, Workout } from './types';
 
 export interface EditableTypes {
   templates: Template;
@@ -297,10 +298,11 @@ export async function sendEdit(
     }
 
     const remote = from(to(row));
-    // Ohne älteren Stand ist die Zeile das eigene Anlegen, dessen Antwort fehlte.
-    const start = edit.base ?? sent.findLast((x) => x.updated_at! <= Number(row.updated_at)) ?? sent[0];
+    // Ohne älteren Stand ist die Zeile das eigene Anlegen, dessen Antwort fehlte. Richtwerte haben eine
+    // feste Zeile je Konto, die kann auch die Web-App angelegt haben.
+    const start = edit.base ?? (isGoals ? undefined : sent.findLast((x) => x.updated_at! <= Number(row.updated_at)) ?? sent[0]);
     const base: Row = start ? from(start) : {};
-    const localIsNewer = edit.at > Number(row.updated_at);
+    const localIsNewer = edit.at > Number(row.updated_at) || (isGoals && isStartGoals((remote as { goals: GoalValues }).goals));
     // Hat jemand die Zeile nach dieser Änderung angefasst, zählt ein gleicher Wert nicht als eigener.
     // Das Profil ändert die Web-App mit jedem Satz, dort sagt der Stempel darüber nichts.
     const ownRows = isProfile || localIsNewer || sent.some((x) => x.updated_at === Number(row.updated_at)) ? sent.map(from) : [];

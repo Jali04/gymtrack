@@ -125,7 +125,7 @@ export function doseOf(s: Supplement): number | null {
 /** Größer als null, höchstens vier Nachkommastellen, mit Komma oder Punkt. „1.000“ könnte eins oder tausend heißen und gilt nicht. */
 export function parseAmount(text: string, lang: Lang, max = 100_000): number | null {
   const thousands = lang === 'de' ? /^[1-9]\d{0,2}\.\d{3}$/ : /^[1-9]\d{0,2},\d{3}$/;
-  if (!/^\d+([.,]\d{1,4})?$/.test(text.trim()) || thousands.test(text.trim())) return null;
+  if (!/^(\d+([.,]\d{1,4})?|[.,]\d{1,4})$/.test(text.trim()) || thousands.test(text.trim())) return null;
   const n = parseNum(text);
   return n && n > 0 && n <= max ? n : null;
 }

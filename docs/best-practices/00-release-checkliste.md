@@ -82,7 +82,7 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [x] Entschieden: lokale Daten kommen nicht in Geräte-Backups; dafür vor dem Release ein Export für Nutzer ohne Konto
 - [ ] Notschalter geprüft (Mindestversion, Cloud-Schreiben aus), weil Store-Korrekturen erst durchs Review müssen
 - [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt, spätestens vor dem ersten TestFlight-Build für fremde Tester
-- [ ] Konto löschen, Widerruf und Datenexport in der nativen App, auch für nur lokale Daten
+- [ ] Konto löschen, Widerruf und Datenexport in der nativen App, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
 - [ ] TestFlight-Test, danach App Store (gestaffelter Rollout erst ab dem ersten Update möglich)
 - [ ] Android: Google-Play-Testphase (12 Tester, 14 Tage) früh starten
 

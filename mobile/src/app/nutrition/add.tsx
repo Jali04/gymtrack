@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,6 +7,7 @@ import { dayKey } from '../../core/ease';
 import { foodsOf, isQuick, isUnclear, logsOn, mealAt, mealOf, recentOf, sumOf, type Meal } from '../../core/nutrition';
 import type { FoodEntry } from '../../core/types';
 import { foodText, kcalText, openAmount, openFood, openQuick, portionText } from '../../features/food';
+import { LoadingCard } from '../../features/LoadingCard';
 import { MealPicker } from '../../features/MealPicker';
 import { Toast, type Message } from '../../features/Toast';
 import { haptic } from '../../lib/haptics';
@@ -14,9 +15,11 @@ import { t } from '../../lib/i18n';
 import { syncSoon } from '../../state/account';
 import { addFoodLogs, fullLibrary, langOf, nutritionReady, removeFoodLogs, useApp } from '../../state/store';
 import { DoneButton } from '../../ui/CancelButton';
+import { dayTitle } from '../../ui/DayBar';
 import { Group, IconButton, Row, Text } from '../../ui/kit';
 import { SearchField } from '../../ui/SearchField';
 import { space, useColors } from '../../ui/theme';
+import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 
 /** Mehr findet, wer sucht. So bleibt die Seite auch mit vielen eigenen Lebensmitteln flüssig. */
 const SHOWN = 40;
@@ -32,7 +35,15 @@ export default function AddFood() {
   const hide = useCallback(() => setMessage(null), []);
   const library = useApp(fullLibrary);
   const lang = useApp(langOf);
-  if (!useApp(nutritionReady)) return null;
+  const ready = useApp(nutritionReady);
+  const keyboard = useKeyboardHeight();
+  // Nach dem Eintragen beginnt die nächste Suche von vorn.
+  const entered = logsOn(library, day).length;
+  const [seen, setSeen] = useState(entered);
+  useEffect(() => {
+    if (entered > seen) setSearch('');
+    setSeen(entered);
+  }, [entered, seen]);
 
   const slot = { day, meal };
   const recent = recentOf(library, search);
@@ -61,12 +72,15 @@ export default function AddFood() {
     </Group>
   );
 
+  if (!ready) return <View style={{ flex: 1, padding: space.l }}><LoadingCard /></View>;
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ headerRight: DoneButton }} />
       <View style={{ paddingHorizontal: space.l, gap: space.s }}>
         <MealPicker value={meal} onChange={setMeal} />
         <Text variant="small" color="muted" accessibilityLiveRegion="polite" style={{ marginLeft: space.l }}>
+          {day !== dayKey(Date.now()) && `${dayTitle(day, dayKey(Date.now()))}: `}
           {eaten.length ? t(eaten.length === 1 ? 'inMealOne' : 'inMeal', { n: eaten.length, kcal: kcalText(sumOf(eaten).calories) }) : t('inMealNone')}
         </Text>
       </View>
@@ -103,7 +117,7 @@ export default function AddFood() {
         {/* Wer sucht, will zuerst die Treffer sehen. */}
         {!!search.trim() && create}
       </ScrollView>
-      <Toast message={message} onDone={hide} />
+      <Toast message={message} onDone={hide} bottom={(keyboard || insets.bottom) + space.l} />
     </View>
   );
 }

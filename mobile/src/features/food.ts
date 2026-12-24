@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { AccessibilityInfo } from 'react-native';
 
 import { numberText, type Lang } from '../core/format';
 import { isQuick, isUnclear, type Meal } from '../core/nutrition';
@@ -28,6 +29,9 @@ export function portionText(e: FoodEntry, lang: Lang): string {
 }
 
 export const foodText = (x: Food): string => (isUnclear(x) ? t('foodUnclear') : t('per100', { kcal: kcalText(x.per.calories) }));
+
+/** Erst wenn die Seite zu ist, sonst geht die Ansage im Wechsel unter. */
+export const announceAdded = (name: string) => setTimeout(() => AccessibilityInfo.announceForAccessibility(t('foodAdded', { name })), 800);
 
 /** Tag und Mahlzeit, zu denen eingetragen wird */
 export interface Slot {

@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
-import { LOWEST_KCAL, minKcal } from '../../core/calorie-goal';
+import { goalProblem } from '../../core/calorie-goal';
 import { goalsOf, macroKcal, NUTRIENTS, parseValue } from '../../core/nutrition';
 import type { GoalValues } from '../../core/types';
 import { kcalText, NUTRIENT_NAME } from '../../features/food';
@@ -32,6 +32,7 @@ export default function Goals() {
   const [form, setForm] = useState(before);
   const [error, setError] = useState<TextKey | null>(null);
   const left = useRef(false);
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
   const changed = JSON.stringify(form) !== JSON.stringify(before);
 
   const parsed = Object.fromEntries(NUTRIENTS.map((k) => {
@@ -55,27 +56,30 @@ export default function Goals() {
   const fail = (message: TextKey) => {
     haptic.warning();
     setError(message);
+    page.current?.scrollTo({ y: 0 });
     AccessibilityInfo.announceForAccessibility(t(message));
   };
   const save = () => {
     if (!goals) return fail('goalsMissing');
-    if (goals.calories < LOWEST_KCAL) return fail('goalTooLow');
+    // Wer im Rechner war, bekommt die passende Grenze.
+    const problem = goalProblem(goals.calories, storage.body(scope).sex);
+    if (problem === 'tooLow') return fail('goalTooLow');
     const write = () => {
       haptic.success();
       saveNutritionGoals(goals);
       syncSoon();
       back();
     };
-    // Wer seine Angaben im Rechner gemacht hat, bekommt die passende Grenze.
-    if (goals.calories < minKcal(storage.body(scope).sex ?? 'female')) confirm(t('goalLowTitle'), t('goalLowBody'), t('saveAnyway'), write);
+    if (problem) confirm(t('goalLowTitle'), t('goalLowBody'), t('saveAnyway'), write);
     else write();
   };
 
   return (
-    <FormPage title={t('goals')} action={t('save')} disabled={!ready} onCancel={cancel} onSave={save}>
+    <FormPage page={page} title={t('goals')} action={t('save')} disabled={!ready} onCancel={cancel} onSave={save}>
+      {error && <Text color="danger">{t(error)}</Text>}
       <Text color="muted">{t('goalsBody')}</Text>
       <Group>
-        <Row first icon="lightbulb.fill" title={t('calculateGoals')} detail={t('calculateGoalsHint')} onPress={() => router.replace('/nutrition/calculator')} />
+        <Row first icon="lightbulb.fill" title={t('calculateGoals')} detail={t('calculateGoalsHint')} onPress={() => router.push('/nutrition/calculator')} />
       </Group>
       <View style={{ gap: space.s }}>
         <Group title={t('perDay')}>
@@ -90,12 +94,11 @@ export default function Goals() {
                 setError(null);
                 setForm((f) => ({ ...f, [k]: v }));
               }}
-              placeholder="0"
             />
           ))}
         </Group>
-        {error && <Text variant="small" color="danger">{t(error)}</Text>}
         {!!off && <Text variant="small" color="muted">{t('macroSum', { kcal: kcalText(sum) })}</Text>}
+        {!!goals && 9 * goals.fat < 0.2 * goals.calories && <Text variant="small" color="muted">{t('lowFat')}</Text>}
       </View>
     </FormPage>
   );
