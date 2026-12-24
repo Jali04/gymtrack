@@ -52,7 +52,7 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 ## Regeln für Daten
 
 - Die App liest das Konto, legt Trainings **neu an** und kann **Vorlagen, Programme und Übungen** anlegen, ändern und löschen. Trainierte Übungen werden archiviert statt gelöscht. Gespeicherte Trainings lassen sich ändern und löschen, beides mit „Rückgängig“.
-- Vom Profil ändert sie nur `exercise_flags`, `active_program_id` und in `week_status` die Einträge zu Krank, Urlaub und Deload samt heutigem Modus, je Übung und Feld bzw. je Eintrag (Tabelle `profiles` in `src/core/edits.ts`).
+- Vom Profil ändert sie nur `exercise_flags`, `active_program_id`, in `week_status` die Einträge zu Krank, Urlaub und Deload samt heutigem Modus und in `settings` das Wochenziel, je Übung und Feld bzw. je Eintrag (Tabelle `profiles` in `src/core/edits.ts`).
 - Vor der ersten eigenen Übung in einem leeren Konto kommt die Startliste hinein (`ensureStartExercises`), sonst wäre sie danach weg.
 - Ohne Konto Entstandenes wird auf Wunsch übernommen: Übungen am Namen und Typ erkannt, fehlende angelegt (`src/core/exercise-edit.ts`).
 - Änderungen warten auf dem Gerät (`src/core/edits.ts`), bis das Konto sie bestätigt. Geschrieben werden nur die geänderten Spalten, und nur wenn die Zeile noch so ist wie gerade gelesen. Haben zwei Geräte dasselbe Feld geändert, gilt die spätere Änderung. Löschen lässt stehen, was woanders danach geändert wurde. Wurde etwas im Web gelöscht, nachdem es hier geändert wurde, gilt das Löschen (`deleted_records.deleted_at`).

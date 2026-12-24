@@ -12,7 +12,7 @@ import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '
 import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { fromExercise, fromProgram, PROFILE_ID } from '../core/rows';
-import type { ExerciseFlags, ExType, IntervalSet, Library, SetKind, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, SetKind, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, isOld, withoutEffort,
@@ -447,7 +447,7 @@ export function saveItem<K extends EditTable>(table: K, item: EditableTypes[K]) 
 
 export function deleteItem(table: Exclude<EditTable, 'profiles' | 'workouts'>, id: string) {
   if (!isReady(state)) return;
-  const inAccount = state.scope !== GUEST || state.library[table].some((x) => x.id === id);
+  const inAccount = state.scope !== GUEST || state.library[table]?.some((x) => x.id === id);
   // Ohne Konto gibt es niemanden, dem man das Löschen mitteilen müsste.
   setEdits(inAccount ? addEdit(state.edits, state.library, table, id, null) : state.edits.filter((e) => e.table !== table || e.id !== id));
 }
@@ -597,6 +597,24 @@ export const absenceActions = {
   /** Wieder da: Was heute gilt, endet gestern. */
   end: () => saveWeekStatus((ws) => endAbsence(ws)),
 };
+
+/* ---- Wochenziel und Körpergewicht ---- */
+
+export function saveWeeklyGoal(weeklyGoal: number) {
+  const fields = profileFields(fullLibrary(state));
+  if (fields.weeklyGoal !== weeklyGoal) saveItems([['profiles', { ...fields, id: PROFILE_ID, weeklyGoal }]]);
+}
+
+/** Nach dem Aktualisieren der App fehlen die Messungen bis zum ersten Abgleich. Das heißt nicht, dass es keine gibt. */
+export const measurementsReady = (s: AppState) => isReady(s) && s.library.measurements !== undefined;
+
+/** `opened` ist der Stand beim Öffnen des Formulars, null bei einer neuen Messung. */
+export function saveMeasurement(opened: Measurement | null, values: Omit<Measurement, 'id' | 'updated_at'>) {
+  const now = opened && fullLibrary(state).measurements?.find((m) => m.id === opened.id);
+  const edited = { ...opened, ...values, id: opened?.id ?? uid() };
+  // Ein Abgleich kann die Messung geändert haben, während sie hier offen war.
+  saveItem('measurements', opened && now ? mergeItem(opened, edited, now) : edited);
+}
 
 export const pickCreated = (created: string | null) => set({ created });
 
@@ -761,6 +779,9 @@ export function adoptGuest() {
     ...guest.programs.map((x): Change => ['programs', x]),
   ]);
   if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
+  saveItems((guest.measurements ?? []).map((m): Change => ['measurements', m]));
+  const goal = guest.profile.settings.weeklyGoal;
+  if (goal && !account.profile.settings.weeklyGoal) saveWeeklyGoal(goal);
   saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));
   const known = new Set(account.workouts.map((w) => w.id));
   setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);

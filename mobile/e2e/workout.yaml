@@ -232,13 +232,28 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09i-muskeln
 - tapOn:
     point: '8%,9%'
-# Nach oben, damit die Tab-Leiste wieder ganz zu sehen ist.
+# Körpergewicht eintragen und die Seite dazu ansehen.
+- scrollUntilVisible:
+    element: 'Gewicht eintragen'
+    centerElement: true
+- tapOn: 'Gewicht eintragen'
+- assertVisible: 'Gewicht in kg'
+- inputText: '80,5'
+- takeScreenshot: 09j-gewicht
+- tapOn: 'Speichern'
+- tapOn: '80,5 kg.*'
+- assertVisible: '7-Tage-Schnitt'
+- takeScreenshot: 09k-koerpergewicht
+- tapOn:
+    point: '8%,9%'
 - scrollUntilVisible:
     element: '1 von 3 Trainings'
     direction: UP
-- swipe:
-    start: '50%,35%'
-    end: '50%,85%'
+- tapOn: 'Ziel ändern'
+- tapOn: '4 pro Woche'
+- takeScreenshot: 09l-wochenziel
+- tapOn: 'Fertig'
+- assertVisible: '1 von 4 Trainings'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
 - scrollUntilVisible:
@@ -252,6 +267,16 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Bis.*'
 - takeScreenshot: 09c-deload
 - tapOn: 'Speichern'
+# Hängt der Simulator kurz, geht der Tipp verloren und das Formular bleibt offen. Dann genau ein zweiter Versuch.
+- extendedWaitUntil:
+    notVisible: 'Abbrechen'
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Abbrechen'
+    commands:
+      - tapOn: 'Speichern'
 - assertVisible: 'Deload.*7 Tage.*'
 - tapOn:
     point: '8%,9%'
@@ -270,13 +295,6 @@ name: Training von Anfang bis Ende
     text: 'Deload beenden'
     optional: true
 - assertNotVisible: 'Deload beenden'
-# Nach unten gescrollt ist die Tab-Leiste zusammengeklappt. Ganz oben ist sie wieder vollständig.
-- swipe:
-    start: '50%,35%'
-    end: '50%,85%'
-# Bleibt sie trotzdem klein, klappt ein Tipp auf ihr Symbol sie auf. Ist sie schon offen, trifft er den aktiven Tab.
-- tapOn:
-    point: '12%,94%'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
 # Nach dem Öffnen der App darf vom Countdown nichts mehr übrig sein.
