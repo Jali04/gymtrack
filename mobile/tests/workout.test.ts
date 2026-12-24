@@ -4,7 +4,7 @@ import {
   summarize, workoutFromTemplate,
 } from '../src/core/workout';
 import { emptyLibrary, entryType, exerciseType, findExercises, workoutDomain } from '../src/core/exercises';
-import type { Library, Workout } from '../src/core/types';
+import type { AbsenceMode, Library, Workout } from '../src/core/types';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const bench = (...sets: ReturnType<typeof strength>[]) => ({ exId: 'e1', sets });
@@ -34,7 +34,7 @@ describe('Letztes Mal', () => {
   });
 
   it('ordnet Arbeitssätze Arbeitssätzen zu, auch mit Aufwärmsätzen davor', () => {
-    const last = { sets: [strength(40, 8, { type: 'W' }), strength(80, 8), strength(75, 8)], date: 0, otherDay: null };
+    const last = { sets: [strength(40, 8, { type: 'W' }), strength(80, 8), strength(75, 8)], date: 0, seen: 0, otherDay: null };
     const today = [strength(0, 0, { type: 'W' }), strength(0, 0, { type: 'W' }), strength(0, 0), strength(0, 0)];
     expect(today.map((_, i) => ghostSet(today, i, last)?.weight)).toEqual([40, undefined, 80, 75]);
   });
@@ -139,6 +139,7 @@ describe('Beenden', () => {
 
 describe('Nach einer Pause', () => {
   const day = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString().slice(0, 10);
+  const away = (mode: AbsenceMode, from: number, to: number | null) => ({ id: 'a', mode, from: day(from), to: to == null ? null : day(to) });
   const lib = (workouts: Workout[], weekStatus: Library['profile']['weekStatus'] = {}) =>
     library({ workouts, profile: { ...emptyLibrary().profile, weekStatus } });
   const press = (daysAgo: number) => workout({ daysAgo, exercises: [bench(strength(80, 8))] });
@@ -152,16 +153,20 @@ describe('Nach einer Pause', () => {
     ['zweite Einheit nach der Pause: Werte der anderen Übung sind von davor', lib([press(35), other(2)]), 35, true, 'break'],
     ['Mobility verdeckt keine Pause', lib([press(28), other(20, 'mobility'), other(7, 'mobility')]), 28, true, 'break'],
     ['Übung lange nicht gemacht, aber durchtrainiert', lib([press(24), other(16), other(8), other(2)]), 24, true, null],
-    ['krank', lib([press(3)], { mode: 'sick' }), 3, true, 'sick'],
-    ['krank gewesen, wieder normal', lib([press(9)], { mode: 'normal', absences: [{ mode: 'sick', from: day(8), to: day(1) }] }), 9, true, 'break'],
-    ['alte Abwesenheit vor den Werten', lib([press(8)], { mode: 'normal', absences: [{ mode: 'sick', from: day(30), to: day(20) }] }), 8, false, null],
-    ['Urlaub vorbei, Modus noch nicht zurückgesetzt', lib([press(2)], { mode: 'vacation', absences: [{ mode: 'vacation', from: day(12), to: day(4) }] }), 2, false, null],
-    ['Wiedereinstieg läuft', lib([press(3)], comeback({})), 3, true, 'break'],
+    ['krank', lib([press(3)], { absences: [away('sick', 1, null)] }), 3, true, 'sick'],
+    ['krank gewesen, wieder normal', lib([press(9)], { mode: 'normal', absences: [away('sick', 8, 1)] }), 9, true, 'break'],
+    ['nur einen Tag krank', lib([press(3)], { absences: [away('sick', 2, 2)] }), 3, false, null],
+    ['erster Urlaubstag', lib([press(3)], { absences: [away('vacation', 0, null)] }), 3, false, null],
+    ['alte Abwesenheit vor den Werten', lib([press(8)], { mode: 'normal', absences: [away('sick', 30, 20)] }), 8, false, null],
+    ['Urlaub vorbei, Modus noch nicht zurückgesetzt', lib([press(2)], { mode: 'vacation', absences: [away('vacation', 12, 4)] }), 2, false, null],
+    ['Wiedereinstieg mit Claude läuft', lib([press(3)], comeback({})), 3, true, 'claude'],
     ['Wiedereinstieg geschafft', lib([press(1), other(2), press(3)], comeback({})), 1, false, null],
     ['Wiedereinstieg abgelaufen', lib([press(3)], comeback({ expiresAt: NOW - DAY })), 3, false, null],
+    ['Deload', lib([press(3)], { absences: [away('deload', 2, null)] }), 3, false, 'deload'],
+    ['Deload ohne Ende hört nach einer Woche auf', lib([press(3)], { absences: [away('deload', 7, null)] }), 3, false, null],
   ])('%s', (_name, account, valuesDaysAgo, old, hint) => {
     expect(valuesAreOld(account, today, NOW - valuesDaysAgo * DAY)).toBe(old);
-    expect(easeInHint(account, today)).toBe(hint);
+    expect(easeInHint(account, { ...today, exercises: [prepareEntry(account, today, today.exercises[0])] })).toBe(hint);
   });
 
   it('noch nie trainiert: kein Hinweis', () => expect(easeInHint(library(), today)).toBeNull());

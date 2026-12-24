@@ -1,8 +1,10 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, workoutDomain } from './exercises';
-import { paceText, parseDuration, runTimeText } from './format';
+import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, usesBarbell, workoutDomain } from './exercises';
+import { currentBreak, dayKey, daysBetween, DELOAD, easePlan, inComeback, inDeload, isGym, isSick, lighter, pausedSince, started, type Ease } from './ease';
+import { paceText, parseDuration, runTimeText, toKg, weightIn, type Unit } from './format';
+import { equipment } from './loading';
 import { entryTarget } from './targets';
 import type { ExType, Library, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 
@@ -154,12 +156,12 @@ export interface LastTime {
   sets: WorkoutSet[];
   note?: string;
   date: number;
+  /** Zuletzt überhaupt gemacht, auch wenn das bewusst leichter war */
+  seen: number;
   /** Name des Trainingstags, wenn die Werte von einem anderen Tag stammen ('' = freies Training). */
   otherDay: string | null;
   restSec?: number;
 }
-
-const started = (w: Workout) => w.startTime || w.date || 0;
 
 export function isSameDay(a: Workout, b: Workout): boolean {
   if (a.templateId && a.templateId === b.templateId) return true;
@@ -167,8 +169,13 @@ export function isSameDay(a: Workout, b: Workout): boolean {
   return !a.templateId && !b.templateId;
 }
 
+interface Past {
+  workout: Workout;
+  entry: WorkoutEntry;
+}
+
 /** Alle früheren Einträge derselben Übung, neueste zuerst. */
-export function pastEntries(lib: Library, current: Workout, entry: WorkoutEntry): { workout: Workout; entry: WorkoutEntry }[] {
+export function pastEntries(lib: Library, current: Workout, entry: WorkoutEntry): Past[] {
   const type = entryType(lib, entry);
   const matches = (e: WorkoutEntry) =>
     (entry.isCustom ? !!e.isCustom && e.customName === entry.customName : !e.isCustom && e.exId === entry.exId) &&
@@ -188,14 +195,17 @@ export function pastEntries(lib: Library, current: Workout, entry: WorkoutEntry)
  * zuerst; nur wenn die Übung dort noch nie dran war, das neueste Training überhaupt.
  */
 export function lastTime(lib: Library, current: Workout, entry: WorkoutEntry): LastTime | null {
-  const past = pastEntries(lib, current, entry);
+  const past = fullEntries(lib, current, entry);
   if (!past.length) return null;
   const sameDay = past.find((p) => isSameDay(p.workout, current));
   const { workout: source, entry: found } = sameDay ?? past[0];
+  // Zwischendurch leichter trainiert: Damit sind die vollen Werte von davor nicht alt.
+  const eased = pastEntries(lib, current, entry).filter((p) => wasEased(lib, p)).map((p) => started(p.workout));
   return {
-    sets: found.sets,
+    sets: entry.goal ?? found.sets,
     note: found.note,
     date: started(source),
+    seen: Math.max(started(source), ...eased),
     otherDay: sameDay ? null : (source.templateName ?? ''),
     restSec: found.restSec,
   };
@@ -214,8 +224,8 @@ export function preparedSets(lib: Library, current: Workout, entry: WorkoutEntry
   const type = entryType(lib, entry);
   const last = lastTime(lib, current, entry);
   const sets = last ? last.sets.map((s) => blankSet(type, s)) : [blankSet(type)];
-  // Im Deload und beim Wiedereinstieg sind weniger Sätze Absicht.
-  if (inDeload(lib, current.startTime) || easeInHint(lib, current)) return sets;
+  // Beim Wiedereinstieg mit Claude sind weniger Sätze Absicht.
+  if (isSick(lib, started(current)) || inComeback(lib, started(current))) return sets;
   // Sonst mindestens so viele Arbeitssätze wie geplant, vor einem Dropsatz am Ende.
   const isWork = (s: WorkoutSet) => (s.type ?? 'N') === 'N';
   const missing = (entryTarget(lib, current, entry)?.sets ?? 0) - sets.filter(isWork).length;
@@ -224,65 +234,120 @@ export function preparedSets(lib: Library, current: Workout, entry: WorkoutEntry
 }
 
 /** Bereitet ein frisch gestartetes Training oder eine neue Übung vor. */
-export function prepareEntry(lib: Library, current: Workout, entry: WorkoutEntry): WorkoutEntry {
+export function prepareEntry(lib: Library, current: Workout, { goal: _goal, eased: _eased, ...entry }: WorkoutEntry, unit: Unit = 'kg'): WorkoutEntry {
   const restSec = entry.restSec ?? lastTime(lib, current, entry)?.restSec;
-  return { ...entry, sets: preparedSets(lib, current, entry), ...(restSec ? { restSec } : {}) };
+  return { ...entry, sets: preparedSets(lib, current, entry), ...(restSec ? { restSec } : {}), ...easedEntry(lib, current, entry, unit) };
 }
 
-/* ---- Nach einer Pause ---- */
+/* ---- Leichter trainieren ---- */
 
-const PAUSE_MODES = ['sick', 'vacation', 'travel'];
-const DAY_MS = 86_400_000;
-const OLD_DAYS = 14;
-/** Nach einer eingetragenen Abwesenheit reicht eine kürzere Lücke (wie js/comeback.js). */
-const OLD_DAYS_ABSENT = 7;
-const COMEBACK_EXPIRE_DAYS = 21;
+const OLD_MS = 14 * 86_400_000;
 
-const isGym = (lib: Library, w: Workout) => workoutDomain(lib, w) !== 'mobility';
+/** Leichter macht die App nur Kraft und Halten, nie Cardio oder Dehnen. */
+const canEase = (lib: Library, entry: WorkoutEntry, workout: Workout) =>
+  ['strength', 'isometric'].includes(entryType(lib, entry)) && entryDomain(lib, entry, workout) !== 'mobility';
 
-function dayKey(time: number): string {
-  const d = new Date(time);
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+/** Bewusst leichter: ein Schritt nach einer Pause oder ein Deload. Das ist kein neuer Stand. */
+export const wasEased = (lib: Library, { entry, workout }: Past) => 
+  entry.eased !== false && (!!entry.eased || (canEase(lib, entry, workout) && inDeload(lib, started(workout))));
+
+/** Nach einem halben Jahr sagen alte Kilos nichts mehr. */
+const FORGOTTEN_LOAD_MS = 180 * 86_400_000;
+
+/** Frühere Einträge ohne die bewusst leichteren. Gibt es nur solche oder sind die vollen zu alt, zählen alle. */
+export function fullEntries(lib: Library, current: Workout, entry: WorkoutEntry): Past[] {
+  const past = pastEntries(lib, current, entry);
+  const full = past.filter((p) => !wasEased(lib, p));
+  return full.length && started(current) - started(full[0].workout) < FORGOTTEN_LOAD_MS ? full : past;
 }
 
-/** Krank, Urlaub oder unterwegs am Tag des Trainings. */
-function pauseMode(lib: Library, now: number): string | undefined {
-  const { mode, absences } = lib.profile.weekStatus;
-  const today = dayKey(now);
-  const current = absences?.length
-    ? absences.find((a) => PAUSE_MODES.includes(a.mode ?? '') && !!a.from && a.from <= today && today <= (a.to ?? today))?.mode
-    : mode;
-  return PAUSE_MODES.includes(current ?? '') ? current : undefined;
+const normalSets = (sets: WorkoutSet[]) => sets.filter((s) => (s.type ?? 'N') === 'N');
+const topWeight = (sets: WorkoutSet[]) => Math.max(0, ...normalSets(sets).map((s) => Number(s.weight) || 0));
+
+/** Wie viel leichter diese Übung heute sein soll. Gezählt wird je Übung: Beine können noch im ersten Schritt sein, wenn Drücken schon im zweiten ist. */
+function easeFor(lib: Library, current: Workout, entry: WorkoutEntry): { ease: Ease; why: 'break' | 'deload'; before: number } | null {
+  if (current.normal || !canEase(lib, entry, current)) return null;
+  const now = started(current);
+  // Einen Plan von Claude soll die App nicht noch einmal kürzen.
+  if (inComeback(lib, now)) return null;
+  const deload = inDeload(lib, now) ? DELOAD : undefined;
+  const step = breakStep(lib, current, entry);
+  if (step) return { ease: lighter(step.ease, deload), why: 'break', before: step.back };
+  return deload ? { ease: deload, why: 'deload', before: now } : null;
 }
 
-/** Entlastungswoche, als Wochenmodus oder im Kalender eingetragen. */
-export function inDeload(lib: Library, time: number): boolean {
-  const { mode, absences } = lib.profile.weekStatus;
-  const day = dayKey(time);
-  if (absences?.some((a) => a.mode === 'deload' && !!a.from && a.from <= day && day <= (a.to ?? day))) return true;
-  return mode === 'deload' && day === dayKey(Date.now());
+function breakStep(lib: Library, current: Workout, entry: WorkoutEntry): { ease: Ease; back: number } | null {
+  const past = pastEntries(lib, current, entry).filter((p) => started(p.workout) < started(current));
+  const pause = currentBreak(lib, current, past.map((p) => started(p.workout)));
+  if (!pause) return null;
+  const since = past.filter((p) => started(p.workout) >= pause.back);
+  const before = past[since.length];
+  const step = pause.steps[since.length];
+  if (!before || !step) return null;
+  // War die Übung schon vor der Pause lange nicht dran, zählt ihre eigene Pause.
+  const own = easePlan(daysBetween(dayKey(started(before.workout)), dayKey(pause.back)), null)[since.length];
+  const ease = lighter(step, own);
+  // Wer schon wieder schwerer trainiert hat, braucht keine Stufen mehr.
+  const full = topWeight(fullEntries({ ...lib, workouts: lib.workouts.filter((w) => started(w) < pause.back) }, current, entry)[0]?.entry.sets ?? []);
+  const isBack = since.some(({ entry: e }) => e.eased === false || (!e.eased && !!ease.weight && full > 0 && topWeight(e.sets) >= full * ease.weight));
+  return isBack ? null : { ease, back: pause.back };
 }
 
-/** Den Status beendet nur die Web-App. Abgeschlossene und abgelaufene Wiedereinstiege zählen hier trotzdem nicht mehr. */
-function inComeback(lib: Library, now: number): boolean {
-  const { comeback } = lib.profile.weekStatus;
-  if (comeback?.status !== 'active') return false;
-  const begin = Number(comeback.startedAt) || 0;
-  const since = lib.workouts.filter((w) => isGym(lib, w) && started(w) >= begin).map(started);
-  if (comeback.sessions && since.length >= comeback.sessions) return false;
-  if (comeback.expiresAt) return now <= Number(comeback.expiresAt);
-  return now - Math.max(begin, ...since) <= COMEBACK_EXPIRE_DAYS * DAY_MS;
+function easedWeight(kg: number, share: number, unit: Unit): number {
+  const value = weightIn(kg, unit);
+  const step = unit === 'lbs' ? (value < 45 ? 2.5 : 5) : value < 20 ? 1 : 2.5;
+  return toKg(String(Math.max(step, Math.round((value * share) / step) * step)), unit) ?? kg;
 }
 
-/** Gab es nach diesen Werten eine Trainingspause? Mobility allein zählt nicht als Training. */
-function pausedSince(lib: Library, date: number, now: number): boolean {
-  const absent = lib.profile.weekStatus.absences?.some(
-    (a) => PAUSE_MODES.includes(a.mode ?? '') && !!a.from && a.from <= dayKey(now) && (a.to ?? dayKey(now)) >= dayKey(date),
-  );
-  if (absent && now - date >= OLD_DAYS_ABSENT * DAY_MS) return true;
-  const times = [date, ...lib.workouts.filter((w) => isGym(lib, w) && started(w) > date && started(w) < now).map(started), now]
-    .sort((a, b) => a - b);
-  return times.some((time, i) => i > 0 && time - times[i - 1] > OLD_DAYS * DAY_MS);
+/** Die leichteren Sätze für heute, ohne Dropsätze. null = wie sonst auch */
+function easedEntry(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): Pick<WorkoutEntry, 'sets' | 'goal' | 'eased'> | null {
+  const found = easeFor(lib, current, entry);
+  if (!found) return null;
+  const earlier = { ...lib, workouts: lib.workouts.filter((w) => started(w) < found.before) };
+  const last = lastTime(earlier, current, entry);
+  if (!last) return null;
+  const { why } = found;
+  // Gab es bisher nur Deload-Werte, sind die schon leicht genug.
+  const [latest] = fullEntries(earlier, current, entry);
+  const ease = why === 'deload' && wasEased(lib, latest) ? { weight: 1, sets: 1 } : found.ease;
+  const kind = (s: WorkoutSet) => s.type ?? 'N';
+  const work = normalSets(last.sets);
+  // Der Deload rundet auf, sonst bliebe von 3 Sätzen nur einer.
+  const keep = Math.max(1, ease.sets === DELOAD.sets ? Math.ceil(work.length * ease.sets) : Math.round(work.length * ease.sets));
+  const base = [...last.sets.filter((s) => kind(s) === 'W'), ...work.slice(0, keep)];
+  // Weniger Unterstützung wäre schwerer, und Körpergewicht lässt sich nicht kürzen: Dort sind es weniger Wiederholungen.
+  const byReps = isAssisted(lib, entry) || topWeight(work) === 0;
+  const share = ease.weight;
+  const bar = usesBarbell(lib, entry) ? (toKg(String(equipment(lib.profile.settings, unit).bar), unit) ?? 0) : 0;
+  const type = entryType(lib, entry);
+  const eased = { why, sets: keep / Math.max(1, work.length), ...(share && share < 1 ? { [byReps ? 'reps' : 'weight']: share } : {}) };
+  const sets = base.map((s) => blankSet(type, s));
+  // Zu lange her für Kilos. Im Deload zählen auch sonst nur frische Werte.
+  const tooOld = started(current) - last.date >= FORGOTTEN_LOAD_MS;
+  if (share == null || tooOld || (why === 'deload' && valuesAreOld(lib, current, last.seen))) return { sets, eased: { why, sets: eased.sets } };
+  const goal = base.map(({ rpe: _rpe, pr: _pr, ...s }) => {
+    if (share === 1) return s;
+    const fewer = Number(s.reps) > 0 ? { ...s, reps: Math.max(1, Math.round(Number(s.reps) * share)) } : s;
+    if (byReps) return fewer;
+    const kg = Number(s.weight) || 0;
+    if (!kg) return s;
+    const weight = easedWeight(kg, share, unit);
+    // Leichter als die leere Stange geht nicht. Wer schon darunter war, nimmt etwas anderes.
+    if (kg >= bar && weight < bar) return { ...fewer, weight: bar };
+    return { ...s, weight: kind(s) === 'W' ? Math.min(kg, weight) : weight };
+  });
+  return { sets, goal, eased };
+}
+
+/** Vermerk zum Speichern: false, wenn trotz Pause oder Deload mit voller Last trainiert wurde. */
+export function easedAtEnd(lib: Library, current: Workout, { goal: _goal, eased, ...entry }: WorkoutEntry): Pick<WorkoutEntry, 'eased'> {
+  if (!eased) return current.normal && easeFor(lib, { ...current, normal: false }, entry) ? { eased: false } : {};
+  if (!eased.weight || isAssisted(lib, entry)) return { eased };
+  const earlier = { ...lib, workouts: lib.workouts.filter((w) => started(w) < started(current)) };
+  const full = topWeight(lastTime(earlier, current, entry)?.sets ?? []);
+  const top = topWeight(entry.sets);
+  // Bei kleinen Hanteln rundet die Vorgabe auf das volle Gewicht, das ist dann trotzdem leichter gemeint.
+  return { eased: full > 0 && top >= full && top > easedWeight(full, eased.weight, 'kg') ? false : eased };
 }
 
 /**
@@ -292,20 +357,25 @@ function pausedSince(lib: Library, date: number, now: number): boolean {
  */
 export function valuesAreOld(lib: Library, current: Workout, date: number): boolean {
   const now = started(current);
-  return !!pauseMode(lib, now) || inComeback(lib, now) || now - date > OLD_DAYS * DAY_MS || pausedSince(lib, date, now);
+  return isSick(lib, now) || inComeback(lib, now) || now - date > OLD_MS || pausedSince(lib, date, now);
 }
 
-/** Hinweis über dem Training: noch krank gemeldet, oder nach einer Pause. */
-export function easeInHint(lib: Library, current: Workout): 'sick' | 'break' | null {
+/** Dasselbe für eine Übung. Die leichteren Werte sind für heute gerechnet, die gelten. */
+export const isOld = (lib: Library, current: Workout, entry: WorkoutEntry, last: LastTime | null): boolean =>
+  !!last && !entry.goal && (started(current) - last.date >= FORGOTTEN_LOAD_MS || (!current.normal && valuesAreOld(lib, current, last.seen)));
+
+/** Hinweis über dem Training: krank gemeldet, Wiedereinstieg mit Claude, nach einer Pause oder im Deload. */
+export function easeInHint(lib: Library, current: Workout): 'sick' | 'claude' | 'break' | 'deload' | null {
   const now = started(current);
-  const mode = pauseMode(lib, now);
-  if (mode === 'sick') return 'sick';
-  if (mode || inComeback(lib, now)) return 'break';
-  const affected = current.exercises.some((e) => {
-    const last = lastTime(lib, current, e);
-    return !!last && pausedSince(lib, last.date, now);
-  });
-  return affected ? 'break' : null;
+  if (isSick(lib, now)) return 'sick';
+  if (inComeback(lib, now)) return 'claude';
+  if (current.normal) return null;
+  const why = current.exercises.flatMap((e) => (e.eased ? [e.eased.why] : []));
+  if (why.includes('break')) return 'break';
+  // Auch für Laufen und Ähnliches gilt nach einer Pause: langsam anfangen.
+  const back = currentBreak(lib, current)?.back;
+  const isNew = (e: WorkoutEntry) => !canEase(lib, e, current) && entryDomain(lib, e, current) !== 'mobility' && (lastTime(lib, current, e)?.seen ?? Infinity) < back!;
+  return back && current.exercises.some(isNew) ? 'break' : why.length ? 'deload' : null;
 }
 
 /* ---- Rekorde ---- */
@@ -435,17 +505,20 @@ export function endTimeOf(workout: Workout, now = Date.now()): number {
  * festgehalten. `keepUnchecked: false` lässt auch nicht abgehakte Sätze weg.
  */
 export function finishWorkout(
-  lib: Library, workout: Workout, { keepUnchecked = true, now = Date.now() } = {},
+  lib: Library, current: Workout, { keepUnchecked = true, now = Date.now() } = {},
 ): Workout {
+  const { normal: _normal, ...workout } = current;
   const keep = (s: WorkoutSet) => setHasData(s) && (keepUnchecked || !!s.done);
   const exercises = workout.exercises
-    .map(({ key: _key, ...e }) => {
+    .map((entry) => ({ ...entry, sets: entry.sets.filter(keep) }))
+    .map((entry) => ({ ...entry, ...easedAtEnd(lib, current, entry) }))
+    .map(({ key: _key, goal: _goal, ...e }) => {
       const name = findExercise(lib, e.exId)?.name;
       return {
         ...e,
         exType: entryType(lib, e),
         ...(e.isCustom || !name ? {} : { exName: name }),
-        sets: e.sets.filter(keep).map(({ key: _setKey, holdAt: _hold, ...s }) => s),
+        sets: e.sets.map(({ key: _setKey, holdAt: _hold, ...s }) => s),
       };
     })
     .filter(entryHasData);

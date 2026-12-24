@@ -48,7 +48,7 @@ const MAPPING = {
 };
 
 export const profileFields = ({ profile }: Library): ProfileFields => ({
-  id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, updated_at: profile.updated_at,
+  id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, weekStatus: profile.weekStatus, updated_at: profile.updated_at,
 });
 
 const itemsOf = (library: Library, table: EditTable): Item[] => (table === 'profiles' ? [profileFields(library)] : library[table]);
@@ -82,15 +82,23 @@ const sameExercises = (a: unknown, b: unknown) =>
 function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer: boolean, sent: unknown[] = [], name = ''): unknown {
   if (sent.some((x) => same(x, remote))) return local;
   // Der Plan eines Programms gilt als Ganzes: Der Reihe nach verschiebt jede Änderung auch die übrigen Tage.
-  const maps = name !== 'schedule' && name !== 'exercise' && isMap(local) && isMap(remote);
+  // Auch ein Zeitraum: Anfang von hier und Ende von dort ergäben keinen.
+  const maps = name !== 'schedule' && name !== 'exercise' && name !== 'absence' && isMap(local) && isMap(remote);
   // Ein Training Übung für Übung, solange überall dieselben in derselben Reihenfolge stehen.
   const lists = name === 'exercises' && sameExercises(base, local) && sameExercises(base, remote);
-  if (same(local, base) && !((maps || lists) && sent.length)) return remote;
+  const spans = name === 'absences' && Array.isArray(local) && Array.isArray(remote);
+  if (same(local, base) && !((maps || lists || spans) && sent.length)) return remote;
   if (same(remote, base) || same(local, remote)) return local;
   if (lists) {
     const [from, mine, theirs] = [base, local, remote] as Row[][];
     const own = sent.filter((x) => sameExercises(base, x)) as Row[][];
     return mine.map((e, i) => mergeValue(from[i], e, theirs[i], localIsNewer, own.map((x) => x[i]), 'exercise'));
+  }
+  // Zwei Geräte können je einen Zeitraum eingetragen haben (wie _withMergedAbsences in js/sync.js).
+  if (spans) {
+    const byId = (v: unknown) => Object.fromEntries((Array.isArray(v) ? v : []).filter(isMap).map((a) => [a.id, a]));
+    const merged = mergeValue(byId(base), byId(local), byId(remote), localIsNewer, sent.map(byId), 'absences-by-id') as Row;
+    return Object.values(merged).sort((a, b) => (a.from + a.id < b.from + b.id ? -1 : 1));
   }
   // Zielwerte und Angaben zu Übungen einzeln vergleichen.
   if (maps) {
@@ -98,7 +106,7 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer
     const keys = [...new Set([...Object.keys(remote), ...Object.keys(local)])];
     return Object.fromEntries(
       keys
-        .map((k) => [k, mergeValue(from[k], local[k], remote[k], localIsNewer, sent.map((x) => (isMap(x) ? x[k] : undefined)), k)])
+        .map((k) => [k, mergeValue(from[k], local[k], remote[k], localIsNewer, sent.map((x) => (isMap(x) ? x[k] : undefined)), name === 'absences-by-id' ? 'absence' : k)])
         .filter(([, v]) => v !== undefined),
     );
   }
