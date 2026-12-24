@@ -58,7 +58,7 @@ export const withType = (form: ExerciseForm, type: ExType, before: ExerciseForm,
 export const usesMuscles = (type: ExType) => type !== 'cardio' && type !== 'stretch';
 
 /** Ältere Versionen der Web-App leiten Typ und Bereich aus der Kategorie ab. */
-function legacyCategory(type: ExType, domain: ExerciseForm['domain']): string {
+export function legacyCategory(type: ExType, domain: ExerciseForm['domain']): string {
   if (type === 'cardio') return 'Cardio';
   if (type === 'stretch') return 'Dehnen';
   return domain === 'mobility' ? 'Mobility' : '';

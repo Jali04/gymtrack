@@ -31,7 +31,7 @@ export default function SummaryScreen() {
   const changed = template && templateFromWorkout(library, template, workout);
   const editTemplate = () => {
     if (!changed) return;
-    draftActions.openWith(template.id, changed.exerciseIds);
+    draftActions.openWith(template.id, changed);
     router.push('/template/edit');
   };
   const sum = summarize(library, workout);
@@ -77,9 +77,11 @@ export default function SummaryScreen() {
             <View style={{ flexDirection: 'row', gap: space.m }}>
               <Icon name="list.bullet" color="accentText" />
               <Text style={{ flex: 1 }}>
-                {changed.added.length
-                  ? t('templateNew', { name: template.name, exercises: changed.added.map((x) => x.name).join(', ') })
-                  : t('templateOrder', { name: template.name })}
+                {[
+                  ...changed.replaced.map(({ from, to }) => t('templateSwapped', { from: from.name, to: to.name })),
+                  changed.added.length ? t('templateNew', { exercises: changed.added.map((x) => x.name).join(', ') }) : '',
+                  t(changed.added.length || changed.replaced.length ? 'templateKeep' : 'templateOrder', { name: template.name }),
+                ].filter(Boolean).join(' ')}
               </Text>
             </View>
             <Button label={t('templateAdjust')} kind="secondary" onPress={editTemplate} />

@@ -182,8 +182,9 @@ name: Training von Anfang bis Ende
 # Supersatz anlegen und die Auswahl zum Tauschen ansehen.
 - tapOn: 'Mehr: Bankdrücken'
 - takeScreenshot: 06d-uebung-menue
-- tapOn: 'Supersatz mit …'
-- tapOn: 'Laufen'
+- tapOn: 'Supersatz …'
+# Der Eintrag heißt anders als die Karte dahinter, sonst träfe der Tipp die Überschrift.
+- tapOn: 'Mit Laufen'
 - assertVisible: 'Supersatz mit Laufen'
 - takeScreenshot: 06e-supersatz
 - tapOn: 'Mehr: Bankdrücken'

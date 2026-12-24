@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, TextInput, View } from 'react-native';
 
 import { readShared, sharedItems, sharedNames } from '../../core/share';
@@ -21,9 +21,14 @@ export default function InsertShared() {
   const [added, setAdded] = useState(false);
   const left = useRef(false);
 
-  const shared = text.trim() ? readShared(text) : null;
-  let k = 0;
-  const items = shared && sharedItems(library, shared, () => `neu${++k}`);
+  const [empty, setEmpty] = useState(false);
+
+  const shared = useMemo(() => (text.trim() ? readShared(text) : null), [text]);
+  const items = useMemo(() => {
+    let k = 0;
+    return shared && sharedItems(library, shared, () => `neu${++k}`);
+  }, [library, shared]);
+  const names = shared && items && sharedNames(library, shared, items);
   const known = !!items && !items.templates.length && !items.program;
 
   const back = () => {
@@ -33,7 +38,10 @@ export default function InsertShared() {
   };
   const paste = async () => {
     const copied = await Clipboard.getStringAsync().catch(() => '');
-    if (copied) setText(copied);
+    setText(copied);
+    setEmpty(!copied.trim());
+    const found = readShared(copied);
+    AccessibilityInfo.announceForAccessibility(!copied.trim() ? t('clipboardEmpty') : found ? t('sharedFound', { name: found.program?.name ?? found.templates[0].name }) : t('sharedUnknown'));
   };
   const save = () => {
     if (left.current || !shared || !addShared(shared)) return;
@@ -52,7 +60,10 @@ export default function InsertShared() {
           <Button label={t('pasteIt')} icon="doc.text.fill" kind="secondary" onPress={() => void paste()} />
           <TextInput
             value={text}
-            onChangeText={setText}
+            onChangeText={(next) => {
+              setText(next);
+              setEmpty(false);
+            }}
             placeholder={t('sharedField')}
             accessibilityLabel={t('sharedField')}
             placeholderTextColor={c.muted}
@@ -61,7 +72,7 @@ export default function InsertShared() {
             autoCorrect={false}
             style={{ minHeight: 110, maxHeight: 180, backgroundColor: c.field, color: c.text, borderRadius: radius.field, padding: space.m, fontSize: 15, textAlignVertical: 'top' }}
           />
-          {!!text.trim() && <Text color="danger">{t('sharedUnknown')}</Text>}
+          {(empty || !!text.trim()) && <Text color="danger">{t(empty ? 'clipboardEmpty' : 'sharedUnknown')}</Text>}
         </View>
       )}
       {shared && items && (
@@ -80,11 +91,12 @@ export default function InsertShared() {
                 first={i === 0}
                 icon="dumbbell.fill"
                 title={x.name}
-                detail={sharedNames(library, shared, items, x).map(({ name, isNew }) => (isNew && !added ? t('sharedNew', { name }) : name)).join(', ')}
+                detail={x.exerciseIds.map((id) => names!.get(id)!).map(({ name, isNew }) => (isNew && !added ? t('sharedNew', { name }) : name)).join(', ')}
               />
             ))}
           </Group>
           {!added && items.exercises.some((x) => !library.exercises.some((y) => y.id === x.exercise.id)) && <Text variant="small" color="muted">{t('sharedNewHint')}</Text>}
+          {!added && <Button label={t('otherShared')} kind="plain" onPress={() => setText('')} />}
         </>
       )}
     </FormPage>

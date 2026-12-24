@@ -16,7 +16,7 @@ import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 
 function cancel() {
-  if (draftActions.changed()) confirm(t('discardChanges'), '', t('intervalDiscard'), () => router.back(), true, t('keepEditing'));
+  if (draftActions.touched()) confirm(t('discardChanges'), '', t('intervalDiscard'), () => router.back(), true, t('keepEditing'));
   else router.back();
 }
 
@@ -24,7 +24,8 @@ export default function EditTemplate() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const draft = useApp((s) => s.draft);
-  const isNew = useApp((s) => !s.draftBase);
+  const base = useApp((s) => s.draftBase);
+  const opened = useApp((s) => s.draftOpened);
   const library = useApp(fullLibrary);
   const keyboard = useKeyboardHeight();
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -36,6 +37,7 @@ export default function EditTemplate() {
   if (!draft) return null;
 
   const ids = draft.exerciseIds;
+  const proposed = base && opened && base.exerciseIds.join() !== opened.exerciseIds.join();
   const nameOf = (exId: string) => findExercise(library, exId)?.name ?? t('exerciseGone');
   const move = (i: number, to: number) => {
     const next = ids.filter((_, k) => k !== i);
@@ -90,6 +92,7 @@ export default function EditTemplate() {
           style={[styles.name, { backgroundColor: c.field, color: c.text }]}
         />
         {ids.length === 0 && <Text color="muted">{t('templateAddFirst')}</Text>}
+        {proposed && <Text variant="small" color="muted">{t('templateProposal')}</Text>}
         {ids.length > 0 && (
           <Card style={{ padding: 0, gap: 0 }}>
             {ids.map((exId, i) => {
@@ -101,7 +104,7 @@ export default function EditTemplate() {
                     disabled={!name}
                     onPress={() => router.push({ pathname: '/template/target', params: { exId } })}
                     style={styles.exercise}>
-                    <Text>{name ?? t('exerciseGone')}</Text>
+                    <Text>{!name ? t('exerciseGone') : proposed && !base.exerciseIds.includes(exId) ? t('sharedNew', { name }) : name}</Text>
                     {name && (
                       <Text variant="small" color={target ? 'muted' : 'accentText'}>
                         {target ? `${t('target')}: ${targetText(target)}` : t('setTarget')}
@@ -120,7 +123,7 @@ export default function EditTemplate() {
           kind="secondary"
           onPress={() => router.push({ pathname: '/exercises', params: { for: 'template' } })}
         />
-        {isNew && !draftActions.changed() && (
+        {!base && !draftActions.changed() && (
           <Button label={t('insertShared')} icon="square.and.arrow.down.fill" kind="plain" onPress={() => router.replace('/template/import')} />
         )}
       </ScrollView>
