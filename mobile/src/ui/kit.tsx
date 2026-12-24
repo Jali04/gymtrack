@@ -71,6 +71,7 @@ const MATERIAL = {
   'play.fill': 'play_arrow',
   plus: 'add',
   'questionmark.circle.fill': 'help',
+  'text.book.closed.fill': 'menu_book',
   'rectangle.portrait.and.arrow.right': 'logout',
   'scalemass.fill': 'scale',
   'speaker.wave.2.fill': 'volume_up',

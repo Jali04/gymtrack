@@ -56,7 +56,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] Accessibility-Basics: `aria-label` an Icon-Buttons, Modal-Fokus, Kontrast, reduced motion ([09](09-accessibility.md))
 - [ ] Lighthouse-Messung, `defer` für Skripte, Lazy-Loading von Scanner/Konfetti
 - [ ] `SECURITY.md` + `security.txt`
-- [ ] Open-Source-Lizenzen-Seite in der App (auch die Körperkarte `body-muscles`, siehe `LICENSES/`), Open-Food-Facts-Quellenangabe
+- [x] Open-Source-Lizenzen-Seite in der App (`mobile/scripts/licenses.mjs` schreibt sie, ein Test prüft die Vollständigkeit; auch die Körperkarte `body-muscles`, siehe `LICENSES/`), Open-Food-Facts-Quellenangabe
 - [ ] VVT und kurze DSFA angelegt (privat)
 - [x] Root-`README.md`
 
@@ -85,7 +85,7 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [ ] Konto löschen und Datenexport auf dem iPhone prüfen (gebaut): falsches Passwort lässt das Konto stehen, richtiges löscht Konto und Gerätedaten
 - [ ] Einwilligung in der nativen App widerrufen können
 - [ ] Beim Löschen und Exportieren alles erfasst, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
-- [ ] Privacy Manifest: Gründe aller mitgelieferten `PrivacyInfo.xcprivacy` in `ios.privacyManifests` (`mobile/app.config.ts`) übernehmen, vor dem ersten Upload
+- [x] Privacy Manifest: Gründe aller mitgelieferten `PrivacyInfo.xcprivacy` in `ios.privacyManifests` (`mobile/app.config.ts`) übernehmen, vor dem ersten Upload
 - [ ] `NSPhotoLibraryUsageDescription` (DE/EN) vor dem ersten Upload ergänzen und die Gegenprüfung in `mobile.yml` umdrehen: `expo-image-picker` enthält Mediathek-Aufrufe, Apple lehnt den Upload sonst wahrscheinlich ab (ITMS-90683). Die App fragt trotzdem nie nach der ganzen Mediathek.
 - [ ] Android: `READ/WRITE_EXTERNAL_STORAGE` aus `expo-image-picker` sperren
 - [ ] Claude in der Store-App prüfen: verbinden, Frage öffnen (mit und ohne Claude-App), trennen und danach in Claude ein Werkzeug aufrufen (muss abgelehnt werden)

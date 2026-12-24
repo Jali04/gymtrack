@@ -100,6 +100,7 @@ jobs:
           plutil -extract NSFaceIDUsageDescription raw "$plist"
           if plutil -extract NSMicrophoneUsageDescription raw "$plist"; then echo "Mikrofon-Text in $plist"; exit 1; fi
           if plutil -extract NSPhotoLibraryUsageDescription raw "$plist"; then echo "Mediathek-Text in $plist"; exit 1; fi
+          grep -q 35F9.1 ios/DSCPLNDev/PrivacyInfo.xcprivacy || { echo 'Privacy Manifest fehlt'; exit 1; }
           grep -rq NSCameraUsageDescription ios/DSCPLNDev/Supporting/de.lproj || { echo 'Deutscher Kamera-Text fehlt'; find ios -name '*.lproj' -not -path '*/Pods/*'; exit 1; }
       - name: Für den Simulator bauen
         if: steps.built.outputs.cache-hit != 'true'
