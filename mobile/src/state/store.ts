@@ -11,7 +11,7 @@ import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExer
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
-import { editedWorkout, withKeys } from '../core/past';
+import { editedWorkout, minutesOf, withKeys, withMinutes } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { foodNamed, goalsOf, hasPlanText, mealPlanOf, type Meal } from '../core/nutrition';
 import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
@@ -562,6 +562,13 @@ export const pastActions = {
   updateSet: (index: number, k: number, patch: Partial<WorkoutSet>) =>
     editPastEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? patchedSet(s, patch) : s)) })),
   settleSet() {},
+  /** Dieselbe Zahl wie vorher ändert nichts, sonst gingen die Sekunden verloren. */
+  setMinutes(text: string) {
+    const { past, pastBase } = state;
+    if (!past || !pastBase) return;
+    const endTime = text === String(minutesOf(pastBase) ?? '') ? pastBase.endTime : withMinutes(past, text)?.endTime ?? pastBase.endTime;
+    set({ past: { ...past, endTime } });
+  },
   removeIntervals: (index: number, k: number) =>
     editPastEntry(index, (e) => ({ ...e, hiitSets: e.hiitSets?.filter((_, i) => i !== k) })),
   changed: (): boolean =>

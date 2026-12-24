@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { changedEntries } from '../../core/past';
+import { changedEntries, minutesOf } from '../../core/past';
 import { openItems } from '../../core/workout';
 import { dayText } from '../../features/history';
 import { inputRegistry } from '../../features/input-registry';
@@ -17,7 +17,8 @@ import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { fullLibrary, getState, langOf, pastActions, showsEffort, unitOf, useApp } from '../../state/store';
 import { confirm } from '../../ui/dialogs';
-import { Button, Tap, Text } from '../../ui/kit';
+import { Button, Group, Tap, Text } from '../../ui/kit';
+import { NumberRow } from '../../ui/NumberRow';
 import { space, TOUCH, useColors } from '../../ui/theme';
 import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 
@@ -25,6 +26,23 @@ function cancel() {
   inputRegistry.close();
   if (pastActions.changed()) confirm(t('discardChanges'), '', t('intervalDiscard'), () => router.back(), true, t('keepEditing'));
   else router.back();
+}
+
+/** Zum Beispiel, wenn das Beenden vergessen wurde. Ohne lesbare Zahl bleibt es bei der alten Dauer. */
+function Duration({ start }: { start: number | null }) {
+  const [text, setText] = useState(start == null ? '' : String(start));
+  const change = (next: string) => {
+    setText(next);
+    pastActions.setMinutes(next);
+  };
+  return (
+    <Group>
+      <NumberRow first title={t('duration')} unit={t('minutesShort')} value={text} maxLength={4} onChange={change} onBlur={() => {
+        const { past } = getState();
+        if (past) setText(String(minutesOf(past) ?? ''));
+      }} />
+    </Group>
+  );
 }
 
 export default function EditWorkout() {
@@ -85,6 +103,7 @@ export default function EditWorkout() {
             <Text variant="title" accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
             <Text color="muted">{dayText(workout)}</Text>
           </View>
+          <Duration start={minutesOf(workout)} />
           {workout.exercises.map((e, i) => (
             <PastExerciseCard key={e.key} library={library} workout={workout} index={i} settings={settings} onMessage={show} />
           ))}
