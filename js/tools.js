@@ -24,6 +24,15 @@ function openToolsModal() {
   openModal('toolsModal');
 }
 
+// "25, 20, 2,5" → [25, 20, 2.5]. A comma without a space is a decimal comma only in
+// real plate sizes ("2,5", "1,25"). Otherwise it separates ("25,20,15", "10,5").
+function _parsePlates(text) {
+  return [...new Set(String(text || '').split(/[;\s]+|,(?=\s|$)/)
+    .flatMap(x => /^(0,\d+|1,25|1,5|2,5|7,5|12,5)$/.test(x) ? [x] : x.split(','))
+    .map(x => parseFloat(x.replace(',', '.')))
+    .filter(n => !isNaN(n) && n > 0))].sort((a, b) => b - a);
+}
+
 // Persist the configurable bar weight + available plates.
 function savePlateSettings() {
   const cfg = _plateCfg();
@@ -32,9 +41,9 @@ function savePlateSettings() {
   if (!isNaN(bar) && bar > 0) cfg.barWeight = bar;
   const platesEl = document.getElementById('toolPlateAvail');
   if (platesEl) {
-    const arr = platesEl.value.split(/[,\s]+/).map(x => parseFloat(x.replace(',', '.')))
-      .filter(n => !isNaN(n) && n > 0).sort((a, b) => b - a);
+    const arr = _parsePlates(platesEl.value);
     if (arr.length) cfg.plates = arr;
+    platesEl.value = cfg.plates.join(', '); // show what was understood
   }
   save();
   calculatePlates();
