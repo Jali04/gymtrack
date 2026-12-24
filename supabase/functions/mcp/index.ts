@@ -87,16 +87,22 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+// Database messages name tables and columns; Claude only needs to know that it failed.
+function dbError(error: { code?: string }) {
+  console.error('mcp db error', error.code ?? 'unknown')
+  return new Error('The database could not be read or written. Try again in a moment.')
+}
+
 // Weights are stored in kg; Claude reads and writes them in the user's unit.
 const LB_PER_KG = 2.2046226218
 type Unit = 'kg' | 'lbs'
 const unitOf = (settings: Row | null | undefined): Unit => (settings?.unit === 'lbs' ? 'lbs' : 'kg')
 const fromKg = (kg: number, unit: Unit) => (unit === 'lbs' ? Math.round(kg * LB_PER_KG * 10) / 10 : kg)
-const toKg = (value: number, unit: Unit) => (unit === 'lbs' ? value / LB_PER_KG : Math.round(value * 4) / 4)
+const toKg = (value: number, unit: Unit) => (unit === 'lbs' ? value / LB_PER_KG : Math.round(value * 100) / 100)
 
 async function loadUnit(sb: SupabaseClient): Promise<Unit> {
   const { data, error } = await sb.from('profiles').select('settings').maybeSingle()
-  if (error) throw new Error(error.message)
+  if (error) throw dbError(error)
   return unitOf(data?.settings)
 }
 
@@ -115,7 +121,7 @@ type ExMap = Record<string, { name: string; category: string; domain?: string }>
 
 async function loadExerciseMap(sb: SupabaseClient): Promise<ExMap> {
   const { data, error } = await sb.from('exercises').select('id,name,category,domain')
-  if (error) throw new Error(error.message)
+  if (error) throw dbError(error)
   const map: ExMap = { ...DEFAULT_EXERCISES }
   for (const r of data ?? []) map[r.id] = { name: r.name, category: r.category, domain: r.domain }
   return map
@@ -126,7 +132,7 @@ async function loadExerciseMap(sb: SupabaseClient): Promise<ExMap> {
 // row, synced by the app as exercise_flags/settings/custom_categories.
 async function loadProfileMaps(sb: SupabaseClient) {
   const { data, error } = await sb.from('profiles').select('exercise_flags,settings,custom_categories').maybeSingle()
-  if (error) throw new Error(error.message)
+  if (error) throw dbError(error)
   return {
     flags: (data?.exercise_flags ?? {}) as Row,
     settings: (data?.settings ?? {}) as Row,
@@ -182,16 +188,28 @@ function summarizeWorkout(w: Row, exMap: ExMap, unit: Unit) {
 
 async function timesTaken(sb: SupabaseClient, suppId: string): Promise<number> {
   const { count, error } = await sb.from('supplement_log').select('supp_id', { count: 'exact', head: true }).eq('supp_id', suppId).eq('taken', true)
-  if (error) throw new Error(error.message)
+  if (error) throw dbError(error)
   return count ?? 0
 }
 
 // Same as _getSupplyRemaining in js/supplements.js: pack size minus everything taken since the last refill.
+// Without a readable dosage nothing can be subtracted.
 async function supplyLeft(sb: SupabaseClient, s: Row): Promise<number | undefined> {
-  const [supply, dosage] = [num(s.supply), num(String(s.dosage ?? '').replace(',', '.'))]
-  if (!supply || supply <= 0 || !dosage) return undefined
+  const [supply, dosage] = [num(s.supply), dosageOf(s)]
+  if (!supply || supply <= 0) return undefined
+  if (!dosage) return supply
   const since = Math.max(0, await timesTaken(sb, s.id) - (num(s.weekdays?.lastRefillTakenCount) ?? 0))
-  return Math.max(0, Math.round((supply - since * dosage) * 10) / 10)
+  return Math.max(0, Math.round((supply - since * dosage) * 10_000) / 10_000)
+}
+
+const dosageOf = (s: Row) => num(String(s.dosage ?? '').trim().replace(',', '.'))
+
+// How the apps store what is there now. Both read an empty supply field as "not tracked",
+// so an empty pack is one dose that has already been taken.
+function stockFields(left: number, dosage: number | null, taken: number) {
+  if (left > 0) return { supply: left, lastRefillTakenCount: taken }
+  if (!dosage) throw new Error('An empty supply needs a numeric dosage. Set the dosage first, or supply to null to stop tracking.')
+  return { supply: dosage, lastRefillTakenCount: taken - 1 }
 }
 
 // Optional targets of a template, e.g. { "Bankdrücken": "3 × 8-12" }
@@ -216,19 +234,27 @@ function recentAbsences(ws: Row | null | undefined) {
   const list = Array.isArray(ws?.absences) ? ws!.absences : []
   const since = isoDate(Date.now() - 120 * DAY)!
   const out = list
-    .filter((a: Row) => a && typeof a.from === 'string' && (a.to ?? '9999-12-31') >= since)
-    .map((a: Row) => ({ mode: a.mode, from: a.from, to: a.to ?? 'ongoing' }))
+    .filter((a: Row) => isDay(a?.from) && lastDay(a) >= since)
+    .map((a: Row) => ({ mode: a.mode, from: a.from, to: lastDay(a) === '9999-12-31' ? 'ongoing' : lastDay(a) }))
   return out.length ? out : undefined
 }
 
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v))
+// An open deload lasts a week, everything else until it is ended.
+const lastDay = (a: Row): string => a.to ?? (a.mode === 'deload' ? isoDate(Date.parse(a.from) + 6 * DAY)! : '9999-12-31')
+// The apps enter local days. The time zone is not stored; the app is made for German-speaking countries.
+const localToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(Date.now())
+
 // What applies today. The stored mode is only as fresh as the last time an app was opened.
 function currentMode(ws: Row | null | undefined): string {
-  const list = (Array.isArray(ws?.absences) ? ws!.absences : []).filter((a: Row) => a && typeof a.from === 'string')
-  const today = isoDate(Date.now())!
-  // An open deload lasts a week, everything else until it is ended.
-  const lastDay = (a: Row) => a.to ?? (a.mode === 'deload' ? isoDate(Date.parse(a.from) + 6 * DAY)! : '9999-12-31')
-  const now = list.filter((a: Row) => a.from <= today && today <= lastDay(a)).sort((a: Row, b: Row) => (a.from < b.from ? 1 : -1))[0]
-  return list.length ? now?.mode ?? 'normal' : ws?.mode ?? 'normal'
+  const list = (Array.isArray(ws?.absences) ? ws!.absences : []).filter((a: Row) => isDay(a?.from))
+  if (list.length) {
+    const today = localToday()
+    return list.filter((a: Row) => a.from <= today && today <= lastDay(a)).sort((a: Row, b: Row) => (a.from < b.from ? 1 : -1))[0]?.mode ?? 'normal'
+  }
+  // Very old profiles only know the mode of one week.
+  const week = Number(ws?.weekKey)
+  return ws?.mode && Date.now() >= week && Date.now() < week + 7 * DAY ? ws.mode : 'normal'
 }
 
 // Exercises that make sense for a comeback: those in the active program's
@@ -242,7 +268,7 @@ async function comebackBasis(sb: SupabaseClient) {
     sb.from('workouts').select('date,start_time,template_name,domain,exercises').neq('domain', 'mobility').order('date', { ascending: false }).limit(12),
     loadExerciseMap(sb),
   ])
-  for (const r of [profile, prog, tpl, wos]) if (r.error) throw new Error(r.error.message)
+  for (const r of [profile, prog, tpl, wos]) if (r.error) throw dbError(r.error)
   const unit = unitOf(profile.data?.settings)
   const active = (prog.data ?? []).find((x: Row) => x.id === profile.data?.active_program_id)
   const tplById: Record<string, Row> = Object.fromEntries((tpl.data ?? []).map((t: Row) => [t.id, t]))
@@ -338,7 +364,7 @@ const readTools: Tool[] = [
         sb.from('programs').select('id,name,schedule'),
         sb.from('workouts').select('id', { count: 'exact', head: true }),
       ])
-      for (const r of [profile, lastWorkout, lastWeight, programs, counts]) if (r.error) throw new Error(r.error.message)
+      for (const r of [profile, lastWorkout, lastWeight, programs, counts]) if (r.error) throw dbError(r.error)
       const p: Row = profile.data ?? {}
       const lw = lastWorkout.data?.[0]
       const active = (programs.data ?? []).find((x: Row) => x.id === p.active_program_id)
@@ -384,7 +410,7 @@ const readTools: Tool[] = [
       let q = sb.from('workouts').select('*').gte('date', Date.now() - days * DAY).order('date', { ascending: false }).limit(limit)
       if (args.domain) q = q.eq('domain', args.domain)
       const [{ data, error }, exMap, unit] = await Promise.all([q, loadExerciseMap(sb), loadUnit(sb)])
-      if (error) throw new Error(error.message)
+      if (error) throw dbError(error)
       return { days, weight_unit: unit, count: data?.length ?? 0, workouts: (data ?? []).map((w: Row) => summarizeWorkout(w, exMap, unit)) }
     },
   },
@@ -414,7 +440,7 @@ const readTools: Tool[] = [
         ? exact
         : Object.entries(exMap).filter(([, e]) => e.name.toLowerCase().includes(query)).map(([id]) => id)
       const { data, error } = await sb.from('workouts').select('date,start_time,exercises').order('date', { ascending: false }).limit(500)
-      if (error) throw new Error(error.message)
+      if (error) throw dbError(error)
       const sessions: Row[] = []
       for (const w of data ?? []) {
         for (const e of (Array.isArray(w.exercises) ? w.exercises : []) as Row[]) {
@@ -526,7 +552,7 @@ const readTools: Tool[] = [
         sb.from('profiles').select('active_program_id').maybeSingle(),
         loadExerciseMap(sb),
       ])
-      for (const r of [tpl, prog, profile]) if (r.error) throw new Error(r.error.message)
+      for (const r of [tpl, prog, profile]) if (r.error) throw dbError(r.error)
       const tplNames: Record<string, string> = {}
       const templates = (tpl.data ?? []).map((t: Row) => {
         tplNames[t.id] = t.name
@@ -566,7 +592,7 @@ const readTools: Tool[] = [
         sb.from('measurements').select('date,weight,bf,note').gte('date', Date.now() - days * DAY).order('date', { ascending: false }),
         loadUnit(sb),
       ])
-      if (error) throw new Error(error.message)
+      if (error) throw dbError(error)
       return {
         days,
         weight_unit: unit,
@@ -593,8 +619,8 @@ const readTools: Tool[] = [
         sb.from('supplements').select('*'),
         sb.from('supplement_log').select('supp_id,date,taken').gte('date', since),
       ])
-      if (supps.error) throw new Error(supps.error.message)
-      if (log.error) throw new Error(log.error.message)
+      if (supps.error) throw dbError(supps.error)
+      if (log.error) throw dbError(log.error)
       const taken: Record<string, number> = {}
       for (const l of log.data ?? []) if (l.taken) taken[l.supp_id] = (taken[l.supp_id] ?? 0) + 1
       const shown = (supps.data ?? []).filter((s: Row) => args.include_inactive === true || s.active !== false)
@@ -635,7 +661,7 @@ const readTools: Tool[] = [
         sb.from('nutrition_logs').select('date,time_of_day,name,calories,protein,carbs,fat,grams').gte('date', since).order('date', { ascending: false }),
         sb.from('meal_plans').select('name,content,active'),
       ])
-      for (const r of [goals, logs, plans]) if (r.error) throw new Error(r.error.message)
+      for (const r of [goals, logs, plans]) if (r.error) throw dbError(r.error)
       const totals: Record<string, Row> = {}
       for (const l of (logs.data ?? []) as Row[]) {
         const t = (totals[l.date] ??= { date: l.date, calories: 0, protein: 0, carbs: 0, fat: 0 })
@@ -687,7 +713,7 @@ function cleanName(v: unknown, what: string) {
 
 async function loadRows(sb: SupabaseClient, table: string, cols: string) {
   const { data, error } = await sb.from(table).select(cols)
-  if (error) throw new Error(error.message)
+  if (error) throw dbError(error)
   return (data ?? []) as Row[]
 }
 
@@ -706,7 +732,7 @@ function findOne(rows: Row[], ref: unknown, what: string): Row {
 
 async function insertRow(sb: SupabaseClient, table: string, row: Row, ctx: Ctx) {
   const { error } = await sb.from(table).insert({ ...row, user_id: ctx.userId })
-  if (error) throw new Error(error.message)
+  if (error) throw dbError(error)
 }
 
 // The apps sync by updated_at: a change must always be newer than what it replaces.
@@ -716,7 +742,7 @@ const nextStamp = (row: Row) => Math.max(Date.now(), (Number(row.updated_at) || 
 async function writeIfUnchanged(sb: SupabaseClient, table: string, row: Row, patch: Row): Promise<boolean> {
   const q = sb.from(table).update({ ...patch, updated_at: nextStamp(row) }).eq('id', row.id)
   const { data, error } = await (row.updated_at == null ? q.is('updated_at', null) : q.eq('updated_at', row.updated_at)).select('id')
-  if (error) throw new Error(error.message)
+  if (error) throw dbError(error)
   return !!data?.length
 }
 
@@ -728,14 +754,16 @@ async function updateRow(sb: SupabaseClient, table: string, row: Row, patch: Row
 
 // Changes one profile column based on its current value and tries again if the app wrote in between.
 async function updateProfile(sb: SupabaseClient, ctx: Ctx, column: 'exercise_flags' | 'week_status', change: (value: Row | null) => Row) {
-  for (let i = 0; i < 4; i++) {
+  // Several tool calls at once all want this one row.
+  for (let i = 0; i < 15; i++) {
+    if (i) await new Promise((done) => setTimeout(done, Math.random() * 40 * Math.min(i, 6)))
     const { data, error } = await sb.from('profiles').select(`id,updated_at,${column}`).eq('id', ctx.userId).maybeSingle()
-    if (error) throw new Error(error.message)
+    if (error) throw dbError(error)
     if (!data) throw new Error('No profile yet. Open the app once while signed in, then try again.')
     const row = data as Row
     if (await writeIfUnchanged(sb, 'profiles', row, { [column]: change(row[column]) })) return
   }
-  throw new Error('The app is saving right now. Try again in a moment.')
+  throw new Error('The profile is being changed right now. Try again in a moment.')
 }
 
 function parseType(v: unknown): ExTypeName {
@@ -755,14 +783,15 @@ async function createExerciseRow(
   const muscles = input.muscles !== undefined ? parseMuscleInput(input.muscles, customMuscles(settings)) : null
   // The flags live on the profile: without one, nothing is written at all.
   const { data: prof, error: profErr } = await sb.from('profiles').select('id').eq('id', ctx.userId).maybeSingle()
-  if (profErr) throw new Error(profErr.message)
+  if (profErr) throw dbError(profErr)
   if (!prof) throw new Error('No profile yet. Open the app once while signed in, then try again.')
   const row = {
     id: newId(), name, category: legacyCategoryForType(type, domain),
     notes: input.notes ? String(input.notes).slice(0, 500) : null, domain, updated_at: Date.now(),
   }
-  await insertRow(sb, 'exercises', row, ctx)
+  // Flags first: if the exercise then fails, a retry starts clean. The other way round it would exist without its type.
   await writeExerciseFlags(sb, ctx, row.id, { type, domain, ...(muscles ? { muscles } : {}) })
+  await insertRow(sb, 'exercises', row, ctx)
   return { row, type, domain, muscles }
 }
 
@@ -853,7 +882,8 @@ function suppFields(args: Row, current: Row = {}) {
   }
   if (args.supply !== undefined) {
     const n = num(args.supply)
-    patch.supply = n && n > 0 ? n : null
+    if (n !== null && n < 0) throw new Error('supply must not be negative')
+    patch.supply = n
   }
   if (args.notes !== undefined) meta.notes = args.notes === null ? null : String(args.notes).slice(0, 500)
   if (args.frequency !== undefined) {
@@ -1149,7 +1179,7 @@ const writeTools: Tool[] = [
       'Each unit lists exercises with easier targets (sets × reps × weight). The app shows the units on the start page, starts them with one tap ' +
       'and fills in the targets; after the last unit or after valid_days the warm-up is removed automatically (the training log stays). ' +
       'Call get_comeback_basis first: build the units from the active program and the most recent workouts listed there, based on the last sets ' +
-      'before the break. Other exercises are refused; never create exercises or templates for this. Replaces an earlier warm-up. Show it to the user and get their OK first.',
+      'before the break. Other exercises are refused; never create exercises or templates for this. Replaces an earlier warm-up. Show it to the user with the weight unit and get their OK first.',
     annotations: WRITE_UPDATE,
     inputSchema: {
       type: 'object',
@@ -1218,7 +1248,7 @@ const writeTools: Tool[] = [
           }
           const t: Row = { sets: clampInt(item.sets, 2, 1, 10) }
           const r = num(item.reps); if (r && r > 0) t.reps = Math.min(100, Math.round(r))
-          const w = num(item.weight); if (w !== null && w >= 0) t.weight = toKg(w, unit)
+          const w = num(item.weight); if (w !== null && w >= 0 && toKg(w, unit) <= 1000) t.weight = toKg(w, unit)
           const sc = num(item.secs); if (sc && sc > 0) t.secs = Math.min(600, Math.round(sc))
           if (item.note) t.note = String(item.note).slice(0, 200)
           if (!plan[ex.id]) plan[ex.id] = { sessions: Array(n).fill(null) }
@@ -1229,7 +1259,7 @@ const writeTools: Tool[] = [
       })
       const validDays = clampInt(args.valid_days, Math.min(28, n * 3), 1, 28)
       const last = await sb.from('workouts').select('date,start_time,domain').neq('domain', 'mobility').order('date', { ascending: false }).limit(1)
-      if (last.error) throw new Error(last.error.message)
+      if (last.error) throw dbError(last.error)
       const lw = last.data?.[0]
       const lastTs = lw ? Number(lw.start_time ?? lw.date) : 0
       const pauseModes = ['sick', 'vacation', 'travel']
@@ -1257,6 +1287,7 @@ const writeTools: Tool[] = [
       })
       return {
         saved: true,
+        weight_unit: unit,
         units: units.map((u) => u.name),
         valid_until: isoDate(now + validDays * DAY),
         note: 'The warm-up shows up on the app start page after its next sync (reopen the app or pull to refresh). It is removed automatically after the last unit or on valid_until.',
@@ -1279,7 +1310,7 @@ const writeTools: Tool[] = [
         frequency: { type: 'string', enum: ['daily', 'weekdays', 'every_x_days'], default: 'daily' },
         weekdays: { type: 'array', items: { type: 'string' }, description: 'For frequency weekdays, e.g. ["monday","thursday"]' },
         every_x_days: { type: 'integer', minimum: 2, maximum: 30 },
-        supply: { type: 'number', description: 'Amount in stock now, in the dosage unit. The app counts down from here.' },
+        supply: { type: 'number', description: 'Amount in stock now, in the dosage unit. The app counts down from here. 0 = empty.' },
         notes: { type: 'string', maxLength: 500 },
       },
       required: ['name'],
@@ -1293,6 +1324,7 @@ const writeTools: Tool[] = [
       }
       const now = Date.now()
       const { patch, meta } = suppFields({ frequency: 'daily', time_of_day: 'egal', ...args })
+      const stock = patch.supply == null ? null : stockFields(patch.supply, dosageOf(patch), 0)
       const row = {
         id: newId('sup_'),
         name,
@@ -1303,7 +1335,7 @@ const writeTools: Tool[] = [
         frequency: patch.frequency ?? 'daily',
         weekdays: {
           days: meta.days ?? null,
-          lastRefillTakenCount: 0,
+          lastRefillTakenCount: stock?.lastRefillTakenCount ?? 0,
           createdAt: now,
           frequencyValue: meta.frequencyValue ?? null,
           color: null,
@@ -1311,7 +1343,7 @@ const writeTools: Tool[] = [
           scoopSize: null,
           pausePeriods: [],
         },
-        supply: patch.supply ?? null,
+        supply: stock?.supply ?? null,
         active: true,
         updated_at: now,
       }
@@ -1338,7 +1370,7 @@ const writeTools: Tool[] = [
         frequency: { type: 'string', enum: ['daily', 'weekdays', 'every_x_days'] },
         weekdays: { type: 'array', items: { type: 'string' } },
         every_x_days: { type: 'integer', minimum: 2, maximum: 30 },
-        supply: { type: ['number', 'null'], description: 'Amount in stock now, in the dosage unit. The app counts down from here.' },
+        supply: { type: ['number', 'null'], description: 'Amount in stock now, in the dosage unit. The app counts down from here. 0 = empty, null = do not track.' },
         notes: { type: ['string', 'null'], maxLength: 500 },
         active: { type: 'boolean' },
       },
@@ -1372,7 +1404,17 @@ const writeTools: Tool[] = [
         patch.active = args.active
       }
       // A new amount is what is there now: count from here, like refilling in the app.
-      if (args.supply !== undefined) meta.lastRefillTakenCount = await timesTaken(sb, sup.id)
+      // A new dosage must not change what is left.
+      const next = { ...sup, ...patch }
+      if (args.supply === undefined && num(sup.supply) && patch.unit !== undefined && patch.unit !== sup.unit) {
+        throw new Error('The supply is tracked in the old unit. Pass supply in the new unit as well (null to stop tracking).')
+      }
+      const left = args.supply !== undefined ? patch.supply : dosageOf(next) !== dosageOf(sup) ? await supplyLeft(sb, sup) : undefined
+      if (left != null) {
+        const stock = stockFields(left, dosageOf(next), await timesTaken(sb, sup.id))
+        patch.supply = stock.supply
+        meta.lastRefillTakenCount = stock.lastRefillTakenCount
+      }
       if (!Object.keys(patch).length && JSON.stringify(meta) === JSON.stringify(sup.weekdays ?? {})) throw new Error('Nothing to change')
       patch.weekdays = { pausePeriods: [], lastRefillTakenCount: 0, createdAt: Number(sup.updated_at) || now, ...meta }
       await updateRow(sb, 'supplements', sup, patch)
