@@ -477,7 +477,7 @@ function renderSupplements() {
         supplyHtml = `
           <div class="supp-supply-row">
             <div class="supp-supply-bar"><div class="supp-supply-fill${supplyWarn ? ' supply-low' : ''}" style="width:${supplyPct}%;"></div></div>
-            <span class="supp-supply-text${supplyWarn ? ' supply-low-text' : ''}">${Math.round(supply)} ${esc(s.dosageUnit)} ${t('suppLeft')}${
+            <span class="supp-supply-text${supplyWarn ? ' supply-low-text' : ''}">${supply.toLocaleString(lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} ${esc(s.dosageUnit)} ${t('suppLeft')}${
               listStatus.daysLeft !== null && listStatus.level !== 'empty'
                 ? ` · ${lang === 'en' ? `~${listStatus.daysLeft}d` : `~${listStatus.daysLeft} Tage`}`
                 : (listStatus.level === 'empty' ? ` · ${lang === 'en' ? 'empty' : 'leer'}` : '')
@@ -847,7 +847,7 @@ function _toggleFreqDay(d) {
 function saveSupplement() {
   const name = document.getElementById('suppName').value.trim();
   if (!name) { showAlert(t('enterName')); return; }
-  const dosage = parseFloat(document.getElementById('suppDosage').value) || 1;
+  const dosage = parseFloat(document.getElementById('suppDosage').value.replace(',', '.')) || 1;
   const newSupplySize = parseFloat(document.getElementById('suppSupplySize').value) || 0;
 
   const data = {
