@@ -226,7 +226,7 @@ export function preparedSets(lib: Library, current: Workout, entry: WorkoutEntry
   const last = lastTime(lib, current, entry);
   const sets = last ? last.sets.map((s) => blankSet(type, s)) : [blankSet(type)];
   // Beim Wiedereinstieg mit Claude sind weniger Sätze Absicht.
-  if (isSick(lib, started(current)) || inComeback(lib, started(current))) return sets;
+  if (isSick(lib, started(current)) || (!current.normal && inComeback(lib, started(current)))) return sets;
   // Sonst mindestens so viele Arbeitssätze wie geplant, vor einem Dropsatz am Ende.
   const isWork = (s: WorkoutSet) => (s.type ?? 'N') === 'N';
   const missing = (entryTarget(lib, current, entry)?.sets ?? 0) - sets.filter(isWork).length;
@@ -321,16 +321,21 @@ function claudeEntry(lib: Library, current: Workout, entry: WorkoutEntry): Pick<
   return { sets, goal, eased: { why: 'break', sets: Math.min(1, plan.sets / Math.max(1, work.length)), ...(weight && { weight }) } };
 }
 
+/** Claudes Gewichte sind auf 0,25 kg gerundet. */
+const PLAN_STEP_KG = 0.13;
+
 /** Leichter als vorher: weniger Gewicht (oder mehr Hilfe), sonst weniger Wiederholungen, Zeit oder Sätze */
 function isLighter(lib: Library, entry: WorkoutEntry, sets: WorkoutSet[], before: WorkoutSet[]): boolean {
   if (!before.length) return false;
-  const top = (list: WorkoutSet[], key: 'reps' | 'secs') => Math.max(0, ...list.map((s) => Number(s[key]) || 0));
-  if (topWeight(before) > 0 || topWeight(sets) > 0) {
+  const [now, then] = [topWeight(sets), topWeight(before)];
+  if (then > 0 || now > 0) {
     // Gewicht noch offen: Verglichen wird am Ende.
-    if (topWeight(before) > 0 && sets.every((s) => s.weight == null)) return true;
-    const more = (topWeight(sets) - topWeight(before)) * (isAssisted(lib, entry) ? -1 : 1);
-    if (more) return more < 0;
+    if (then > 0 && sets.every((s) => s.weight == null)) return true;
+    if (Math.abs(now - then) > PLAN_STEP_KG) return now < then !== isAssisted(lib, entry);
   }
+  // Leichtere Sätze danach haben oft mehr Wiederholungen, die zählen hier nicht.
+  const top = (list: WorkoutSet[], key: 'reps' | 'secs') =>
+    Math.max(0, ...list.filter((s) => (Number(s.weight) || 0) >= topWeight(list) - PLAN_STEP_KG).map((s) => Number(s[key]) || 0));
   return top(sets, 'reps') < top(before, 'reps') || top(sets, 'secs') < top(before, 'secs') || sets.length < before.length;
 }
 
@@ -390,12 +395,12 @@ function easedEntry(lib: Library, current: Workout, entry: WorkoutEntry, unit: U
 
 /** Vermerk zum Speichern: false, wenn trotz Pause oder Deload mit voller Last trainiert wurde. */
 export function easedAtEnd(lib: Library, current: Workout, { goal: _goal, eased, ...entry }: WorkoutEntry): Pick<WorkoutEntry, 'eased'> {
+  const earlier = { ...lib, workouts: lib.workouts.filter((w) => started(w) < started(current)) };
   if (!eased) return current.normal && easeFor(lib, { ...current, normal: false }, entry) ? { eased: false } : {};
   if (plannedByClaude(lib, entry.exId, started(current))) {
-    return { eased: isLighter(lib, entry, normalSets(entry.sets), normalSets(lastTime(lib, current, entry)?.sets ?? [])) ? eased : false };
+    return { eased: isLighter(lib, entry, normalSets(entry.sets), normalSets(lastTime(earlier, current, entry)?.sets ?? [])) ? eased : false };
   }
   if (!eased.weight || isAssisted(lib, entry)) return { eased };
-  const earlier = { ...lib, workouts: lib.workouts.filter((w) => started(w) < started(current)) };
   const full = topWeight(lastTime(earlier, current, entry)?.sets ?? []);
   const top = topWeight(entry.sets);
   // Bei kleinen Hanteln rundet die Vorgabe auf das volle Gewicht, das ist dann trotzdem leichter gemeint.

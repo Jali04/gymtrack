@@ -5,7 +5,7 @@ import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import type { Absence, AbsenceMode, WeekStatus, Workout } from '../src/core/types';
 import { editedWorkout } from '../src/core/past';
-import { easeInHint, finishWorkout, isForgotten, isOld, lastTime, ghostSet, prepareEntry, weightOpen, workoutFromUnit } from '../src/core/workout';
+import { easedAtEnd, easeInHint, finishWorkout, isForgotten, isOld, lastTime, ghostSet, prepareEntry, weightOpen, workoutFromUnit } from '../src/core/workout';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const day = (ago: number) => dayKey(NOW - ago * DAY);
@@ -348,6 +348,8 @@ describe('Wiedereinstieg mit Claude', () => {
     ['weniger Wiederholungen', { weight: 100, reps: 5 }, [strength(100, 8)], true],
     ['ohne Zusatzgewicht', { weight: 0, reps: 8 }, [strength(20, 8)], true],
     ['Gewicht offen', { reps: 8 }, [strength(100, 8)], true],
+    ['gerundet, aber weniger Wiederholungen', { weight: 61.25, reps: 5 }, [strength(61.235, 8)], true],
+    ['leichtere Sätze danach zählen nicht', { weight: 100, reps: 8 }, [strength(100, 8), strength(80, 12)], false],
     ['gleich', { weight: 100, reps: 8 }, [strength(100, 8)], false],
     ['schwerer mit weniger Wiederholungen', { weight: 110, reps: 5 }, [strength(100, 8)], false],
   ])('leichter als vorher? %s', (_, plan, sets, expected) => expect(!!one(plan, sets).entry.eased).toBe(expected));
@@ -365,6 +367,12 @@ describe('Wiedereinstieg mit Claude', () => {
     const x = one({ weight: 60, reps: 8 }, [strength(100, 8)]);
     expect(ended(x, [strength(100, 8)])).toBe(false);
     expect(ended(x, [strength(60, 8)])).toMatchObject({ why: 'break' });
+  });
+  it('auch beim späteren Bearbeiten zählt die Einheit von damals', () => {
+    const l = back([done(16, [strength(100, 8)]), done(0.5), done(0.2)]);
+    const was = { ...workout({ id: 'w0.5e1', daysAgo: 0.5, exercises: [] }) };
+    const entry = { exId: 'e1', sets: [{ ...strength(100, 8), done: true }], eased: { why: 'break' as const, sets: 0.5 } };
+    expect(easedAtEnd(l, was, entry)).toEqual({ eased: false });
   });
   it('ohne genanntes Gewicht muss man eines eintragen', () => {
     const { l, entry } = one({ reps: 8 }, [strength(100, 8)]);
