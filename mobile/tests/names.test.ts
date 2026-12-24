@@ -19,3 +19,10 @@ it('findet Übungen über beide Namen', () => {
   expect(findExercises(emptyLibrary(), 'bench').map((x) => x.id)).toEqual(['e1']);
   expect(findExercises(emptyLibrary(), 'bankdr').map((x) => x.id)).toEqual(['e1']);
 });
+
+it('ein eigener Name wie „constructor“ stört die Suche nicht', () => {
+  const lib = emptyLibrary();
+  lib.exercises = [...lib.exercises, { id: 'x', name: 'constructor', category: '' }];
+  expect(findExercises(lib, 'constr').map((x) => x.id)).toEqual(['x']);
+  expect(findExercises(lib, 'bench').map((x) => x.id)).toEqual(['e1']);
+});

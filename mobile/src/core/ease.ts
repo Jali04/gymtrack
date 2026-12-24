@@ -238,12 +238,16 @@ export function pausedSince(lib: Library, date: number, now: number): boolean {
 
 const COMEBACK_EXPIRE_DAYS = 21;
 
+/** Auch mit getauschten Übungen: Dann trägt das Training noch den Namen der Einheit. */
+const isUnit = (w: Workout, unit: ComebackUnit) =>
+  (!!unit.name && w.templateName === unit.name) || w.exercises.some((e) => e.exId && unit.exerciseIds.includes(e.exId));
+
 /** Trainings, die als Einheit zählen: Krafttrainings, bei einer reinen Mobility-Einheit auch eines mit deren Übungen. */
 function unitsDone(lib: Library, units: ComebackUnit[], begin: number): number[] {
   const mobility = units.map((u) => u.exerciseIds.length > 0 && workoutDomain(lib, { id: '', date: 0, startTime: 0, exercises: u.exerciseIds.map((exId) => ({ exId, sets: [] })) }) === 'mobility');
   const done: number[] = [];
   for (const w of lib.workouts.filter((x) => started(x) >= begin).sort((a, b) => started(a) - started(b))) {
-    if (isGym(lib, w) || (mobility[done.length] && w.exercises.some((e) => e.exId && units[done.length].exerciseIds.includes(e.exId)))) done.push(started(w));
+    if (isGym(lib, w) || (mobility[done.length] && isUnit(w, units[done.length]))) done.push(started(w));
   }
   return done;
 }
@@ -253,7 +257,7 @@ function comebackDone(lib: Library, now: number, before = Infinity): { at: numbe
   const { comeback } = lib.profile.weekStatus;
   if (comeback?.status !== 'active') return null;
   const begin = Number(comeback.startedAt) || 0;
-  if (before < begin) return null;
+  if (now < begin) return null;
   const since = unitsDone(lib, unitsOf(lib), begin).filter((time) => time < before);
   if (comeback.sessions && since.length >= comeback.sessions) return null;
   const runs = comeback.expiresAt ? now <= Number(comeback.expiresAt) : now - Math.max(begin, ...since) <= COMEBACK_EXPIRE_DAYS * DAY_MS;
@@ -297,7 +301,7 @@ export function comebackPlan(lib: Library, now: number): ComebackPlan | null {
   if (!run || !units[run.at]?.exerciseIds.length) return null;
   return {
     units, at: run.at, until: Number(lib.profile.weekStatus.comeback?.expiresAt) || null,
-    sickSince: absencesOf(lib).some((a) => a.mode === 'sick' && a.from >= dayKey(run.begin) && a.from <= dayKey(now)),
+    sickSince: absencesOf(lib).some((a) => a.mode === 'sick' && a.from > dayKey(run.begin) && a.from <= dayKey(now)),
     doneToday: dayKey(run.last) === dayKey(now),
   };
 }

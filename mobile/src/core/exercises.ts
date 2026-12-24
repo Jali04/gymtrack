@@ -158,6 +158,9 @@ export const inArea = (domain: Domain, area: Area) => area === 'all' || domain =
 
 export const isArchived = (lib: Library, id: string) => !!lib.profile.exerciseFlags[id]?.archived;
 
+/** Gespeicherter und englischer Name, beide sollen sich finden lassen. */
+export const namesOf = (name: string): string[] => (Object.hasOwn(START_NAMES_EN, name) ? [name, START_NAMES_EN[name]] : [name]);
+
 /** Häufig benutzte stehen oben. Archivierte kommen nur mit `archived`, dann ausschließlich. */
 export function findExercises(lib: Library, query: string, area: Area = 'all', archived = false): Exercise[] {
   const usage = new Map<string, number>();
@@ -166,7 +169,7 @@ export function findExercises(lib: Library, query: string, area: Area = 'all', a
   }
   const q = fold(query);
   return lib.exercises
-    .filter((e) => isArchived(lib, e.id) === archived && [e.name, START_NAMES_EN[e.name] ?? ''].some((name) => fold(name).includes(q)) && inArea(exerciseDomain(lib, e), area))
+    .filter((e) => isArchived(lib, e.id) === archived && namesOf(e.name).some((name) => fold(name).includes(q)) && inArea(exerciseDomain(lib, e), area))
     .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 }
 

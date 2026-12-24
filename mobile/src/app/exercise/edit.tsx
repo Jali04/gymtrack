@@ -142,7 +142,8 @@ export default function EditExercise() {
         <TextInput
           ref={nameField}
           defaultValue={exerciseName(form.name)}
-          onChangeText={(name) => setForm((f) => withName(f, name, before))}
+          // Wieder der angezeigte Name: dann bleibt der gespeicherte.
+          onChangeText={(name) => setForm((f) => withName(f, name.trim() === exerciseName(before.name) ? before.name : name, before))}
           placeholder={t('exerciseName')}
           accessibilityLabel={t('exerciseName')}
           placeholderTextColor={c.muted}
