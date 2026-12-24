@@ -137,7 +137,8 @@ export function stopHold(set: WorkoutSet, type: ExType, now = Date.now()): Worko
 export function nextInSuperset(entries: WorkoutEntry[], index: number): WorkoutEntry | undefined {
   const group = entries[index]?.supersetGroup;
   if (!group) return undefined;
-  const open = (e: WorkoutEntry) => !e.sets.length || e.sets.some((s) => !s.done);
+  // Fertige Intervalle haben keine Sätze zum Abhaken. Ein leerer Satz daneben zählt dann nicht.
+  const open = (e: WorkoutEntry) => (e.hiitSets?.length ? e.sets.some((s) => !s.done && setHasData(s)) : !e.sets.length || e.sets.some((s) => !s.done));
   return entries.find((e, i) => i > index && e.supersetGroup === group && open(e));
 }
 
@@ -512,7 +513,7 @@ export function finishWorkout(
 ): Workout {
   const { normal: _normal, ...workout } = current;
   const keep = (s: WorkoutSet) => setHasData(s) && (keepUnchecked || !!s.done);
-  const exercises = workout.exercises
+  const exercises = dropLoneSupersets(workout.exercises
     .map((entry) => ({ ...entry, sets: entry.sets.filter(keep) }))
     .map((entry) => ({ ...entry, ...easedAtEnd(lib, current, entry) }))
     .map(({ key: _key, goal: _goal, ...e }) => {
@@ -524,7 +525,7 @@ export function finishWorkout(
         sets: e.sets.map(({ key: _setKey, holdAt: _hold, ...s }) => s),
       };
     })
-    .filter(entryHasData);
+    .filter(entryHasData));
   const done: Workout = { ...workout, exercises, endTime: endTimeOf(workout, now), updated_at: now };
   done.domain = workoutDomain(lib, done);
   return done;

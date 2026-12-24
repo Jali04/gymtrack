@@ -18,6 +18,8 @@ export interface Prefs {
   restSec?: number | null;
   /** Gewählte Stange je Übung, Schlüssel "kg:<Übung>" oder "lbs:<Übung>" */
   bars?: Record<string, number>;
+  /** Vorhandene Scheiben, wenn hier selbst ausgewählt */
+  plates?: Partial<Record<Unit, number[]>>;
   /** Zuletzt selbst eingestellte Intervalle */
   intervals?: IntervalPlan;
   restSound?: boolean;

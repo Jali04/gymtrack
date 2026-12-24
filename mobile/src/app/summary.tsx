@@ -2,12 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { templateFromWorkout } from '../core/arrange';
 import { workoutDomain } from '../core/exercises';
 import { summarize } from '../core/workout';
 import { valueText } from '../features/progress';
 import { locale, t, type TextKey } from '../lib/i18n';
 import { GUEST } from '../state/storage';
-import { fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
+import { draftActions, fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
 import { Button, Card, Icon, Text } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
 
@@ -26,6 +27,13 @@ export default function SummaryScreen() {
   const sync = useApp((s) => s.sync);
   const workout = library.workouts.find((w) => w.id === id);
   if (!workout) return null;
+  const template = library.templates.find((x) => x.id === workout.templateId);
+  const changed = template && templateFromWorkout(library, template, workout);
+  const editTemplate = () => {
+    if (!changed) return;
+    draftActions.openWith(template.id, changed);
+    router.push('/template/edit');
+  };
   const sum = summarize(library, workout);
   const volume = sum.volumeKg == null ? null : Math.round(unit === 'lbs' ? sum.volumeKg * 2.2046226218 : sum.volumeKg);
 
@@ -62,6 +70,21 @@ export default function SummaryScreen() {
                 </View>
               </View>
             ))}
+          </Card>
+        )}
+        {changed && (
+          <Card style={{ gap: space.m }}>
+            <View style={{ flexDirection: 'row', gap: space.m }}>
+              <Icon name="list.bullet" color="accentText" />
+              <Text style={{ flex: 1 }}>
+                {[
+                  ...changed.replaced.map(({ from, to }) => t('templateSwapped', { from: from.name, to: to.name })),
+                  changed.added.length ? t('templateNew', { exercises: changed.added.map((x) => x.name).join(', ') }) : '',
+                  t(changed.added.length || changed.replaced.length ? 'templateKeep' : 'templateOrder', { name: template.name }),
+                ].filter(Boolean).join(' ')}
+              </Text>
+            </View>
+            <Button label={t('templateAdjust')} kind="secondary" onPress={editTemplate} />
           </Card>
         )}
         <Text variant="small" color="muted" style={{ textAlign: 'center' }}>

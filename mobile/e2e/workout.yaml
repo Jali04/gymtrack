@@ -185,6 +185,19 @@ name: Training von Anfang bis Ende
     optional: true
 - launchApp:
     stopApp: false
+# Supersatz anlegen und die Auswahl zum Tauschen ansehen.
+- tapOn: 'Mehr: Bankdrücken'
+- takeScreenshot: 06d-uebung-menue
+- tapOn: 'Supersatz …'
+# Der Eintrag heißt anders als die Karte dahinter, sonst träfe der Tipp die Überschrift.
+- tapOn: 'Mit Laufen'
+- assertVisible: 'Supersatz mit Laufen'
+- takeScreenshot: 06e-supersatz
+- tapOn: 'Mehr: Bankdrücken'
+- tapOn: 'Übung tauschen'
+- assertVisible: 'Deine Sätze bei „Bankdrücken“ bleiben.*'
+- takeScreenshot: 06f-tauschen
+- tapOn: 'Abbrechen'
 - tapOn: 'Fertig'
 - takeScreenshot: 07-beenden
 # „Fertig“ steht oben und in der Rückfrage. Die Reihenfolge ist nicht fest.
@@ -310,6 +323,23 @@ name: Training von Anfang bis Ende
 - tapOn: 'Kreatin, 5 g'
 - assertVisible: '1 von 1 genommen'
 - takeScreenshot: 09o-ernaehrung
+- scrollUntilVisible:
+    element: 'Ernährungsplan.*'
+    centerElement: true
+- tapOn: 'Ernährungsplan.*'
+- assertVisible: 'Abbrechen'
+- inputText: 'Haferflocken und Skyr'
+- takeScreenshot: 09u-plan-schreiben
+- tapOn: 'Speichern'
+- tapOn: 'Ernährungsplan, Mein Plan'
+- assertVisible: 'Haferflocken und Skyr'
+- assertVisible: 'Bearbeiten'
+- takeScreenshot: 09v-plan
+- tapOn:
+    point: '8%,9%'
+- scrollUntilVisible:
+    element: 'Supplements verwalten'
+    direction: UP
 - tapOn: 'Supplements verwalten'
 - assertVisible: 'Kreatin.*Täglich.*'
 - takeScreenshot: 09p-supplements

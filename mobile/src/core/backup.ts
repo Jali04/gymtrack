@@ -7,8 +7,9 @@ import { absencesOf, dayKey, lastDay } from './ease';
 import { EX_TYPES, type ExerciseFlags, type Library, type Workout } from './types';
 import { emptyLibrary, entryName, entryType, START_EXERCISES } from './exercises';
 import type { Lang, Unit } from './format';
+import { hasPlanText } from './nutrition';
 import { MAX_STOCK } from './supplements';
-import { GOALS_ID, toMealPlan, toProfile, type Row } from './rows';
+import { GOALS_ID, toProfile, type Row } from './rows';
 
 export interface Backup {
   library: Library;
@@ -17,7 +18,7 @@ export interface Backup {
 }
 
 const APP = 'DSCPLN';
-const LISTS = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library'] as const;
+const LISTS = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library', 'meal_plans'] as const;
 type List = (typeof LISTS)[number];
 
 /** `account`: was nur im Konto liegt, `device`: was sonst noch auf dem Gerät liegt. Eingelesen wird beides nicht. */
@@ -85,6 +86,7 @@ const VALID: { [K in List]: (x: EditableTypes[K]) => boolean } = {
   nutrition_logs: (x) => DAY.test(x.date) && !!x.entry.name && upTo(1e5, x.entry.calories, x.entry.protein, x.entry.carbs, x.entry.fat, x.entry.grams, x.entry.amount ?? 0),
   nutrition_goals: (x) => x.goals.calories > 0 && upTo(1e5, ...Object.values(x.goals)),
   food_library: (x) => !!x.name.trim() && upTo(1e5, ...Object.values(x.per)),
+  meal_plans: (x) => hasPlanText(x) && Number.isInteger(x.order) && upTo(1e6, x.order),
 };
 
 function read<K extends List>(table: K, raw: unknown, toRow: (x: Row) => Row): EditableTypes[K][] {
@@ -119,8 +121,9 @@ const FROM_WEB: { [K in List]?: (x: Row) => Row } = {
   supplement_log: (x) => ({ ...x, id: x.id ?? `${x.supId}_${x.date}`, supp_id: x.supId }),
   nutrition_logs: (x) => ({ ...x, time_of_day: x.timeOfDay ?? 'snack', logged_amount: x.loggedAmount, logged_unit: x.loggedUnit ?? 'g' }),
   food_library: (x) => ({ ...x, serving_size: x.servingSize, is_custom: x.isCustom }),
+  meal_plans: (x) => ({ ...x, content: isPlain(x.content) ? x.content : '', sort_order: x.sortOrder }),
 };
-const WEB_NAME: Partial<Record<List, string>> = { supplement_log: 'supplementLog', nutrition_logs: 'nutritionLog', food_library: 'foodLibrary' };
+const WEB_NAME: Partial<Record<List, string>> = { supplement_log: 'supplementLog', nutrition_logs: 'nutritionLog', food_library: 'foodLibrary', meal_plans: 'mealPlans' };
 
 const inRange = (v: unknown, min: number, max: number) => (typeof v === 'number' && v >= min && v <= max ? v : undefined);
 
@@ -145,13 +148,19 @@ function closed(library: Library, exportedAt: number, now: number): Library {
   return { ...library, profile: { ...library.profile, weekStatus: { absences } } };
 }
 
+const hash = (text: string) => ([...text].reduce((h, ch) => (Math.imul(h, 31) + ch.codePointAt(0)!) | 0, 7) >>> 0).toString(36);
+
 /** null, wenn das keine Sicherung von DSCPLN ist */
 export function readBackup(raw: unknown, now = Date.now()): Backup | null {
   if (!isMap(raw)) return null;
   const own = raw.app === APP && isMap(raw.library);
   const source = own ? raw.library : raw;
   if (!Array.isArray(source.exercises) || !Array.isArray(source.workouts)) return null;
-  const list = <K extends List>(table: K) => read(table, source[own ? table : WEB_NAME[table] ?? table], own ? (x) => ownRow(table, x) : FROM_WEB[table] ?? ((x) => x));
+  // Sehr alte Dateien haben den Plan als einzelnen Text.
+  const oldText = !own && !maps(source.mealPlans).length && typeof source.mealPlanText === 'string' ? source.mealPlanText.trim() : '';
+  // Die Kennung kommt aus dem Text: Dieselbe Datei zweimal ergibt einen Plan, eine andere noch einen.
+  const oldPlan = oldText ? [{ id: `mp_${hash(oldText)}`, content: oldText, active: true }] : undefined;
+  const list = <K extends List>(table: K, raw = source[own ? table : WEB_NAME[table] ?? table]) => read(table, raw, own ? (x) => ownRow(table, x) : FROM_WEB[table] ?? ((x) => x));
   const settings = own ? source.profile?.settings : source.settings;
   const profile = own
     ? toProfile({ ...source.profile, active_program_id: source.profile?.activeProgramId, exercise_flags: source.profile?.exerciseFlags, custom_categories: source.profile?.customCategories, week_status: source.profile?.weekStatus })
@@ -167,7 +176,7 @@ export function readBackup(raw: unknown, now = Date.now()): Backup | null {
       exercises: list('exercises'), templates: list('templates'), programs: list('programs'), workouts: list('workouts'), profile,
       measurements: list('measurements'), supplements: list('supplements'), supplement_log: list('supplement_log'),
       nutrition_logs: list('nutrition_logs'), nutrition_goals: goals, food_library: list('food_library'),
-      meal_plans: maps(own ? source.meal_plans : source.mealPlans).map((x) => toMealPlan({ ...x, sort_order: x.order ?? x.sortOrder })),
+      meal_plans: list('meal_plans', oldPlan),
     }, own ? ms(raw.exportedAt) : 0, now),
     body: bodyOf(own ? raw.body : source.nutritionGoals),
     unit: [raw.unit, settings?.unit].find((x) => x === 'kg' || x === 'lbs'),
@@ -183,7 +192,7 @@ export const usedExercises = ({ exercises, templates, workouts, profile }: Libra
 ]);
 
 /** So viele Einträge kennt die Sammlung. Zum Vergleich vor und nach dem Einlesen. */
-export const sizeOf = (library: Library) => LISTS.reduce((n, table) => n + (library[table]?.length ?? 0), 0);
+export const sizeOf = (library: Library) => LISTS.reduce((n, table) => n + ((table === 'meal_plans' ? library.meal_plans?.filter(hasPlanText) : library[table])?.length ?? 0), 0);
 
 /* ---- Trainings als Tabelle ---- */
 
