@@ -271,13 +271,25 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09k-koerpergewicht
 - tapOn:
     point: '8%,9%'
-# Fortschrittsfotos: Der Simulator hat keinen Code, also auch keine Sperre. Die Auswahl gehört
-# iOS, ihre Knöpfe können anders heißen. Ob das Foto ankommt, zeigt das Bild.
+# Fortschrittsfotos: Auch der Simulator fragt nach dem Code, er nimmt jeden. Das Feld gehört
+# iOS, deshalb der Tipp auf die Stelle. Auch die Auswahl gehört iOS, ihre Knöpfe können anders
+# heißen. Ob das Foto ankommt, zeigt das Bild.
 - scrollUntilVisible:
     element: 'Fortschrittsfotos.*'
     centerElement: true
 - tapOn: 'Fortschrittsfotos.*'
-- assertVisible: 'Noch keine Fotos'
+- waitForAnimationToEnd:
+    timeout: 5000
+# Ohne Code darf nichts zu sehen sein.
+- assertNotVisible: 'Noch keine Fotos'
+- takeScreenshot: 09w-fotos-gesperrt
+- tapOn:
+    point: '50%,30%'
+- inputText: '1234'
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Noch keine Fotos'
+    timeout: 20000
 - takeScreenshot: 09w-fotos-leer
 - tapOn: 'Foto hinzufügen'
 - tapOn: 'Aus der Mediathek wählen'
