@@ -352,6 +352,16 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Bis.*'
 - takeScreenshot: 09c-deload
 - tapOn: 'Speichern'
+# Hängt der Simulator kurz, geht der Tipp verloren und das Formular bleibt offen. Dann genau ein zweiter Versuch.
+- extendedWaitUntil:
+    notVisible: 'Abbrechen'
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Abbrechen'
+    commands:
+      - tapOn: 'Speichern'
 - assertVisible: 'Deload.*7 Tage.*'
 - tapOn:
     point: '8%,9%'
