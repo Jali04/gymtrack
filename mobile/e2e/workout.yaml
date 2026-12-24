@@ -260,9 +260,27 @@ name: Training von Anfang bis Ende
     end: '50%,85%'
 # Supplement anlegen, abhaken und die Liste ansehen.
 - tapOn: 'Ernährung'
-- assertVisible: 'Noch keine Supplements'
+- assertVisible: 'Mahlzeiten'
 - takeScreenshot: 09m-ernaehrung-leer
-- tapOn: 'Supplement hinzufügen'
+# Lebensmittel mit Menge und einmal nur Kalorien eintragen.
+- tapOn: 'Mittag: Essen eintragen'
+- tapOn: 'Haferflocken.*'
+- inputText: '60'
+- assertVisible: '.*222.*'
+- takeScreenshot: 09q-menge
+- tapOn: 'Eintragen'
+- assertVisible: 'Bisher 1 Eintrag, 222 kcal'
+- takeScreenshot: 09r-essen-eintragen
+- tapOn: 'Nur Kalorien.*'
+- inputText: '450'
+- tapOn: 'Eintragen'
+- assertVisible: 'Bisher 2 Einträge, 672 kcal'
+- tapOn: 'Fertig'
+- assertVisible: 'Haferflocken, 60 g, 222 kcal'
+- takeScreenshot: 09s-mahlzeiten
+- scrollUntilVisible:
+    element: 'Supplement hinzufügen.*'
+- tapOn: 'Supplement hinzufügen.*'
 - tapOn: 'Name, zum Beispiel Kreatin'
 - inputText: 'Kreatin'
 - tapOn: 'Menge pro Einnahme'
@@ -278,6 +296,10 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09p-supplements
 - tapOn:
     point: '8%,9%'
+# Nach oben, damit die Tab-Leiste wieder ganz zu sehen ist.
+- swipe:
+    start: '50%,35%'
+    end: '50%,85%'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
 - scrollUntilVisible:

@@ -38,3 +38,12 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Keine Tagestypen „Active Rest“ und „Couch Potato“: Ein Tag ohne Vorlage ist ein Ruhetag.
 - Programme auch als Reihenfolge („als Nächstes dran“), damit ein verpasster Tag nicht verloren geht. Feste Wochentage bleiben möglich.
 - Krankheit, Urlaub und Deload an einer Stelle eintragen. Nach langer Pause „Leichter starten“ anbieten, auch ohne Claude.
+
+## Ernährung und Supplements (2026-12-23)
+- Ein Tab „Ernährung“ mit einer Tagesseite statt vier Unterbereichen. Essenspläne bleiben lesbar.
+- Supplements nach Tageszeit abhaken, mit „Alle abhaken“. Flammen, Prozentfarben und Farbwahl entfallen. Pausieren statt löschen.
+- Zuletzt Gegessenes steht oben, ein „+“ übernimmt die letzte Menge.
+- Kalorienrechner mit Untergrenze, ohne „Aggressiv −800“; die Nährwerte ergeben zusammen das Kalorienziel. Ohne eigenes Ziel zeigt die App nur die Summe.
+- Mengen in g, ml oder Stück mit sichtbarem Gewicht, keine Ess- und Teelöffel bei neuen Einträgen.
+- Ein leerer Vorrat sperrt das Abhaken nicht. Beim Auffüllen fragt die App nach der Menge.
+- Barcode-Scanner und Online-Suche als eigener Schritt (Kamera nötig).
