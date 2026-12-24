@@ -25,6 +25,10 @@ export interface Prefs {
   startGoalsChosen?: string[];
   /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;
+  /** Startseite gesehen */
+  welcomed?: boolean;
+  /** Ausgeblendete Hinweise im Fortschritt und bis wann */
+  hiddenHints?: Record<string, number>;
 }
 
 function read<T>(key: string, fallback: T): T {

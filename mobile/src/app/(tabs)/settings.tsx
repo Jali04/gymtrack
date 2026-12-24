@@ -38,6 +38,9 @@ export default function SettingsScreen() {
   return (
     <Screen title={t('tabSettings')} right={<DevBadge />}>
       <Account />
+      <Group>
+        <Row first icon="text.bubble.fill" title={t('askClaude')} detail={t('claudeRow')} onPress={() => router.push('/claude')} />
+      </Group>
       <Group title={t('workout')}>
         <Row
           first
@@ -81,6 +84,7 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
+        <Row icon="questionmark.circle.fill" quiet title={t('help')} onPress={() => router.push('/help')} />
         <Row icon="hand.raised.fill" quiet title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
         <Row icon="doc.text.fill" quiet title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
         <Row icon="fork.knife" quiet title={t('foodData')} detail="Open Food Facts, ODbL 1.0" onPress={() => void Linking.openURL('https://opendatacommons.org/licenses/odbl/1-0/')} />

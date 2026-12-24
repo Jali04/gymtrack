@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { Lang } from '../../core/format';
+import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { findExercise } from '../../core/exercises';
-import { curves, musclesPerWeek, needsDeload, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStreak } from '../../core/progress';
+import { curves, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStreak, type Neglected, type Stuck } from '../../core/progress';
 import type { Library } from '../../core/types';
 import { BodyMap } from '../../features/BodyMap';
 import { BodyWeight } from '../../features/BodyWeight';
@@ -11,29 +13,35 @@ import { ExerciseLine } from '../../features/ExerciseLine';
 import { LoadingCard } from '../../features/LoadingCard';
 import { RecordRow } from '../../features/RecordRow';
 import { mobilityText } from '../../features/history';
-import { shortDate } from '../../features/progress';
+import { muscleName } from '../../features/exercise-text';
+import { setsText, shortDate } from '../../features/progress';
 import { t } from '../../lib/i18n';
-import { fullLibrary, isReady, useApp } from '../../state/store';
+import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
 import { DevBadge } from '../../ui/DevBadge';
-import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
+import { Button, Card, Empty, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
 
 const SHOWN = 4;
+const HIDE_MS = 28 * 86_400_000;
 
 export default function ProgressScreen() {
   const library = useApp(fullLibrary);
   const ready = useApp(isReady);
+  const lang = useApp(langOf);
+  const hidden = useApp((s) => s.prefs.hiddenHints);
   const now = useToday().getTime();
   const data = useMemo(() => {
     const all = curves(library);
+    const muscles = musclesPerWeek(library, now);
     return {
       exercises: all,
       stuck: stuckExercises(library, now, all),
       deload: needsDeload(library, now, all),
       records: recordEvents(library),
-      muscles: musclesPerWeek(library, now),
+      muscles,
+      neglected: neglectedMuscle(library, now, muscles),
     };
   }, [library, now]);
   if (!ready) return <Screen title={t('tabProgress')} right={<DevBadge />}><LoadingCard /></Screen>;
@@ -45,23 +53,17 @@ export default function ProgressScreen() {
       </Screen>
     );
   }
-  const { exercises, stuck, deload, records, muscles } = data;
+  const { exercises, records, muscles } = data;
+  const hint = hintsFor(library, lang, data).find((x) => !((hidden?.[x.key] ?? 0) > now));
   const levels = Object.fromEntries(muscles.groups.map((g) => [g.id, g.level]));
   return (
     <Screen title={t('tabProgress')} right={<DevBadge />}>
       <WeekCard library={library} now={now} />
-      {deload ? (
-        <Hint title={t('deloadTitle')} body={t('deloadHintBody')}>
-          <Button label={t('planDeload')} kind="secondary" onPress={() => router.push({ pathname: '/absence/edit', params: { mode: 'deload' } })} />
+      {hint && (
+        <Hint key={hint.key} title={hint.title} body={hint.body} onHide={() => hideHint(hint.key, now + HIDE_MS)}>
+          <Button label={hint.action} kind="secondary" onPress={hint.onPress} />
         </Hint>
-      ) : stuck.slice(0, 1).map((x) => (
-        <Hint
-          key={x.exId}
-          title={t('stuckTitle', { name: findExercise(library, x.exId)?.name ?? '', n: x.weeks })}
-          body={t('stuckBody', { n: x.workouts })}
-          onPress={() => router.push({ pathname: '/progress/[id]', params: { id: x.exId } })}
-        />
-      ))}
+      )}
       {exercises.length > 0 && (
         <Group title={t('yourExercises')}>
           {exercises.slice(0, SHOWN).map((x, i) => <ExerciseLine key={x.exId} library={library} curve={x} first={i === 0} />)}
@@ -87,19 +89,38 @@ export default function ProgressScreen() {
   );
 }
 
-function Hint({ title, body, onPress, children }: { title: string; body: string; onPress?: () => void; children?: React.ReactNode }) {
-  const content = (
+/** Höchstens einer: zuerst eine leichtere Woche, dann Stillstand, dann ein vergessener Muskel. */
+function hintsFor(library: Library, lang: Lang, { deload, stuck, neglected }: { deload: boolean; stuck: Stuck[]; neglected: Neglected | null }) {
+  const muscle = (id: string) => muscleName(MUSCLE_GROUPS.find((g) => g.id === id)!);
+  return [
+    ...(deload ? [{
+      key: 'deload', title: t('deloadTitle'), body: t('deloadHintBody'), action: t('planDeload'),
+      onPress: () => router.push({ pathname: '/absence/edit', params: { mode: 'deload' } }),
+    }] : []),
+    ...stuck.map((x) => ({
+      key: `stuck:${x.exId}`, title: t('stuckTitle', { name: findExercise(library, x.exId)?.name ?? '', n: x.weeks }), body: t('stuckBody', { n: x.workouts }), action: t('showCurve'),
+      onPress: () => router.push({ pathname: '/progress/[id]', params: { id: x.exId } }),
+    })),
+    ...(neglected ? [{
+      key: `muscle:${neglected.id}`, title: t('neglectedTitle', { name: muscle(neglected.id) }),
+      body: t('neglectedBody', { sets: setsText(neglected.sets, lang), most: muscle(neglected.most.id), mostSets: setsText(neglected.most.sets, lang) }), action: t('allMuscles'),
+      onPress: () => router.push('/progress/muscles'),
+    }] : []),
+  ];
+}
+
+function Hint({ title, body, onHide, children }: { title: string; body: string; onHide: () => void; children: React.ReactNode }) {
+  return (
     <Card>
       <View style={styles.line}>
         <Icon name="lightbulb.fill" size={20} color="warn" />
         <Text variant="headline" style={{ flex: 1 }}>{title}</Text>
-        {onPress && <Icon name="chevron.right" size={14} color="muted" />}
+        <View style={styles.hide}><IconButton icon="xmark" size={14} label={t('hideHint')} onPress={onHide} /></View>
       </View>
       <Text color="muted">{body}</Text>
       {children}
     </Card>
   );
-  return onPress ? <Tap onPress={onPress}>{content}</Tap> : content;
 }
 
 const BAR_AREA = 64;
@@ -147,7 +168,7 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
       </View>
       {streak > 0 && (
         <View style={styles.line}>
-          <Icon name="flame.fill" size={18} color="warn" />
+          <Icon name="calendar" size={18} color="accentText" />
           <Text style={{ flex: 1 }}>{streak === 1 ? t('streakWeek') : t('streakWeeks', { n: streak })}</Text>
         </View>
       )}
@@ -162,6 +183,7 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   change: { alignSelf: 'flex-start', minHeight: TOUCH, marginVertical: -space.s },
+  hide: { margin: -space.m },
   goal: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed' },
   bar: { alignSelf: 'stretch', borderRadius: radius.field / 2, borderCurve: 'continuous' },
   none: { alignSelf: 'stretch', height: 3, borderRadius: 2 },

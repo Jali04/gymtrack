@@ -73,6 +73,8 @@ function Screens() {
       <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />
       <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />
       <Stack.Screen name="account/index" options={{ title: t('account') }} />
+      <Stack.Screen name="claude" options={{ title: 'Claude' }} />
+      <Stack.Screen name="help" options={{ title: t('help') }} />
       <Stack.Screen name="data" options={{ title: t('yourData') }} />
       <Stack.Screen name="account/register" options={{ presentation: 'modal', title: t('createAccount'), headerBackVisible: false }} />
       <Stack.Screen name="account/forgot" options={{ presentation: 'modal', title: t('forgot'), headerBackVisible: false }} />

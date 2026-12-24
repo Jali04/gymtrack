@@ -11,6 +11,7 @@ import { newWorkout, repeatWorkout, thisWeek, workoutFromTemplate } from '../../
 import { ABSENCE_ICON, ABSENCE_NAME, rangeText } from '../../features/absence';
 import { mobilityText } from '../../features/history';
 import { LoadingCard } from '../../features/LoadingCard';
+import { StarterTemplates } from '../../features/StarterTemplates';
 import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
@@ -111,6 +112,7 @@ export default function TrainingScreen() {
       {!current && ready && (
         <View style={{ gap: space.m }}>
           {filters && <AreaFilter value={area} onChange={setArea} />}
+          {!library.templates.length && <StarterTemplates />}
           <Group title={t('templates')} right={others.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
             {templates.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
             {!others.length && (

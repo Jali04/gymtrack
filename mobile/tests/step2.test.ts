@@ -1,5 +1,5 @@
 // Anstrengung, Pausen, Rekorde, Aufwärmen und Scheiben.
-import { moreWeightHint, repsLeft, rpeFromLeft, setToRate } from '../src/core/effort';
+import { firstNewExercise, moreWeightHint, repsLeft, rpeFromLeft, setToRate } from '../src/core/effort';
 import { equipment, platesPerSide, warmupSets } from '../src/core/loading';
 import { autoRestSec } from '../src/core/rest';
 import { bestOf, previousBest, recordIn } from '../src/core/workout';
@@ -9,6 +9,14 @@ import { DAY, library, NOW, strength, workout } from './fixtures';
 const entry = (exId: string, ...sets: ReturnType<typeof strength>[]) => ({ exId, sets });
 const day = (daysAgo: number, ...sets: ReturnType<typeof strength>[]) => workout({ daysAgo, exercises: [entry('e1', ...sets)] });
 const hint = (...workouts: ReturnType<typeof day>[]) => moreWeightHint(library({ workouts }), workout(), entry('e1'), 'kg');
+
+it('Hinweis zum Gewicht nur bei der ersten neuen Kraftübung', () => {
+  const lib = library({ workouts: [day(3, strength(80, 8))] });
+  const now = (...ids: string[]) => workout({ exercises: ids.map((id) => entry(id)) });
+  expect(firstNewExercise(lib, now('e1', 'e5', 'e9', 'e10', 'e2', 'e3'))).toBe(4);
+  expect(firstNewExercise(lib, now('e1'))).toBe(-1);
+  expect(firstNewExercise(lib, workout({ exercises: [entry('e2', strength(60, 8)), entry('e3')] }))).toBe(1);
+});
 
 describe('Anstrengung', () => {
   it('wird als RPE gespeichert', () => {
