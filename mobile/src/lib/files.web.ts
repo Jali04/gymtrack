@@ -1,4 +1,6 @@
 // Nur für die Vorschau im Browser
+export const clearExports = () => {};
+
 export async function shareFile(name: string, text: string): Promise<void> {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([text]));

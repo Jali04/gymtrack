@@ -1,13 +1,13 @@
 // Sicherung als Datei: schreiben, und eigene sowie die der Web-App lesen.
 // Eine Datei kann von überall kommen. Alles daraus läuft durch dieselben
 // Übersetzer wie Zeilen aus der Datenbank, Kaputtes fällt weg.
-import { AGE_RANGE, type BodyData } from './calorie-goal';
+import { ACTIVITIES, AGE_RANGE, AIMS, type BodyData } from './calorie-goal';
 import { ownRow, rowTo, type EditableTypes } from './edits';
 import { absencesOf, dayKey } from './ease';
+import { EX_TYPES, type ExerciseFlags, type Library, type Workout } from './types';
 import { emptyLibrary, entryName, entryType, START_EXERCISES } from './exercises';
 import type { Lang, Unit } from './format';
 import { GOALS_ID, toMealPlan, toProfile, type Row } from './rows';
-import type { Library, Workout } from './types';
 
 export interface Backup {
   library: Library;
@@ -19,21 +19,28 @@ const APP = 'DSCPLN';
 const LISTS = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library'] as const;
 type List = (typeof LISTS)[number];
 
-/** `account`: was nur im Konto liegt und die App sonst nicht braucht */
-export const toBackup = ({ library, body, unit }: Backup, account?: unknown, now = new Date()) =>
-  ({ app: APP, version: 1, exportedAt: now.toISOString(), unit, body, library, ...(account ? { account } : {}) });
+/** `account`: was nur im Konto liegt, `device`: was sonst noch auf dem Gerät liegt. Eingelesen wird beides nicht. */
+export const toBackup = ({ library, body, unit }: Backup, { account, device }: { account?: unknown; device?: unknown } = {}, now = new Date()) =>
+  ({ app: APP, version: 1, exportedAt: now.toISOString(), unit, body, library, ...(account ? { account } : {}), ...(device ? { device } : {}) });
 
 const isMap = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
 const maps = (v: unknown): Row[] => (Array.isArray(v) ? v.filter(isMap) : []);
 const DAY = /^\d{4}-\d\d-\d\d$/;
 /** Die Web-App schrieb Zeiten früher auch als Text. */
-const ms = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' ? Number(v) || Date.parse(v) || 0 : 0);
-const positive = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n > 0;
+const ms = (v: unknown): number => Math.round(typeof v === 'number' ? v : typeof v === 'string' ? Number(v) || Date.parse(v) || 0 : 0);
+/** Die Datenbank nimmt nur ganze Millisekunden, und ab dem Jahr 2100 ist es ein Fehler. */
+const isTime = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) < 4_102_444_800_000;
+const upTo = (max: number, ...values: unknown[]) => values.every((n) => typeof n === 'number' && n >= 0 && n <= max);
 
-const simple = (o: Row): Row => Object.fromEntries(Object.entries(o).filter(([, v]) => v === null || typeof v !== 'object'));
+const isPlain = (v: unknown) => v === null || (typeof v === 'number' ? Number.isFinite(v) : typeof v !== 'object');
+const simple = (o: Row): Row => Object.fromEntries(Object.entries(o).filter(([, v]) => isPlain(v)));
+/** Alles, was in der App Text oder Zahl ist. Ein Objekt an dieser Stelle ließe die Seite abstürzen. */
+const flat = <T extends object>(item: T, ...nested: (keyof T)[]): T =>
+  Object.fromEntries(Object.entries(item).map(([k, v]) => [k, nested.includes(k as keyof T) || isPlain(v) ? v : null])) as T;
+const texts = (o: Row) => Object.fromEntries(Object.entries(o).filter(([, v]) => v === null || typeof v === 'string'));
 function cleanWorkout(w: Workout): Workout {
   return {
-    ...w,
+    ...flat(w, 'exercises'),
     exercises: maps(w.exercises).map((e) => ({
       ...simple(e),
       ...(e.exId != null && { exId: String(e.exId) }),
@@ -44,17 +51,35 @@ function cleanWorkout(w: Workout): Workout {
   };
 }
 
+const CLEAN: { [K in List]?: (x: EditableTypes[K]) => EditableTypes[K] } = {
+  exercises: (x) => flat(x),
+  templates: (x) => ({ ...flat(x, 'exerciseIds'), targets: x.targets && Object.fromEntries(Object.entries(x.targets).filter(([, v]) => isMap(v)).map(([k, v]) => [k, simple(v)])) }),
+  programs: (x) => ({ ...flat(x), schedule: texts(x.schedule) as Record<string, string> }),
+  workouts: cleanWorkout,
+  measurements: (x) => flat(x),
+  supplements: (x) => ({ ...x, plan: { ...x.plan, days: x.plan.days && x.plan.days.filter((d) => upTo(6, d)) }, state: { ...x.state, pauses: maps(x.state.pauses).map(simple) as typeof x.state.pauses } }),
+};
+
+function cleanFlags(all: Record<string, ExerciseFlags>): Record<string, ExerciseFlags> {
+  return Object.fromEntries(Object.entries(all).filter(([, v]) => isMap(v)).map(([id, { type, domain, muscles, ...rest }]) => [id, {
+    ...simple(rest),
+    ...(type && EX_TYPES.includes(type) && { type }),
+    ...((domain === 'gym' || domain === 'mobility') && { domain }),
+    ...(isMap(muscles) && { muscles: Object.fromEntries(Object.entries(muscles).filter(([, n]) => upTo(1, n))) }),
+  }]));
+}
+
 const VALID: { [K in List]: (x: EditableTypes[K]) => boolean } = {
   exercises: (x) => !!x.name.trim(),
   templates: (x) => !!x.name.trim(),
   programs: (x) => !!x.name.trim(),
-  workouts: (x) => positive(x.date) && positive(x.startTime),
-  measurements: (x) => positive(x.date) && positive(x.weight),
-  supplements: (x) => !!x.name.trim(),
+  workouts: (x) => isTime(x.date) && isTime(x.startTime) && (x.endTime == null || isTime(x.endTime)),
+  measurements: (x) => isTime(x.date) && x.weight > 0 && upTo(1000, x.weight, x.bf ?? 0),
+  supplements: (x) => !!x.name.trim() && upTo(1e6, x.dose.stock ?? 0, x.dose.takenThen) && isTime(x.createdAt || 1),
   supplement_log: (x) => DAY.test(x.date) && !!x.suppId,
-  nutrition_logs: (x) => DAY.test(x.date) && !!x.entry.name,
-  nutrition_goals: (x) => x.goals.calories > 0,
-  food_library: (x) => !!x.name.trim(),
+  nutrition_logs: (x) => DAY.test(x.date) && !!x.entry.name && upTo(1e5, x.entry.calories, x.entry.protein, x.entry.carbs, x.entry.fat, x.entry.grams, x.entry.amount ?? 0),
+  nutrition_goals: (x) => x.goals.calories > 0 && upTo(1e5, ...Object.values(x.goals)),
+  food_library: (x) => !!x.name.trim() && upTo(1e5, ...Object.values(x.per)),
 };
 
 function read<K extends List>(table: K, raw: unknown, toRow: (x: Row) => Row): EditableTypes[K][] {
@@ -63,10 +88,12 @@ function read<K extends List>(table: K, raw: unknown, toRow: (x: Row) => Row): E
     try {
       const row = toRow(x);
       if (row.id == null || row.id === '' || seen.has(String(row.id))) return [];
-      const item = rowTo(table, row);
+      // Der Stempel aus der Datei zählt nicht: Eingelesen wird jetzt.
+      const read = rowTo(table, { ...row, updated_at: 0 });
+      const item = CLEAN[table]?.(read) ?? read;
       if (!VALID[table](item)) return [];
       seen.add(String(row.id));
-      return [table === 'workouts' ? cleanWorkout(item as Workout) as EditableTypes[K] : item];
+      return [item];
     } catch {
       return [];
     }
@@ -94,12 +121,15 @@ const inRange = (v: unknown, min: number, max: number) => (typeof v === 'number'
 function bodyOf(raw: unknown): Partial<BodyData> {
   if (!isMap(raw)) return {};
   const found = { height: inRange(raw.height, 100, 250), age: inRange(raw.age, ...AGE_RANGE), weight: inRange(raw.weight, 20, 400) };
-  return Object.fromEntries(Object.entries(found).filter(([, v]) => v != null));
+  const known = <T extends string>(list: readonly T[], v: unknown) => list.find((x) => x === v);
+  const chosen = { sex: known(['male', 'female', 'none'] as const, raw.sex), activity: known(ACTIVITIES, raw.activity), aim: known(AIMS, raw.aim), slow: typeof raw.slow === 'boolean' ? raw.slow : undefined };
+  return Object.fromEntries(Object.entries({ ...found, ...chosen }).filter(([, v]) => v != null));
 }
 
 /** Aus einer alten Datei soll niemand heute krankgemeldet sein: Ein offener Zeitraum endet mit ihr. */
 function closed(library: Library, exportedAt: number, now: number): Library {
   const absences = absencesOf(library).flatMap((a) => {
+    if (typeof a.id !== 'string' || !DAY.test(a.from) || (a.to != null && !DAY.test(a.to))) return [];
     if (a.to || (exportedAt && now - exportedAt < 2 * 86_400_000)) return [a];
     const to = exportedAt ? dayKey(exportedAt) : '';
     return to >= a.from ? [{ ...a, to }] : [];
@@ -118,6 +148,10 @@ export function readBackup(raw: unknown, now = Date.now()): Backup | null {
   const profile = own
     ? toProfile({ ...source.profile, active_program_id: source.profile?.activeProgramId, exercise_flags: source.profile?.exerciseFlags, custom_categories: source.profile?.customCategories, week_status: source.profile?.weekStatus })
     : toProfile({ active_program_id: source.activeProgram?.id, exercise_flags: source.exerciseFlags, custom_categories: source.customCategories, week_status: source.weekStatus, settings });
+  profile.exerciseFlags = cleanFlags(profile.exerciseFlags);
+  profile.customCategories = texts(profile.customCategories) as typeof profile.customCategories;
+  const goal = profile.settings.weeklyGoal;
+  if (goal != null && !(Number.isInteger(goal) && upTo(14, goal))) delete profile.settings.weeklyGoal;
   const goals = own ? list('nutrition_goals') : read('nutrition_goals', [source.nutritionGoals], (x) => ({ ...x, id: GOALS_ID }));
   return {
     library: closed({
@@ -150,14 +184,14 @@ const HEAD = {
   en: ['Date', 'Time', 'Workout', 'Exercise', 'Type', 'Set', 'Set type', 'kg', 'Reps', 'RPE', 'km', 'Duration', 'Minutes', 'Seconds'],
 };
 
-/** Eine Zeile je Satz, älteste zuerst. Strichpunkt und BOM, damit Excel die Datei gleich richtig öffnet. */
+/** Eine Zeile je Satz, älteste zuerst. Trennzeichen und BOM so, dass Excel in der jeweiligen Sprache die Datei gleich richtig öffnet. */
 export function toCsv(library: Library, lang: Lang): string {
   const cell = (v: unknown) => {
     if (v == null) return '';
     if (typeof v === 'number') return lang === 'de' ? String(v).replace('.', ',') : String(v);
     // Ein Name, der mit = beginnt, wäre in Excel eine Formel.
     const s = String(v).replace(/^[=+\-@\t\r]/, "'$&");
-    return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    return /[",;\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const two = (n: number) => String(n).padStart(2, '0');
   const rows = [...library.workouts].sort((a, b) => a.startTime - b.startTime).flatMap((w) => {
@@ -168,5 +202,5 @@ export function toCsv(library: Library, lang: Lang): string {
       s.weight, s.reps, s.rpe, s.km, s.time || null, s.minutes, s.secs,
     ]));
   });
-  return `\uFEFF${[HEAD[lang], ...rows].map((r) => r.map(cell).join(';')).join('\r\n')}`;
+  return `\uFEFF${[HEAD[lang], ...rows].map((r) => r.map(cell).join(lang === 'de' ? ';' : ',')).join('\r\n')}`;
 }

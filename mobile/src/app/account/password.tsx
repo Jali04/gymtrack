@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, type TextInput } from 'react-native';
 
 import { passwordProblem } from '../../core/auth-problem';
 import { haptic } from '../../lib/haptics';
@@ -8,7 +8,6 @@ import { t, type TextKey } from '../../lib/i18n';
 import { changePassword } from '../../state/account';
 import { notice } from '../../ui/dialogs';
 import { FormPage } from '../../ui/FormPage';
-import { Text } from '../../ui/kit';
 import { PasswordField } from '../../ui/TextField';
 
 export default function Password() {
@@ -17,6 +16,13 @@ export default function Password() {
   const [again, setAgain] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TextKey | null>(null);
+
+  const nextInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const againInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const typed = (set: (v: string) => void) => (v: string) => {
+    set(v);
+    setError(null);
+  };
 
   const fail = (message: TextKey) => {
     haptic.warning();
@@ -38,11 +44,10 @@ export default function Password() {
   };
 
   return (
-    <FormPage title={t('changePassword')} action={t('save')} busy={busy} disabled={!current || !next} onCancel={() => router.back()} onSave={() => void save()}>
-      <PasswordField label={t('currentPassword')} value={current} onChangeText={setCurrent} autoFocus />
-      <PasswordField fresh label={t('newPassword')} value={next} onChangeText={setNext} />
-      <PasswordField fresh label={t('repeatPassword')} value={again} onChangeText={setAgain} />
-      {error && <Text color="danger">{t(error)}</Text>}
+    <FormPage title={t('changePassword')} action={t('save')} error={error && t(error)} busy={busy} disabled={!current || !next} onCancel={() => router.back()} onSave={() => void save()}>
+      <PasswordField label={t('currentPassword')} value={current} onChangeText={typed(setCurrent)} autoFocus returnKeyType="next" onSubmitEditing={() => nextInput.current?.focus()} />
+      <PasswordField ref={nextInput} fresh label={t('newPassword')} value={next} onChangeText={typed(setNext)} returnKeyType="next" onSubmitEditing={() => againInput.current?.focus()} />
+      <PasswordField ref={againInput} fresh label={t('repeatPassword')} value={again} onChangeText={typed(setAgain)} />
     </FormPage>
   );
 }

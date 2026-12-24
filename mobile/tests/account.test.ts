@@ -58,7 +58,7 @@ it('Passwort ändern prüft zuerst das alte', async () => {
   const app = boot();
   await app.signIn('test@example.com', 'alt');
   mockAuth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { code: 'invalid_credentials', status: 400 } });
-  expect(await app.changePassword('falsch', 'neuneuneu')).toEqual({ ok: false, message: 'passwordWrong' });
+  expect(await app.changePassword('falsch', 'neuneuneu')).toEqual({ ok: false, message: 'currentPasswordWrong' });
   expect(mockAuth.updateUser).not.toHaveBeenCalled();
   expect(await app.changePassword('alt', 'neuneuneu')).toEqual({ ok: true });
   expect(mockAuth.updateUser).toHaveBeenCalledWith({ password: 'neuneuneu' });
@@ -97,7 +97,7 @@ describe('Konto löschen', () => {
     expect(await app.deleteAccount('alt')).toEqual({ ok: false, message: 'deleteFailed' });
     mockInvoke.mockResolvedValueOnce({ data: null, error: { context: new Error('offline') } });
     mockAuth.getUser.mockResolvedValueOnce({ data: {}, error: offline });
-    expect(await app.deleteAccount('alt')).toEqual({ ok: false, message: 'deleteFailed' });
+    expect(await app.deleteAccount('alt')).toEqual({ ok: false, message: 'deleteUnknown' });
     mockAuth.getSession.mockResolvedValueOnce({ data: { session: { user: { id: 'u2' } } } });
     expect(await app.deleteAccount('alt')).toEqual({ ok: false, message: 'sessionExpired' });
     expect([...mockDisk]).toEqual(before);

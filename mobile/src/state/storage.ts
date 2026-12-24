@@ -86,6 +86,17 @@ export const storage = {
     }
   },
 
+  /** Für die Sicherung: was außer Bibliothek und Rechner noch auf dem Gerät liegt */
+  others: (scope: string) => {
+    const keys = [`current:${scope}`, `products:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
+    // Ohne Konto Entstandenes, das noch niemand übernommen hat
+    if (scope !== GUEST) keys.push(`local:${GUEST}`, `edits:${GUEST}`);
+    return Object.fromEntries(keys.flatMap((key) => {
+      const raw = kv.get(key);
+      return raw == null ? [] : [[key.replace(`:${scope}`, ''), key.startsWith('broken:') ? raw : read<unknown>(key, null)]];
+    }));
+  },
+
   lastSync: (scope: string) => read<number | null>(`sync:${scope}`, null),
   saveLastSync: (scope: string, at: number | null) => write(`sync:${scope}`, at),
 };

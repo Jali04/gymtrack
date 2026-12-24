@@ -352,8 +352,15 @@ name: Training von Anfang bis Ende
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 10d-teilen
+# Schließen-Knopf, sonst neben das Menü tippen.
 - tapOn:
-    point: '50%,12%'
+    text: 'Schließen|Close'
+    optional: true
+- tapOn:
+    point: '50%,8%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 10e-nach-teilen
 - assertVisible: 'Sicherung einlesen.*'
 - tapOn:
     point: '8%,9%'

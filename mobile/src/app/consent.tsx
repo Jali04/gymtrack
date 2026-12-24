@@ -42,6 +42,8 @@ export default function ConsentScreen() {
       <Button label={t('consentAccept')} busy={busy} disabled={!age || !health} onPress={() => void accept()} />
       <Button kind="secondary" label={t('consentLater')} onPress={() => router.back()} />
       <Button kind="plain" label={t('consentDecline')} onPress={() => askSignOut(() => router.back())} />
+      {/* Wie in der Web-App: Wer nicht einwilligt, kann das Konto auch gleich löschen. */}
+      <Button kind="plain" label={t('deleteAccount')} onPress={() => router.push('/account/delete')} />
     </ScrollView>
   );
 }
