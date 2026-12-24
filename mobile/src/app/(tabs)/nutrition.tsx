@@ -18,9 +18,15 @@ import { Group, Row } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { useToday } from '../../ui/useToday';
 
+/** Meldung mit „Rückgängig“ und gewählter Tag gehören zum Konto und verschwinden beim Wechsel. */
 export default function NutritionScreen() {
+  return <Nutrition key={useApp((s) => s.scope)} />;
+}
+
+function Nutrition() {
   const insets = useSafeAreaInsets();
-  const ready = useApp((s) => supplementsReady(s) && nutritionReady(s));
+  const foodReady = useApp(nutritionReady);
+  const pillsReady = useApp(supplementsReady);
   const plan = useApp((s) => mealPlanOf(fullLibrary(s)));
   const now = useToday();
   const today = dayKey(now.getTime());
@@ -34,7 +40,7 @@ export default function NutritionScreen() {
   return (
     <View style={{ flex: 1 }}>
       <Screen title={t('tabNutrition')} right={<DevBadge />}>
-        {ready ? (
+        {foodReady || pillsReady ? (
           <>
             <DayBar
               day={day}
@@ -44,9 +50,14 @@ export default function NutritionScreen() {
                 setPicked(next === today ? null : next);
               }}
             />
-            <GoalCard day={day} />
-            <MealDay day={day} isToday={day === today} show={show} />
-            <SupplementDay key={day} day={day} isToday={day === today} show={show} />
+            {/* Eine Kontokopie aus einer älteren Fassung kennt noch keine Mahlzeiten, bis der nächste Abgleich sie holt. */}
+            {foodReady ? (
+              <>
+                <GoalCard day={day} />
+                <MealDay day={day} isToday={day === today} show={show} />
+              </>
+            ) : <LoadingCard />}
+            {pillsReady && <SupplementDay key={day} day={day} isToday={day === today} show={show} />}
             {plan && <Group><Row first icon="doc.text.fill" title={t('mealPlan')} detail={plan.name} onPress={() => router.push('/nutrition/plan')} /></Group>}
           </>
         ) : <LoadingCard />}

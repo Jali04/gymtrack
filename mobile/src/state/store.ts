@@ -13,7 +13,7 @@ import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { foodNamed, goalsOf, type Meal } from '../core/nutrition';
 import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
-import { START_FOODS } from '../core/start-foods';
+import { isStartGoals, START_FOODS } from '../core/start-foods';
 import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { intakesOf, logId } from '../core/supplements';
 import {
@@ -682,8 +682,12 @@ export function saveFood(opened: Food | null, edited: Food) {
   if (!same(next, now)) saveItem('food_library', next);
 }
 
+export const chosenGoals = (s: AppState) => goalsOf(fullLibrary(s), s.prefs.startGoalsChosen?.includes(s.scope));
+
 export function saveNutritionGoals(goals: GoalValues) {
   const now = fullLibrary(state).nutrition_goals?.[0];
+  const chosen = (state.prefs.startGoalsChosen ?? []).filter((x) => x !== state.scope);
+  if (isStartGoals(goals)) updatePrefs({ startGoalsChosen: [...chosen, state.scope] });
   if (!same(goals, now?.goals)) saveItem('nutrition_goals', { ...now, id: GOALS_ID, goals });
 }
 
@@ -854,7 +858,7 @@ function adoptSupplements(guest: Library, account: Library) {
 
 /** Einträge kommen dazu. Lebensmittel und Richtwerte nur, wenn sie im Konto niemand selbst angelegt oder geändert hat. */
 function adoptNutrition(guest: Library, account: Library) {
-  const goals = goalsOf(guest);
+  const goals = goalsOf(guest, state.prefs.startGoalsChosen?.includes(GUEST));
   // Ein Startlebensmittel mit den Werten der eigenen Packung ersetzt das unveränderte im Konto.
   const corrected = (guest.food_library ?? []).flatMap((x): Food[] => {
     const theirs = foodNamed(account, x.name);
@@ -863,7 +867,7 @@ function adoptNutrition(guest: Library, account: Library) {
   });
   saveItems([
     ...corrected.map((x): Change => ['food_library', x]),
-    ...(goals && !goalsOf(account) ? [['nutrition_goals', { ...account.nutrition_goals?.[0], id: GOALS_ID, goals }] as Change] : []),
+    ...(goals && !chosenGoals(state) ? [['nutrition_goals', { ...account.nutrition_goals?.[0], id: GOALS_ID, goals }] as Change] : []),
     ...(guest.food_library ?? []).filter((x) => !START_FOODS.includes(x) && !foodNamed(account, x.name))
       // Aus der Startliste und umbenannt: Unter ihrer Kennung steht im Konto noch das Original.
       .map((x): Change => ['food_library', START_FOODS.some((y) => y.id === x.id) ? { ...x, id: uid(), custom: true } : x]),

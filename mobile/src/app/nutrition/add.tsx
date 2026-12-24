@@ -1,10 +1,10 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dayKey } from '../../core/ease';
-import { foodsOf, isQuick, isUnclear, logsOn, mealAt, mealOf, recentOf, sumOf, type Meal } from '../../core/nutrition';
+import { againEntry, foodsOf, isQuick, isUnclear, logsOn, mealAt, mealOf, recentOf, sumOf, type Meal } from '../../core/nutrition';
 import type { FoodEntry } from '../../core/types';
 import { foodText, kcalText, openAmount, openFood, openQuick, portionText } from '../../features/food';
 import { LoadingCard } from '../../features/LoadingCard';
@@ -13,7 +13,7 @@ import { Toast, type Message } from '../../features/Toast';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncSoon } from '../../state/account';
-import { addFoodLogs, fullLibrary, langOf, nutritionReady, removeFoodLogs, useApp } from '../../state/store';
+import { addFoodLogs, fullLibrary, getState, langOf, nutritionReady, removeFoodLogs, useApp } from '../../state/store';
 import { DoneButton } from '../../ui/CancelButton';
 import { dayTitle } from '../../ui/DayBar';
 import { Group, IconButton, Row, Text } from '../../ui/kit';
@@ -37,16 +37,25 @@ export default function AddFood() {
   const lang = useApp(langOf);
   const ready = useApp(nutritionReady);
   const keyboard = useKeyboardHeight();
-  // Nach dem Eintragen beginnt die nächste Suche von vorn.
-  const entered = logsOn(library, day).length;
-  const [seen, setSeen] = useState(entered);
-  useEffect(() => {
-    if (entered > seen) setSearch('');
-    setSeen(entered);
-  }, [entered, seen]);
+  // Wer auf der Seite davor etwas eingetragen hat, beginnt mit einer neuen Suche.
+  const [visits, setVisits] = useState(0);
+  const seen = useRef(Infinity);
+  useFocusEffect(useCallback(() => {
+    const count = () => logsOn(fullLibrary(getState()), day).length;
+    if (count() > seen.current) setSearch('');
+    setVisits((n) => n + 1);
+    return () => {
+      seen.current = count();
+    };
+  }, [day]));
+  // Beim Tippen auf „+“ bleibt die Reihenfolge stehen, sonst träfe der zweite Tipp etwas anderes.
+  const recent = useMemo(() => {
+    const now = fullLibrary(getState());
+    return recentOf(now, search).map(({ id, entry }) => ({ id, entry: againEntry(now, entry) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, visits, ready]);
 
   const slot = { day, meal };
-  const recent = recentOf(library, search);
   const foods = foodsOf(library, search);
   const eaten = logsOn(library, day).filter((x) => mealOf(x) === meal);
   const again = (entry: FoodEntry) => {

@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { goalsOf, isQuick, logsOn, MACROS, sumOf } from '../core/nutrition';
+import { isQuick, logsOn, MACROS, sumOf } from '../core/nutrition';
 import { t } from '../lib/i18n';
-import { fullLibrary, useApp } from '../state/store';
+import { chosenGoals, fullLibrary, useApp } from '../state/store';
 import { Button, Card, Icon, Tap, Text } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
 import { NUTRIENT_NAME, kcalText, whole } from './food';
@@ -13,7 +13,7 @@ export function GoalCard({ day }: { day: string }) {
   const library = useApp(fullLibrary);
   const logs = logsOn(library, day);
   const sum = sumOf(logs);
-  const goals = goalsOf(library);
+  const goals = useApp(chosenGoals);
   const open = () => router.push('/nutrition/goals');
   const left = goals ? Math.round(goals.calories) - Math.round(sum.calories) : 0;
   const status = goals && (left >= 0 ? t('kcalLeft', { n: whole(left) }) : t('kcalOver', { n: whole(-left) }));
