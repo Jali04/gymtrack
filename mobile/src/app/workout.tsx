@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { firstNewExercise } from '../core/effort';
 import { clock } from '../core/format';
 import type { Workout } from '../core/types';
-import { easeInHint, openItems } from '../core/workout';
+import { easeInHint } from '../core/workout';
 import { ExerciseCard } from '../features/ExerciseCard';
+import { askDiscard, finishWorkout } from '../features/finish';
 import { inputRegistry } from '../features/input-registry';
 import { KeyboardBar } from '../features/KeyboardBar';
 import { RestBar, RestSignal } from '../features/RestBar';
@@ -17,9 +18,8 @@ import { SetScroll } from '../features/SetScroll';
 import { Toast, type Message, type ShowMessage } from '../features/Toast';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { syncNow } from '../state/account';
-import { fullLibrary, getState, langOf, showsEffort, unitOf, useApp, workoutActions } from '../state/store';
-import { confirm, menu, notice } from '../ui/dialogs';
+import { fullLibrary, langOf, showsEffort, unitOf, useApp, workoutActions } from '../state/store';
+import { menu } from '../ui/dialogs';
 import { Button, Card, Empty, Icon, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { useKeyboardHeight } from '../ui/useKeyboardHeight';
@@ -114,7 +114,7 @@ function Header({ workout }: { workout: Workout }) {
         </Text>
       </View>
       <IconButton icon="ellipsis" label={`${t('more')}: ${t('workout')}`} color="text" onPress={openMenu} />
-      <Tap onPress={finish} style={[styles.finish, { backgroundColor: c.accent }]}>
+      <Tap onPress={() => finishWorkout('replace')} style={[styles.finish, { backgroundColor: c.accent }]}>
         <Text variant="headline" color="onAccent">{t('finish')}</Text>
       </Tap>
     </View>
@@ -131,49 +131,8 @@ function openMenu() {
       label: t('discard'),
       danger: true,
       // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
-      onPress: () =>
-        setTimeout(
-          () => confirm(t('discardTitle'), t('discardBody'), t('discard'), () => {
-            router.back();
-            workoutActions.discard();
-          }, true),
-          350,
-        ),
+      onPress: () => setTimeout(() => askDiscard(() => router.back()), 350),
     },
-  ]);
-}
-
-function finish() {
-  inputRegistry.close();
-  workoutActions.stopHolds();
-  const workout = getState().current;
-  if (!workout) return;
-  const open = openItems(workout);
-  if (!open.hasData) {
-    notice(t('nothingLogged'), t('nothingLoggedBody'));
-    return;
-  }
-  const save = (keepUnchecked: boolean) => {
-    const done = workoutActions.finish(keepUnchecked);
-    haptic.success();
-    void syncNow();
-    if (done) router.replace({ pathname: '/summary', params: { id: done.id } });
-  };
-  const lost = [
-    open.incompleteSets === 1 ? t('finishIncompleteOne') : open.incompleteSets ? t('finishIncomplete', { n: open.incompleteSets }) : '',
-    open.emptyExercises ? t('finishEmpty') : '',
-  ].filter(Boolean).join('\n');
-  if (!open.uncheckedSets) {
-    confirm(t('finishTitle'), lost, t('finish'), () => save(true));
-    return;
-  }
-  const title = open.uncheckedSets === 1
-    ? t('finishUncheckedShortOne')
-    : t('finishUncheckedShort', { n: open.uncheckedSets });
-  menu([title, lost].filter(Boolean).join('\n'), [
-    { label: t('finishKeep'), onPress: () => save(true) },
-    // Ohne einen einzigen abgehakten Satz bliebe nichts übrig.
-    ...(open.checkedSets ? [{ label: t('finishDrop'), onPress: () => save(false) }] : []),
   ]);
 }
 

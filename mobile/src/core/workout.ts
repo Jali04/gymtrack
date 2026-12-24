@@ -2,7 +2,7 @@
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
 import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, usesBarbell, workoutDomain } from './exercises';
-import { currentBreak, dayKey, daysBetween, DELOAD, easePlan, inComeback, inDeload, isGym, isSick, lighter, pausedSince, started, type Ease } from './ease';
+import { currentBreak, dayKey, daysBetween, DELOAD, easePlan, inComeback, inDeload, isGym, isSick, lighter, pausedSince, plannedByClaude, started, type ComebackUnit, type Ease } from './ease';
 import { paceText, parseDuration, runTimeText, toKg, weightIn, type Unit } from './format';
 import { equipment } from './loading';
 import { entryTarget } from './targets';
@@ -237,7 +237,7 @@ export function preparedSets(lib: Library, current: Workout, entry: WorkoutEntry
 /** Bereitet ein frisch gestartetes Training oder eine neue Übung vor. */
 export function prepareEntry(lib: Library, current: Workout, { goal: _goal, eased: _eased, ...entry }: WorkoutEntry, unit: Unit = 'kg'): WorkoutEntry {
   const restSec = entry.restSec ?? lastTime(lib, current, entry)?.restSec;
-  return { ...entry, sets: preparedSets(lib, current, entry), ...(restSec ? { restSec } : {}), ...easedEntry(lib, current, entry, unit) };
+  return { ...entry, sets: preparedSets(lib, current, entry), ...(restSec ? { restSec } : {}), ...(claudeEntry(lib, current, entry) ?? easedEntry(lib, current, entry, unit)) };
 }
 
 /* ---- Leichter trainieren ---- */
@@ -299,6 +299,37 @@ function easedWeight(kg: number, share: number, unit: Unit): number {
   const step = unit === 'lbs' ? (value < 45 ? 2.5 : 5) : value < 20 ? 1 : 2.5;
   return toKg(String(Math.max(step, Math.round((value * share) / step) * step)), unit) ?? kg;
 }
+
+/** Die Werte aus Claudes Plan für den Wiedereinstieg, zum Abhaken. Gewichte stehen dort wie überall in kg. */
+function claudeEntry(lib: Library, current: Workout, entry: WorkoutEntry): Pick<WorkoutEntry, 'sets' | 'goal' | 'eased'> | null {
+  const plan = !entry.isCustom && canEase(lib, entry, current) && plannedByClaude(lib, entry.exId, started(current));
+  if (!plan) return null;
+  const type = entryType(lib, entry);
+  const value: WorkoutSet = {
+    type: 'N', ...(plan.weight && { weight: plan.weight }), ...(type === 'isometric' ? plan.secs && { secs: plan.secs } : plan.reps && { reps: plan.reps }),
+  };
+  const goal = Array.from({ length: plan.sets }, () => value);
+  const work = normalSets(lastTime(lib, current, entry)?.sets ?? []);
+  const full = topWeight(work);
+  const share = full > 0 && plan.weight && !isAssisted(lib, entry) ? plan.weight / full : 1;
+  const most = Math.max(0, ...work.map((s) => Number(s.reps) || 0));
+  const fewer = !topWeight(work) && plan.reps && plan.reps < most ? plan.reps / most : 1;
+  const sets = Math.min(1, plan.sets / Math.max(1, work.length));
+  // Nur wenn es wirklich leichter ist als vorher, zählt es später nicht als letzter Stand.
+  const lighterToday = share < 1 || fewer < 1 || sets < 1;
+  return {
+    sets: goal.map((s) => blankSet(type, s)), goal,
+    ...(lighterToday && { eased: { why: 'break' as const, sets, ...(share < 1 && { weight: share }), ...(fewer < 1 && { reps: fewer }) } }),
+  };
+}
+
+/** Eine Einheit aus Claudes Plan. Die Werte trägt der Start ein. */
+export function workoutFromUnit({ name, exerciseIds }: ComebackUnit, now = Date.now()): Workout {
+  return { ...newWorkout(now), ...(name && { templateName: name }), exercises: exerciseIds.map((exId) => ({ exId, sets: [] })) };
+}
+
+/** Läuft so lange, dass es wohl niemand beendet hat */
+export const isForgotten = (workout: Workout, now = Date.now()): boolean => now - started(workout) >= FORGOTTEN_MS;
 
 /** Die leichteren Sätze für heute, ohne Dropsätze. null = wie sonst auch */
 function easedEntry(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): Pick<WorkoutEntry, 'sets' | 'goal' | 'eased'> | null {
@@ -496,7 +527,7 @@ const FORGOTTEN_MS = 6 * 3_600_000;
  * abgehakten Satzes, sonst wie in der Web-App eine Schätzung: 3 Minuten je Satz.
  */
 export function endTimeOf(workout: Workout, now = Date.now()): number {
-  if (now - started(workout) < FORGOTTEN_MS) return now;
+  if (!isForgotten(workout, now)) return now;
   const lastDone = Math.max(0, ...workout.exercises.flatMap((e) => e.sets.map((s) => Number(s.doneAt) || 0)));
   if (lastDone) return lastDone;
   const sets = workout.exercises.flatMap((e) => e.sets).filter(setHasData).length;

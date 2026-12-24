@@ -3,6 +3,7 @@ import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { partnersOf } from '../core/arrange';
+import { plannedByClaude } from '../core/ease';
 import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
@@ -51,6 +52,7 @@ export function ExerciseCard({
   const asked = manual?.during === auto ? manual.open : auto;
   const hint = moreWeightHint(library, workout, entry, settings.unit);
   const target = entryTarget(library, workout, entry);
+  const claude = entry.goal && plannedByClaude(library, entry.exId, workout.startTime);
   const canWarmUp = type === 'strength' && !entry.sets.some((s) => s.type === 'W') &&
     !isBodyweight(library, entry) && !isAssisted(library, entry);
 
@@ -144,9 +146,9 @@ export function ExerciseCard({
           {!!exercise?.notes && <Text variant="small" color="muted" numberOfLines={3}>{exercise.notes}</Text>}
           {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
           {last && <LastTimeLine text={lastTimeText(last)} />}
-          {entry.eased && easedText(entry) !== '' && (
+          {(claude || (entry.eased && easedText(entry) !== '')) && (
             <Text variant="small" color="accentText">
-              {easedText(entry)}
+              {claude ? claude.note ?? t('byClaude') : easedText(entry)}
             </Text>
           )}
           {isNew && <Text variant="small" color="accentText">{t('newExerciseHint')}</Text>}

@@ -1,10 +1,12 @@
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
-import { dayKey, dayTime } from '../core/ease';
+import { absencesOf, dayKey, dayTime, lastDay } from '../core/ease';
+import type { Library } from '../core/types';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
-import { Card, IconButton, Tap, Text } from '../ui/kit';
+import { Card, Icon, IconButton, Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
+import { ABSENCE_ICON, ABSENCE_NAME, rangeText } from './absence';
 import { shortDay } from './history';
 
 export interface Shown {
@@ -31,7 +33,7 @@ function cells(month: string): (string | null)[] {
 }
 
 /** Trainingstage eines Monats. Ein Tag filtert die Liste darunter, nochmal antippen zeigt wieder alle. */
-export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange: (shown: Shown) => void; trained: Set<string> }) {
+export function Calendar({ library, shown, onChange, trained }: { library: Library; shown: Shown; onChange: (shown: Shown) => void; trained: Set<string> }) {
   const c = useColors();
   const today = dayKey(Date.now());
   const title = (month: string) => new Date(dayTime(`${month}-01`)).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
@@ -40,6 +42,7 @@ export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange:
     AccessibilityInfo.announceForAccessibility(title(month));
     onChange({ month, day: null });
   };
+  const breaks = absencesOf(library).filter((a) => a.from.slice(0, 7) <= shown.month && lastDay(a).slice(0, 7) >= shown.month);
   const latest = shown.month >= today.slice(0, 7);
   return (
     <Card style={{ padding: space.m, gap: space.s }}>
@@ -60,8 +63,10 @@ export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange:
           if (!day) return <View key={`leer-${i}`} style={styles.cell} />;
           const done = trained.has(day);
           const on = shown.day === day;
+          const away = day <= today && breaks.some((a) => a.from <= day && day <= lastDay(a));
           const number = (
             <View style={[styles.day, done && { backgroundColor: c.accent }, on && { borderWidth: 3, borderColor: c.text }, day === today && !done && { borderWidth: 1, borderColor: c.muted }]}>
+              {away && <View style={[styles.away, { backgroundColor: done ? c.onAccent : c.warn }]} />}
               <Text variant="small" color={done ? 'onAccent' : 'muted'} maxFontSizeMultiplier={1.2} style={[done && { fontWeight: '700' }, day === today && { textDecorationLine: 'underline' }]}>{Number(day.slice(8))}</Text>
             </View>
           );
@@ -83,6 +88,13 @@ export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange:
           );
         })}
       </View>
+      {breaks.map((a) => (
+        <View key={a.id} accessible style={styles.legend}>
+          <View style={[styles.mark, { backgroundColor: c.warn }]} />
+          <Icon name={ABSENCE_ICON[a.mode]} size={14} color="muted" />
+          <Text variant="small" color="muted" style={{ flex: 1 }}>{`${t(ABSENCE_NAME[a.mode])}: ${rangeText(a)}`}</Text>
+        </View>
+      ))}
     </Card>
   );
 }
@@ -91,5 +103,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: CELL, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  away: { position: 'absolute', bottom: 4, width: 14, height: 3, borderRadius: 1.5 },
+  mark: { width: 14, height: 3, borderRadius: 1.5 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.s },
   day: { width: 36, height: 36, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

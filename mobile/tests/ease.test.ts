@@ -1,11 +1,11 @@
 // Krank, Urlaub, Deload und der leichtere Einstieg nach einer Pause.
-import { currentBreak, dayKey, easePlan, endAbsence, putAbsence, dropAbsence, adoptAbsences, absenceOn } from '../src/core/ease';
+import { comebackPlan, currentBreak, dayKey, easePlan, endAbsence, putAbsence, dropAbsence, adoptAbsences, absenceOn } from '../src/core/ease';
 import { moreWeightHint } from '../src/core/effort';
 import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import type { Absence, AbsenceMode, WeekStatus, Workout } from '../src/core/types';
 import { editedWorkout } from '../src/core/past';
-import { easeInHint, finishWorkout, isOld, lastTime, prepareEntry } from '../src/core/workout';
+import { easeInHint, finishWorkout, isForgotten, isOld, lastTime, prepareEntry, workoutFromUnit } from '../src/core/workout';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const day = (ago: number) => dayKey(NOW - ago * DAY);
@@ -274,4 +274,59 @@ describe('Einträge', () => {
   it('Unlesbares stört nicht', () => {
     expect(absenceOn(lib([], [null, { id: 'x' }, { id: 'y', mode: 'foo', from: day(1) }] as any), day(0))).toBeNull();
   });
+});
+
+describe('Wiedereinstieg mit Claude', () => {
+  const plan = {
+    status: 'active', startedAt: NOW - DAY, sessions: 2, expiresAt: NOW + 5 * DAY,
+    units: [{ name: 'Leicht A', exercises: ['e1', 'weg'] }, { name: 'Leicht B', exercises: ['e2'] }],
+    plan: { e1: { sessions: [{ sets: 2, reps: 10, weight: 60, note: 'Locker' }, null] }, e2: { sessions: [null, { sets: 1, reps: 5, weight: 50 }] } },
+  };
+  const back = (workouts: Workout[], more = {}) => {
+    const l = lib(workouts);
+    l.profile.weekStatus.comeback = { ...plan, ...more };
+    return l;
+  };
+  const start = (l: ReturnType<typeof lib>, now = NOW) => {
+    const p = comebackPlan(l, now)!;
+    const current = workoutFromUnit(p.units[p.at], now);
+    return current.exercises.map((e) => prepareEntry(l, current, e));
+  };
+
+  it('zeigt die Einheit, die dran ist, und trägt deren Werte zum Abhaken ein', () => {
+    const l = back([done(16)]);
+    expect(comebackPlan(l, NOW)).toMatchObject({ at: 0, units: [{ name: 'Leicht A', exerciseIds: ['e1'] }, {}] });
+    const [entry] = start(l);
+    expect(entry.goal).toEqual([{ type: 'N', weight: 60, reps: 10 }, { type: 'N', weight: 60, reps: 10 }]);
+    expect(entry.sets).toHaveLength(2);
+    expect(entry.eased).toEqual({ why: 'break', sets: 2 / 3, weight: 0.6 });
+    expect(isOld(l, today, entry, lastTime(l, today, entry))).toBe(false);
+  });
+  it('nach der ersten Einheit kommt die zweite, danach nichts mehr', () => {
+    expect(comebackPlan(back([done(16), done(0.5)]), NOW)?.at).toBe(1);
+    expect(comebackPlan(back([done(16), done(0.5), done(0.2)]), NOW)).toBeNull();
+    expect(comebackPlan(back([done(16)], { expiresAt: NOW - 1 }), NOW)).toBeNull();
+    expect(comebackPlan(back([done(16)], { status: 'dismissed' }), NOW)).toBeNull();
+  });
+  it('ist der Plan nicht leichter als vorher, zählt das Training normal', () => {
+    expect(start(back([done(16, [strength(50, 8)])]))[0]).not.toHaveProperty('eased');
+    expect(start(back([]))[0]).not.toHaveProperty('eased');
+  });
+  it.each([
+    ['units fehlt', { units: undefined }], ['units ist Text', { units: 'x' }], ['Einheit leer', { units: [null] }], ['Übungen weg', { units: [{ exercises: ['weg'] }] }],
+  ])('%s: keine Karte', (_, more) => expect(comebackPlan(back([done(16)], more), NOW)).toBeNull());
+  it.each([[null], ['x'], [{ e1: null }], [{ e1: { sessions: 'x' } }], [{ e1: { sessions: [7] } }]])('unlesbarer Plan %j: Training startet trotzdem', (broken) => {
+    const [entry] = start(back([done(16)], { plan: broken }));
+    expect(entry).not.toHaveProperty('goal');
+  });
+  it('unsinnige Zahlen fallen weg', () => {
+    const [entry] = start(back([done(16)], { plan: { e1: { sessions: [{ sets: 999, reps: -4, weight: 'viel' }] } } }));
+    expect(entry.goal).toHaveLength(10);
+    expect(entry.goal![0]).toEqual({ type: 'N' });
+  });
+});
+
+it('vergessen zu beenden: ab sechs Stunden', () => {
+  expect(isForgotten(workout({ exercises: [] }), NOW + 5 * 3_600_000)).toBe(false);
+  expect(isForgotten({ ...workout({ exercises: [] }), startTime: NOW }, NOW + 6 * 3_600_000)).toBe(true);
 });
