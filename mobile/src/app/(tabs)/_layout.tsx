@@ -10,7 +10,7 @@ export default function TabLayout() {
   // Kein eigener Bildschirm: So gibt es nichts, wohin man zurückwischen könnte.
   if (useApp(showsWelcome)) return <Welcome />;
   return (
-    <NativeTabs tintColor={c.accentText} minimizeBehavior="onScrollDown">
+    <NativeTabs tintColor={c.accentText} minimizeBehavior="never">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf="dumbbell.fill" md="fitness_center" />
         <NativeTabs.Trigger.Label>{t('tabTraining')}</NativeTabs.Trigger.Label>
