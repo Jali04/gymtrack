@@ -279,6 +279,30 @@ export async function signOut() {
   await supabase?.auth.signOut({ scope: 'local' }).catch(() => {});
 }
 
+export interface ConnectedApp {
+  id: string;
+  name: string;
+  since: string | null;
+}
+
+/** Apps, denen dieses Konto den Zugriff erlaubt hat. null = gerade nicht erreichbar */
+export async function claudeAccess(): Promise<ConnectedApp[] | null> {
+  if (!supabase || getState().scope === GUEST) return [];
+  try {
+    const { data, error } = await supabase.auth.oauth.listGrants();
+    if (error) return null;
+    return (data ?? []).map((x) => ({ id: x.client.id, name: x.client.name || 'App', since: x.granted_at || null }));
+  } catch {
+    return null;
+  }
+}
+
+/** Danach kann die App nichts mehr lesen, bis man sie neu verbindet. */
+export async function disconnectApp(clientId: string): Promise<boolean> {
+  if (!supabase) return false;
+  return supabase.auth.oauth.revokeGrant({ clientId }).then(({ error }) => !error, () => false);
+}
+
 /** undefined = ohne Konto, null = gerade nicht erreichbar */
 export async function accountRest() {
   const { scope } = getState();

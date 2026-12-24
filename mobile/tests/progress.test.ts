@@ -1,6 +1,6 @@
 import { isAssisted } from '../src/core/exercises';
 import {
-  change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weekStreak,
+  change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weekStreak,
 } from '../src/core/progress';
 import type { Absence, Library, Workout, WorkoutSet } from '../src/core/types';
 import { summarize } from '../src/core/workout';
@@ -261,6 +261,23 @@ describe('Hinweise', () => {
     expect(needsDeload(lib(steady('e1', days, drop)), NOW)).toBe(false);
     expect(needsDeload(lib(both, [away('deload', '2026-12-21', null)]), NOW)).toBe(false);
     expect(needsDeload(lib([]), NOW)).toBe(false);
+  });
+});
+
+describe('vergessener Muskel', () => {
+  const weeks = [8, 15, 22, 29, 36];
+  // Drücken und Klimmzüge viel, Beine nie
+  const push = (sets: number) => weeks.flatMap((d) => [log(d, 'e1', Array.from({ length: sets }, () => strength(80, 8)))]);
+  const find = (l: Library) => neglectedMuscle(l, NOW, musclesPerWeek(l, NOW));
+  it('nennt den großen Muskel mit den wenigsten Sätzen', () => {
+    expect(find(lib(push(9)))).toMatchObject({ sets: 0, most: { id: 'chest', sets: 9 } });
+    expect(find(lib(push(7)))).toBeNull();
+  });
+  it('schweigt bei wenig Wochen, Krankheit und unbekannten Übungen', () => {
+    expect(find(lib(push(9).slice(0, 2)))).toBeNull();
+    expect(find(lib(push(9), [away('sick', '2026-12-22', null)]))).toBeNull();
+    const unknown = weeks.map((d) => workout({ daysAgo: d, exercises: [{ isCustom: true, customName: 'Xyz', sets: Array.from({ length: 4 }, () => strength(20, 8)) }] }));
+    expect(find(lib([...push(9), ...unknown]))).toBeNull();
   });
 });
 

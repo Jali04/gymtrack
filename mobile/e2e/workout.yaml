@@ -4,9 +4,15 @@ name: Training von Anfang bis Ende
 ---
 - launchApp:
     clearState: true
+- assertVisible: 'Ohne Konto starten'
+- takeScreenshot: 00-willkommen
+- tapOn: 'Ohne Konto starten'
 - assertVisible: 'Freies Training'
+- assertVisible: 'Ganzkörper A.*Latzug.*'
 - takeScreenshot: 01-start
 # Vorlage mit Zielwerten anlegen, auch ohne Konto.
+- scrollUntilVisible:
+    element: 'Neue Vorlage.*'
 - tapOn: 'Neue Vorlage.*'
 - tapOn: 'Name der Vorlage'
 - inputText: 'Push'
@@ -344,6 +350,11 @@ name: Training von Anfang bis Ende
 - assertNotVisible: 'Deload beenden'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
+- tapOn: 'Claude fragen.*'
+- assertVisible: 'Dafür brauchst du ein Konto'
+- takeScreenshot: 10f-claude
+- tapOn:
+    point: '8%,9%'
 # Das Teilen-Menü und die Dateiauswahl gehören zu iOS: nur öffnen und ansehen.
 - tapOn: 'Deine Daten.*'
 - assertVisible: 'Sicherung einlesen.*'

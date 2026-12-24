@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { moreWeightHint, setToRate } from '../core/effort';
+import { firstNewExercise, moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
@@ -49,6 +49,7 @@ export function ExerciseCard({
   const [manual, setManual] = useState<{ during: string | null; open: string | null } | null>(null);
   const asked = manual?.during === auto ? manual.open : auto;
   const hint = moreWeightHint(library, workout, entry, settings.unit);
+  const isNew = !hint && firstNewExercise(library, workout) === index;
   const target = entryTarget(library, workout, entry);
   const canWarmUp = type === 'strength' && !entry.sets.some((s) => s.type === 'W') &&
     !isBodyweight(library, entry) && !isAssisted(library, entry);
@@ -115,9 +116,10 @@ export function ExerciseCard({
               {easedText(entry)}
             </Text>
           )}
+          {isNew && <Text variant="small" color="accentText">{t('newExerciseHint')}</Text>}
           {hint && (
             <Text variant="small" color="accentText">
-              {hint.weightKg == null
+              {hint.bodyweight ? t('reachedBodyweight') : hint.weightKg == null
                 ? t(hint.reached ? 'reachedOpen' : 'moreWeightOpen')
                 : t(hint.reached ? 'reached' : 'moreWeight', { weight: `${weightText(hint.weightKg, settings.unit, settings.lang)} ${settings.unit}` })}
             </Text>

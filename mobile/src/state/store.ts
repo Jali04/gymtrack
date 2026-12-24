@@ -26,6 +26,7 @@ import { equipment, warmupSets } from '../core/loading';
 import { deviceLang, setLang, t } from '../lib/i18n';
 import { syncRestActivity } from '../lib/rest-activity';
 import { clearRestEnd, scheduleRestEnd } from '../lib/rest-notification';
+import { starterItems, STARTERS } from '../core/starter';
 import { GUEST, storage, type Prefs } from './storage';
 
 export type SyncStatus = 'idle' | 'syncing' | 'failed' | 'consent' | 'expired';
@@ -430,6 +431,16 @@ export function updatePrefs(patch: Partial<Prefs>) {
   set({ prefs });
 }
 
+/** Nur ganz am Anfang: Wer schon etwas eingetragen hat oder angemeldet ist, sieht die Startseite nicht. */
+export const showsWelcome = (s: AppState): boolean =>
+  s.scope === GUEST && !s.prefs.welcomed && !s.current && !s.localWorkouts.length && !s.edits.length;
+
+/** Blendet einen Hinweis im Fortschritt aus. Abgelaufene fallen dabei weg. */
+export function hideHint(key: string, until: number, now = Date.now()) {
+  const others = Object.entries(state.prefs.hiddenHints ?? {}).filter(([, end]) => end > now);
+  updatePrefs({ hiddenHints: { ...Object.fromEntries(others), [key]: until } });
+}
+
 /* ---- Vorlagen und Programme ---- */
 
 function setEdits(edits: Edit[]) {
@@ -536,6 +547,15 @@ export const pastActions = {
 /** Trainiert, oder schon im Konto und damit vielleicht auf einem anderen Gerät trainiert. */
 export const keepsType = (s: AppState, id: string): boolean =>
   (s.scope !== GUEST && s.library.exercises.some((x) => x.id === id)) || isTrained(fullLibrary(s), s.current, id);
+
+/** Übernimmt die beiden Vorlagen für den Anfang. */
+export function addStarters() {
+  const library = fullLibrary(state);
+  // Nach einem doppelten Tipp gibt es sie schon.
+  if (library.templates.length) return;
+  const { exercises, templates } = starterItems(library, langOf(state), STARTERS.map((x) => t(x.name)), uid);
+  saveItems([...exercises.map((x): Change => ['exercises', x]), ...templates.map((x): Change => ['templates', x])]);
+}
 
 const withFlags = (library: Library, flags: Record<string, ExerciseFlags>): Change[] => {
   const fields = profileFields(library);
