@@ -83,6 +83,10 @@ export const storage = {
   photos: (scope: string) => read<Photo[]>(`photos:${scope}`, []),
   savePhotos: (scope: string, photos: Photo[]) => write(`photos:${scope}`, photos.length ? photos : null),
 
+  /** Gelöschte Konten, deren Fotos sich noch nicht entfernen ließen */
+  photoTrash: () => read<string[]>('photoTrash', []),
+  savePhotoTrash: (scopes: string[]) => write('photoTrash', scopes.length ? scopes : null),
+
   /** Ausgeblendete Hinweise im Fortschritt und bis wann */
   hints: (scope: string) => read<Record<string, number>>(`hints:${scope}`, {}),
   saveHints: (scope: string, hints: Record<string, number> | null) => write(`hints:${scope}`, hints),

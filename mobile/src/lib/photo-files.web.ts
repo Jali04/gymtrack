@@ -13,10 +13,8 @@ export const storeBase64 = async (scope: string, id: string, base64: string) => 
 export const photoBase64 = async (scope: string, id: string) => photoUri(scope, id).split(',')[1] ?? '';
 export const deletePhoto = (scope: string, id: string) => void kept.delete(key(scope, id));
 export const deletePhotos = (scope: string) => [...kept.keys()].filter((k) => k.startsWith(`${scope}/`)).forEach((k) => kept.delete(k));
-export const movePhoto = async (from: string, to: string, id: string) => {
-  kept.set(key(to, id), photoUri(from, id));
-  deletePhoto(from, id);
-};
+export const copyPhoto = async (from: string, to: string, id: string) => void kept.set(key(to, id), photoUri(from, id));
+export const clearPhotoCache = () => {};
 export const discard = () => {};
 export const pickPhotos = (_from: 'camera' | 'library') => new Promise<Picked[] | null>((done) => {
   const input = document.createElement('input');

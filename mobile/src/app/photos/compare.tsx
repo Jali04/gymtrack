@@ -28,7 +28,6 @@ function Compare() {
         <Side photos={photos} at={left} onGo={setLeft} name={t('photoLeft')} />
         <Side photos={photos} at={right} onGo={setRight} name={t('photoRight')} />
       </View>
-      <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{t('compareHint')}</Text>
     </ScrollView>
   );
 }
@@ -41,15 +40,15 @@ function Side({ photos, at, onGo, name }: { photos: Photo[]; at: number; onGo: (
   return (
     <View style={{ flex: 1, gap: space.s }}>
       <Image accessible accessibilityLabel={`${name}. ${t('photoFrom', { date: photoDate(photo.date) })}`} source={{ uri: photoUri(scope, photo.id) }} style={[styles.image, { backgroundColor: c.field }]} />
-      <View style={{ alignItems: 'center' }} accessibilityLiveRegion="polite">
+      <View style={{ alignItems: 'center' }}>
         <Text variant="headline">{photoDate(photo.date)}</Text>
         <Text variant="small" color="muted">{weight || ' '}</Text>
       </View>
-      <View style={{ alignItems: 'center' }}><PhotoArrows at={at} count={photos.length} onGo={onGo} name={name} /></View>
+      <View style={{ alignItems: 'center' }}><PhotoArrows at={at} photos={photos} onGo={onGo} name={name} /></View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  image: { width: '100%', aspectRatio: 9 / 16, borderRadius: radius.field, borderCurve: 'continuous' },
+  image: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.field, borderCurve: 'continuous' },
 });

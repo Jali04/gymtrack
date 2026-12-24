@@ -4,13 +4,13 @@ import { AccessibilityInfo, ActivityIndicator, ScrollView } from 'react-native';
 
 import { readBackup, toBackup, toCsv, type Backup } from '../core/backup';
 import { dayKey } from '../core/ease';
-import { photosFromBackup, photoToBackup, type PhotoData } from '../core/photos';
+import { photosFromBackup, photoToBackup } from '../core/photos';
 import { pickFile, shareFile } from '../lib/files';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { accountRest, freshLibrary, syncSoon } from '../state/account';
 import { backupOf, fullLibrary, getState, importBackup, langOf } from '../state/store';
-import { importPhotos, photosForBackup, photosOf, unlockPhotos } from '../state/photos';
+import { importPhotos, mayUsePhotos, photosForBackup, photosHere } from '../state/photos';
 import { storage } from '../state/storage';
 import { confirm, menu, notice } from '../ui/dialogs';
 import { Group, Row, Text } from '../ui/kit';
@@ -45,27 +45,31 @@ export default function YourData() {
   // Auf das Teilen-Menü nicht warten: iOS meldet nicht jeden Abbruch zurück.
   const share = (name: string, text: string) => void shareFile(name, text).catch(() => notice(t('exportFailed')));
 
-  const save = (photos: boolean) => run('backup', async () => {
-    // Wer die Fotos nicht sehen darf, soll sie auch nicht verschicken können.
-    if (photos && !(await unlockPhotos())) return;
-    const { scope } = getState();
-    const account = await accountRest();
-    const pics = photos ? await photosForBackup().catch(() => null) : [];
-    if (!pics) return notice(t('exportFailed'));
+  type Rest = Awaited<ReturnType<typeof accountRest>>;
+  const picsIn = (account: Rest): boolean => !!(account as { progress_pics?: unknown[] } | null | undefined)?.progress_pics?.length;
+  const save = (scope: string, account: Rest, photos: boolean) => run('backup', async () => {
+    // Wer die Fotos nicht sehen darf, soll sie auch nicht verschicken können. Die Fotoseite bleibt danach gesperrt.
+    if (photos && !(await mayUsePhotos())) return;
+    const { photos: pics, missing } = photos ? await photosForBackup() : { photos: [], missing: 0 };
     // Inzwischen abgemeldet oder ein anderes Konto: nichts vermischen.
     if (getState().scope !== scope) return;
-    const text = JSON.stringify({ ...toBackup(backupOf(getState()), { account, device: storage.others(scope) }), ...(pics.length > 0 && { progressPics: pics.map(photoToBackup) }) });
+    const rest = account && !photos ? { ...account, progress_pics: [] } : account;
+    const text = JSON.stringify({ ...toBackup(backupOf(getState()), { account: rest, device: storage.others(scope) }), ...(pics.length > 0 && { progressPics: pics.map(photoToBackup) }) });
     const send = () => share(`DSCPLN-${dayKey(Date.now())}.json`, text);
-    if (account === null) confirm(t('exportPartly'), t('exportPartlyBody'), t('saveAnyway'), send);
+    const gaps = [account === null && t('exportPartlyBody'), missing > 0 && t(missing === 1 ? 'exportPhotoMissing' : 'exportPhotosMissing', { n: missing })].filter(Boolean);
+    if (gaps.length) confirm(t('exportPartly'), gaps.join('\n'), t('saveAnyway'), send);
     else send();
   })();
-  const askSave = () => {
-    if (!photosOf(getState().scope).length) return void save(false);
+  const askSave = run('backup', async () => {
+    const { scope } = getState();
+    const account = await accountRest();
+    if (getState().scope !== scope) return;
+    if (!photosHere() && !picsIn(account)) return void setTimeout(() => void save(scope, account, false));
     menu(t('backupPhotos'), [
-      { label: t('withPhotos'), onPress: () => void save(true) },
-      { label: t('withoutPhotos'), onPress: () => void save(false) },
+      { label: t('withPhotos'), onPress: () => void save(scope, account, true) },
+      { label: t('withoutPhotos'), onPress: () => void save(scope, account, false) },
     ]);
-  };
+  });
   const table = run('csv', async () => {
     const library = fullLibrary(getState());
     if (!library.workouts.length) return notice(t('noWorkoutsYet'));
@@ -77,13 +81,13 @@ export default function YourData() {
     if (bytes === 'failed') return notice(t('loadFailed'));
     let backup: Backup | null = null;
     let hasMuscles = false;
-    let photos: PhotoData[] = [];
+    let pics: ReturnType<typeof photosFromBackup> = { photos: [], unread: 0 };
     try {
       const raw = parse(bytes);
       backup = readBackup(raw);
       const muscles = fullLibrary(getState()).profile.settings.customMuscles ?? [];
       hasMuscles = !!backup?.library.profile.settings.customMuscles?.some((x) => !muscles.some((y) => y.id === x.id));
-      photos = photosFromBackup(raw);
+      pics = photosFromBackup(raw);
     } catch {
       // Kein JSON oder beschädigt
     }
@@ -92,16 +96,17 @@ export default function YourData() {
     const { scope } = getState();
     const at = await freshLibrary();
     if (at == null) return notice(t('loadOffline'), t('loadOfflineBody'));
-    confirm(t('loadTitle'), t('loadBody', { workouts: found.library.workouts.length, templates: found.library.templates.length }), t('loadIt'), run('load', async () => {
+    confirm(t('loadTitle'), t('loadBody', { workouts: found.library.workouts.length, templates: found.library.templates.length }) + (pics.photos.length ? ` ${t('loadBodyPhotos', { n: pics.photos.length })}` : ''), t('loadIt'), run('load', async () => {
       if (getState().scope !== scope) return;
       const n = importBackup(found, at);
       haptic.success();
       syncSoon();
-      const { added, failed } = await importPhotos(photos);
+      const { added, failed: notSaved } = await importPhotos(pics.photos);
+      const failed = notSaved + pics.unread;
       const more = [
-        added > 0 && t('loadPhotos', { n: added }), failed > 0 && t(failed === 1 ? 'photoFailed' : 'photosFailed', { n: failed }), hasMuscles && t('loadNoMuscles'),
+        added > 0 && t('loadPhotos', { n: added }), failed > 0 && t(failed === 1 ? 'loadPhotoFailed' : 'loadPhotosFailed', { n: failed }), hasMuscles && t('loadNoMuscles'),
       ].filter(Boolean).join('\n');
-      notice(n > 0 || added > 0 ? t('loadDone', { n }) : t('loadNothing'), more || undefined);
+      notice(n > 0 ? t('loadDone', { n }) : added > 0 ? t('loadPhotosDone') : failed > 0 ? t('loadFailedTitle') : t('loadNothing'), more || undefined);
     }));
   });
 
@@ -109,7 +114,7 @@ export default function YourData() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl }}>
       <Group>
-        <Row first icon="square.and.arrow.up.fill" title={t('saveBackup')} detail={t('saveBackupHint')} onPress={askSave} right={busy === 'backup' ? spinner : undefined} />
+        <Row first icon="square.and.arrow.up.fill" title={t('saveBackup')} detail={t('saveBackupHint')} onPress={() => void askSave()} right={busy === 'backup' ? spinner : undefined} />
         <Row icon="tablecells" title={t('saveCsv')} detail={t('saveCsvHint')} onPress={() => void table()} right={busy === 'csv' ? spinner : undefined} />
       </Group>
       <Group>

@@ -1,10 +1,12 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { Image, Share, StyleSheet, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { FlatList, Image, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { measuredAt } from '../../core/body';
 import { dayKey } from '../../core/ease';
-import { PhotoArrows } from '../../features/PhotoArrows';
+import type { Photo } from '../../core/photos';
+import { PhotoArrows, photoCount } from '../../features/PhotoArrows';
 import { PhotoGate } from '../../features/PhotoGate';
 import { photoDate, photoWeight } from '../../features/photo';
 import { t } from '../../lib/i18n';
@@ -12,7 +14,7 @@ import { photoUri } from '../../lib/photo-files';
 import { removePhoto, setPhotoDate, usePhotos } from '../../state/photos';
 import { fullLibrary, useApp } from '../../state/store';
 import { DateField } from '../../ui/DateField';
-import { confirm } from '../../ui/dialogs';
+import { confirm, notice } from '../../ui/dialogs';
 import { IconButton, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
 
@@ -23,30 +25,78 @@ export default function PhotoPage() {
 function Viewer() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { width } = useWindowDimensions();
+  const [height, setHeight] = useState(0);
+  const params = useLocalSearchParams<{ id: string }>();
+  const [id, setId] = useState(params.id);
   const scope = useApp((s) => s.scope);
   const photos = usePhotos(scope);
   const at = photos.findIndex((p) => p.id === id);
   const photo = photos[at];
   const weight = useApp((s) => (photo ? photoWeight(fullLibrary(s), photo, s) : ''));
+  // Von links nach rechts wird es neuer, wie in der Mediathek.
+  const pages = [...photos].reverse();
+  const page = photos.length - 1 - at;
+  const list = useRef<FlatList<Photo>>(null);
+  useEffect(() => {
+    // Nach Pfeil, neuem Datum oder Löschen. Nach dem Wischen steht die Liste schon richtig.
+    if (page >= 0 && page < photos.length) list.current?.scrollToOffset({ offset: page * width, animated: true });
+  }, [page, photos.length, width]);
   if (!photo) return null;
-  const uri = photoUri(scope, id);
   const remove = () => confirm(t('deletePhotoTitle'), t('deletePhotoBody'), t('deleteIt'), () => {
-    router.back();
-    removePhoto(id);
+    const next = photos[at + 1] ?? photos[at - 1];
+    try {
+      removePhoto(id);
+    } catch {
+      return notice(t('photoNotDeleted'));
+    }
+    if (next) setId(next.id);
+    else router.back();
   }, true);
+  // „Bild sichern“ fehlt mit Absicht: Die Fotos sollen nicht nebenbei in der Mediathek und in iCloud landen.
+  const share = () => void Share.share({ url: photoUri(scope, id) }, { excludedActivityTypes: ['com.apple.UIKit.activity.SaveToCameraRoll'] }).catch(() => {});
   return (
     <View style={{ flex: 1, paddingBottom: insets.bottom }}>
-      <Image accessible accessibilityLabel={t('photoFrom', { date: photoDate(photo.date) })} source={{ uri }} resizeMode="contain" style={{ flex: 1 }} />
+      <Stack.Screen options={{ title: photoCount(at, photos.length) }} />
+      <FlatList
+        ref={list}
+        style={{ flex: 1 }}
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+        extraData={height}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        data={pages}
+        keyExtractor={(p) => p.id}
+        initialScrollIndex={page}
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        windowSize={3}
+        onMomentumScrollEnd={(e) => {
+          const shown = pages[Math.round(e.nativeEvent.contentOffset.x / width)];
+          if (shown) setId(shown.id);
+        }}
+        renderItem={({ item }) => (
+          <ScrollView
+            style={{ width, height }}
+            maximumZoomScale={4}
+            minimumZoomScale={1}
+            centerContent
+            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}
+          >
+            <Image accessible accessibilityLabel={t('photoFrom', { date: photoDate(item.date) })} source={{ uri: photoUri(scope, item.id) }} resizeMode="contain" style={{ width, height }} />
+          </ScrollView>
+        )}
+      />
       <View style={[styles.bar, { borderTopColor: c.line }]}>
         <View style={styles.line}>
           <DateField label={t('photoTaken')} value={dayKey(photo.date)} max={dayKey(Date.now())} onChange={(day) => setPhotoDate(id, measuredAt(day, Date.now(), photo.date))} />
           <Text color="muted">{weight}</Text>
         </View>
         <View style={styles.line}>
-          <PhotoArrows at={at} count={photos.length} onGo={(i) => router.setParams({ id: photos[i].id })} />
+          <PhotoArrows photos={photos} at={at} onGo={(i) => setId(photos[i].id)} />
           <View style={styles.buttons}>
-            <IconButton icon="square.and.arrow.up.fill" label={t('sharePhoto')} color="text" onPress={() => void Share.share({ url: uri }).catch(() => {})} />
+            <IconButton icon="square.and.arrow.up.fill" label={t('sharePhoto')} color="text" onPress={share} />
             <IconButton icon="trash.fill" label={t('deletePhoto')} color="danger" onPress={remove} />
           </View>
         </View>

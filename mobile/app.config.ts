@@ -15,7 +15,7 @@ function appId(): string {
 }
 
 // Der deutsche Text steht in config/locales.
-const CAMERA = 'DSCPLN uses the camera to scan food barcodes and to take progress photos. Photos stay on this device, nothing is uploaded.';
+const CAMERA = 'DSCPLN uses the camera to scan food barcodes and to take progress photos. The images are not uploaded.';
 const FACE_ID = 'DSCPLN shows your progress photos only after Face ID.';
 
 const config: ExpoConfig = {
