@@ -202,6 +202,7 @@ function Field({
         if (patch) updateSet(entry, index, patch);
       }}
       onBlur={() => {
+        inputRegistry.blurred({ entry, index, column });
         setDraft(null);
         settleSet(entry, index);
       }}

@@ -368,6 +368,12 @@ describe('Wiedereinstieg mit Claude', () => {
     l.exercises = l.exercises.map((e) => (e.id === 'e1' ? { ...e, name: 'Klimmzüge assistiert' } : e));
     expect(!!start(l)[0].eased).toBe(true);
   });
+  it('ein Satz ohne Gewicht zählt bei Unterstützung nicht als ohne Hilfe', () => {
+    const l = back([done(16, [strength(20, 8)])], { plan: { e1: { sessions: [{ sets: 2, reps: 8, weight: 30 }] } } });
+    l.exercises = l.exercises.map((e) => (e.id === 'e1' ? { ...e, name: 'Klimmzüge assistiert' } : e));
+    const [entry] = start(l);
+    expect(easedAtEnd(l, today, { ...entry, sets: [strength(30, 8), { type: 'N', reps: 8 }] }).eased).toMatchObject({ why: 'break' });
+  });
   it('ein Training, das vor dem Plan begann, bekommt die normale Schonung', () => {
     const l = back([done(16)], { startedAt: NOW + 1000 });
     expect(prepared(l).eased).toMatchObject({ why: 'break', weight: 0.75 });

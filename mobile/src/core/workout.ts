@@ -330,7 +330,9 @@ function isLighter(lib: Library, entry: WorkoutEntry, sets: WorkoutSet[], before
   // Bei Unterstützung ist der Satz mit der wenigsten Hilfe der schwerste.
   const assisted = isAssisted(lib, entry);
   const kg = (s: WorkoutSet) => Number(s.weight) || 0;
-  const best = (list: WorkoutSet[]) => (assisted ? Math.min(...list.map(kg)) : Math.max(...list.map(kg)));
+  // Ein Satz ohne Eintrag heißt nicht „ganz ohne Hilfe“.
+  const loads = (list: WorkoutSet[]) => list.filter((s) => !isEmpty(s.weight)).map(kg);
+  const best = (list: WorkoutSet[]) => (!loads(list).length ? 0 : assisted ? Math.min(...loads(list)) : Math.max(...loads(list)));
   // Gewicht noch offen: Verglichen wird am Ende.
   if (topWeight(before) > 0 && sets.every((s) => s.weight == null)) return true;
   const [now, then] = [best(sets), best(before)];

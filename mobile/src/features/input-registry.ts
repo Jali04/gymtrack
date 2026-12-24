@@ -37,6 +37,10 @@ export const inputRegistry = {
   focused(f: Focus) {
     focus = f;
   },
+  /** Beim Wechsel kann das neue Feld schon gemeldet sein, dann bleibt es dabei. */
+  blurred(f: Focus) {
+    if (focus && id(focus.entry, focus.index, focus.column) === id(f.entry, f.index, f.column)) focus = null;
+  },
   withOpen(run: (field: Measurable) => void) {
     const field = focus && inputs.get(id(focus.entry, focus.index, focus.column));
     if (field) run(field);
