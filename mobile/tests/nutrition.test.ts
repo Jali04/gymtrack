@@ -8,7 +8,7 @@ import { dayKey, shiftDay } from '../src/core/ease';
 import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import {
-  againEntry, dayBefore, foodProblem, foodsOf, goalsOf, isUnclear, logsOn, macroKcal, mealAt, mealOf, mealPlanOf, parseValue, per100, pieceWeight, portion, quickEntry, recentOf, sumOf,
+  againEntry, dayBefore, foodProblem, foodsOf, goalsOf, isUnclear, logsOn, macroKcal, mealAt, mealOf, mealPlanOf, mealPlansOf, planToEdit, parseValue, per100, pieceWeight, portion, quickEntry, recentOf, sumOf,
 } from '../src/core/nutrition';
 import { foodColumns, foodLogColumns, fromFood, fromFoodLog, toFood, toFoodLog } from '../src/core/rows';
 import { START_FOODS } from '../src/core/start-foods';
@@ -185,6 +185,8 @@ it('zeigt den aktiven Plan, sonst den ersten mit Text', () => {
   expect(mealPlanOf(library({ meal_plans: [plan('a', false, 1), plan('b', true, 2), plan('c', false, 0)] }))?.id).toBe('b');
   expect(mealPlanOf(library({ meal_plans: [plan('a', false, 1), plan('b', true, 2, ' '), plan('c', false, 0)] }))?.id).toBe('c');
   expect(mealPlanOf(library({}))).toBeNull();
+  const cleared = library({ meal_plans: [plan('a', false, 1, ''), plan('b', true, 2, ' ')] });
+  expect([mealPlanOf(cleared), planToEdit(cleared)?.id, planToEdit(library({}))]).toEqual([null, 'b', null]);
 });
 
 describe('Zeilen im Konto', () => {
@@ -315,6 +317,39 @@ describe('Abgleich', () => {
     mockDb.tables.nutrition_goals = [{ user_id: user, calories: 2000, protein: 150, carbs: 200, fat: 70, updated_at: Date.now() + 60_000 }];
     await app.syncNow();
     expect(inAccount('nutrition_goals')).toMatchObject([{ calories: 2300 }]);
+  });
+  it('Ernährungsplan: anlegen, ändern, leeren und einen anderen wählen', async () => {
+    mockDb.tables.meal_plans = [];
+    const app = await signedIn();
+    const plans = () => app.fullLibrary(app.getState()).meal_plans!;
+    app.saveMealPlan(null, 'Haferflocken');
+    await app.syncNow();
+    expect(inAccount('meal_plans')).toMatchObject([{ user_id: user, name: expect.any(String), content: 'Haferflocken', active: true, sort_order: 0 }]);
+    app.saveMealPlan(plans()[0], '');
+    await app.syncNow();
+    expect(mockDb.calls.at(-1)).toMatchObject({ op: 'update', values: { content: '' } });
+    expect(mockDb.calls.at(-1)!.values).not.toHaveProperty('name');
+    expect(mealPlanOf(app.fullLibrary(app.getState()))).toBeNull();
+    app.saveItem('meal_plans', { id: 'b', name: 'Aufbau', content: 'Reis', active: false, order: 1 });
+    app.saveMealPlan(plans().find((x) => x.id === 'b')!, 'Reis');
+    await app.syncNow();
+    expect(inAccount('meal_plans').map((x) => [x.name, x.active])).toEqual([[expect.any(String), false], ['Aufbau', true]]);
+    // Während des Bearbeitens hat das Web den Namen geändert.
+    const opened = plans().find((x) => x.id === 'b')!;
+    Object.assign(inAccount('meal_plans')[1], { name: 'Masse', updated_at: Date.now() + 1000 });
+    app.saveMealPlan(opened, 'Reis und Huhn');
+    await app.syncNow();
+    expect(inAccount('meal_plans')[1]).toMatchObject({ name: 'Masse', content: 'Reis und Huhn' });
+  });
+  it('ein Plan ohne Konto kommt dazu, der im Konto gilt weiter', async () => {
+    mockDb.tables.meal_plans = [{ id: 'k', user_id: user, name: 'Mein Plan', content: 'Reis', active: true, sort_order: 0, updated_at: 5 }];
+    const guest = boot();
+    guest.saveMealPlan(null, 'Nudeln');
+    const app = await signedIn();
+    app.adoptGuest();
+    await app.syncNow();
+    expect(inAccount('meal_plans').map((x) => [x.content, x.active])).toEqual([['Reis', true], ['Nudeln', false]]);
+    expect(mealPlansOf(app.fullLibrary(app.getState())).map((x) => x.content)).toEqual(['Reis', 'Nudeln']);
   });
   it('bewusst gespeicherte Startwerte gelten', async () => {
     const app = await signedIn();

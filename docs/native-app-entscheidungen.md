@@ -60,3 +60,4 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Die Vorlage ändert sich nie von selbst: Nach dem Training öffnet sich auf Wunsch das Formular mit dem Vorschlag. Supersätze stehen nicht in der Vorlage.
 - Geteilt wird als Text im Format der Web-App, ohne persönliche Notizen. Vor dem Hinzufügen sieht man, was dazukommt.
 - Vorhandene Scheiben und Stangen merkt sich nur das Gerät.
+- Der Ernährungsplan ist ein einfacher Text. Es gilt immer einer, weitere lassen sich auswählen.

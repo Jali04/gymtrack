@@ -101,6 +101,7 @@ function Screens() {
       <Stack.Screen name="nutrition/goals" options={{ presentation: 'modal', title: t('goals'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="nutrition/calculator" options={{ presentation: 'modal', title: t('calculateGoals'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="nutrition/plan" options={{ title: t('mealPlan') }} />
+      <Stack.Screen name="nutrition/plan-edit" options={{ presentation: 'modal', title: t('mealPlan'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="history/[id]" options={{ title: '' }} />
       <Stack.Screen name="history/edit" options={{ presentation: 'modal', title: t('editWorkout'), headerBackVisible: false, gestureEnabled: false }} />
     </Stack>

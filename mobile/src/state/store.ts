@@ -13,11 +13,11 @@ import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, typ
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
 import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
-import { foodNamed, goalsOf, type Meal } from '../core/nutrition';
+import { foodNamed, goalsOf, mealPlanOf, type Meal } from '../core/nutrition';
 import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
 import { sharedItems, type Shared } from '../core/share';
 import { isStartGoals, START_FOODS } from '../core/start-foods';
-import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExerciseFlags, ExType, IntervalSet, Library, MealPlan, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { intakesOf, logId } from '../core/supplements';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
@@ -753,6 +753,20 @@ export function saveFood(opened: Food | null, edited: Food) {
   if (!same(next, now)) saveItem('food_library', next);
 }
 
+export const mealPlansReady = (s: AppState) => isReady(s) && !!s.library.meal_plans;
+
+/** Speichert den Text und macht den Plan zum geltenden. `opened` ist der Stand beim Öffnen, null beim ersten Plan. */
+export function saveMealPlan(opened: MealPlan | null, content: string) {
+  const plans = fullLibrary(state).meal_plans ?? [];
+  const now = opened && plans.find((x) => x.id === opened.id);
+  const edited: MealPlan = { ...(opened ?? { id: uid(), name: t('myMealPlan'), order: 0 }), content, active: true };
+  const next = opened && now ? mergeItem(opened, edited, now) : edited;
+  saveItems([
+    ...(same(next, now) ? [] : [['meal_plans', next] as Change]),
+    ...plans.filter((x) => x.active && x.id !== next.id).map((x): Change => ['meal_plans', { ...x, active: false }]),
+  ]);
+}
+
 export const products = () => storage.products(state.scope);
 /** Beim nächsten Scan geht es damit gleich zur Menge, auch mit berichtigten Werten und offline. */
 export const rememberProduct = (code: string, food: string) => storage.saveProducts(state.scope, { ...storage.products(state.scope), [code]: food });
@@ -982,6 +996,9 @@ function adoptNutrition(guest: Library, account: Library, goals: GoalValues | nu
       // Aus der Startliste und umbenannt: Unter ihrer Kennung steht im Konto noch das Original.
       .map((x): Change => ['food_library', START_FOODS.some((y) => y.id === x.id) ? { ...x, id: uid(), custom: true } : x]),
     ...(guest.nutrition_logs ?? []).map((x): Change => ['nutrition_logs', x]),
+    // Der Plan im Konto gilt weiter. Einen anderen kann man dort wählen, derselbe Text kommt nicht doppelt.
+    ...(guest.meal_plans ?? []).filter((x) => !account.meal_plans?.some((y) => y.content.trim() === x.content.trim()))
+      .map((x): Change => ['meal_plans', mealPlanOf(account) ? { ...x, active: false } : x]),
   ]);
 }
 
@@ -1073,6 +1090,7 @@ export function importBackup({ library, body, unit }: Backup, at = Date.now()): 
     measurements: fresh(library.measurements, now.measurements),
     nutrition_logs: fresh(library.nutrition_logs, now.nutrition_logs),
     food_library: foods,
+    meal_plans: fresh(library.meal_plans, now.meal_plans),
   };
   // Der neue Stempel (`at`) lässt ein im Konto gelöschtes Training wieder zu: Das ist hier ausdrücklich gewünscht.
   const workouts = library.workouts.map((w) => ({

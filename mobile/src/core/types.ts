@@ -248,13 +248,14 @@ export interface Food {
   updated_at?: number;
 }
 
-/** Freier Text, hier nur zum Lesen */
+/** Freier Text */
 export interface MealPlan {
   id: string;
   name: string;
   content: string;
   active: boolean;
   order: number;
+  updated_at?: number;
 }
 
 /** Alles, was die App aus dem Konto liest. Änderungen gehen über core/edits.ts. */

@@ -48,7 +48,7 @@ export function syncSoon() {
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
  * Gelöscht wird zuletzt und andersherum: eine Übung erst, wenn kein Training und keine Vorlage mehr darauf zeigt.
  */
-const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_goals', 'food_library', 'nutrition_logs'];
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_goals', 'food_library', 'nutrition_logs', 'meal_plans'];
 /** Muss vor der ersten eigenen Zeile im Konto stehen. */
 const START = { exercises: ensureStartExercises, food_library: ensureStartFoods } as Partial<Record<EditTable, typeof ensureStartExercises>>;
 const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
