@@ -238,13 +238,59 @@ export function pausedSince(lib: Library, date: number, now: number): boolean {
 
 const COMEBACK_EXPIRE_DAYS = 21;
 
-/** Den Status beendet nur die Web-App. Abgeschlossene und abgelaufene Wiedereinstiege zählen hier trotzdem nicht mehr. */
-export function inComeback(lib: Library, now: number): boolean {
+/** Kraft-Einheiten seit Beginn. null, wenn kein Wiedereinstieg läuft. Den Status beendet nur die Web-App: Abgeschlossene und abgelaufene zählen hier trotzdem nicht mehr. */
+function comebackDone(lib: Library, now: number): number | null {
   const { comeback } = lib.profile.weekStatus;
-  if (comeback?.status !== 'active') return false;
+  if (comeback?.status !== 'active') return null;
   const begin = Number(comeback.startedAt) || 0;
-  const since = lib.workouts.filter((w) => isGym(lib, w) && started(w) >= begin).map(started);
-  if (comeback.sessions && since.length >= comeback.sessions) return false;
-  if (comeback.expiresAt) return now <= Number(comeback.expiresAt);
-  return now - Math.max(begin, ...since) <= COMEBACK_EXPIRE_DAYS * DAY_MS;
+  const since = lib.workouts.filter((w) => isGym(lib, w) && started(w) >= begin && started(w) < now).map(started);
+  if (comeback.sessions && since.length >= comeback.sessions) return null;
+  const runs = comeback.expiresAt ? now <= Number(comeback.expiresAt) : now - Math.max(begin, ...since) <= COMEBACK_EXPIRE_DAYS * DAY_MS;
+  return runs ? since.length : null;
+}
+
+export const inComeback = (lib: Library, now: number): boolean => comebackDone(lib, now) != null;
+
+export interface ComebackUnit {
+  name: string;
+  exerciseIds: string[];
+}
+export interface ComebackPlan {
+  units: ComebackUnit[];
+  /** Welche Einheit jetzt dran ist */
+  at: number;
+  /** Letzter Tag in ms */
+  until: number | null;
+}
+
+/** Der Plan von Claude für den Wiedereinstieg. Übungen, die es nicht mehr gibt, fallen weg. */
+export function comebackPlan(lib: Library, now: number): ComebackPlan | null {
+  const at = comebackDone(lib, now);
+  const { comeback } = lib.profile.weekStatus;
+  if (at == null || !Array.isArray(comeback?.units)) return null;
+  const units = (comeback.units as unknown[]).map((x): ComebackUnit => {
+    const { name, exercises } = (x ?? {}) as { name?: unknown; exercises?: unknown };
+    return {
+      name: typeof name === 'string' ? name : '',
+      exerciseIds: (Array.isArray(exercises) ? exercises : []).filter((id): id is string => lib.exercises.some((e) => e.id === id)),
+    };
+  });
+  return units[at]?.exerciseIds.length ? { units, at, until: Number(comeback.expiresAt) || null } : null;
+}
+
+/** Was Claude für diese Übung in der heutigen Einheit vorgesehen hat */
+export function plannedByClaude(lib: Library, exId: string | undefined, now: number): { sets: number; weight?: number; reps?: number; secs?: number; note?: string } | null {
+  const at = comebackDone(lib, now);
+  const plan = lib.profile.weekStatus.comeback?.plan as Record<string, { sessions?: unknown[]; note?: unknown } | undefined> | null | undefined;
+  if (at == null || !exId || !plan || typeof plan !== 'object' || !Object.hasOwn(plan, exId)) return null;
+  const sessions = plan[exId]?.sessions;
+  const x = (Array.isArray(sessions) ? sessions[at] : null) as Record<string, unknown> | null | undefined;
+  if (!x || typeof x !== 'object') return null;
+  const num = (v: unknown, max: number) => (typeof v === 'number' && v > 0 && v <= max ? v : undefined);
+  const [weight, reps, secs] = [num(x.weight, 1000), num(x.reps, 100), num(x.secs, 3600)];
+  const note = x.note ?? plan[exId]?.note;
+  return {
+    sets: Math.min(10, Math.max(1, Math.round(Number(x.sets)) || 1)),
+    ...(weight && { weight }), ...(reps && { reps }), ...(secs && { secs }), ...(typeof note === 'string' && note.trim() && { note: note.trim().slice(0, 200) }),
+  };
 }
