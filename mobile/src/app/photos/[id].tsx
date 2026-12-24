@@ -19,16 +19,16 @@ import { IconButton, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
 
 export default function PhotoPage() {
-  return <PhotoGate><Viewer /></PhotoGate>;
+  // Hier oben, damit nach dem Entsperren dasselbe Foto wieder da ist.
+  const [id, setId] = useState(useLocalSearchParams<{ id: string }>().id);
+  return <PhotoGate><Viewer id={id} setId={setId} /></PhotoGate>;
 }
 
-function Viewer() {
+function Viewer({ id, setId }: { id: string; setId: (id: string) => void }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [height, setHeight] = useState(0);
-  const params = useLocalSearchParams<{ id: string }>();
-  const [id, setId] = useState(params.id);
   const scope = useApp((s) => s.scope);
   const photos = usePhotos(scope);
   const at = photos.findIndex((p) => p.id === id);
@@ -38,6 +38,8 @@ function Viewer() {
   const pages = [...photos].reverse();
   const page = photos.length - 1 - at;
   const list = useRef<FlatList<Photo>>(null);
+  // Auch ein Pfeil lässt die Liste gleiten. Nur Wischen darf das Foto wechseln.
+  const swiped = useRef(false);
   useEffect(() => {
     // Nach Pfeil, neuem Datum oder Löschen. Nach dem Wischen steht die Liste schon richtig.
     if (page >= 0 && page < photos.length) list.current?.scrollToOffset({ offset: page * width, animated: true });
@@ -71,7 +73,12 @@ function Viewer() {
         initialScrollIndex={page}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
         windowSize={3}
+        onScrollBeginDrag={() => {
+          swiped.current = true;
+        }}
         onMomentumScrollEnd={(e) => {
+          if (!swiped.current) return;
+          swiped.current = false;
           const shown = pages[Math.round(e.nativeEvent.contentOffset.x / width)];
           if (shown) setId(shown.id);
         }}
@@ -94,7 +101,10 @@ function Viewer() {
           <Text color="muted">{weight}</Text>
         </View>
         <View style={styles.line}>
-          <PhotoArrows photos={photos} at={at} onGo={(i) => setId(photos[i].id)} />
+          <PhotoArrows photos={photos} at={at} onGo={(i) => {
+            swiped.current = false;
+            setId(photos[i].id);
+          }} />
           <View style={styles.buttons}>
             <IconButton icon="square.and.arrow.up.fill" label={t('sharePhoto')} color="text" onPress={share} />
             <IconButton icon="trash.fill" label={t('deletePhoto')} color="danger" onPress={remove} />
