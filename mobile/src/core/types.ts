@@ -50,6 +50,8 @@ export interface WorkoutEntry {
   restSec?: number;
   supersetGroup?: string;
   timerSec?: number;
+  /** Im Training getauscht: die Übung, die eigentlich dran gewesen wäre */
+  insteadOf?: string;
   /**
    * Bewusst leichter trainiert: Anteil an Gewicht (`weight`) oder Wiederholungen (`reps`) und Sätzen.
    * Gilt später nicht als letzter Stand. false = trotz Pause oder Deload mit voller Last.

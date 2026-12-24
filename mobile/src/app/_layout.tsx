@@ -62,6 +62,7 @@ function Screens() {
       <Stack.Screen name="template/[id]" options={{ presentation: 'modal', title: t('preview'), headerLeft: CloseButton }} />
       <Stack.Screen name="template/edit" options={{ presentation: 'modal', title: t('template'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="template/target" options={{ presentation: 'formSheet', title: t('target'), sheetAllowedDetents: [0.75, 1], sheetGrabberVisible: true }} />
+      <Stack.Screen name="template/import" options={{ presentation: 'modal', title: t('insertShared'), headerBackVisible: false }} />
       <Stack.Screen name="exercise/list" options={{ title: t('exercises') }} />
       <Stack.Screen name="exercise/edit" options={{ presentation: 'modal', title: t('exercise'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="absence/list" options={{ title: t('absences') }} />

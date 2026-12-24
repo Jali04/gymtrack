@@ -1,6 +1,7 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
+import { linkSuperset, openSetsFor, swapEntry, unlinkSuperset } from '../core/arrange';
 import { addEdit, applyEdits, editFor, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
 import {
   adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
@@ -14,6 +15,7 @@ import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { foodNamed, goalsOf, type Meal } from '../core/nutrition';
 import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
+import { sharedItems, type Shared } from '../core/share';
 import { isStartGoals, START_FOODS } from '../core/start-foods';
 import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { intakesOf, logId } from '../core/supplements';
@@ -173,6 +175,8 @@ export const hasRest = (library: Library, workout: Workout, entry: WorkoutEntry)
 export const barKey = (s: AppState, entry: WorkoutEntry) => `${unitOf(s)}:${entry.isCustom ? 'frei' : entry.exId}`;
 export const barOf = (s: AppState, entry: WorkoutEntry): number =>
   s.prefs.bars?.[barKey(s, entry)] ?? equipment(s.library.profile.settings, unitOf(s)).bar;
+export const platesOf = (s: AppState): number[] =>
+  s.prefs.plates?.[unitOf(s)] ?? equipment(s.library.profile.settings, unitOf(s)).plates;
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
 export const restEnabledOf = (s: AppState) => s.library.profile.settings.restTimer?.enabled !== false;
 /** Im Konto erst loslegen, wenn dessen Übungen geladen sind; sonst passen die IDs nicht. */
@@ -262,6 +266,23 @@ export const workoutActions = {
     const exercises = [...current.exercises];
     [exercises[index], exercises[target]] = [exercises[target], exercises[index]];
     setCurrent({ ...current, exercises });
+  },
+
+  linkSuperset(index: number, partner: number) {
+    if (state.current) setCurrent({ ...state.current, exercises: linkSuperset(state.current.exercises, index, partner) });
+  },
+  unlinkSuperset(index: number) {
+    if (state.current) setCurrent({ ...state.current, exercises: unlinkSuperset(state.current.exercises, index) });
+  },
+  /** `key` statt Platz: Während der Auswahl kann sich die Reihenfolge ändern. */
+  swapExercise(key: string, next: WorkoutEntry) {
+    workoutActions.stopHolds();
+    const { current } = state;
+    const index = current?.exercises.findIndex((e) => e.key === key) ?? -1;
+    if (!current || index < 0) return;
+    const library = fullLibrary(state);
+    const fresh = keyed(openSetsFor(library, current.exercises[index], prepareEntry(library, current, next, unitOf(state))));
+    setCurrent({ ...current, exercises: swapEntry(current.exercises, index, fresh) });
   },
 
   setNote: (index: number, note: string) => editEntry(index, (e) => ({ ...e, note })),
@@ -747,6 +768,11 @@ export const draftActions = {
     const saved = (id && templateById(id)) || null;
     set({ draft: saved ?? { id: uid(), name: '', type: 'training', exerciseIds: [] }, draftBase: saved });
   },
+  /** Öffnet eine Vorlage mit geänderten Übungen. Gespeichert wird erst im Formular. */
+  openWith(id: string, exerciseIds: string[]) {
+    const saved = templateById(id);
+    if (saved) set({ draft: { ...saved, exerciseIds }, draftBase: saved });
+  },
   openCopy(id: string) {
     const source = templateById(id);
     if (source) set({ draft: { ...source, id: uid(), name: t('copyOf', { name: source.name }) }, draftBase: null });
@@ -777,6 +803,20 @@ export const draftActions = {
     saveItem('templates', tidy(now ? mergeItem(tidy(draftBase), tidy(draft), now) : draft));
   },
 };
+
+/** Fügt eine geteilte Vorlage oder ein geteiltes Programm hinzu. false = Es war schon alles da. */
+export function addShared(shared: Shared): boolean {
+  const library = fullLibrary(state);
+  const { exercises, templates, program } = sharedItems(library, shared, uid);
+  if (!isReady(state) || (!templates.length && !program)) return false;
+  saveItems([
+    ...exercises.filter((x) => !findExercise(library, x.exercise.id)).map((x): Change => ['exercises', x.exercise]),
+    ...withFlags(library, Object.fromEntries(exercises.map((x) => [x.exercise.id, x.flags]))),
+  ]);
+  // Der Bereich einer Vorlage folgt aus ihren Übungen, die müssen dafür schon da sein.
+  saveItems([...templates.map((x): Change => ['templates', tidy(x)]), ...(program ? [['programs', program] as Change] : [])]);
+  return true;
+}
 
 export const programActions = {
   /** Speichert das Formular. Geschrieben wird nur, was seit `before` geändert wurde. */

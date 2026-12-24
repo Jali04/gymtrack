@@ -26,6 +26,8 @@ export function warmupSets(topKg: number, unit: Unit, min = 0): WorkoutSet[] {
 }
 
 export const BARS: Record<Unit, number[]> = { kg: [20, 15, 10], lbs: [45, 35, 25] };
+/** Zur Auswahl für das eigene Studio */
+export const ALL_PLATES: Record<Unit, number[]> = { kg: [25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5], lbs: [45, 35, 25, 10, 5, 2.5, 1.25] };
 const PLATES: Record<Unit, number[]> = { kg: [25, 20, 15, 10, 5, 2.5, 1.25], lbs: [45, 35, 25, 10, 5, 2.5] };
 
 /** Stange und Scheiben aus der Web-App. Deren kg-Vorgabe gilt nicht für lbs. */

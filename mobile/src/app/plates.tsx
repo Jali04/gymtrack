@@ -1,15 +1,22 @@
 // Scheiben je Seite für alle Gewichte der Übung, ohne etwas eintippen zu müssen.
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { numberText, weightIn } from '../core/format';
-import { BARS, equipment, platesPerSide } from '../core/loading';
+import { ALL_PLATES, BARS, platesPerSide } from '../core/loading';
+import { parseAmount } from '../core/supplements';
 import { ghostSet, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { barKey, barOf, fullLibrary, getState, langOf, unitOf, updatePrefs, useApp } from '../state/store';
-import { Tap, Text } from '../ui/kit';
+import { barKey, barOf, fullLibrary, getState, langOf, platesOf, unitOf, updatePrefs, useApp } from '../state/store';
+import { Chip, Chips } from '../ui/Chip';
+import { Button, Group, Tap, Text } from '../ui/kit';
+import { NumberRow } from '../ui/NumberRow';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
+
+/** So schwer ist keine Stange, in kg und in lbs. */
+const MAX_BAR = 100;
 
 export default function PlatesScreen() {
   const c = useColors();
@@ -20,10 +27,18 @@ export default function PlatesScreen() {
   const lang = useApp(langOf);
   const entry = workout?.exercises[index];
   const bar = useApp((s) => (entry ? barOf(s, entry) : 0));
+  const plates = useApp(platesOf);
+  const [changing, setChanging] = useState(false);
+  const [ownBar, setOwnBar] = useState('');
   if (!workout || !entry) return null;
 
-  const own = equipment(library.profile.settings, unit);
-  const bars = [...new Set([...BARS[unit], own.bar])].sort((a, b) => b - a);
+  const setBar = (value: number) => {
+    const state = getState();
+    updatePrefs({ bars: { ...state.prefs.bars, [barKey(state, entry)]: value } });
+  };
+  const togglePlate = (value: number) =>
+    updatePrefs({ plates: { ...getState().prefs.plates, [unit]: plates.includes(value) ? plates.filter((x) => x !== value) : [...plates, value].sort((a, b) => b - a) } });
+  const bars = [...new Set([...BARS[unit], bar])].sort((a, b) => b - a);
   const last = lastTime(library, workout, entry);
   const weights = [...new Set(entry.sets.map((s, k) => Number(s.weight ?? ghostSet(entry.sets, k, last)?.weight) || 0))]
     .filter((kg) => kg > 0)
@@ -32,7 +47,7 @@ export default function PlatesScreen() {
   const text = (n: number) => numberText(n, lang);
 
   const side = (weight: number) => {
-    const result = platesPerSide(weight, bar, own.plates);
+    const result = platesPerSide(weight, bar, plates);
     if (!result) return t('belowBar');
     const missing = result.missing ? ` (${t('platesMissing', { weight: `${text(result.missing)} ${unit}` })})` : '';
     return (result.plates.map(text).join(' + ') || t('barOnly')) + missing;
@@ -47,8 +62,8 @@ export default function PlatesScreen() {
             key={value}
             onPress={() => {
               haptic.tap();
-              const state = getState();
-              updatePrefs({ bars: { ...state.prefs.bars, [barKey(state, entry)]: value } });
+              setOwnBar('');
+              setBar(value);
             }}
             accessibilityLabel={`${t('bar')} ${text(value)} ${unit}`}
             accessibilityState={{ selected: value === bar }}
@@ -68,6 +83,31 @@ export default function PlatesScreen() {
           ))}
         </View>
       ) : <Text color="muted">{t('platesNone')}</Text>}
+      {changing ? (
+        <>
+          <View style={{ gap: space.m }}>
+            <Text variant="headline">{t('ownPlates')}</Text>
+            <Chips>
+              {[...new Set([...ALL_PLATES[unit], ...plates])].sort((a, b) => b - a).map((value) => (
+                <Chip key={value} label={text(value)} spoken={`${text(value)} ${unit}`} on={plates.includes(value)} mark="✓" onPress={() => togglePlate(value)} />
+              ))}
+            </Chips>
+          </View>
+          <Group>
+            <NumberRow
+              first
+              title={t('ownBar')}
+              unit={unit}
+              value={ownBar}
+              onChange={(value) => {
+                setOwnBar(value);
+                const weight = parseAmount(value, lang, MAX_BAR);
+                if (weight) setBar(weight);
+              }}
+            />
+          </Group>
+        </>
+      ) : <Button label={t('changePlates')} kind="plain" onPress={() => setChanging(true)} />}
     </ScrollView>
   );
 }

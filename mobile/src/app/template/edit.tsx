@@ -24,6 +24,7 @@ export default function EditTemplate() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const draft = useApp((s) => s.draft);
+  const isNew = useApp((s) => !s.draftBase);
   const library = useApp(fullLibrary);
   const keyboard = useKeyboardHeight();
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -119,6 +120,9 @@ export default function EditTemplate() {
           kind="secondary"
           onPress={() => router.push({ pathname: '/exercises', params: { for: 'template' } })}
         />
+        {isNew && !draftActions.changed() && (
+          <Button label={t('insertShared')} icon="square.and.arrow.down.fill" kind="plain" onPress={() => router.replace('/template/import')} />
+        )}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: keyboard ? space.m : insets.bottom + space.m, marginBottom: keyboard ?? 0, borderTopColor: c.line }]}>
         <Button label={t('save')} disabled={!ids.length} onPress={save} />
