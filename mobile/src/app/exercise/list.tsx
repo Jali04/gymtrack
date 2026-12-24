@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findExercises, type Area } from '../../core/exercises';
 import { exerciseText } from '../../features/exercise-text';
 import { exerciseIcon } from '../../features/icons';
-import { exerciseName, t } from '../../lib/i18n';
+import { exerciseName, getLang, t } from '../../lib/i18n';
 import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { Button, IconButton, Row, Text } from '../../ui/kit';
@@ -22,8 +22,8 @@ export default function ExerciseList() {
   const [area, setArea] = useState<Area>('all');
   const [archive, setArchive] = useState(false);
 
-  const active = findExercises(library, query, area);
-  const archived = findExercises(library, query, area, true);
+  const active = findExercises(library, query, area, false, getLang());
+  const archived = findExercises(library, query, area, true, getLang());
   // Wer sucht, soll auch Archiviertes finden.
   const open = archive || (!!query.trim() && !active.length);
   const create = () => router.push({ pathname: '/exercise/edit', params: { area, name: active.length ? '' : query.trim() } });

@@ -1,4 +1,4 @@
-import { START_NAMES_EN } from '../core/exercises';
+import { nameIn } from '../core/exercises';
 import { getLocales } from 'expo-localization';
 
 import type { Lang } from '../core/format';
@@ -472,6 +472,6 @@ export function t(key: TextKey, vars: Record<string, string | number> = {}): str
 }
 
 /** Name einer Übung, wie er angezeigt wird: Die Startübungen heißen auf Englisch anders. */
-export const exerciseName = (name: string) => (current === 'en' && Object.hasOwn(START_NAMES_EN, name) ? START_NAMES_EN[name] : name);
+export const exerciseName = (name: string) => nameIn(name, current);
 
 export const locale = () => (current === 'de' ? 'de-DE' : 'en-GB');
