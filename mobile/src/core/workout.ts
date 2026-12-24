@@ -326,16 +326,18 @@ const PLAN_STEP_KG = 0.13;
 
 /** Leichter als vorher: weniger Gewicht (oder mehr Hilfe), sonst weniger Wiederholungen, Zeit oder Sätze */
 function isLighter(lib: Library, entry: WorkoutEntry, sets: WorkoutSet[], before: WorkoutSet[]): boolean {
-  if (!before.length) return false;
-  const [now, then] = [topWeight(sets), topWeight(before)];
-  if (then > 0 || now > 0) {
-    // Gewicht noch offen: Verglichen wird am Ende.
-    if (then > 0 && sets.every((s) => s.weight == null)) return true;
-    if (Math.abs(now - then) > PLAN_STEP_KG) return now < then !== isAssisted(lib, entry);
-  }
+  if (!before.length || !sets.length) return !!before.length;
+  // Bei Unterstützung ist der Satz mit der wenigsten Hilfe der schwerste.
+  const assisted = isAssisted(lib, entry);
+  const kg = (s: WorkoutSet) => Number(s.weight) || 0;
+  const best = (list: WorkoutSet[]) => (assisted ? Math.min(...list.map(kg)) : Math.max(...list.map(kg)));
+  // Gewicht noch offen: Verglichen wird am Ende.
+  if (topWeight(before) > 0 && sets.every((s) => s.weight == null)) return true;
+  const [now, then] = [best(sets), best(before)];
+  if (Math.abs(now - then) > PLAN_STEP_KG) return now < then !== assisted;
   // Leichtere Sätze danach haben oft mehr Wiederholungen, die zählen hier nicht.
   const top = (list: WorkoutSet[], key: 'reps' | 'secs') =>
-    Math.max(0, ...list.filter((s) => (Number(s.weight) || 0) >= topWeight(list) - PLAN_STEP_KG).map((s) => Number(s[key]) || 0));
+    Math.max(0, ...list.filter((s) => Math.abs(kg(s) - best(list)) <= PLAN_STEP_KG).map((s) => Number(s[key]) || 0));
   return top(sets, 'reps') < top(before, 'reps') || top(sets, 'secs') < top(before, 'secs') || sets.length < before.length;
 }
 
