@@ -36,7 +36,7 @@ describe('Letztes Mal', () => {
   it('ordnet Arbeitssätze Arbeitssätzen zu, auch mit Aufwärmsätzen davor', () => {
     const last = { sets: [strength(40, 8, { type: 'W' }), strength(80, 8), strength(75, 8)], date: 0, seen: 0, otherDay: null };
     const today = [strength(0, 0, { type: 'W' }), strength(0, 0, { type: 'W' }), strength(0, 0), strength(0, 0)];
-    expect(today.map((_, i) => ghostSet(today, i, last)?.weight)).toEqual([40, undefined, 80, 75]);
+    expect(today.map((_, i) => ghostSet({ sets: today }, i, last)?.weight)).toEqual([40, undefined, 80, 75]);
   });
 
   it('bereitet leere Sätze wie beim letzten Mal vor, ohne Werte einzutragen', () => {

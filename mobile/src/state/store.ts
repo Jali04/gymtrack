@@ -21,7 +21,7 @@ import type { ExerciseFlags, ExType, IntervalSet, Library, MealPlan, Measurement
 import { intakesOf, logId } from '../core/supplements';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
-  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, isOld, withoutEffort,
+  markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, isOld, weightOpen, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
 import { equipment, warmupSets } from '../core/loading';
@@ -218,7 +218,7 @@ function patchedSet({ pr, ...old }: WorkoutSet, patch: Partial<WorkoutSet>): Wor
 }
 
 export type DoneResult =
-  | { kind: 'empty'; reason: 'fillFirst' | 'easeInFill' | 'holdUnclear' }
+  | { kind: 'empty'; reason: 'fillFirst' | 'easeInFill' | 'claudeNoWeight' | 'holdUnclear' }
   | { kind: 'done'; next: string | null; record: PersonalRecord | null };
 
 export const workoutActions = {
@@ -238,7 +238,7 @@ export const workoutActions = {
     const next = { ...current, normal: true };
     setCurrent({
       ...next,
-      exercises: current.exercises.map((e) => (e.eased && !isStarted(e) ? keyed(prepareEntry(library, next, { ...e, sets: [] }, unitOf(state))) : e)),
+      exercises: current.exercises.map((e) => ((e.eased || e.goal) && !isStarted(e) ? keyed(prepareEntry(library, next, { ...e, sets: [] }, unitOf(state))) : e)),
     });
   },
 
@@ -320,7 +320,7 @@ export const workoutActions = {
     const last = lastTime(library, current, entry);
     const top = (sets: WorkoutSet[]) =>
       Math.max(0, ...sets.filter((s) => (s.type ?? 'N') === 'N').map((s) => Number(s.weight) || 0));
-    const target = top(entry.sets) || (last && !isOld(library, current, entry, last) ? top(last.sets) : 0);
+    const target = top(entry.sets) || (entry.goal ? top(entry.goal) : last && !isOld(library, current, entry, last) ? top(last.sets) : 0);
     if (!target) return 'noWeight';
     const warmups = warmupSets(target, unitOf(state), usesBarbell(library, entry) ? barOf(state, entry) : 0);
     if (!warmups.length) return 'tooLight';
@@ -396,12 +396,13 @@ export const workoutActions = {
     if (!current || !entry || !set) return { kind: 'empty', reason: 'fillFirst' };
     const library = fullLibrary(state);
     const last = lastTime(library, current, entry);
-    const ghost = ghostSet(entry.sets, k, last);
+    const ghost = ghostSet(entry, k, last);
     const old = isOld(library, current, entry, last);
     const filled = old ? set : fillFromGhost(set, ghost, entryType(library, entry));
     // Das graue Gewicht steht noch da, zählt aber nicht: nicht ohne Gewicht speichern.
-    const weightOpen = old && Number(ghost?.weight) > 0 && isEmpty(set.weight);
-    if (weightOpen || !setHasData(filled)) return { kind: 'empty', reason: old ? 'easeInFill' : 'fillFirst' };
+    const missing = old && Number(ghost?.weight) > 0 && isEmpty(set.weight);
+    if (isEmpty(set.weight) && weightOpen(library, current, entry)) return { kind: 'empty', reason: 'claudeNoWeight' };
+    if (missing || !setHasData(filled)) return { kind: 'empty', reason: old ? 'easeInFill' : 'fillFirst' };
     return workoutActions.completeSet(index, k, filled);
   },
 

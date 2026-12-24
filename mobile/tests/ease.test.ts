@@ -5,7 +5,7 @@ import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import type { Absence, AbsenceMode, WeekStatus, Workout } from '../src/core/types';
 import { editedWorkout } from '../src/core/past';
-import { easeInHint, finishWorkout, isForgotten, isOld, lastTime, prepareEntry, workoutFromUnit } from '../src/core/workout';
+import { easeInHint, finishWorkout, isForgotten, isOld, lastTime, ghostSet, prepareEntry, weightOpen, workoutFromUnit } from '../src/core/workout';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const day = (ago: number) => dayKey(NOW - ago * DAY);
@@ -312,6 +312,72 @@ describe('Wiedereinstieg mit Claude', () => {
     expect(start(back([done(16, [strength(50, 8)])]))[0]).not.toHaveProperty('eased');
     expect(start(back([]))[0]).not.toHaveProperty('eased');
   });
+  it('zählt ein Training auch, wenn es nach dem Öffnen der App begonnen hat', () => {
+    const l = back([done(16), done(-0.1)]);
+    expect(comebackPlan(l, NOW)).toMatchObject({ at: 1 });
+    expect(comebackPlan(l, NOW + 0.2 * DAY)?.at).toBe(1);
+  });
+  it('eine reine Mobility-Einheit zählt mit Mobility als erledigt, sonst nicht', () => {
+    const stretch = workout({ id: 'm', daysAgo: 0.5, exercises: [{ exId: 'mob', sets: [{ type: 'N', minutes: 5, done: true }] }] });
+    const l = (units: unknown) => {
+      const x = back([stretch], { units });
+      x.exercises = [...x.exercises, { id: 'mob', name: 'Dehnen', category: 'Dehnen' } as never];
+      return x;
+    };
+    expect(comebackPlan(l([{ exercises: ['mob'] }, { exercises: ['e1'] }]), NOW)?.at).toBe(1);
+    expect(comebackPlan(l([{ exercises: ['e1'] }, { exercises: ['e2'] }]), NOW)?.at).toBe(0);
+  });
+  it('sagt, wenn man seit dem Plan wieder krank war oder heute schon trainiert hat', () => {
+    const l = back([done(16)], { startedAt: NOW - 5 * DAY });
+    l.profile.weekStatus.absences = [away('sick', 3, 2)];
+    expect(comebackPlan(l, NOW)).toMatchObject({ sickSince: true, doneToday: false });
+    expect(comebackPlan(back([done(0)]), NOW)).toMatchObject({ sickSince: false, doneToday: true });
+  });
+  it('ohne frühere Werte stehen die geplanten trotzdem zum Abhaken da', () => {
+    const [entry] = start(back([]));
+    expect(ghostSet(entry, 1, null)).toMatchObject({ weight: 60, reps: 10 });
+  });
+
+  const one = (x: object, sets: object[]) => {
+    const l = back([done(16, sets as never)], { plan: { e1: { sessions: [{ sets: sets.length, ...x }] } } });
+    return { l, entry: start(l)[0] };
+  };
+  const ended = ({ l, entry }: ReturnType<typeof one>, sets: object[]) =>
+    finishWorkout(l, { ...today, exercises: [{ ...entry, sets: sets.map((s) => ({ ...s, done: true })) as never }] }, { now: NOW + 60_000 }).exercises[0].eased;
+  it.each([
+    ['weniger Wiederholungen', { weight: 100, reps: 5 }, [strength(100, 8)], true],
+    ['ohne Zusatzgewicht', { weight: 0, reps: 8 }, [strength(20, 8)], true],
+    ['Gewicht offen', { reps: 8 }, [strength(100, 8)], true],
+    ['gleich', { weight: 100, reps: 8 }, [strength(100, 8)], false],
+    ['schwerer mit weniger Wiederholungen', { weight: 110, reps: 5 }, [strength(100, 8)], false],
+  ])('leichter als vorher? %s', (_, plan, sets, expected) => expect(!!one(plan, sets).entry.eased).toBe(expected));
+  it('Halten: kürzer ist leichter', () => {
+    const l = back([done(16, [{ type: 'N', secs: 60 }] as never)], { plan: { e1: { sessions: [{ sets: 1, secs: 20 }] } } });
+    l.profile.exerciseFlags = { e1: { type: 'isometric' } };
+    expect(start(l)[0]).toMatchObject({ goal: [{ secs: 20 }], eased: { why: 'break' } });
+  });
+  it.each([[40, true], [20, false], [10, false]])('mit Unterstützung: %i statt 20 kg Hilfe', (weight, expected) => {
+    const l = back([done(16, [strength(20, 8)])], { plan: { e1: { sessions: [{ sets: 1, reps: 8, weight }] } } });
+    l.exercises = l.exercises.map((e) => (e.id === 'e1' ? { ...e, name: 'Klimmzüge assistiert' } : e));
+    expect(!!start(l)[0].eased).toBe(expected);
+  });
+  it('wer trotz Plan so viel macht wie vorher, bekommt keinen Vermerk', () => {
+    const x = one({ weight: 60, reps: 8 }, [strength(100, 8)]);
+    expect(ended(x, [strength(100, 8)])).toBe(false);
+    expect(ended(x, [strength(60, 8)])).toMatchObject({ why: 'break' });
+  });
+  it('ohne genanntes Gewicht muss man eines eintragen', () => {
+    const { l, entry } = one({ reps: 8 }, [strength(100, 8)]);
+    expect(weightOpen(l, today, entry)).toBe(true);
+    const free = one({ reps: 8 }, [{ type: 'N', reps: 12 }]);
+    expect(weightOpen(free.l, today, free.entry)).toBe(false);
+  });
+  it('„Normal trainieren“ lässt den Plan weg', () => {
+    const l = back([done(16)]);
+    const entry = prepared(l, { ...today, normal: true });
+    expect(entry).not.toHaveProperty('goal');
+    expect(isOld(l, { ...today, normal: true }, entry, lastTime(l, today, entry))).toBe(false);
+  });
   it.each([
     ['units fehlt', { units: undefined }], ['units ist Text', { units: 'x' }], ['Einheit leer', { units: [null] }], ['Übungen weg', { units: [{ exercises: ['weg'] }] }],
   ])('%s: keine Karte', (_, more) => expect(comebackPlan(back([done(16)], more), NOW)).toBeNull());
@@ -328,5 +394,8 @@ describe('Wiedereinstieg mit Claude', () => {
 
 it('vergessen zu beenden: ab sechs Stunden', () => {
   expect(isForgotten(workout({ exercises: [] }), NOW + 5 * 3_600_000)).toBe(false);
-  expect(isForgotten({ ...workout({ exercises: [] }), startTime: NOW }, NOW + 6 * 3_600_000)).toBe(true);
+  const old = { ...workout({ exercises: [] }), startTime: NOW };
+  expect(isForgotten(old, NOW + 6 * 3_600_000)).toBe(true);
+  // Wer eben noch einen Satz abgehakt hat, trainiert.
+  expect(isForgotten({ ...old, exercises: [{ exId: 'e1', sets: [{ ...strength(100, 8), done: true, doneAt: NOW + 5 * 3_600_000 }] }] }, NOW + 7 * 3_600_000)).toBe(false);
 });
