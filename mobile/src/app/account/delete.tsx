@@ -35,7 +35,7 @@ export default function DeleteAccount() {
   };
 
   return (
-    <FormPage title={t('deleteAccount')} action={t('deleteForever')} error={error && t(error)} danger busy={busy} disabled={!password} onCancel={() => router.back()} onSave={() => confirm(t('deleteAccountTitle'), email ?? '', t('deleteForever'), () => void remove(), true)}>
+    <FormPage title={t('deleteAccount')} action={t('deleteForever')} error={error && t(error)} danger lockable busy={busy} disabled={!password} onCancel={() => router.back()} onSave={() => confirm(t('deleteAccountTitle'), email ?? '', t('deleteForever'), () => void remove(), true)}>
       <Text>{t('deleteAccountBody')}</Text>
       <Text color="muted">{t('deleteAccountHint')}</Text>
       <Button kind="secondary" label={t('saveBackup')} onPress={() => router.push('/data')} />

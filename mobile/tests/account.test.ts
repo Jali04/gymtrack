@@ -60,6 +60,8 @@ it('Passwort ändern prüft zuerst das alte', async () => {
   mockAuth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { code: 'invalid_credentials', status: 400 } });
   expect(await app.changePassword('falsch', 'neuneuneu')).toEqual({ ok: false, message: 'currentPasswordWrong' });
   expect(mockAuth.updateUser).not.toHaveBeenCalled();
+  mockAuth.signInWithPassword.mockRejectedValueOnce(new Error('keychain'));
+  expect(await app.changePassword('alt', 'neuneuneu')).toEqual({ ok: false, message: 'authFailed' });
   expect(await app.changePassword('alt', 'neuneuneu')).toEqual({ ok: true });
   expect(mockAuth.updateUser).toHaveBeenCalledWith({ password: 'neuneuneu' });
 });

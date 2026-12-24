@@ -3,10 +3,11 @@
 // Übersetzer wie Zeilen aus der Datenbank, Kaputtes fällt weg.
 import { ACTIVITIES, AGE_RANGE, AIMS, type BodyData } from './calorie-goal';
 import { ownRow, rowTo, type EditableTypes } from './edits';
-import { absencesOf, dayKey } from './ease';
+import { absencesOf, dayKey, lastDay } from './ease';
 import { EX_TYPES, type ExerciseFlags, type Library, type Workout } from './types';
 import { emptyLibrary, entryName, entryType, START_EXERCISES } from './exercises';
 import type { Lang, Unit } from './format';
+import { MAX_STOCK } from './supplements';
 import { GOALS_ID, toMealPlan, toProfile, type Row } from './rows';
 
 export interface Backup {
@@ -33,16 +34,20 @@ const isTime = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as
 const upTo = (max: number, ...values: unknown[]) => values.every((n) => typeof n === 'number' && n >= 0 && n <= max);
 
 const isPlain = (v: unknown) => v === null || (typeof v === 'number' ? Number.isFinite(v) : typeof v !== 'object');
-const simple = (o: Row): Row => Object.fromEntries(Object.entries(o).filter(([, v]) => isPlain(v)));
+/** Damit rechnet die App als Text, eine Zahl an dieser Stelle wäre auch ein Absturz. */
+const TEXT = ['name', 'category', 'note', 'notes', 'templateName', 'customName', 'customCategory', 'exName', 'supersetGroup', 'time', 'pace'];
+const asText = (k: string, v: unknown) => (v != null && TEXT.includes(k) ? String(v) : v);
+const simple = (o: Row): Row => Object.fromEntries(Object.entries(o).filter(([, v]) => isPlain(v)).map(([k, v]) => [k, asText(k, v)]));
 /** Alles, was in der App Text oder Zahl ist. Ein Objekt an dieser Stelle ließe die Seite abstürzen. */
 const flat = <T extends object>(item: T, ...nested: (keyof T)[]): T =>
-  Object.fromEntries(Object.entries(item).map(([k, v]) => [k, nested.includes(k as keyof T) || isPlain(v) ? v : null])) as T;
-const texts = (o: Row) => Object.fromEntries(Object.entries(o).filter(([, v]) => v === null || typeof v === 'string'));
+  Object.fromEntries(Object.entries(item).map(([k, v]) => [k, nested.includes(k as keyof T) ? v : isPlain(v) ? asText(k, v) : null])) as T;
+const texts = (o: Row) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && isPlain(v)).map(([k, v]) => [k, String(v)]));
 function cleanWorkout(w: Workout): Workout {
   return {
     ...flat(w, 'exercises'),
-    exercises: maps(w.exercises).map((e) => ({
+    exercises: maps(w.exercises).map(({ exType, ...e }) => ({
       ...simple(e),
+      ...(EX_TYPES.includes(exType) && { exType }),
       ...(e.exId != null && { exId: String(e.exId) }),
       ...(isMap(e.eased) && { eased: simple(e.eased) }),
       ...(e.hiitSets != null && { hiitSets: maps(e.hiitSets).map(simple) }),
@@ -75,7 +80,7 @@ const VALID: { [K in List]: (x: EditableTypes[K]) => boolean } = {
   programs: (x) => !!x.name.trim(),
   workouts: (x) => isTime(x.date) && isTime(x.startTime) && (x.endTime == null || isTime(x.endTime)),
   measurements: (x) => isTime(x.date) && x.weight > 0 && upTo(1000, x.weight, x.bf ?? 0),
-  supplements: (x) => !!x.name.trim() && upTo(1e6, x.dose.stock ?? 0, x.dose.takenThen) && isTime(x.createdAt || 1),
+  supplements: (x) => !!x.name.trim() && upTo(MAX_STOCK, x.dose.stock ?? 0, x.dose.takenThen + 1) && isTime(x.createdAt || 1),
   supplement_log: (x) => DAY.test(x.date) && !!x.suppId,
   nutrition_logs: (x) => DAY.test(x.date) && !!x.entry.name && upTo(1e5, x.entry.calories, x.entry.protein, x.entry.carbs, x.entry.fat, x.entry.grams, x.entry.amount ?? 0),
   nutrition_goals: (x) => x.goals.calories > 0 && upTo(1e5, ...Object.values(x.goals)),
@@ -103,7 +108,8 @@ function read<K extends List>(table: K, raw: unknown, toRow: (x: Row) => Row): E
 /** Feldnamen der Web-App (js/sync.js, toDb) */
 const FROM_WEB: { [K in List]?: (x: Row) => Row } = {
   templates: (x) => ({ ...x, exercise_ids: x.exerciseIds }),
-  programs: (x) => ({ ...x, in_order: x.inOrder }),
+  // Sehr alte Dateien haben eine Liste von Montag bis Sonntag statt des Plans.
+  programs: (x) => ({ ...x, in_order: x.inOrder, schedule: x.schedule ?? Object.fromEntries(maps(x.days).map((d, i) => [(i + 1) % 7, d.templateId])) }),
   workouts: (x) => ({ ...x, start_time: ms(x.startTime) || ms(x.date), end_time: ms(x.endTime) || null, date: ms(x.date) || ms(x.startTime), template_id: x.templateId, template_name: x.templateName }),
   measurements: (x) => ({ ...x, date: ms(x.date) }),
   supplements: (x) => ({
@@ -131,7 +137,9 @@ function closed(library: Library, exportedAt: number, now: number): Library {
   const absences = absencesOf(library).flatMap((a) => {
     if (typeof a.id !== 'string' || !DAY.test(a.from) || (a.to != null && !DAY.test(a.to))) return [];
     if (a.to || (exportedAt && now - exportedAt < 2 * 86_400_000)) return [a];
-    const to = exportedAt ? dayKey(exportedAt) : '';
+    const saved = exportedAt ? dayKey(exportedAt) : '';
+    // Ein Deload hört auch von selbst auf.
+    const to = lastDay(a) < saved ? lastDay(a) : saved;
     return to >= a.from ? [{ ...a, to }] : [];
   });
   return { ...library, profile: { ...library.profile, weekStatus: { absences } } };

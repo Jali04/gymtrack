@@ -234,3 +234,39 @@ it('Objekte statt Text, fremde Stempel und unmögliche Zahlen kommen nicht in di
   expect(lib.profile.exerciseFlags.e1).toEqual({ muscles: { back: 1 } });
   expect(Math.max(...[...lib.workouts, ...lib.templates].map((i) => i.updated_at!))).toBeLessThan(Date.now() + 1000);
 });
+
+it('neues Handy: archivierte Startübungen, großer Vorrat und Pläne aus alten Dateien kommen richtig an', () => {
+  const app = boot();
+  app.importBackup(file({
+    exercises: [{ id: 'e9', name: 'Laufen', category: 'Cardio' }, { id: 'e1', name: 'Bankdrücken', category: 'Brust' }], exerciseFlags: { e9: { archived: true }, e1: { type: 'time' } },
+    supplements: [{ id: 's1', name: 'Kreatin', supplySize: 2_500_000, lastRefillTakenCount: -1 }],
+    templates: [{ id: 17, name: 'Push', exerciseIds: ['e1'] }], programs: [{ id: 7, name: 'Neu', schedule: { 1: 17 } }, { id: 8, name: 'Alt', days: [{ templateId: 17 }, {}, {}, {}, {}, {}, { templateId: 17 }] }],
+    weekStatus: { absences: [{ id: 'd', mode: 'deload', from: '2026-10-01', to: null }] },
+    workouts: [w1({ exercises: [{ isCustom: true, customName: 123, exType: 'x', sets: [{ reps: 3 }] }] })],
+  }));
+  const lib = app.lib();
+  expect(lib.profile.exerciseFlags).toMatchObject({ e9: { archived: true }, e1: { type: 'time' } });
+  expect(lib.exercises.filter((x) => x.name === 'Bankdrücken')).toHaveLength(1);
+  expect(lib.supplements).toHaveLength(1);
+  expect(lib.programs.map((p) => p.schedule)).toEqual([{ 1: '17' }, { 1: '17', 0: '17' }]);
+  expect(lib.workouts[0].exercises[0]).toMatchObject({ customName: '123', exType: 'strength' });
+});
+
+it('ein offener Deload endet nach sieben Tagen, nicht erst mit der Datei', () => {
+  const lib = file().library;
+  lib.profile = { ...lib.profile, weekStatus: { absences: [{ id: 'd', mode: 'deload', from: '2026-10-01', to: null }] } };
+  const own = JSON.parse(JSON.stringify(toBackup({ library: lib, body: {} }, {}, new Date('2026-12-01T12:00:00Z'))));
+  expect(readBackup(own, Date.parse('2026-12-10'))!.library.profile.weekStatus.absences![0].to).toBe('2026-10-07');
+});
+
+it('hochgeladen, aber nicht geladen, reicht vor dem Einlesen nicht', async () => {
+  const app = await online();
+  app.importBackup(file({ workouts: [w1()] }));
+  const from = mockDb.client.from;
+  mockDb.client.from = (table: string) => {
+    if (table === 'meal_plans') throw new Error('offline');
+    return from(table);
+  };
+  expect(await app.freshLibrary()).toBeNull();
+  expect(mockDb.tables.workouts).toHaveLength(1);
+});

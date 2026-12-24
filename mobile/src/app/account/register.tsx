@@ -69,7 +69,7 @@ export default function Register() {
     );
   }
   return (
-    <FormPage title={t('createAccount')} action={t('createAccount')} error={error && t(error)} busy={busy} onCancel={() => router.back()} onSave={() => void save()}>
+    <FormPage title={t('createAccount')} action={t('createAccount')} error={error && t(error)} lockable busy={busy} onCancel={() => router.back()} onSave={() => void save()}>
       <Text color="muted">{t('registerIntro')}</Text>
       <EmailField label={t('email')} value={email} onChangeText={typed(setEmail)} returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} />
       <PasswordField ref={passwordInput} fresh label={t('newPassword')} value={password} onChangeText={typed(setPassword)} returnKeyType="next" onSubmitEditing={() => againInput.current?.focus()} />
