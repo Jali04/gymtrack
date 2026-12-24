@@ -21,5 +21,5 @@ export const isDev = env.variant !== 'production';
 const LEGAL = 'https://jali04.github.io/gymtrack/legal/';
 export const legalUrls = (lang: 'de' | 'en') => {
   const anchor = lang === 'en' ? '#en' : '';
-  return { privacy: `${LEGAL}datenschutz.html${anchor}`, imprint: `${LEGAL}impressum.html${anchor}` };
+  return { claude: `${LEGAL}datenschutz.html#claude${lang === 'en' ? '-en' : ''}`, privacy: `${LEGAL}datenschutz.html${anchor}`, imprint: `${LEGAL}impressum.html${anchor}` };
 };

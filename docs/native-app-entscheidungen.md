@@ -56,3 +56,12 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Mengen in g, ml oder Stück mit sichtbarem Gewicht, keine Ess- und Teelöffel bei neuen Einträgen.
 - Ein leerer Vorrat sperrt das Abhaken nicht. Beim Auffüllen fragt die App nach der Menge.
 - Barcode-Scanner und Online-Suche als eigener Schritt (Kamera nötig). Gefundene Werte landen beim ersten Mal in einem Formular zum Prüfen; danach merkt sich das Gerät, welches Lebensmittel zum Barcode gehört. Fehlende Werte bleiben leer statt 0.
+
+## Coach, Claude und Einstieg (2026-12-24)
+- Kein eigener Coach-Bereich: Hinweise stehen dort, wo man handelt, höchstens einer im Fortschritt, vier Wochen ausblendbar.
+- Eine Startseite mit „Ohne Konto starten“ und „Anmelden“, keine Tour.
+- Zwei Startvorlagen, Ganzkörper A und B. Gespeichert werden sie erst beim Übernehmen.
+- Claude hat eine Seite in den Einstellungen: verbinden, Fragen, trennen.
+- Das Konto ist vollständig in der App: anlegen, Passwort, Sicherung speichern und einlesen, löschen.
+- Keine Abzeichen, Ränge und kein Konfetti. Eine kurze Hilfe statt vieler Erklärungen.
+- Nachgeholt werden: Supersätze anlegen, Übung im Training tauschen, Änderungen in die Vorlage übernehmen, Essensplan bearbeiten, Vorlagen teilen, eigene Hantelscheiben.

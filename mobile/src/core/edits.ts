@@ -44,6 +44,8 @@ export interface Edit {
   sent?: Item[];
   /** Zählt hoch, damit eine Änderung während des Hochladens nicht verloren geht. */
   rev: number;
+  /** Aus einer Sicherung: nur anlegen. Gibt es die Zeile im Konto schon, bleibt sie, wie sie ist. */
+  addOnly?: true;
 }
 
 interface Mapping {
@@ -65,6 +67,14 @@ const MAPPING: Record<EditTable, Mapping> = {
   food_library: { from: fromFood as (item: Item) => Row, to: toFood as (r: Row) => Item, columns: foodColumns },
   profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item, columns: profileColumns },
 };
+
+/** Zeile → App und zurück, damit auch Sicherungen aus einer Datei durch dieselbe Prüfung laufen. */
+export const rowTo = <K extends EditTable>(table: K, r: Row) => MAPPING[table].to(r) as EditableTypes[K];
+export function ownRow(table: EditTable, item: Row): Row {
+  const { from, columns } = MAPPING[table];
+  const row = from(item as Item);
+  return { ...(columns ? columns(row, null) : row), id: item.id, updated_at: item.updated_at };
+}
 
 export const profileFields = ({ profile }: Library): ProfileFields => ({
   id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, weekStatus: profile.weekStatus,
@@ -297,6 +307,7 @@ export async function sendEdit(
       continue;
     }
 
+    if (edit.addOnly) return to(row);
     const remote = from(to(row));
     // Ohne älteren Stand ist die Zeile das eigene Anlegen, dessen Antwort fehlte. Richtwerte haben eine
     // feste Zeile je Konto, die kann auch die Web-App angelegt haben.

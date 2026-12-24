@@ -400,6 +400,32 @@ function freshPoints(curve: Curve, since: number): Point[] {
   return full.filter((p) => p.time >= back);
 }
 
+const LARGE = ['chest', 'lats', 'upper_back', 'quads', 'hamstrings', 'glutes'];
+const FEW_SETS = 3;
+const MANY_SETS = 8;
+/** Kommen mehr Sätze keinem Muskel zu, ist der Vergleich nichts wert. */
+const MAX_UNKNOWN = 0.2;
+
+export interface Neglected {
+  id: string;
+  sets: number;
+  /** Zum Vergleich der am meisten trainierte große Muskel */
+  most: { id: string; sets: number };
+}
+
+/** Ein großer Muskel, der über mindestens drei Wochen kaum dran war, während andere viel bekommen. */
+export function neglectedMuscle(lib: Library, now: number, { groups, weeks }: MuscleWeek): Neglected | null {
+  if (weeks < 3 || isEasingIn(lib, now)) return null;
+  const large = groups.filter((g) => LARGE.includes(g.id));
+  const [most, least] = [large[0], large[large.length - 1]];
+  if (!most || most.sets < MANY_SETS || least.sets >= FEW_SETS) return null;
+  const entries = within(lib, weekStart(now, LOOK_BACK_WEEKS), now)
+    .flatMap((w) => w.exercises.filter((e) => entryType(lib, e) === 'strength' && entryDomain(lib, e, w) !== 'mobility'));
+  const count = (list: WorkoutEntry[]) => list.reduce((n, e) => n + e.sets.filter(isWork).length, 0);
+  if (count(entries.filter((e) => !Object.keys(sharesOf(lib, e)).length)) > count(entries) * MAX_UNKNOWN) return null;
+  return { id: least.id, sets: least.sets, most: { id: most.id, sets: most.sets } };
+}
+
 export interface Stuck {
   exId: string;
   /** Volle Trainings ohne neuen Bestwert */

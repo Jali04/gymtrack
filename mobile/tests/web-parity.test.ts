@@ -20,6 +20,10 @@ it('Einwilligung: gleiche Version, gleicher Wortlaut', () => {
   expect(auth).toContain(`HEALTH_CONSENT_VERSION = '${HEALTH_CONSENT_VERSION}'`);
   expect(auth).toContain(`HEALTH_CONSENT_TEXT_DE = '${HEALTH_CONSENT_TEXT.de}'`);
   expect(auth).toContain(`HEALTH_CONSENT_TEXT_EN = '${HEALTH_CONSENT_TEXT.en}'`);
+  for (const age of ['Ich bin mindestens 18 Jahre alt.', 'I am at least 18 years old.']) {
+    expect(auth).toContain(`age: '${age}'`);
+    expect(readFileSync(join(__dirname, '../src/lib/i18n.ts'), 'utf8')).toContain(`consentAge: '${age}'`);
+  }
 });
 
 it('Einwilligung: ältere, fehlende oder unvollständige zählen nicht, neuere schon', () => {

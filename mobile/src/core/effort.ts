@@ -1,6 +1,6 @@
 // Anstrengung als "wie viele Wiederholungen wären noch gegangen". Gespeichert
 // wird wie in der Web-App RPE, also 10 − übrige Wiederholungen.
-import { entryDomain, entryType, isAssisted } from './exercises';
+import { entryDomain, entryType, isAssisted, isBodyweight } from './exercises';
 import { entryTarget } from './targets';
 import { toKg, type Unit, weightIn } from './format';
 import type { Library, Target, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -36,11 +36,11 @@ function reserve(entry: WorkoutEntry, minReps = 0): { weight: number; left: numb
 }
 
 /** Alle geplanten Sätze mit demselben Gewicht am oberen Ende des Ziels, und keiner bis zum Versagen. */
-function reachedTarget(entry: WorkoutEntry, target: Target | null): { weight: number; left: number } | null {
+function reachedTarget(entry: WorkoutEntry, target: Target | null, bodyweight: boolean): { weight: number; left: number } | null {
   if (!target?.repsMax) return null;
   const work = entry.sets.filter((s) => (s.type ?? 'N') === 'N' && Number(s.reps) > 0);
   const weight = Number(work[0]?.weight) || 0;
-  const all = work.length >= (target.sets ?? 1) && weight > 0 &&
+  const all = work.length >= (target.sets ?? 1) && (weight > 0 || bodyweight) &&
     work.every((s) => Math.abs((Number(s.weight) || 0) - weight) < 0.05 && Number(s.reps) >= target.repsMax!);
   // Wenige schwere Wiederholungen können das Maximum gewesen sein. Das weiß nur, wer es angibt.
   if (work.length && target.repsMax <= 5 && (repsLeft(work.at(-1)!) ?? 0) < 1) return null;
@@ -61,7 +61,7 @@ function nextWeight(kg: number, unit: Unit): number | null {
  * mindestens 3 Wiederholungen übrig oder zweimal nacheinander mindestens 2.
  * Ebenso, wenn alle Sätze das obere Ende des Ziels aus der Vorlage erreicht haben.
  */
-export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null; reached?: true } | null {
+export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null; reached?: true; bodyweight?: true } | null {
   if (entryType(lib, entry) !== 'strength' || isAssisted(lib, entry) || entryDomain(lib, entry, current) === 'mobility') return null;
   // Nach einer Pause und in der Deload-Woche gilt das Gegenteil.
   if (entry.eased || easeInHint(lib, current) || inDeload(lib, current.startTime)) return null;
@@ -71,13 +71,15 @@ export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEnt
   // Nach einer Pause erst einmal wieder auf das alte Gewicht kommen.
   if (!last || wasEased(lib, last) || pausedSince(lib, last.workout.startTime, current.startTime) || isOld(lib, current, entry, lastTime(lib, current, entry))) return null;
   const target = entryTarget(lib, current, entry);
-  const reached = reachedTarget(last.entry, target);
+  const reached = reachedTarget(last.entry, target, isBodyweight(lib, entry));
   const now = reached ?? reserve(last.entry, target?.repsMin);
   if (!now) return null;
   const [before] = earlierOnes;
   // Deutlich leichter als sonst war Absicht, zum Beispiel ein Deload ohne Eintrag.
   const usual = Math.max(0, ...earlierOnes.slice(0, 3).flatMap((p) => p.entry.sets).map((s) => (s.type === 'W' ? 0 : Number(s.weight) || 0)));
   if (now.weight < usual * 0.9) return null;
+  // Mit dem eigenen Körper gibt es keine nächste Hantel, nur mehr Wiederholungen oder Zusatzgewicht.
+  if (reached && !reached.weight) return { weightKg: null, reached: true, bodyweight: true };
   if (reached) return { weightKg: nextWeight(reached.weight, unit), reached: true };
   if (now.left < 2) return null;
   if (now.left < 3) {
@@ -85,4 +87,12 @@ export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEnt
     if (!earlier || earlier.left < 2 || Math.abs(earlier.weight - now.weight) > 0.05) return null;
   }
   return { weightKg: nextWeight(now.weight, unit) };
+}
+
+/** Die erste Kraftübung im Training, die noch nie dran war. Nur sie bekommt einen Hinweis zum Gewicht, sonst stünde er überall. */
+export function firstNewExercise(lib: Library, current: Workout): number {
+  return current.exercises.findIndex((entry) =>
+    entryType(lib, entry) === 'strength' && entryDomain(lib, entry, current) !== 'mobility' && !isBodyweight(lib, entry) && !isAssisted(lib, entry) &&
+    // Bis zum letzten Satz, sonst rückt mitten im Tippen alles hoch.
+    !(entry.sets.length && entry.sets.every((s) => s.done)) && !lastTime(lib, current, entry));
 }

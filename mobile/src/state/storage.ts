@@ -25,6 +25,8 @@ export interface Prefs {
   startGoalsChosen?: string[];
   /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;
+  /** Startseite gesehen */
+  welcomed?: boolean;
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -72,11 +74,34 @@ export const storage = {
   products: (scope: string) => read<Products>(`products:${scope}`, {}),
   saveProducts: (scope: string, products: Products | null) => write(`products:${scope}`, products),
 
+  /** Ausgeblendete Hinweise im Fortschritt und bis wann */
+  hints: (scope: string) => read<Record<string, number>>(`hints:${scope}`, {}),
+  saveHints: (scope: string, hints: Record<string, number> | null) => write(`hints:${scope}`, hints),
+
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),
 
   rest: () => read<RestTimer | null>('rest', null),
   saveRest: (rest: RestTimer | null) => write('rest', rest),
+
+  /** Entfernt alles, was zu diesem Konto auf dem Gerät liegt. Nur nach dem Löschen des Kontos. */
+  forget: (scope: string) => {
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync']) {
+      kv.remove(`${kind}:${scope}`);
+      kv.remove(`broken:${kind}:${scope}`);
+    }
+  },
+
+  /** Für die Sicherung: was außer Bibliothek und Rechner noch auf dem Gerät liegt */
+  others: (scope: string) => {
+    const keys = [`current:${scope}`, `products:${scope}`, `hints:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
+    // Ohne Konto Entstandenes, das noch niemand übernommen hat
+    if (scope !== GUEST) keys.push(`local:${GUEST}`, `edits:${GUEST}`);
+    return Object.fromEntries(keys.flatMap((key) => {
+      const raw = kv.get(key);
+      return raw == null ? [] : [[key.replace(`:${scope}`, ''), key.startsWith('broken:') ? raw : read<unknown>(key, null)]];
+    }));
+  },
 
   lastSync: (scope: string) => read<number | null>(`sync:${scope}`, null),
   saveLastSync: (scope: string, at: number | null) => write(`sync:${scope}`, at),

@@ -10,7 +10,9 @@ import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '
 import { newWorkout, repeatWorkout, thisWeek, workoutFromTemplate } from '../../core/workout';
 import { ABSENCE_ICON, ABSENCE_NAME, rangeText } from '../../features/absence';
 import { mobilityText } from '../../features/history';
+import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
+import { StarterTemplates } from '../../features/StarterTemplates';
 import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
@@ -37,7 +39,8 @@ const count = (n: number) => (n === 1 ? t('exerciseCount') : t('exercisesCount',
 
 const preview = (template: Template) => router.push({ pathname: '/template/[id]', params: { id: template.id } });
 
-let resumed = false;
+/** Wer so oft ohne Vorlage trainiert hat, braucht den Vorschlag nicht mehr. */
+const STARTER_WORKOUTS = 5;
 
 export default function TrainingScreen() {
   const library = useApp(fullLibrary);
@@ -47,8 +50,8 @@ export default function TrainingScreen() {
 
   // Beim App-Start direkt zurück ins laufende Training.
   useEffect(() => {
-    if (!resumed && getState().current) router.push('/workout');
-    resumed = true;
+    if (!launch.resumed && getState().current) router.push('/workout');
+    launch.resumed = true;
   }, []);
 
   const [chosen, setArea] = useState<Area>('all');
@@ -111,6 +114,7 @@ export default function TrainingScreen() {
       {!current && ready && (
         <View style={{ gap: space.m }}>
           {filters && <AreaFilter value={area} onChange={setArea} />}
+          {!library.templates.length && !sick && library.workouts.length < STARTER_WORKOUTS && <StarterTemplates />}
           <Group title={t('templates')} right={others.length > 0 && <IconButton icon="plus" label={t('newTemplate')} color="accentText" onPress={create} />}>
             {templates.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
             {!others.length && (

@@ -1,10 +1,14 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { t } from '../../lib/i18n';
+import { Welcome } from '../../features/Welcome';
+import { showsWelcome, useApp } from '../../state/store';
 import { useColors } from '../../ui/theme';
 
 export default function TabLayout() {
   const c = useColors();
+  // Kein eigener Bildschirm: So gibt es nichts, wohin man zurückwischen könnte.
+  if (useApp(showsWelcome)) return <Welcome />;
   return (
     <NativeTabs tintColor={c.accentText} minimizeBehavior="never">
       <NativeTabs.Trigger name="index">

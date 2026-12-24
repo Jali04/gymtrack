@@ -32,8 +32,8 @@ function easedText({ eased, goal }: WorkoutEntry): string {
 }
 
 export function ExerciseCard({
-  library, workout, index, settings, onMessage,
-}: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: ShowMessage }) {
+  library, workout, index, isNew, settings, onMessage,
+}: { library: Library; workout: Workout; index: number; isNew: boolean; settings: RowSettings; onMessage: ShowMessage }) {
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
   const name = entryName(library, entry);
@@ -115,9 +115,10 @@ export function ExerciseCard({
               {easedText(entry)}
             </Text>
           )}
+          {isNew && <Text variant="small" color="accentText">{t('newExerciseHint')}</Text>}
           {hint && (
             <Text variant="small" color="accentText">
-              {hint.weightKg == null
+              {hint.bodyweight ? t('reachedBodyweight') : hint.weightKg == null
                 ? t(hint.reached ? 'reachedOpen' : 'moreWeightOpen')
                 : t(hint.reached ? 'reached' : 'moreWeight', { weight: `${weightText(hint.weightKg, settings.unit, settings.lang)} ${settings.unit}` })}
             </Text>
