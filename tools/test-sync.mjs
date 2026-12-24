@@ -529,6 +529,28 @@ test('Profil: neues Konto, die Handy-App hat schon ein Feld geschrieben, hier bl
   assert.deepEqual(p.exercise_flags, { e5: { type: 'time' }, e6: { archived: true } });
 });
 
+test('Profil: neues Konto, Pausen aus der Handy-App und von hier bleiben beide', async () => {
+  const cloud = new Cloud();
+  const start = emptyDb();
+  start.weekStatus = { weekKey: 5, mode: 'normal', absences: [{ id: 'x', mode: 'sick', from: '2026-12-01', to: '2026-12-02' }] };
+  cloud.put('profiles', { id: 'u1', active_program_id: null, week_status: { mode: 'normal', weekKey: 7, absences: [{ id: 'y', mode: 'vacation', from: '2026-12-20', to: null }] }, custom_categories: {}, settings: { weeklyGoal: 4 }, exercise_flags: {}, current_workout: null, updated_at: now + 500 });
+  wait(1000);
+  const a = new Device(cloud, 'A', start);
+  await a.sync();
+  assert.deepEqual(ids(cloud.get('profiles', 'u1').week_status.absences), ['x', 'y']);
+  assert.equal(a.db.settings.weeklyGoal, 4);
+  assert.equal(a.db.settings.barWeight, 20);
+});
+
+test('Profil: ohne Gedächtnis kommt ein anderswo beendetes Programm nicht zurück', async () => {
+  const { cloud, a } = await twoDevices(s => { s.activeProgram = { id: 'p1' }; });
+  delete a.storage.dscpln_sync_profile; delete a.storage.dscpln_sync_memory;
+  Object.assign(cloud.get('profiles', 'u1'), { active_program_id: null, updated_at: now });
+  a.boot(); await a.sync();
+  assert.equal(a.db.activeProgram, null);
+  assert.equal(cloud.get('profiles', 'u1').active_program_id, null);
+});
+
 test('Profil: danach beendet ein anderes Gerät das Programm, das gilt auch hier', async () => {
   const { cloud, a } = await twoDevices(s => { s.activeProgram = { id: 'p1' }; });
   Object.assign(cloud.get('profiles', 'u1'), { active_program_id: null, week_status: { weekKey: 0, mode: 'normal' }, updated_at: now });

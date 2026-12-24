@@ -864,18 +864,19 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
       if (remoteTs > localTs) localStorage.removeItem(NEW_PROFILE_KEY);
 
       merged = { current_workout: local.current_workout };
-      // On this device's first sync a column nobody wrote to says nothing: the native
-      // app writes single columns, so a new account can have just one of them filled.
-      const unwritten = col => remote[col] == null || (!memory.profile && _isUnwritten(col, remote[col]));
-      merged.active_program_id = !memory.profile && !remote.active_program_id ? local.active_program_id
+      // Only the native app has written to this account so far, single columns. What it
+      // left alone or lacks says nothing about the values on this device.
+      const nativeOnly = !memory.profile && Object.keys(remote.settings || {}).every(k => k === 'weeklyGoal');
+      const unwritten = col => remote[col] == null || (nativeOnly && _isUnwritten(col, remote[col]));
+      merged.active_program_id = nativeOnly && !remote.active_program_id ? local.active_program_id
         : _mergeValue(base.active_program_id, local.active_program_id, remote.active_program_id, localIsNewer);
       for (const col of PROFILE_MAPS) {
         // null = column never written; it must not wipe this device's values.
         // A setting the cloud row lacks keeps its local default (bar weight, plates, …).
         merged[col] = unwritten(col) ? local[col]
-          : _mergeMap(base[col], local[col], remote[col], localIsNewer, col === 'settings' || (col === 'exercise_flags' && !memory.profile));
+          : _mergeMap(base[col], local[col], remote[col], localIsNewer, nativeOnly || col === 'settings' || (col === 'exercise_flags' && !memory.profile));
       }
-      merged.week_status = _withMergedAbsences(merged.week_status, base.week_status, local.week_status, remote.week_status, localIsNewer);
+      merged.week_status = _withMergedAbsences(merged.week_status, nativeOnly ? null : base.week_status, local.week_status, remote.week_status, localIsNewer);
       changed = Object.keys(merged).filter(col => col === 'current_workout'
         ? !_same(local[col], memory.profile ? memory.profile[col] : remote[col])
         : !_same(merged[col], remote[col]));
