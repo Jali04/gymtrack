@@ -56,7 +56,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] Accessibility-Basics: `aria-label` an Icon-Buttons, Modal-Fokus, Kontrast, reduced motion ([09](09-accessibility.md))
 - [ ] Lighthouse-Messung, `defer` für Skripte, Lazy-Loading von Scanner/Konfetti
 - [ ] `SECURITY.md` + `security.txt`
-- [ ] Open-Source-Lizenzen-Seite in der App, Open-Food-Facts-Quellenangabe
+- [ ] Open-Source-Lizenzen-Seite in der App (auch die Körperkarte `body-muscles`, siehe `LICENSES/`), Open-Food-Facts-Quellenangabe
 - [ ] VVT und kurze DSFA angelegt (privat)
 - [x] Root-`README.md`
 
