@@ -49,6 +49,15 @@ describe('Vorlagen für den Anfang', () => {
     expect(starterNames(lib, STARTERS[0].slots, 'de')).toEqual(['Kniebeugen', 'Bench Press', 'latzug ', 'Bizeps Curls']);
   });
 
+  it('A steht auch nach dem Abgleich vor B, und jede Übung nur einmal in der Vorlage', () => {
+    let k = 9;
+    const base = emptyLibrary();
+    const lib = { ...base, exercises: base.exercises.map((x) => (x.id === 'e6' ? { ...x, name: 'Latzug' } : x)) };
+    const { templates } = starterItems(lib, 'de', ['A', 'B'], () => `id${k--}`);
+    expect(templates[0].id < templates[1].id).toBe(true);
+    expect(new Set(templates[0].exerciseIds).size).toBe(4);
+  });
+
   it('ein doppelter Tipp legt sie nur einmal an', () => {
     const app = boot();
     app.addStarters();
@@ -63,11 +72,18 @@ it('die Startseite kommt nur ganz am Anfang', () => {
   expect(app.showsWelcome(app.getState())).toBe(true);
   app.updatePrefs({ welcomed: true });
   expect(app.showsWelcome(app.getState())).toBe(false);
-  expect(boot().showsWelcome(app.getState())).toBe(false);
   mockDisk.clear();
-  // Wer von einer älteren App-Version kommt, hat schon etwas eingetragen.
+  // Wer von einer älteren App-Version kommt, hat schon etwas eingetragen. Löscht er es, kommt sie trotzdem nicht.
+  boot().addStarters();
   app = boot();
-  app.addStarters();
+  app.getState().edits.forEach((e) => app.deleteItem(e.table as 'templates', e.id));
+  expect(app.getState().edits).toEqual([]);
+  expect(app.showsWelcome(app.getState())).toBe(false);
+  // Nach dem Abmelden geht es ohne Konto weiter.
+  mockDisk.clear();
+  app = boot();
+  app.switchScope('u1');
+  app.switchScope('guest');
   expect(app.showsWelcome(app.getState())).toBe(false);
 });
 
@@ -75,7 +91,15 @@ it('ausgeblendete Hinweise kommen nach der Frist wieder und sammeln sich nicht a
   const app = boot();
   app.hideHint('deload', 100, 50);
   app.hideHint('stuck:e1', 300, 200);
-  expect(app.getState().prefs.hiddenHints).toEqual({ 'stuck:e1': 300 });
+  expect(app.getState().prefs.hiddenHints).toEqual({ 'guest:stuck:e1': 300 });
+  const hidden = () => app.hintHidden(app.getState(), 'stuck:e1', 200);
+  expect(hidden()).toBe(true);
+  // Je Konto, und mit dem Konto verschwinden sie.
+  app.switchScope('u1');
+  expect(hidden()).toBe(false);
+  app.hideHint('stuck:e1', 300, 200);
+  app.forgetScope('u1');
+  expect(Object.keys(app.getState().prefs.hiddenHints!)).toEqual(['guest:stuck:e1']);
 });
 
 describe('Claude', () => {

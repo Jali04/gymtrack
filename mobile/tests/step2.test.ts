@@ -15,7 +15,7 @@ it('Hinweis zum Gewicht nur bei der ersten neuen Kraftübung', () => {
   const now = (...ids: string[]) => workout({ exercises: ids.map((id) => entry(id)) });
   expect(firstNewExercise(lib, now('e1', 'e5', 'e9', 'e10', 'e2', 'e3'))).toBe(4);
   expect(firstNewExercise(lib, now('e1'))).toBe(-1);
-  expect(firstNewExercise(lib, workout({ exercises: [entry('e2', strength(60, 8)), entry('e3')] }))).toBe(1);
+  expect(firstNewExercise(lib, workout({ exercises: [entry('e2', strength(60, 8)), entry('e3', strength(60, 8), strength(60, 8, { done: false }))] }))).toBe(1);
 });
 
 describe('Anstrengung', () => {

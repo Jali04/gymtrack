@@ -1,15 +1,15 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
 
-import { env, isDev } from '../lib/env';
+import { env, isDev, legalUrls } from '../lib/env';
 import { haptic } from '../lib/haptics';
 import { locale, t, type TextKey } from '../lib/i18n';
 import { claudeAccess, disconnectApp, type ConnectedApp } from '../state/account';
 import { GUEST } from '../state/storage';
-import { useApp } from '../state/store';
-import { confirm } from '../ui/dialogs';
+import { langOf, useApp } from '../state/store';
+import { confirm, notice } from '../ui/dialogs';
 import { Button, Card, Group, Row, Text, type IconName } from '../ui/kit';
 import { radius, space, useColors } from '../ui/theme';
 
@@ -22,17 +22,24 @@ const QUESTIONS: [IconName, TextKey, TextKey][] = [
   ['fork.knife', 'askNutrition', 'askNutritionText'],
 ];
 
-/** Fragen, Verbinden und Trennen an einem Ort. Die App selbst schickt nichts an Claude. */
+/** Fragen, Verbinden und Trennen an einem Ort. Die App schickt keine Einträge an Claude, nur die angetippte Frage im Link. */
 export default function ClaudePage() {
   const guest = useApp((s) => s.scope === GUEST);
+  const sync = useApp((s) => s.sync);
+  const lang = useApp(langOf);
+  const [setup, setSetup] = useState(false);
+  const [checking, setChecking] = useState(false);
   // undefined = lädt, null = nicht erreichbar
   const [apps, setApps] = useState<ConnectedApp[] | null | undefined>(undefined);
-  const load = useCallback(async () => {
-    setApps(undefined);
-    setApps(await claudeAccess());
-  }, []);
+  const load = async () => {
+    setChecking(true);
+    const found = await claudeAccess();
+    setApps(found);
+    setChecking(false);
+    if (found && !found.length) notice(t('notConnected'), t('notConnectedBody'));
+  };
   useEffect(() => {
-    if (!guest) void claudeAccess().then(setApps);
+    if (!guest && !isDev) void claudeAccess().then(setApps);
   }, [guest]);
 
   return (
@@ -40,8 +47,9 @@ export default function ClaudePage() {
       <View style={{ gap: space.s }}>
         <Text>{t('claudeIntro')}</Text>
         <Text variant="small" color="muted">{t('claudePrivacy')}</Text>
+        <Button kind="plain" label={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).claude)} />
       </View>
-      {guest ? (
+      {isDev ? <Card><Text color="muted">{t('claudeDev')}</Text></Card> : guest ? (
         <Card>
           <Text variant="headline">{t('claudeNeedsAccount')}</Text>
           <Text color="muted">{t('claudeNeedsAccountBody')}</Text>
@@ -49,16 +57,28 @@ export default function ClaudePage() {
         </Card>
       ) : apps === undefined ? <ActivityIndicator /> : (
         <>
-          {apps === null && (
+          {apps === null && (sync === 'expired' ? (
+            <Card>
+              <Text color="muted">{t('sessionExpired')}</Text>
+              <Button label={t('signIn')} onPress={() => router.push('/sign-in')} />
+            </Card>
+          ) : (
             <Card>
               <Text color="muted">{t('claudeOffline')}</Text>
-              <Button kind="secondary" label={t('tryAgain')} onPress={() => void load()} />
+              <Button kind="secondary" label={t('tryAgain')} busy={checking} onPress={() => void load()} />
+            </Card>
+          ))}
+          {!!apps?.length && <Questions />}
+          {!!apps?.length && <Connected apps={apps} onChange={(id) => setApps(apps.filter((x) => x.id !== id))} />}
+          {!!apps && sync === 'consent' && (
+            <Card>
+              <Text color="muted">{t('claudeConsent')}</Text>
+              <Button label={t('consentTitle')} onPress={() => router.push('/consent')} />
             </Card>
           )}
-          {!!apps?.length && <Questions />}
-          {!!apps?.length && <Connected apps={apps} onChange={() => void load()} />}
-          {!apps?.length && <Connect />}
-          {!!apps && !apps.length && <Button kind="plain" label={t('claudeCheck')} onPress={() => void load()} />}
+          {!!apps && sync !== 'consent' && (!apps.length || setup) && <Connect />}
+          {!!apps?.length && !setup && sync !== 'consent' && <Button kind="plain" label={t('connectClaude')} onPress={() => setSetup(true)} />}
+          {!!apps && !apps.length && sync !== 'consent' && <Button kind="plain" label={t('claudeCheck')} busy={checking} onPress={() => void load()} />}
         </>
       )}
     </ScrollView>
@@ -70,7 +90,7 @@ function Questions() {
     const question = `${t(text)}\n\n${t('useConnector')}`;
     // Übernimmt Claude die Frage nicht aus dem Link, lässt sie sich einfügen.
     void Clipboard.setStringAsync(question).catch(() => {});
-    void Linking.openURL(`https://claude.ai/new?q=${encodeURIComponent(question)}`);
+    Linking.openURL(`https://claude.ai/new?q=${encodeURIComponent(question)}`).catch(() => notice(t('askFailed')));
   };
   return (
     <View style={{ gap: space.s }}>
@@ -84,15 +104,14 @@ function Questions() {
   );
 }
 
-function Connected({ apps, onChange }: { apps: ConnectedApp[]; onChange: () => void }) {
-  const [failed, setFailed] = useState(false);
+function Connected({ apps, onChange }: { apps: ConnectedApp[]; onChange: (id: string) => void }) {
   const disconnect = (app: ConnectedApp) =>
     confirm(t('disconnectTitle', { name: app.name }), t('disconnectBody'), t('disconnect'), () => void (async () => {
       const ok = await disconnectApp(app.id);
-      setFailed(!ok);
-      if (!ok) return;
+      if (!ok) return notice(t('claudeOffline'));
       haptic.success();
-      onChange();
+      AccessibilityInfo.announceForAccessibility(t('disconnected'));
+      onChange(app.id);
     })(), true);
   return (
     <Group title={t('connectedApps')}>
@@ -108,7 +127,6 @@ function Connected({ apps, onChange }: { apps: ConnectedApp[]; onChange: () => v
           right={<Text variant="headline" color="danger">{t('disconnect')}</Text>}
         />
       ))}
-      {failed && <Text color="danger" style={{ padding: space.l }}>{t('claudeOffline')}</Text>}
     </Group>
   );
 }
@@ -116,11 +134,12 @@ function Connected({ apps, onChange }: { apps: ConnectedApp[]; onChange: () => v
 function Connect() {
   const c = useColors();
   const [copied, setCopied] = useState(false);
-  if (isDev || !env.supabase) return <Card><Text color="muted">{t('claudeDev')}</Text></Card>;
+  if (!env.supabase) return null;
   const address = `${env.supabase.url}/functions/v1/mcp`;
   const copy = async () => {
-    await Clipboard.setStringAsync(address);
+    if (!await Clipboard.setStringAsync(address).catch(() => false)) return;
     haptic.success();
+    AccessibilityInfo.announceForAccessibility(t('copied'));
     setCopied(true);
   };
   return (
