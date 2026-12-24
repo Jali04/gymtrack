@@ -17,7 +17,7 @@ export async function shareFile(name: string, text: string): Promise<void> {
   folder().create({ idempotent: true });
   try {
     const file = new File(folder(), name);
-    file.write(text);
+    await file.write(text);
     await Share.share({ url: file.uri });
   } finally {
     clearExports();
