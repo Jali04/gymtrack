@@ -3,10 +3,10 @@ name: Mobile App
 on:
   pull_request:
     branches: [main]
-    paths: ['mobile/**', 'js/auth.js', 'js/config.js', 'js/db.js', 'js/sync.js', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'js/**', '.github/workflows/mobile.yml']
   push:
     branches: [main]
-    paths: ['mobile/**', 'js/auth.js', 'js/config.js', 'js/db.js', 'js/sync.js', '.github/workflows/mobile.yml']
+    paths: ['mobile/**', 'js/**', '.github/workflows/mobile.yml']
   workflow_dispatch:
 
 permissions:
