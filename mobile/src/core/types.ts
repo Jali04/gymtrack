@@ -171,6 +171,90 @@ export interface Measurement {
   updated_at?: number;
 }
 
+/** Zusammengehörige Werte stehen in einer Gruppe, damit beim Abgleich nie Teile zweier Geräte gemischt werden. */
+export interface Supplement {
+  id: string;
+  name: string;
+  form: string | null;
+  /** Tageszeit: morgens, mittags, vor_training, nach_training, abends, egal */
+  time: string | null;
+  /**
+   * Menge je Einnahme, der Connector erlaubt auch freien Text. `stock`: Bestand beim letzten Auffüllen, `takenThen`:
+   * Einnahmen bis dahin. Der Bestand steht in der Einheit der Menge, deshalb gehört beides zusammen.
+   */
+  dose: { amount: string | null; unit: string | null; stock: number | null; takenThen: number };
+  /** `days`: 0 = Sonntag, gilt nur für „weekdays“, `every` nur für „every_x_days“ */
+  plan: { frequency: string | null; days: number[] | null; every: number | null };
+  state: { active: boolean; pauses: { from: number; to: number | null }[] };
+  color: string | null;
+  notes: string | null;
+  scoop: string | null;
+  createdAt: number;
+  updated_at?: number;
+}
+
+/** Ein Haken. Keine Zeile heißt: nicht genommen. */
+export interface SupplementLog {
+  id: string;
+  suppId: string;
+  /** 2026-12-23, nach der Uhr des Geräts */
+  date: string;
+  taken: boolean;
+  updated_at?: number;
+}
+
+export interface Nutrients {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+export type GoalValues = Nutrients;
+
+/** Richtwerte für einen Tag. Davon gibt es je Konto eine Zeile. */
+export interface NutritionGoals {
+  id: string;
+  goals: GoalValues;
+  updated_at?: number;
+}
+
+/** Alle Werte gelten für die ganze Portion. */
+export interface FoodEntry extends Nutrients {
+  name: string;
+  /** 0 = nur Kalorien eingetragen */
+  grams: number;
+  /** So wurde es eingetragen, zum Beispiel 2 „pcs“ */
+  amount: number | null;
+  unit: string | null;
+}
+export interface FoodLog {
+  id: string;
+  /** 2026-12-23, nach der Uhr des Geräts */
+  date: string;
+  /** breakfast, lunch, dinner, snack */
+  meal: string;
+  entry: FoodEntry;
+  updated_at?: number;
+}
+
+export interface Food {
+  id: string;
+  name: string;
+  /** Werte für 100 g. Mit `size` 1 ist der Bezug unklar, siehe isUnclear. */
+  per: Nutrients & { size: number };
+  custom: boolean;
+  updated_at?: number;
+}
+
+/** Freier Text, hier nur zum Lesen */
+export interface MealPlan {
+  id: string;
+  name: string;
+  content: string;
+  active: boolean;
+  order: number;
+}
+
 /** Alles, was die App aus dem Konto liest. Änderungen gehen über core/edits.ts. */
 export interface Library {
   exercises: Exercise[];
@@ -178,6 +262,12 @@ export interface Library {
   programs: Program[];
   profile: Profile;
   workouts: Workout[];
-  /** Fehlt in Kontokopien aus älteren App-Versionen, bis zum nächsten Abgleich. */
+  /** Was optional ist, fehlt in Kontokopien aus älteren App-Versionen bis zum nächsten Abgleich. */
   measurements?: Measurement[];
+  supplements?: Supplement[];
+  supplement_log?: SupplementLog[];
+  nutrition_logs?: FoodLog[];
+  nutrition_goals?: NutritionGoals[];
+  food_library?: Food[];
+  meal_plans?: MealPlan[];
 }

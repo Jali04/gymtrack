@@ -25,7 +25,7 @@ export function Segments<T extends string>({ options, value, onChange, label, hi
               onChange(id);
             }}
             style={[styles.part, on && { backgroundColor: c.accent }]}>
-            <Text variant="label" color={on ? 'onAccent' : 'muted'} numberOfLines={1}>{text}</Text>
+            <Text variant="label" color={on ? 'onAccent' : 'muted'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{text}</Text>
           </Tap>
         );
       })}

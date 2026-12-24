@@ -254,6 +254,55 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09l-wochenziel
 - tapOn: 'Fertig'
 - assertVisible: '1 von 4 Trainings'
+# Supplement anlegen, abhaken und die Liste ansehen.
+- tapOn: 'Ernährung'
+- assertVisible: 'Mahlzeiten'
+- takeScreenshot: 09m-ernaehrung-leer
+# Lebensmittel mit Menge und einmal nur Kalorien eintragen.
+- tapOn: 'Mittag: Essen eintragen'
+- tapOn: 'Haferflocken.*'
+- assertVisible: 'Menge in Gramm'
+- inputText: '60'
+- assertVisible: '.*222.*'
+- takeScreenshot: 09q-menge
+- tapOn: 'Eintragen'
+- assertVisible: 'Bisher 1 Eintrag, 222 kcal'
+- takeScreenshot: 09r-essen-eintragen
+- tapOn: 'Nur Kalorien.*'
+- assertVisible: 'Kalorien, kcal'
+- inputText: '450'
+- tapOn: 'Eintragen'
+- assertVisible: 'Bisher 2 Einträge, 672 kcal'
+# Der Simulator hat keine Kamera, und abgefragt wird hier nichts: nur die Seite und eine falsche Nummer.
+- tapOn: 'Barcode scannen.*'
+- tapOn: 'Oder Nummer eintippen'
+- inputText: '12345678'
+- tapOn: 'Nachschlagen'
+- assertVisible: 'Diese Nummer stimmt nicht.*'
+- takeScreenshot: 09t-scannen
+- tapOn: 'Abbrechen'
+- tapOn: 'Fertig'
+- assertVisible: 'Haferflocken, 60 g, 222 kcal'
+- takeScreenshot: 09s-mahlzeiten
+- scrollUntilVisible:
+    element: 'Supplement hinzufügen.*'
+    centerElement: true
+- tapOn: 'Supplement hinzufügen.*'
+- tapOn: 'Name, zum Beispiel Kreatin'
+- inputText: 'Kreatin'
+- tapOn: 'Menge pro Einnahme'
+- inputText: '5'
+- tapOn: 'Einheit: Gramm.*'
+- takeScreenshot: 09n-supplement
+- tapOn: 'Speichern'
+- tapOn: 'Kreatin, 5 g'
+- assertVisible: '1 von 1 genommen'
+- takeScreenshot: 09o-ernaehrung
+- tapOn: 'Supplements verwalten'
+- assertVisible: 'Kreatin.*Täglich.*'
+- takeScreenshot: 09p-supplements
+- tapOn:
+    point: '8%,9%'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
 - scrollUntilVisible:

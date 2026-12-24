@@ -1,5 +1,7 @@
 // Lokale Ablage. Jedes Konto hat einen eigenen Bereich ("scope"), damit sich
 // Daten verschiedener Konten auf einem Gerät nie mischen.
+import type { Products } from '../core/open-food';
+import type { BodyData } from '../core/calorie-goal';
 import type { Edit } from '../core/edits';
 import type { IntervalPlan } from '../core/intervals';
 import type { Library, Workout } from '../core/types';
@@ -19,6 +21,8 @@ export interface Prefs {
   /** Zuletzt selbst eingestellte Intervalle */
   intervals?: IntervalPlan;
   restSound?: boolean;
+  /** Konten, in denen jemand genau die Startwerte der Web-App als Richtwerte gespeichert hat */
+  startGoalsChosen?: string[];
   /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;
 }
@@ -30,8 +34,8 @@ function read<T>(key: string, fallback: T): T {
     return JSON.parse(raw) as T;
   } catch {
     // Nicht lesbar: beiseitelegen statt überschreiben, damit nichts verloren geht.
-    // Die Kontokopie ist ausgenommen, sie lässt sich neu laden.
-    if (!key.startsWith('library:')) kv.set(`broken:${key}`, raw);
+    // Die Kontokopie lässt sich neu laden, die Angaben im Rechner sind schnell wieder eingetippt.
+    if (!/^(library|body|products):/.test(key)) kv.set(`broken:${key}`, raw);
     return fallback;
   }
 }
@@ -59,6 +63,14 @@ export const storage = {
   /** Änderungen an Vorlagen, die noch nicht im Konto sind. Ohne Konto bleiben sie hier. */
   edits: (scope: string) => read<Edit[]>(`edits:${scope}`, []),
   saveEdits: (scope: string, edits: Edit[]) => write(`edits:${scope}`, edits.length ? edits : null),
+
+  /** Letzte Angaben im Rechner für Richtwerte. Sie verlassen das Gerät nicht. */
+  body: (scope: string) => read<Partial<BodyData>>(`body:${scope}`, {}),
+  saveBody: (scope: string, body: Partial<BodyData> | null) => write(`body:${scope}`, body),
+
+  /** Welches eigene Lebensmittel zu welchem Barcode gehört. Bleibt auf dem Gerät. */
+  products: (scope: string) => read<Products>(`products:${scope}`, {}),
+  saveProducts: (scope: string, products: Products | null) => write(`products:${scope}`, products),
 
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),
