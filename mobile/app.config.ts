@@ -35,10 +35,11 @@ const config: ExpoConfig = {
     // aus den mitgelieferten PrivacyInfo.xcprivacy, tests/licenses.test.ts vergleicht sie.
     privacyManifests: {
       // Muss zum Privacy Label im App Store passen. Fotos fehlen, sie bleiben auf dem Gerät.
+      // Barcodes und Suchbegriffe gehen ohne Konto an Open Food Facts.
       NSPrivacyTracking: false,
-      NSPrivacyCollectedDataTypes: ['EmailAddress', 'UserID', 'Health', 'Fitness', 'OtherUserContent'].map((type) => ({
+      NSPrivacyCollectedDataTypes: ['EmailAddress', 'UserID', 'Health', 'Fitness', 'OtherUserContent', 'SearchHistory'].map((type) => ({
         NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
-        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeLinked: type !== 'SearchHistory',
         NSPrivacyCollectedDataTypeTracking: false,
         NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
       })),
