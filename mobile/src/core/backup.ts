@@ -5,7 +5,7 @@ import { ACTIVITIES, AGE_RANGE, AIMS, type BodyData } from './calorie-goal';
 import { ownRow, rowTo, type EditableTypes } from './edits';
 import { absencesOf, dayKey, lastDay } from './ease';
 import { EX_TYPES, type ExerciseFlags, type Library, type Workout } from './types';
-import { emptyLibrary, entryName, entryType, START_EXERCISES } from './exercises';
+import { emptyLibrary, entryName, entryType, nameIn, START_EXERCISES } from './exercises';
 import type { Lang, Unit } from './format';
 import { hasPlanText } from './nutrition';
 import { MAX_STOCK } from './supplements';
@@ -215,7 +215,7 @@ export function toCsv(library: Library, lang: Lang): string {
     const d = new Date(w.startTime);
     const day = lang === 'de' ? `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}` : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
     return w.exercises.flatMap((e) => e.sets.map((s, i) => [
-      day, `${two(d.getHours())}:${two(d.getMinutes())}`, w.templateName, entryName(library, e), entryType(library, e), i + 1, s.type ?? 'N',
+      day, `${two(d.getHours())}:${two(d.getMinutes())}`, w.templateName, nameIn(entryName(library, e), lang), entryType(library, e), i + 1, s.type ?? 'N',
       s.weight, s.reps, s.rpe, s.km, s.time || null, s.minutes, s.secs,
     ]));
   });

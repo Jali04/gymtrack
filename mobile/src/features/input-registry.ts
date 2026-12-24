@@ -1,6 +1,8 @@
 // Merkt sich, welches Feld gerade offen ist, damit "Weiter" über der
 // Zifferntastatur zum nächsten springen kann. Die iPhone-Zifferntastatur hat
 // selbst keine Weiter-Taste.
+import { Keyboard } from 'react-native';
+
 export interface Measurable {
   measureInWindow(callback: (x: number, y: number, width: number, height: number) => void): void;
 }
@@ -35,14 +37,18 @@ export const inputRegistry = {
   focused(f: Focus) {
     focus = f;
   },
+  /** Beim Wechsel kann das neue Feld schon gemeldet sein, dann bleibt es dabei. */
+  blurred(f: Focus) {
+    if (focus && id(focus.entry, focus.index, focus.column) === id(f.entry, f.index, f.column)) focus = null;
+  },
   withOpen(run: (field: Measurable) => void) {
     const field = focus && inputs.get(id(focus.entry, focus.index, focus.column));
     if (field) run(field);
   },
   next() {
-    if (!focus) return;
     const keys = ordered();
-    const next = keys[keys.indexOf(id(focus.entry, focus.index, focus.column)) + 1];
+    // Aus einem anderen Zahlenfeld geht es beim ersten Satz weiter.
+    const next = keys[focus ? keys.indexOf(id(focus.entry, focus.index, focus.column)) + 1 : 0];
     if (next) inputs.get(next)?.focus();
     else inputRegistry.close();
   },
@@ -54,6 +60,7 @@ export const inputRegistry = {
   },
   close() {
     if (focus) inputs.get(id(focus.entry, focus.index, focus.column))?.blur();
+    Keyboard.dismiss();
     focus = null;
   },
 };

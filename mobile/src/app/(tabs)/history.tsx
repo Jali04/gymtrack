@@ -72,7 +72,7 @@ export default function HistoryScreen() {
               // Am gewählten Tag gibt es in diesem Bereich vielleicht nichts.
               if (calendar) setCalendar({ ...calendar, day: null });
             }} />}
-            {calendar && <Calendar shown={calendar} onChange={setCalendar} trained={new Set(inFilter.map((w) => dayKey(w.startTime)))} />}
+            {calendar && <Calendar library={library} shown={calendar} onChange={setCalendar} trained={new Set(inFilter.map((w) => dayKey(w.startTime)))} />}
           </View>
         }
         ListEmptyComponent={calendar && inFilter.length ? (

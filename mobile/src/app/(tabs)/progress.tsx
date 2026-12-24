@@ -15,7 +15,7 @@ import { RecordRow } from '../../features/RecordRow';
 import { mobilityText } from '../../features/history';
 import { muscleName } from '../../features/exercise-text';
 import { setsText, shortDate } from '../../features/progress';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
 import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
@@ -52,6 +52,7 @@ export default function ProgressScreen() {
       <Screen title={t('tabProgress')} right={<DevBadge />}>
         <Empty icon="chart.line.uptrend.xyaxis" title={t('noProgress')} body={t('noProgressBody')} />
         <BodyWeight />
+        <PhotosRow />
       </Screen>
     );
   }
@@ -86,6 +87,7 @@ export default function ProgressScreen() {
         </Group>
       )}
       <BodyWeight />
+      <PhotosRow />
       <Group title={t('records')}>
         {records.slice(0, 3).map((r, i) => <RecordRow key={`${r.workoutId}-${r.exId}`} record={r} first={i === 0} />)}
         {records.length > 3 && <Row title={t('allRecords', { n: records.length })} onPress={() => router.push('/progress/records')} />}
@@ -94,6 +96,12 @@ export default function ProgressScreen() {
     </Screen>
   );
 }
+
+const PhotosRow = () => (
+  <Group>
+    <Row first icon="photo.on.rectangle" title={t('progressPhotos')} detail={t('progressPhotosHint')} onPress={() => router.push('/photos')} />
+  </Group>
+);
 
 /** Höchstens einer: zuerst eine leichtere Woche, dann Stillstand, dann ein vergessener Muskel. */
 function hintsFor(library: Library, lang: Lang, { deload, stuck, neglected }: { deload: boolean; stuck: Stuck[]; neglected: Neglected | null }) {
@@ -104,7 +112,7 @@ function hintsFor(library: Library, lang: Lang, { deload, stuck, neglected }: { 
       onPress: () => router.push({ pathname: '/absence/edit', params: { mode: 'deload' } }),
     }] : []),
     ...stuck.map((x) => ({
-      key: `stuck:${x.exId}`, title: t('stuckTitle', { name: findExercise(library, x.exId)?.name ?? '', n: x.weeks }), body: t('stuckBody', { n: x.workouts }), action: t('showCurve'),
+      key: `stuck:${x.exId}`, title: t('stuckTitle', { name: exerciseName(findExercise(library, x.exId)?.name ?? ''), n: x.weeks }), body: t('stuckBody', { n: x.workouts }), action: t('showCurve'),
       onPress: () => router.push({ pathname: '/progress/[id]', params: { id: x.exId } }),
     })),
     ...(neglected ? [{

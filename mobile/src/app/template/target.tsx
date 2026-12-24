@@ -5,7 +5,7 @@ import { exerciseDomain, exerciseType, findExercise, isAssisted, isBodyweight } 
 import { stepTarget, targetOf } from '../../core/targets';
 import type { Target } from '../../core/types';
 import { haptic } from '../../lib/haptics';
-import { t, type TextKey } from '../../lib/i18n';
+import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { draftActions, fullLibrary, useApp } from '../../state/store';
 import { Button, Text } from '../../ui/kit';
 import { Stepper } from '../../ui/Stepper';
@@ -39,7 +39,7 @@ export default function TargetScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.l, gap: space.m }}>
-      <Text variant="title">{exercise.name}</Text>
+      <Text variant="title">{exerciseName(exercise.name)}</Text>
       {fields.map(([field, label]) => (
         <Stepper key={field} label={t(label)} spoken={t(SPOKEN[field])} value={target?.[field] ? String(target[field]) : t('targetOpen')} onStep={(d) => step(field, d)} />
       ))}

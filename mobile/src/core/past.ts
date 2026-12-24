@@ -1,4 +1,5 @@
 // Gespeicherte Trainings nachträglich ändern.
+import { started } from './ease';
 import { same } from './edits';
 import { entryName, entryType, findExercise, workoutDomain } from './exercises';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -12,6 +13,17 @@ export const withKeys = (w: Workout): Workout => ({
 
 const withoutKeys = ({ key: _key, ...e }: WorkoutEntry): WorkoutEntry => ({ ...e, sets: e.sets.map(({ key: _setKey, ...s }) => s) });
 const isIn = <T>(list: T[], x: T) => list.some((y) => same(y, x));
+
+export const minutesOf = (w: Workout) =>
+  w.endTime ? Math.max(1, Math.round((w.endTime - w.startTime) / 60000)) : null;
+
+const MAX_MINUTES = 24 * 60;
+
+/** Neue Dauer in Minuten. null, wenn das keine sinnvolle Dauer ist. */
+export function withMinutes(w: Workout, text: string): Workout | null {
+  const minutes = /^\d+$/.test(text.trim()) ? Number(text) : 0;
+  return minutes >= 1 && minutes <= MAX_MINUTES ? { ...w, endTime: started(w) + minutes * 60_000 } : null;
+}
 
 /** Übungen, die neu sind oder geändert wurden */
 export const changedEntries = (before: Workout, draft: Workout): WorkoutEntry[] =>
@@ -47,7 +59,9 @@ function editedEntry(lib: Library, before: Workout, draft: Workout, e: WorkoutEn
 export function editedWorkout(lib: Library, before: Workout, draft: Workout): Workout {
   const kept = draft.exercises.flatMap((e) => editedEntry(lib, before, draft, withoutKeys(e)) ?? []);
   const exercises = kept.length < draft.exercises.length ? dropLoneSupersets(kept) : kept;
-  if (same(exercises, before.exercises)) return before;
-  const next = { ...before, exercises };
+  // Die Dauer steht im Ende, der Beginn bleibt.
+  const base = draft.endTime === before.endTime ? before : { ...before, endTime: draft.endTime };
+  if (same(exercises, before.exercises)) return base;
+  const next = { ...base, exercises };
   return { ...next, domain: workoutDomain(lib, next) };
 }

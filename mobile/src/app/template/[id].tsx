@@ -10,7 +10,7 @@ import { setText, targetText } from '../../features/history';
 import { exerciseIcon } from '../../features/icons';
 import { templateMenu } from '../../features/template-menu';
 import { haptic } from '../../lib/haptics';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, langOf, unitOf, useApp, workoutActions } from '../../state/store';
 import { Button, Empty, Group, IconButton, Row, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
@@ -61,7 +61,7 @@ export default function TemplatePreview() {
         {!exercises.length && <Text color="muted">{t('templateEmpty')}</Text>}
         <Group>
           {exercises.map((ex, i) => (
-            <Row key={`${ex.id}-${i}`} first={i === 0} icon={exerciseIcon(library, ex)} title={ex.name} detail={details(ex.id)} />
+            <Row key={`${ex.id}-${i}`} first={i === 0} icon={exerciseIcon(library, ex)} title={exerciseName(ex.name)} detail={details(ex.id)} />
           ))}
         </Group>
       </ScrollView>

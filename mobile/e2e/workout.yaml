@@ -271,6 +271,54 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09k-koerpergewicht
 - tapOn:
     point: '8%,9%'
+# Fortschrittsfotos: Auch der Simulator fragt nach dem Code, er nimmt jeden. Das Feld gehört
+# iOS, deshalb der Tipp auf die Stelle. Auch die Auswahl gehört iOS, ihre Knöpfe können anders
+# heißen. Ob das Foto ankommt, zeigt das Bild.
+- scrollUntilVisible:
+    element: 'Fortschrittsfotos.*'
+    centerElement: true
+- tapOn: 'Fortschrittsfotos.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+# Ohne Code darf nichts zu sehen sein.
+- assertNotVisible: 'Noch keine Fotos'
+- takeScreenshot: 09w-fotos-gesperrt
+- tapOn:
+    point: '50%,30%'
+- inputText: '1234'
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Noch keine Fotos'
+    timeout: 20000
+- takeScreenshot: 09w-fotos-leer
+- tapOn: 'Foto hinzufügen'
+- tapOn: 'Aus der Mediathek wählen'
+# Die Auswahl kommt auf langsamen Macs spät. Liegt sie davor, ist die Seite nicht mehr „sichtbar“.
+- extendedWaitUntil:
+    notVisible: 'Noch keine Fotos'
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 09x-foto-auswahl
+- tapOn:
+    point: '17%,45%'
+# Der Haken oben rechts übernimmt die Auswahl.
+- tapOn:
+    point: '90%,16%'
+- extendedWaitUntil:
+    visible: 'Foto vom.*'
+    timeout: 15000
+    optional: true
+- takeScreenshot: 09y-fotos
+- tapOn:
+    text: 'Abbrechen|Cancel'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Foto hinzufügen'
+    timeout: 15000
+- tapOn:
+    point: '8%,9%'
 - scrollUntilVisible:
     element: '1 von 3 Trainings'
     direction: UP
@@ -300,6 +348,11 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Bisher 2 Einträge, 672 kcal'
 # Der Simulator hat keine Kamera, und abgefragt wird hier nichts: nur die Seite und eine falsche Nummer.
 - tapOn: 'Barcode scannen.*'
+# Erst wenn das Kamerabild da ist, bleibt das Feld an seiner Stelle.
+- extendedWaitUntil:
+    visible: 'Halte den Barcode.*'
+    timeout: 20000
+    optional: true
 - tapOn: 'Oder Nummer eintippen'
 - inputText: '12345678'
 - tapOn: 'Nachschlagen'
