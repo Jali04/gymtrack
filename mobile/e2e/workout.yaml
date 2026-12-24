@@ -321,6 +321,23 @@ name: Training von Anfang bis Ende
 - tapOn: 'Kreatin, 5 g'
 - assertVisible: '1 von 1 genommen'
 - takeScreenshot: 09o-ernaehrung
+- scrollUntilVisible:
+    element: 'Ernährungsplan.*'
+    centerElement: true
+- tapOn: 'Ernährungsplan.*'
+- assertVisible: 'Abbrechen'
+- inputText: 'Frühstück: Haferflocken'
+- takeScreenshot: 09u-plan-schreiben
+- tapOn: 'Speichern'
+- tapOn: 'Ernährungsplan, Mein Plan'
+- assertVisible: 'Frühstück: Haferflocken'
+- assertVisible: 'Bearbeiten'
+- takeScreenshot: 09v-plan
+- tapOn:
+    point: '8%,9%'
+- scrollUntilVisible:
+    element: 'Supplements verwalten'
+    direction: UP
 - tapOn: 'Supplements verwalten'
 - assertVisible: 'Kreatin.*Täglich.*'
 - takeScreenshot: 09p-supplements

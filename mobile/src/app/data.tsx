@@ -67,9 +67,8 @@ export default function YourData() {
     try {
       const raw = parse(bytes);
       backup = readBackup(raw);
-      const plans = fullLibrary(getState()).meal_plans ?? [];
       const muscles = fullLibrary(getState()).profile.settings.customMuscles ?? [];
-      hasMore = !!backup?.library.profile.settings.customMuscles?.some((x) => !muscles.some((y) => y.id === x.id)) || !!(raw.progressPics ?? raw.account?.progress_pics)?.length || !!backup?.library.meal_plans?.some((x) => !plans.some((y) => y.id === x.id));
+      hasMore = !!backup?.library.profile.settings.customMuscles?.some((x) => !muscles.some((y) => y.id === x.id)) || !!(raw.progressPics ?? raw.account?.progress_pics)?.length;
     } catch {
       // Kein JSON oder beschädigt
     }

@@ -155,8 +155,14 @@ export function goalsOf(lib: Library, chosen = false): GoalValues | null {
 
 /* ---- Ernährungsplan ---- */
 
-/** Der aktive Plan, sonst der erste mit Text */
-export function mealPlanOf(lib: Library): MealPlan | null {
+/** Alle mit Text, der geltende zuerst: der aktive, sonst der erste. */
+export function mealPlansOf(lib: Library): MealPlan[] {
   const plans = (lib.meal_plans ?? []).filter((x) => x.content.trim()).sort((a, b) => a.order - b.order);
-  return plans.find((x) => x.active) ?? plans[0] ?? null;
+  const current = plans.find((x) => x.active) ?? plans[0];
+  return current ? [current, ...plans.filter((x) => x !== current)] : [];
 }
+export const mealPlanOf = (lib: Library): MealPlan | null => mealPlansOf(lib)[0] ?? null;
+
+/** Was beim Bearbeiten geöffnet wird: Ein geleerter Plan wird weiterverwendet, statt einen zweiten anzulegen. */
+export const planToEdit = (lib: Library): MealPlan | null =>
+  mealPlanOf(lib) ?? lib.meal_plans?.find((x) => x.active) ?? lib.meal_plans?.[0] ?? null;

@@ -8,7 +8,7 @@ import { EX_TYPES, type ExerciseFlags, type Library, type Workout } from './type
 import { emptyLibrary, entryName, entryType, START_EXERCISES } from './exercises';
 import type { Lang, Unit } from './format';
 import { MAX_STOCK } from './supplements';
-import { GOALS_ID, toMealPlan, toProfile, type Row } from './rows';
+import { GOALS_ID, toProfile, type Row } from './rows';
 
 export interface Backup {
   library: Library;
@@ -17,7 +17,7 @@ export interface Backup {
 }
 
 const APP = 'DSCPLN';
-const LISTS = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library'] as const;
+const LISTS = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library', 'meal_plans'] as const;
 type List = (typeof LISTS)[number];
 
 /** `account`: was nur im Konto liegt, `device`: was sonst noch auf dem Gerät liegt. Eingelesen wird beides nicht. */
@@ -85,6 +85,7 @@ const VALID: { [K in List]: (x: EditableTypes[K]) => boolean } = {
   nutrition_logs: (x) => DAY.test(x.date) && !!x.entry.name && upTo(1e5, x.entry.calories, x.entry.protein, x.entry.carbs, x.entry.fat, x.entry.grams, x.entry.amount ?? 0),
   nutrition_goals: (x) => x.goals.calories > 0 && upTo(1e5, ...Object.values(x.goals)),
   food_library: (x) => !!x.name.trim() && upTo(1e5, ...Object.values(x.per)),
+  meal_plans: (x) => !!x.content.trim() && Number.isInteger(x.order) && upTo(1e6, x.order),
 };
 
 function read<K extends List>(table: K, raw: unknown, toRow: (x: Row) => Row): EditableTypes[K][] {
@@ -119,8 +120,9 @@ const FROM_WEB: { [K in List]?: (x: Row) => Row } = {
   supplement_log: (x) => ({ ...x, id: x.id ?? `${x.supId}_${x.date}`, supp_id: x.supId }),
   nutrition_logs: (x) => ({ ...x, time_of_day: x.timeOfDay ?? 'snack', logged_amount: x.loggedAmount, logged_unit: x.loggedUnit ?? 'g' }),
   food_library: (x) => ({ ...x, serving_size: x.servingSize, is_custom: x.isCustom }),
+  meal_plans: (x) => ({ ...x, content: isPlain(x.content) ? x.content : '', sort_order: x.sortOrder }),
 };
-const WEB_NAME: Partial<Record<List, string>> = { supplement_log: 'supplementLog', nutrition_logs: 'nutritionLog', food_library: 'foodLibrary' };
+const WEB_NAME: Partial<Record<List, string>> = { supplement_log: 'supplementLog', nutrition_logs: 'nutritionLog', food_library: 'foodLibrary', meal_plans: 'mealPlans' };
 
 const inRange = (v: unknown, min: number, max: number) => (typeof v === 'number' && v >= min && v <= max ? v : undefined);
 
@@ -167,7 +169,7 @@ export function readBackup(raw: unknown, now = Date.now()): Backup | null {
       exercises: list('exercises'), templates: list('templates'), programs: list('programs'), workouts: list('workouts'), profile,
       measurements: list('measurements'), supplements: list('supplements'), supplement_log: list('supplement_log'),
       nutrition_logs: list('nutrition_logs'), nutrition_goals: goals, food_library: list('food_library'),
-      meal_plans: maps(own ? source.meal_plans : source.mealPlans).map((x) => toMealPlan({ ...x, sort_order: x.order ?? x.sortOrder })),
+      meal_plans: list('meal_plans'),
     }, own ? ms(raw.exportedAt) : 0, now),
     body: bodyOf(own ? raw.body : source.nutritionGoals),
     unit: [raw.unit, settings?.unit].find((x) => x === 'kg' || x === 'lbs'),
