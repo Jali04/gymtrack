@@ -120,11 +120,17 @@ const de = {
   never: 'Noch nie', syncFailed: 'Abgleich fehlgeschlagen. Deine Daten sind auf dem Gerät sicher.', syncConsent: 'Einwilligung fehlt',
   pendingUploads: '{n} noch nicht hochgeladen',
   adopt: '{n} Einträge ins Konto übernehmen', adoptOne: '1 Eintrag ins Konto übernehmen',
-  adoptBody: 'Diese Trainings, Vorlagen und Übungen sind ohne Konto entstanden. Übungen, die es im Konto schon gibt, werden am Namen erkannt.', adoptConfirm: 'Übernehmen',
+  adoptBody: 'Diese Trainings, Vorlagen, Übungen und Messungen sind ohne Konto entstanden. Übungen, die es im Konto schon gibt, werden am Namen erkannt.', adoptConfirm: 'Übernehmen',
   // Einstellungen
   language: 'Sprache', unit: 'Einheit', restSound: 'Ton am Ende der Pause', about: 'Über DSCPLN', version: 'Version',
   notificationsOff: 'Mitteilungen sind aus', notificationsOffBody: 'Ohne sie meldet sich die Pause bei gesperrtem Handy nicht.',
   openSettings: 'Öffnen', disclaimer: 'DSCPLN ist kein Medizinprodukt und ersetzt keinen ärztlichen Rat.',
+  // Wochenziel und Körpergewicht
+  weeklyGoalTitle: 'Wochenziel', weeklyGoalBody: 'So viele Trainings nimmst du dir pro Woche vor. Reine Mobility-Einheiten zählen nicht dazu.', perWeek: '{n} pro Woche', changeGoal: 'Ziel ändern',
+  bodyWeight: 'Körpergewicht', addWeight: 'Gewicht eintragen', editWeight: 'Messung bearbeiten', weightField: 'Gewicht in {unit}', bodyFat: 'Körperfett in %', optionalField: 'freiwillig', measureDate: 'Tag', measureNote: 'Notiz (freiwillig)',
+  weightAverage: '7-Tage-Schnitt', weightUntil: 'bis {date}', weightLatest: 'Letzte Messung', weightTrend: '{change} {unit} gegenüber vor 4 Wochen', weightSteady: 'Etwa gleich wie vor 4 Wochen', noWeight: 'Noch nichts eingetragen', noWeightBody: 'Trag dein Gewicht ein, wann immer du magst. Am besten vergleichbar ist es morgens vor dem Frühstück.',
+  weightWhy: 'Das Gewicht schwankt von Tag zu Tag, auch ohne dass sich am Körper etwas ändert. Deshalb zeigt die Kurve den Schnitt von je 7 Tagen.', measurements: 'Messungen', moreMeasurements: 'Ältere anzeigen', weightSummary: 'Körpergewicht im Schnitt: von {from} auf {to}', weightOneMore: 'Ab dem zweiten Tag siehst du hier eine Kurve.', weightNoneInRange: 'In diesem Zeitraum gibt es zu wenige Messungen für eine Kurve.',
+  weightInvalid: 'Bitte ein Gewicht zwischen {from} und {to} {unit} eintragen.', fatInvalid: 'Körperfett bitte zwischen {from} und {to} % eintragen oder frei lassen.', deleteMeasurement: 'Messung löschen', deleteMeasurementTitle: 'Messung löschen?', deleteMeasurementBody: 'Sie verschwindet auch aus deinem Konto.',
   // Fortschritt
   tabProgress: 'Fortschritt', noProgress: 'Noch nichts zu sehen', noProgressBody: 'Nach deinem ersten Training siehst du hier, wie es läuft.',
   goalOf: '{n} von {goal} Trainings', goalReached: 'Wochenziel erreicht', weeksShown: 'Trainings je Woche', weekPaused: 'Pause', streakWeeks: '{n} Wochen in Folge am Ziel', streakWeek: '1 Woche am Ziel', weekOf: 'Woche ab {date}', goalLine: 'Ziel: {goal}',
@@ -254,10 +260,16 @@ const en: Record<TextKey, string> = {
   never: 'Never', syncFailed: 'Sync failed. Your data is safe on this device.', syncConsent: 'Consent missing',
   pendingUploads: '{n} not uploaded yet',
   adopt: 'Move {n} items to your account', adoptOne: 'Move 1 item to your account',
-  adoptBody: 'You created these workouts, templates and exercises without an account. Exercises your account already has are matched by name.', adoptConfirm: 'Move',
+  adoptBody: 'You created these workouts, templates, exercises and measurements without an account. Exercises your account already has are matched by name.', adoptConfirm: 'Move',
   language: 'Language', unit: 'Unit', restSound: 'Sound when rest ends', about: 'About DSCPLN', version: 'Version',
   notificationsOff: 'Notifications are off', notificationsOffBody: 'Without them you get no alert when the phone is locked.',
   openSettings: 'Open', disclaimer: 'DSCPLN is not a medical device and does not replace medical advice.',
+  // Wochenziel und Körpergewicht
+  weeklyGoalTitle: 'Weekly goal', weeklyGoalBody: 'How many workouts you plan per week. Pure mobility sessions do not count.', perWeek: '{n} per week', changeGoal: 'Change goal',
+  bodyWeight: 'Body weight', addWeight: 'Add weight', editWeight: 'Edit measurement', weightField: 'Weight in {unit}', bodyFat: 'Body fat in %', optionalField: 'optional', measureDate: 'Day', measureNote: 'Note (optional)',
+  weightAverage: '7-day average', weightUntil: 'up to {date}', weightLatest: 'Latest measurement', weightTrend: '{change} {unit} compared to 4 weeks ago', weightSteady: 'About the same as 4 weeks ago', noWeight: 'Nothing added yet', noWeightBody: 'Add your weight whenever you like. Mornings before breakfast are easiest to compare.',
+  weightWhy: 'Weight goes up and down from day to day, even when your body has not changed. That is why the curve shows the average of 7 days.', measurements: 'Measurements', moreMeasurements: 'Show older', weightSummary: 'Average body weight: from {from} to {to}', weightOneMore: 'You will see a curve here from the second day on.', weightNoneInRange: 'There are too few measurements in this period for a curve.',
+  weightInvalid: 'Please enter a weight between {from} and {to} {unit}.', fatInvalid: 'Please enter body fat between {from} and {to} % or leave it empty.', deleteMeasurement: 'Delete measurement', deleteMeasurementTitle: 'Delete measurement?', deleteMeasurementBody: 'It is removed from your account too.',
   // Fortschritt
   tabProgress: 'Progress', noProgress: 'Nothing to see yet', noProgressBody: 'After your first workout you can see here how it is going.',
   goalOf: '{n} of {goal} workouts', goalReached: 'Weekly goal reached', weeksShown: 'Workouts per week', weekPaused: 'Break', streakWeeks: '{n} weeks on target in a row', streakWeek: '1 week on target', weekOf: 'Week of {date}', goalLine: 'Goal: {goal}',
