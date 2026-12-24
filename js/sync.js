@@ -926,10 +926,12 @@ function _rememberProfile(userId, row, updatedAt) {
   localStorage.setItem('gym_profile_updated_at', String(updatedAt));
 }
 
+const _absencesOf = ws => (ws && Array.isArray(ws.absences) ? ws.absences.filter(Boolean) : []);
+
 // Two devices can each have added an absence, so the list is merged by entry.
 function _withMergedAbsences(merged, base, local, remote, localIsNewer) {
   if (!merged || !Array.isArray(merged.absences)) return merged;
-  const byId = ws => Object.fromEntries(((ws && ws.absences) || []).map(a => [a.id, a]));
+  const byId = ws => Object.fromEntries(_absencesOf(ws).map(a => [a.id, a]));
   const absences = Object.values(_mergeMap(byId(base), byId(local), byId(remote), localIsNewer))
     .sort((a, b) => (a.from + a.id < b.from + b.id ? -1 : 1)); // same order on every device
   return Object.assign({}, merged, { absences });
@@ -938,13 +940,15 @@ function _withMergedAbsences(merged, base, local, remote, localIsNewer) {
 // The account's absences plus those of this device, on days that are still free there:
 // two at once cannot be ended properly.
 function _withAddedAbsences(merged, local, remote) {
-  const listOf = ws => ((ws && ws.absences) || []).filter(a => a && a.from);
-  const mine = listOf(local), taken = listOf(remote);
+  const taken = _absencesOf(remote).filter(a => a.from);
+  const mine = _absencesOf(local).filter(a => a.from && !taken.some(t => t.id === a.id));
   if (!mine.length) return merged;
   const nextTo = (iso, days) => new Date(Date.parse(iso) + days * 86400000).toISOString().slice(0, 10);
   const end = a => a.to || '9999-12-31';
+  const today = new Date().toISOString().slice(0, 10);
   const free = taken.reduce((left, t) => left.flatMap(a => {
-    if (end(a) < t.from || a.from > end(t)) return [a];
+    const planned = !t.to && a.to && a.from > today; // stays next to one that is still running
+    if (end(a) < t.from || a.from > end(t) || planned) return [a];
     const parts = [];
     if (a.from < t.from) parts.push(Object.assign({}, a, { to: nextTo(t.from, -1) }));
     if (end(a) > end(t)) parts.push(Object.assign({}, a, { from: nextTo(t.to, 1) }, parts.length ? { id: a.id + '_' + t.id } : {}));

@@ -544,6 +544,43 @@ test('Profil: neues Konto, Pausen aus der Handy-App und von hier bleiben beide',
   assert.equal(a.db.settings.barWeight, 20);
 });
 
+async function firstSync(mine, theirs) {
+  const cloud = new Cloud();
+  const start = emptyDb();
+  start.weekStatus = { weekKey: 5, mode: 'normal', absences: mine };
+  cloud.put('profiles', { id: 'u1', active_program_id: null, week_status: { mode: 'normal', weekKey: 7, absences: theirs }, custom_categories: {}, settings: {}, exercise_flags: {}, current_workout: null, updated_at: now });
+  wait(1000);
+  const a = new Device(cloud, 'A', start);
+  const read = () => cloud.get('profiles', 'u1').week_status.absences.map(x => [x.id, x.from, x.to]);
+  const first = await a.sync();
+  assert.ok(!first.failed.includes('profiles'));
+  const result = read();
+  wait(1000); await a.sync();
+  assert.deepEqual(read(), result);
+  return result;
+}
+const day = offset => new Date(now + offset * 86400000).toISOString().slice(0, 10);
+
+test('Profil: dieselbe Pause auf beiden Seiten, der Stand der Cloud gilt', async () => {
+  assert.deepEqual(await firstSync([{ id: 'x', mode: 'sick', from: day(-10), to: null }], [{ id: 'x', mode: 'sick', from: day(-10), to: day(-5) }]),
+    [['x', day(-10), day(-5)]]);
+});
+
+test('Profil: laufende Pause in der Cloud, Geplantes von hier bleibt', async () => {
+  assert.deepEqual(await firstSync([{ id: 'x', mode: 'sick', from: day(-9), to: null }, { id: 'z', mode: 'vacation', from: day(5), to: day(9) }], [{ id: 'y', mode: 'sick', from: day(-3), to: null }]),
+    [['x', day(-9), day(-4)], ['y', day(-3), null], ['z', day(5), day(9)]]);
+});
+
+test('Profil: unlesbare Pausen in der Cloud halten den Abgleich nicht auf', async () => {
+  assert.deepEqual(await firstSync([{ id: 'x', mode: 'sick', from: day(-9), to: day(-8) }], [null]), [['x', day(-9), day(-8)]]);
+  const cloud = new Cloud();
+  cloud.put('profiles', { id: 'u1', active_program_id: null, week_status: { mode: 'normal', weekKey: 7, absences: {} }, custom_categories: {}, settings: {}, exercise_flags: {}, current_workout: null, updated_at: now });
+  const start = emptyDb(); start.weekStatus = { weekKey: 5, mode: 'normal', absences: [{ id: 'x', mode: 'sick', from: day(-9), to: day(-8) }] };
+  const a = new Device(cloud, 'A', start);
+  assert.ok(!(await a.sync()).failed.includes('profiles'));
+  assert.deepEqual(ids(a.db.weekStatus.absences), ['x']);
+});
+
 test('Profil: ohne Gedächtnis kommt ein anderswo beendetes Programm nicht zurück', async () => {
   const { cloud, a } = await twoDevices(s => { s.activeProgram = { id: 'p1' }; });
   delete a.storage.dscpln_sync_profile; delete a.storage.dscpln_sync_memory;
