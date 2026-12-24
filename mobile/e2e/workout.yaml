@@ -277,6 +277,14 @@ name: Training von Anfang bis Ende
 - inputText: '450'
 - tapOn: 'Eintragen'
 - assertVisible: 'Bisher 2 Einträge, 672 kcal'
+# Der Simulator hat keine Kamera, und abgefragt wird hier nichts: nur die Seite und eine falsche Nummer.
+- tapOn: 'Barcode scannen.*'
+- tapOn: 'Oder Nummer eintippen'
+- inputText: '12345678'
+- tapOn: 'Nachschlagen'
+- assertVisible: 'Diese Nummer stimmt nicht.*'
+- takeScreenshot: 09t-scannen
+- tapOn: 'Abbrechen'
 - tapOn: 'Fertig'
 - assertVisible: 'Haferflocken, 60 g, 222 kcal'
 - takeScreenshot: 09s-mahlzeiten

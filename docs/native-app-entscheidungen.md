@@ -46,4 +46,4 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Kalorienrechner mit Untergrenze, ohne „Aggressiv −800“; die Nährwerte ergeben zusammen das Kalorienziel. Ohne eigenes Ziel zeigt die App nur die Summe.
 - Mengen in g, ml oder Stück mit sichtbarem Gewicht, keine Ess- und Teelöffel bei neuen Einträgen.
 - Ein leerer Vorrat sperrt das Abhaken nicht. Beim Auffüllen fragt die App nach der Menge.
-- Barcode-Scanner und Online-Suche als eigener Schritt (Kamera nötig).
+- Barcode-Scanner und Online-Suche als eigener Schritt (Kamera nötig). Gefundene Werte landen immer erst in einem Formular zum Prüfen; fehlende Werte bleiben leer statt 0.

@@ -1,17 +1,20 @@
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dayKey } from '../../core/ease';
 import { againEntry, foodsOf, isQuick, isUnclear, logsOn, mealAt, mealOf, recentOf, sumOf, type Meal } from '../../core/nutrition';
+import { FoodSearchError, searchOnline, type FoundFood } from '../../core/open-food';
 import type { FoodEntry } from '../../core/types';
-import { foodText, kcalText, openAmount, openFood, openQuick, portionText } from '../../features/food';
+import { foodText, kcalText, openAmount, openFood, openFound, openQuick, openScan, portionText } from '../../features/food';
+import { FoodSourceNote } from '../../features/FoodSourceNote';
 import { LoadingCard } from '../../features/LoadingCard';
 import { MealPicker } from '../../features/MealPicker';
 import { Toast, type Message } from '../../features/Toast';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
+import { openFood as source } from '../../lib/open-food';
 import { syncSoon } from '../../state/account';
 import { addFoodLogs, fullLibrary, getState, langOf, nutritionReady, removeFoodLogs, useApp } from '../../state/store';
 import { DoneButton } from '../../ui/CancelButton';
@@ -36,6 +39,13 @@ export default function AddFood() {
   const library = useApp(fullLibrary);
   const lang = useApp(langOf);
   const ready = useApp(nutritionReady);
+  const [online, setOnline] = useState<FoundFood[] | 'loading' | 'busy' | 'failed' | null>(null);
+  const request = useRef<AbortController | null>(null);
+  // Treffer gehören zu dem Wort, nach dem gesucht wurde.
+  useEffect(() => {
+    setOnline(null);
+    return () => request.current?.abort();
+  }, [search]);
   const keyboard = useKeyboardHeight();
   // Wer auf der Seite davor etwas eingetragen hat, beginnt mit einer neuen Suche.
   const [visits, setVisits] = useState(0);
@@ -74,9 +84,23 @@ export default function AddFood() {
     });
   };
 
+  const searchWeb = async () => {
+    if (online === 'loading') return;
+    Keyboard.dismiss();
+    const stop = new AbortController();
+    request.current = stop;
+    setOnline('loading');
+    const found = await searchOnline(source, search, lang, stop.signal).catch((e) => (e instanceof FoodSearchError ? e.reason : 'failed'));
+    if (stop.signal.aborted) return;
+    setOnline(found);
+    AccessibilityInfo.announceForAccessibility(typeof found === 'string' ? t(found === 'busy' ? 'onlineBusy' : 'onlineFailed') : found.length ? t('onlineCount', { n: found.length }) : t('onlineNone'));
+  };
+
   const create = (
     <Group>
-      <Row first icon="plus" title={search.trim() ? t('createFood', { name: search.trim() }) : t('newFood')} detail={t('newFoodHint')} onPress={() => openFood({ ...slot, name: search.trim() })} />
+      {search.trim().length > 1 && <Row first icon="magnifyingglass" title={t('searchOnline')} detail={t('searchOnlineHint')} onPress={() => void searchWeb()} right={online === 'loading' ? <ActivityIndicator /> : undefined} />}
+      {!search.trim() && <Row first icon="barcode.viewfinder" title={t('scanBarcode')} detail={t('scanBarcodeHint')} onPress={() => openScan(slot)} />}
+      <Row first={search.trim().length === 1} icon="plus" title={search.trim() ? t('createFood', { name: search.trim() }) : t('newFood')} detail={t('newFoodHint')} onPress={() => openFood({ ...slot, name: search.trim() })} />
       <Row icon="flame.fill" title={t('kcalOnly')} detail={t('kcalOnlyHint')} onPress={() => openQuick(slot)} />
     </Group>
   );
@@ -125,6 +149,17 @@ export default function AddFood() {
         {!recent.length && !foods.length && <Text color="muted" style={{ marginLeft: space.l }}>{t('noFoodMatch')}</Text>}
         {/* Wer sucht, will zuerst die Treffer sehen. */}
         {!!search.trim() && create}
+        {(online === 'busy' || online === 'failed') && <Text color="muted" style={{ marginLeft: space.l }}>{t(online === 'busy' ? 'onlineBusy' : 'onlineFailed')}</Text>}
+        {Array.isArray(online) && (
+          <View style={{ gap: space.s }}>
+            {online.length ? (
+              <Group title={t('foundOnline')}>
+                {online.map((x, i) => <Row key={x.name} first={i === 0} title={x.name} detail={t('per100', { kcal: kcalText(x.per.calories!) })} onPress={() => openFound(library, slot, x)} />)}
+              </Group>
+            ) : <Text color="muted" style={{ marginLeft: space.l }}>{t('onlineNone')}</Text>}
+            <FoodSourceNote text="onlineSource" />
+          </View>
+        )}
       </ScrollView>
       <Toast message={message} onDone={hide} bottom={(keyboard || insets.bottom) + space.l} />
     </View>
