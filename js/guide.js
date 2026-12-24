@@ -3,7 +3,7 @@
    ============================================= */
 
 // The log tour shows a practice workout. It must never touch a real one: only an
-// empty workout is discarded, and the tour does not start while one is running.
+// empty workout is discarded, and the tour does not start while one with exercises is running.
 function _tourOpenWorkout() {
   if (typeof closeModal === 'function') closeModal('startOptionsModal');
   if (!db.currentWorkout && typeof openNewWorkout === 'function') openNewWorkout();
@@ -573,10 +573,7 @@ function renderGuide() {
 
 // Start Multi-Step Tour
 function startTour(tourId) {
-  if (tourId === 'log' && db.currentWorkout) {
-    showToast(lang === 'en' ? 'Finish your current workout first' : 'Beende zuerst dein laufendes Training');
-    return;
-  }
+  if (tourId === 'log' && workoutInTheWay()) return;
   const currentLang = (typeof lang !== 'undefined') ? lang : 'de';
   const group = TOUR_STEPS[currentLang] || TOUR_STEPS['de'];
   currentTourSteps = group[tourId] || [];
