@@ -344,6 +344,19 @@ name: Training von Anfang bis Ende
 - assertNotVisible: 'Deload beenden'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
+# Das Teilen-Menü und die Dateiauswahl gehören zu iOS: nur öffnen und ansehen.
+- tapOn: 'Deine Daten.*'
+- assertVisible: 'Sicherung einlesen.*'
+- takeScreenshot: 10c-deine-daten
+- tapOn: 'Sicherung speichern.*'
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 10d-teilen
+- tapOn:
+    point: '50%,12%'
+- assertVisible: 'Sicherung einlesen.*'
+- tapOn:
+    point: '8%,9%'
 # Nur ansehen und eine Eingabe prüfen: Angelegt oder angefragt wird nichts.
 - tapOn: 'Anmelden.*'
 - tapOn: 'Konto erstellen'

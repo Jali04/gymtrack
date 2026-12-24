@@ -16,7 +16,7 @@ import { space } from '../ui/theme';
 const parse = (bytes: Uint8Array) => {
   // Die Web-App packt ihre Dateien mit gzip.
   const text = strFromU8(bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes).replace(/^\uFEFF/, '');
-  return JSON.parse(text) as { progressPics?: unknown[] };
+  return JSON.parse(text) as { progressPics?: unknown[]; account?: { progress_pics?: unknown[] } };
 };
 const nextFrame = () => new Promise((done) => setTimeout(done, 50));
 
@@ -56,7 +56,8 @@ export default function YourData() {
     try {
       const raw = parse(bytes);
       backup = readBackup(raw);
-      hasMore = !!raw.progressPics?.length || !!backup?.library.meal_plans?.length;
+      const plans = fullLibrary(getState()).meal_plans ?? [];
+      hasMore = !!(raw.progressPics ?? raw.account?.progress_pics)?.length || !!backup?.library.meal_plans?.some((x) => !plans.some((y) => y.id === x.id));
     } catch {
       // Kein JSON oder beschädigt
     }
