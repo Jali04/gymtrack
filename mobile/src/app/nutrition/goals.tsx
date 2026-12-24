@@ -3,13 +3,13 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 
 import { goalProblem } from '../../core/calorie-goal';
-import { goalsOf, macroKcal, NUTRIENTS, parseValue } from '../../core/nutrition';
+import { macroKcal, NUTRIENTS, parseValue } from '../../core/nutrition';
 import type { GoalValues } from '../../core/types';
 import { kcalText, NUTRIENT_NAME } from '../../features/food';
 import { haptic } from '../../lib/haptics';
 import { t, type TextKey } from '../../lib/i18n';
 import { syncSoon } from '../../state/account';
-import { fullLibrary, langOf, nutritionReady, saveNutritionGoals, useApp } from '../../state/store';
+import { chosenGoals, langOf, nutritionReady, saveNutritionGoals, useApp } from '../../state/store';
 import { storage } from '../../state/storage';
 import { confirm } from '../../ui/dialogs';
 import { FormPage } from '../../ui/FormPage';
@@ -20,14 +20,13 @@ import { space } from '../../ui/theme';
 const MAX = { calories: 10_000, protein: 1000, carbs: 2000, fat: 1000 };
 
 export default function Goals() {
-  const library = useApp(fullLibrary);
+  const chosen = useApp(chosenGoals);
   const lang = useApp(langOf);
   const ready = useApp(nutritionReady);
   const scope = useApp((s) => s.scope);
   const [before] = useState(() => {
-    const goals = goalsOf(library);
     const value = (n?: number) => (n == null ? '' : String(Math.round(n)));
-    return { calories: value(goals?.calories), protein: value(goals?.protein), carbs: value(goals?.carbs), fat: value(goals?.fat) };
+    return { calories: value(chosen?.calories), protein: value(chosen?.protein), carbs: value(chosen?.carbs), fat: value(chosen?.fat) };
   });
   const [form, setForm] = useState(before);
   const [error, setError] = useState<TextKey | null>(null);

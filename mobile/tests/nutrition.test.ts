@@ -8,7 +8,7 @@ import { dayKey, shiftDay } from '../src/core/ease';
 import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import {
-  dayBefore, foodProblem, foodsOf, goalsOf, isUnclear, logsOn, macroKcal, mealAt, mealOf, mealPlanOf, parseValue, per100, pieceWeight, portion, quickEntry, recentOf, sumOf,
+  againEntry, dayBefore, foodProblem, foodsOf, goalsOf, isUnclear, logsOn, macroKcal, mealAt, mealOf, mealPlanOf, parseValue, per100, pieceWeight, portion, quickEntry, recentOf, sumOf,
 } from '../src/core/nutrition';
 import { foodColumns, foodLogColumns, fromFood, fromFoodLog, toFood, toFoodLog } from '../src/core/rows';
 import { START_FOODS } from '../src/core/start-foods';
@@ -130,6 +130,12 @@ describe('Lebensmittel', () => {
     expect(['Kartoffel Chips', 'Cherry Tomaten', 'Bananenbrot', 'Egg noodles', 'Bananensaft'].map(pieceWeight)).toEqual([null, null, null, null, null]);
     expect(['Banane', 'Kartoffeln', 'Vollei (Größe M)', '2 Scheiben Brot'].map(pieceWeight)).toEqual([120, 100, 60, 35]);
     expect(parseValue(',5', 'de', 10)).toBe(0.5);
+  });
+  it('noch einmal nimmt die heutigen Werte', () => {
+    const now = { ...START_FOODS[0], per: { ...START_FOODS[0].per, calories: 355 } };
+    const old = { ...portion('Haferflocken', { ...START_FOODS[0].per, grams: 100 }, 60), amount: 2, unit: 'tbsp' };
+    expect(againEntry(library({ food_library: [now] }), old)).toMatchObject({ calories: 213, grams: 60, amount: 2, unit: 'tbsp' });
+    expect(againEntry(library({ food_library: [now, { ...now, id: 'x' }] }), old)).toBe(old);
   });
   it('rechnet Werte je Stück um', () => {
     expect(per100({ calories: 86, protein: 7.5, carbs: 0.4, fat: 5.9 }, 60)).toEqual({ calories: 143, protein: 12.5, carbs: 0.7, fat: 9.8 });
@@ -307,6 +313,13 @@ describe('Abgleich', () => {
     mockDb.tables.nutrition_goals = [{ user_id: user, calories: 2000, protein: 150, carbs: 200, fat: 70, updated_at: Date.now() + 60_000 }];
     await app.syncNow();
     expect(inAccount('nutrition_goals')).toMatchObject([{ calories: 2300 }]);
+  });
+  it('bewusst gespeicherte Startwerte gelten', async () => {
+    const app = await signedIn();
+    const start = { calories: 2000, protein: 150, carbs: 200, fat: 70 };
+    expect(app.chosenGoals(app.getState())).toBeNull();
+    app.saveNutritionGoals(start);
+    expect(app.chosenGoals(app.getState())).toEqual(start);
   });
   it('echte, spätere Richtwerte aus dem Web bleiben', async () => {
     const app = await signedIn();

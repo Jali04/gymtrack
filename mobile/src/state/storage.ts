@@ -20,6 +20,8 @@ export interface Prefs {
   /** Zuletzt selbst eingestellte Intervalle */
   intervals?: IntervalPlan;
   restSound?: boolean;
+  /** Konten, in denen jemand genau die Startwerte der Web-App als Richtwerte gespeichert hat */
+  startGoalsChosen?: string[];
   /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;
 }

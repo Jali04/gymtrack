@@ -47,6 +47,14 @@ export const isQuick = (e: FoodEntry) => !(e.grams > 0);
 /** Was sich in eine leere Mahlzeit übernehmen lässt */
 export const dayBefore = (lib: Library, day: string, meal: Meal): FoodLog[] => logsOn(lib, shiftDay(day, -1)).filter((x) => mealOf(x) === meal);
 
+/** Dieselbe Menge noch einmal, mit den heutigen Werten des Lebensmittels. Bei zweien mit demselben Namen gilt der Eintrag. */
+export function againEntry(lib: Library, entry: FoodEntry): FoodEntry {
+  const [food, twin] = foodsNamed(lib, entry.name);
+  if (isQuick(entry) || !food || twin || isUnclear(food)) return entry;
+  const { calories, protein, carbs, fat } = portion(entry.name, { ...food.per, grams: 100 }, entry.grams);
+  return { ...entry, calories, protein, carbs, fat };
+}
+
 /** Jedes Lebensmittel einmal, mit der zuletzt gegessenen Menge */
 export function recentOf(lib: Library, search = '', max = 20): FoodLog[] {
   const seen = new Set<string>();
@@ -138,10 +146,10 @@ export const macroKcal = ({ protein, carbs, fat }: Omit<Nutrients, 'calories'>) 
 
 /* ---- Richtwerte ---- */
 
-/** null, solange nichts festgelegt ist */
-export function goalsOf(lib: Library): GoalValues | null {
+/** null, solange nichts festgelegt ist. Startwerte zählen nur, wenn sie hier jemand gespeichert hat (`chosen`). */
+export function goalsOf(lib: Library, chosen = false): GoalValues | null {
   const goals = lib.nutrition_goals?.[0]?.goals;
-  if (!goals || !(goals.calories > 0) || isStartGoals(goals)) return null;
+  if (!goals || !(goals.calories > 0) || (!chosen && isStartGoals(goals))) return null;
   return goals;
 }
 
