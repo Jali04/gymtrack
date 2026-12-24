@@ -83,6 +83,7 @@ function Screens() {
       <Stack.Screen name="supplement/edit" options={{ presentation: 'modal', title: t('newSupplement'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="supplement/refill" options={{ presentation: 'formSheet', title: t('refill'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="nutrition/add" options={{ presentation: 'modal', title: t('addFood'), headerBackVisible: false }} />
+      <Stack.Screen name="nutrition/scan" options={{ presentation: 'modal', title: t('scanBarcode'), headerBackVisible: false }} />
       <Stack.Screen name="nutrition/amount" options={{ presentation: 'modal', title: t('howMuch'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="nutrition/quick" options={{ presentation: 'modal', title: t('kcalOnly'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="nutrition/food" options={{ presentation: 'modal', title: t('newFood'), headerBackVisible: false, gestureEnabled: false }} />

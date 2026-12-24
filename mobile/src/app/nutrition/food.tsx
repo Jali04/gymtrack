@@ -9,6 +9,7 @@ import { parseAmount } from '../../core/supplements';
 import type { Food, Nutrients } from '../../core/types';
 import { uid } from '../../core/workout';
 import { NUTRIENT_NAME } from '../../features/food';
+import { FoodSourceNote } from '../../features/FoodSourceNote';
 import { haptic } from '../../lib/haptics';
 import { t, type TextKey } from '../../lib/i18n';
 import { syncSoon } from '../../state/account';
@@ -23,7 +24,7 @@ import { radius, space, useColors } from '../../ui/theme';
 /** Lebensmittel anlegen oder ändern. Mit Tag und Mahlzeit geht es danach zur Menge. */
 export default function EditFood() {
   const c = useColors();
-  const { id, name: suggested, day, meal } = useLocalSearchParams<{ id?: string; name?: string; day?: string; meal?: Meal }>();
+  const { id, name: suggested, day, meal, found, ...online } = useLocalSearchParams<{ id?: string; name?: string; day?: string; meal?: Meal; found?: string } & Partial<Record<keyof Nutrients, string>>>();
   const library = useApp(fullLibrary);
   const lang = useApp(langOf);
   const ready = useApp(nutritionReady);
@@ -32,7 +33,12 @@ export default function EditFood() {
     const value = (n?: number) => (n == null ? '' : numberText(n, lang, 2));
     return { name: old?.name ?? suggested ?? '', calories: value(old?.per.calories), protein: value(old?.per.protein), carbs: value(old?.per.carbs), fat: value(old?.per.fat), basis: '', piece: '' };
   });
-  const [form, setForm] = useState(before);
+  // Online Gefundenes zählt als Eingabe: Es wird geprüft wie Getipptes, und Abbrechen fragt nach.
+  const [form, setForm] = useState(() => {
+    if (!found) return before;
+    const value = (k: keyof Nutrients) => (online[k] && Number(online[k]) >= 0 ? numberText(Number(online[k]), lang, 1) : '');
+    return { ...before, name: found, calories: value('calories'), protein: value('protein'), carbs: value('carbs'), fat: value('fat') };
+  });
   const [error, setError] = useState<TextKey | null>(null);
   const left = useRef(false);
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -93,13 +99,19 @@ export default function EditFood() {
   return (
     <FormPage page={page} title={t(old ? 'editFood' : 'newFood')} action={t(day ? 'saveAndContinue' : 'save')} disabled={!ready} onCancel={cancel} onSave={save}>
       {error && <Text color="danger">{t(error)}</Text>}
+      {!!found && (
+        <View>
+          <Text>{t(NUTRIENTS.some((k) => !online[k]) ? 'foundIncomplete' : 'foundCheck')}</Text>
+          <FoodSourceNote text="onlineSource" />
+        </View>
+      )}
       <TextInput
-        defaultValue={before.name}
+        defaultValue={form.name}
         onChangeText={(name) => edit({ name })}
         placeholder={t('foodName')}
         placeholderTextColor={c.muted}
         accessibilityLabel={t('foodName')}
-        autoFocus={!old && !before.name}
+        autoFocus={!old && !form.name}
         autoCorrect={false}
         maxLength={80}
         maxFontSizeMultiplier={1.6}
