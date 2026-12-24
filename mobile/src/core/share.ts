@@ -5,7 +5,7 @@ import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 import { same } from './edits';
 import { editedExercise, fixedDomain, legacyCategory, newForm } from './exercise-edit';
 import { categoryDomain, categoryType, emptyLibrary, exerciseDomain, exerciseType, findExercise, fold, isArchived, templateExercises } from './exercises';
-import { groupShares, ownMuscles } from './muscles';
+import { detectedMuscles, ownMuscles, readSelection } from './muscles';
 import { daysOf, programOf, unitsOf } from './program';
 import { targetOf } from './targets';
 import { EX_TYPES, type Exercise, type ExerciseFlags, type ExType, type Library, type Program, type Template } from './types';
@@ -52,7 +52,7 @@ export function programCode(lib: Library, program: Program): string {
   const templates = lib.templates.filter((x) => used.has(x.id) && x.type === 'training');
   return pack({
     v: 'p',
-    p: { id: program.id, name: program.name, schedule: Object.fromEntries(Object.entries(program.schedule).filter(([, id]) => templates.some((x) => x.id === id))), inOrder: !!program.inOrder },
+    p: { id: program.id, name: program.name, schedule: Object.fromEntries(Object.entries(program.schedule).map(([day, id]) => [day, String(id)]).filter(([, id]) => templates.some((x) => x.id === id))), inOrder: !!program.inOrder },
     t: templates.map((x) => sharedTemplate(lib, x)),
     e: sharedExercises(lib, templates),
   });
@@ -89,12 +89,14 @@ function readExercise(raw: Raw): SharedExercise[] {
   const category = nameOf(raw.category);
   const type = EX_TYPES.find((x) => x === raw.type) ?? categoryType(blank, category);
   const domain = fixedDomain(type) ?? (raw.domain === 'gym' || raw.domain === 'mobility' ? raw.domain : categoryDomain(blank, category));
-  const muscles = Object.fromEntries(Object.entries(isMap(raw.muscles) ? raw.muscles : {}).filter((x): x is [string, number] =>
-    typeof x[1] === 'number' && x[1] > 0 && x[1] <= 1 && Object.keys(groupShares(blank, { [x[0]]: 1 })).length > 0));
+  const muscles = Object.fromEntries(Object.entries(readSelection(blank, raw.muscles, detectedMuscles(blank, { name, category })))
+    .map(([group, share]) => [group, Math.min(share, 1)]));
   return [{ id, name, type, domain, muscles: Object.keys(muscles).length ? muscles : null }];
 }
 
 function readTemplate(raw: Raw, known: Set<string>): Template[] {
+  // Ruhetage aus der Web-App. Hier ist ein Tag ohne Vorlage frei.
+  if (raw.type === 'rest' || raw.type === 'couch') return [];
   const exerciseIds = [...new Set((Array.isArray(raw.exerciseIds) ? raw.exerciseIds : []).map(idOf))].filter((id) => known.has(id));
   const template = { id: idOf(raw.id), name: nameOf(raw.name), type: 'training', exerciseIds };
   if (!template.id || !template.name || !exerciseIds.length) return [];

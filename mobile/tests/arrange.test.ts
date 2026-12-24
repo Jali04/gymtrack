@@ -103,6 +103,12 @@ describe('Übung tauschen', () => {
     const undo = getState().swapUndo!;
     workoutActions.undoSwap(undo);
     expect(getState().current!.exercises).toEqual(before);
+    // Was seit dem Tausch an der alten dazukam, bleibt.
+    workoutActions.swapExercise(before[0].key!, { exId: 'e3', sets: [] });
+    workoutActions.updateSet(0, 0, { reps: 5 });
+    workoutActions.undoSwap(getState().swapUndo!);
+    expect(getState().current!.exercises[0].sets).toHaveLength(before[0].sets.length);
+    expect(getState().current!.exercises[0].sets[0]).toMatchObject({ weight: 100, reps: 5 });
     // Schon weitergemacht: Dann bleibt der Tausch.
     workoutActions.swapExercise(before[1].key!, { exId: 'e3', sets: [] });
     workoutActions.updateSet(1, 0, { weight: 20, reps: 10 });
@@ -189,6 +195,11 @@ describe('Vorlage anpassen', () => {
     const partly = trained('e1', 'e2', 'e4', 'e3');
     partly.exercises[2].insteadOf = 'e2';
     expect(templateFromWorkout(lib, plan, partly)).toBeNull();
+    // Zweimal getauscht, die erste davon schon angefangen
+    const twice = trained('e4', 'e5', 'e3');
+    twice.exercises[0].insteadOf = 'e2';
+    twice.exercises[1].insteadOf = 'e4';
+    expect(templateFromWorkout(lib, template(['e2', 'e3']), twice)).toMatchObject({ exerciseIds: ['e4', 'e3'], added: [] });
   });
 
   it('nimmt die Reihenfolge eines Supersatzes nicht als Wunsch', () => {
@@ -272,6 +283,17 @@ describe('Teilen', () => {
     const shared = readShared(btoa(unescape(encodeURIComponent(JSON.stringify({ v: 't', t: { id: 't', name: 'T', exerciseIds: ['a', 'c', 'd', 'f'] }, e })))))!;
     expect(shared.exercises.map((x) => x.name)).toEqual(['Ab', `${'x'.repeat(79)}💪`, 'D', 'F']);
     expect(shared.exercises.map((x) => x.type)).toEqual(Array(4).fill('strength'));
+  });
+
+  it('übersetzt alte Muskelgruppen, lässt Ruhetage weg und liest alte Zahlen-IDs', () => {
+    const e = [{ id: 'a', name: 'Eigene', type: 'strength', muscles: { back: 1, biceps: 0.5 } }];
+    const t = [{ id: 't', name: 'T', exerciseIds: ['a'] }, { id: 'r', name: 'Ruhe', type: 'rest', exerciseIds: ['a'] }];
+    const shared = readShared(btoa(JSON.stringify({ v: 'p', p: { id: 'p', name: 'P', schedule: { 1: 't', 3: 'r' } }, t, e })))!;
+    expect(shared.templates.map((x) => x.name)).toEqual(['T']);
+    expect(shared.program!.schedule).toEqual({ 1: 't' });
+    expect(Object.keys(shared.exercises[0].muscles!).length).toBeGreaterThan(1);
+    const old = { ...own, templates: [{ ...own.templates[0], id: '1699' }] };
+    expect(readShared(programCode(old, { ...program, schedule: { 1: 1699 as unknown as string } }))?.templates).toHaveLength(1);
   });
 
   it('schickt keine selbst benannten Kategorien und keine fehlenden Vorlagen mit', () => {
