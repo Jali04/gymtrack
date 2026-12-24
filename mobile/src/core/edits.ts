@@ -44,6 +44,8 @@ export interface Edit {
   sent?: Item[];
   /** Zählt hoch, damit eine Änderung während des Hochladens nicht verloren geht. */
   rev: number;
+  /** Aus einer Sicherung: nur anlegen. Gibt es die Zeile im Konto schon, bleibt sie, wie sie ist. */
+  addOnly?: true;
 }
 
 interface Mapping {
@@ -305,6 +307,7 @@ export async function sendEdit(
       continue;
     }
 
+    if (edit.addOnly) return to(row);
     const remote = from(to(row));
     // Ohne älteren Stand ist die Zeile das eigene Anlegen, dessen Antwort fehlte. Richtwerte haben eine
     // feste Zeile je Konto, die kann auch die Web-App angelegt haben.

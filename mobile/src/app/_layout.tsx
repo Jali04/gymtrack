@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { t } from '../lib/i18n';
 import { clearIntervals } from '../lib/interval-notifications';
+import { clearExports } from '../lib/files';
 import { startAccount } from '../state/account';
 import { langOf, useApp } from '../state/store';
 import { CancelButton, CloseButton } from '../ui/CancelButton';
@@ -25,6 +26,7 @@ export default function RootLayout() {
   };
 
   useEffect(() => {
+    clearExports();
     startAccount();
     // Wurde die App mitten in Intervallen beendet, sollen deren Töne nicht weiterlaufen.
     void clearIntervals();

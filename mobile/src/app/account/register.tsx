@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { AccessibilityInfo, Linking } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, Linking, type TextInput } from 'react-native';
 
 import { passwordProblem } from '../../core/auth-problem';
 import { HEALTH_CONSENT_TEXT } from '../../core/consent';
@@ -8,6 +8,7 @@ import { legalUrls } from '../../lib/env';
 import { haptic } from '../../lib/haptics';
 import { t, type TextKey } from '../../lib/i18n';
 import { register } from '../../state/account';
+import { ResendMail } from '../../features/ResendMail';
 import { langOf, useApp } from '../../state/store';
 import { Check } from '../../ui/Check';
 import { FormPage } from '../../ui/FormPage';
@@ -26,6 +27,13 @@ export default function Register() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<TextKey | null>(null);
+
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const againInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const typed = <T,>(set: (v: T) => void) => (v: T) => {
+    set(v);
+    setError(null);
+  };
 
   const fail = (message: TextKey) => {
     haptic.warning();
@@ -52,22 +60,22 @@ export default function Register() {
 
   if (sent) {
     return (
-      <FormPage title={t('createAccount')} action={t('toSignIn')} onCancel={() => router.back()} onSave={() => void save()}>
+      <FormPage title={t('createAccount')} action={t('toSignIn')} cancelLabel={t('close')} onCancel={() => router.back()} onSave={() => void save()}>
         <Text variant="headline">{t('confirmMailTitle')}</Text>
         <Text>{t('confirmMail', { email: email.trim() })}</Text>
         <Text color="muted">{t('confirmMailHint')}</Text>
+        <ResendMail email={email} />
       </FormPage>
     );
   }
   return (
-    <FormPage title={t('createAccount')} action={t('createAccount')} busy={busy} onCancel={() => router.back()} onSave={() => void save()}>
+    <FormPage title={t('createAccount')} action={t('createAccount')} error={error && t(error)} busy={busy} onCancel={() => router.back()} onSave={() => void save()}>
       <Text color="muted">{t('registerIntro')}</Text>
-      <EmailField label={t('email')} value={email} onChangeText={setEmail} />
-      <PasswordField fresh label={t('newPassword')} value={password} onChangeText={setPassword} />
-      <PasswordField fresh label={t('repeatPassword')} value={again} onChangeText={setAgain} />
-      <Check checked={age} onChange={setAge} text={t('consentAge')} />
-      <Check checked={health} onChange={setHealth} text={HEALTH_CONSENT_TEXT[lang]} />
-      {error && <Text color="danger">{t(error)}</Text>}
+      <EmailField label={t('email')} value={email} onChangeText={typed(setEmail)} returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} />
+      <PasswordField ref={passwordInput} fresh label={t('newPassword')} value={password} onChangeText={typed(setPassword)} returnKeyType="next" onSubmitEditing={() => againInput.current?.focus()} />
+      <PasswordField ref={againInput} fresh label={t('repeatPassword')} value={again} onChangeText={typed(setAgain)} />
+      <Check checked={age} onChange={typed(setAge)} text={t('consentAge')} />
+      <Check checked={health} onChange={typed(setHealth)} text={HEALTH_CONSENT_TEXT[lang]} />
       <Button kind="plain" label={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
     </FormPage>
   );

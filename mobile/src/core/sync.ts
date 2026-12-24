@@ -98,6 +98,12 @@ async function readAll(client: SupabaseClient, table: string, userId: string, or
   }
 }
 
+/** Ein Training mit einem kleineren Stempel als seine Löschmarke überspringt die Datenbank ohne Fehler. */
+export async function newestDeletedWorkout(client: SupabaseClient, userId: string): Promise<number> {
+  const marks = await readAll(client, 'deleted_records', userId);
+  return marks.filter((x) => x.table_name === 'workouts').reduce((max, x) => Math.max(max, Number(x.version) || 0), 0);
+}
+
 /** Für den vollständigen Export: was im Konto liegt, ohne dass diese App es braucht. */
 export async function downloadRest(client: SupabaseClient, userId: string) {
   await requireConsent(client, userId);
@@ -107,9 +113,12 @@ export async function downloadRest(client: SupabaseClient, userId: string) {
     ...REST.map((table) => readAll(client, table, userId)),
   ]);
   if (user.error ?? profile.error) throw user.error ?? profile.error;
-  return { email: user.data.user?.email, consent: user.data.user?.user_metadata, profile: profile.data, ...Object.fromEntries(REST.map((table, i) => [table, lists[i]])) };
+  // Ohne Profilzeile ist die Sitzung abgelaufen, dann sind auch die Listen leer.
+  if (!profile.data) throw new SignedOut();
+  return { email: user.data.user?.email, created_at: user.data.user?.created_at, consent: user.data.user?.user_metadata, profile: profile.data, ...Object.fromEntries(REST.map((table, i) => [table, lists[i]])) };
 }
-const REST = ['progress_pics', 'achievements', 'ai_chats'];
+// Supplements noch einmal roh: Darin steht manches, was nur die Web-App kennt.
+const REST = ['progress_pics', 'achievements', 'ai_chats', 'supplements', 'deleted_records'];
 
 export async function downloadLibrary(client: SupabaseClient, userId: string): Promise<Library> {
   const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, foodLogs, goals, foods, mealPlans, profile] = await Promise.all([

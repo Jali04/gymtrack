@@ -845,7 +845,8 @@ export function forgetScope(scope: string) {
   if (scope === GUEST) return;
   switchScope(GUEST);
   storage.forget(scope);
-  updatePrefs({ startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+  // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
+  updatePrefs({ bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
@@ -853,7 +854,7 @@ export const guestWorkouts = () => (state.scope === GUEST ? [] : storage.localWo
 
 /** Gleicher Name heißt gleiches Supplement. Dann gelten die Angaben im Konto, und nur die Haken kommen dazu. */
 function adoptSupplements(guest: Library, account: Library) {
-  const target = new Map((guest.supplements ?? []).map((x) => [x.id, account.supplements?.find((y) => fold(y.name) === fold(x.name)) ?? x]));
+  const target = new Map((guest.supplements ?? []).map((x) => [x.id, account.supplements?.find((y) => y.id === x.id) ?? account.supplements?.find((y) => fold(y.name) === fold(x.name)) ?? x]));
   // Zwei Gleichnamige am selben Tag sind im Konto ein Haken.
   const adopted = (guest.supplement_log ?? []).flatMap((x): SupplementLog[] => {
     const suppId = target.get(x.suppId)?.id;
@@ -880,7 +881,7 @@ function adoptNutrition(guest: Library, account: Library, goals: GoalValues | nu
   saveItems([
     ...corrected.map((x): Change => ['food_library', x]),
     ...(goals && !chosenGoals(state) ? [['nutrition_goals', { ...account.nutrition_goals?.[0], id: GOALS_ID, goals }] as Change] : []),
-    ...(guest.food_library ?? []).filter((x) => !START_FOODS.includes(x) && !foodNamed(account, x.name))
+    ...(guest.food_library ?? []).filter((x) => !START_FOODS.some((y) => y.id === x.id && y.name === x.name && same(y.per, x.per)) && !foodNamed(account, x.name))
       // Aus der Startliste und umbenannt: Unter ihrer Kennung steht im Konto noch das Original.
       .map((x): Change => ['food_library', START_FOODS.some((y) => y.id === x.id) ? { ...x, id: uid(), custom: true } : x]),
     ...(guest.nutrition_logs ?? []).map((x): Change => ['nutrition_logs', x]),
@@ -909,9 +910,10 @@ export function adoptGuest() {
 }
 
 /** Fügt hinzu, was hier fehlt. Vorhandenes bleibt, Gleiches findet sich am Namen. */
-function adoptLibrary(guest: Library, workouts: Workout[], used: Set<string>, goals: GoalValues | null) {
+function adoptLibrary(guest: Library, workouts: Workout[], used: Set<string>, goals: GoalValues | null, kept: string[] = []) {
   const account = fullLibrary(state);
   const { ids, added, filled } = adoptExercises(guest, used, account);
+  kept.forEach((id) => ids.set(id, id));
   // Erst die Übungen: Bricht es hier ab, findet der nächste Versuch sie am Namen.
   saveItems([
     ...added.map(({ exercise }): Change => ['exercises', exercise]),
@@ -939,32 +941,56 @@ export const backupOf = (s: AppState): Backup => ({ library: fullLibrary(s), bod
  * Liest eine Sicherung ein und gibt zurück, wie viele Einträge dazukamen. Was es unter
  * derselben Kennung schon gibt, bleibt, wie es hier ist, auch wenn es inzwischen anders heißt.
  */
-export function importBackup({ library, body, unit }: Backup): number {
+export function importBackup({ library, body, unit }: Backup, at = Date.now()): number {
   if (!isReady(state)) return 0;
   const now = fullLibrary(state);
   const fresh = <T extends { id: string }>(list: T[] | undefined, own: { id: string }[] | undefined) => {
     const known = new Set(own?.map((x) => x.id));
     return (list ?? []).filter((x) => !known.has(x.id));
   };
-  // Umbenannt, aber dasselbe: So findet es sich am Namen.
-  const renamed = <T extends { id: string; name: string }>(list: T[] | undefined, own: T[] | undefined, start: { id: string }[] = []) =>
-    (list ?? []).map((x) => ({ ...x, name: (!start.some((y) => y.id === x.id) && own?.find((y) => y.id === x.id)?.name) || x.name }));
+  // Dieselbe Übung, auch wenn sie hier inzwischen anders heißt oder einen anderen Typ hat. Eine
+  // unberührte Startübung darf dagegen Muskeln und Notizen aus der Datei bekommen.
+  const kept = library.exercises.filter((x) => {
+    const here = now.exercises.find((y) => y.id === x.id);
+    const start = START_EXERCISES.find((y) => y.id === x.id);
+    if (!here || (start && here.name === start.name && !here.notes && !now.profile.exerciseFlags[x.id])) return false;
+    return !start || fold(x.name) === fold(start.name) || fold(x.name) === fold(here.name);
+  }).map((x) => x.id);
+  const used = usedExercises(library);
+  kept.forEach((id) => used.delete(id));
+  const foods = (library.food_library ?? []).filter((x) => {
+    const start = START_FOODS.find((y) => y.id === x.id);
+    const here = now.food_library?.find((y) => y.id === x.id);
+    return !here || (start && (here.name === start.name || x.name !== start.name));
+  });
   const added: Library = {
     ...library,
-    exercises: renamed(library.exercises, now.exercises, START_EXERCISES),
     templates: fresh(library.templates, now.templates),
     programs: fresh(library.programs, now.programs),
     // Ein hier beendetes Programm fängt nicht von selbst wieder an.
     profile: now.programs.some((x) => x.id === library.profile.activeProgramId) ? { ...library.profile, activeProgramId: null } : library.profile,
     measurements: fresh(library.measurements, now.measurements),
-    supplements: renamed(library.supplements, now.supplements),
     nutrition_logs: fresh(library.nutrition_logs, now.nutrition_logs),
-    food_library: renamed(library.food_library, now.food_library, START_FOODS),
+    food_library: foods,
   };
-  // Der neue Stempel lässt ein im Konto gelöschtes Training wieder zu: Das ist hier ausdrücklich gewünscht.
-  const at = Date.now();
-  adoptLibrary(added, library.workouts.map((w) => ({ ...w, updated_at: at })), usedExercises(library), goalsOf(library, false));
+  // Der neue Stempel (`at`) lässt ein im Konto gelöschtes Training wieder zu: Das ist hier ausdrücklich gewünscht.
+  const workouts = library.workouts.map((w) => ({
+    ...w,
+    updated_at: at,
+    // Eigene Kategorien der Web-App legt diese App nicht an. Der Typ bleibt so an der Übung stehen.
+    exercises: w.exercises.map((e) => (e.exType || !e.isCustom ? e : { ...e, exType: entryType(library, e) })),
+  }));
+  const before = new Set(state.edits.map((e) => `${e.table}:${e.id}`));
+  const removed = new Set(state.edits.filter((e) => e.table === 'workouts' && !e.item).map((e) => e.id));
+  adoptLibrary(added, workouts, used, goalsOf(library, false), kept);
+  setEdits(state.edits.map((e) => (e.base || e.table === 'profiles' || before.has(`${e.table}:${e.id}`) ? e : { ...e, addOnly: true })));
+  // Das Löschen wartet noch auf den Abgleich: Es wird durch das Training ersetzt, sonst verschwände es gleich wieder.
+  const back = state.localWorkouts.filter((w) => removed.has(w.id));
+  if (back.length) {
+    setLocalWorkouts(state.localWorkouts.filter((w) => !removed.has(w.id)));
+    saveItems(back.map((w): Change => ['workouts', w]));
+  }
   if (!Object.keys(storage.body(state.scope)).length) storage.saveBody(state.scope, body);
-  if (unit && !state.prefs.unit) updatePrefs({ unit });
+  if (unit && !state.prefs.unit && !now.profile.settings.unit) updatePrefs({ unit });
   return sizeOf(fullLibrary(state)) - sizeOf(now);
 }

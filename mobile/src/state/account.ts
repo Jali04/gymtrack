@@ -6,7 +6,7 @@ import { authProblem } from '../core/auth-problem';
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
 import { editFor, isFresh, sendEdit, sendFresh, type Edit, type EditTable } from '../core/edits';
-import { ConsentMissing, downloadLibrary, downloadRest, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
+import { ConsentMissing, downloadLibrary, downloadRest, newestDeletedWorkout, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { mailTarget, supabase } from '../lib/supabase';
 import { editSaved, editSending, editsSaved, forgetScope, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
@@ -190,12 +190,18 @@ export async function sendPasswordMail(email: string): Promise<AuthResult> {
   return error ? failure(error) : { ok: true };
 }
 
+export async function sendConfirmMail(email: string): Promise<AuthResult> {
+  if (!supabase) return { ok: false, message: 'devLocal' };
+  const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: mailTarget } });
+  return error ? failure(error) : { ok: true };
+}
+
 export async function changePassword(current: string, next: string): Promise<AuthResult> {
   const { email, scope } = getState();
   if (!supabase || !email) return { ok: false, message: 'sessionExpired' };
   // Ein offenes Handy allein soll nicht reichen, um jemanden auszusperren.
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: current });
-  if (error) return error.code === 'invalid_credentials' ? { ok: false, message: 'passwordWrong' } : failure(error);
+  if (error) return error.code === 'invalid_credentials' ? { ok: false, message: 'currentPasswordWrong' } : failure(error);
   if (data.user.id !== scope || getState().scope !== scope) return { ok: false, message: 'sessionExpired' };
   const changed = await supabase.auth.updateUser({ password: next });
   return changed.error ? failure(changed.error) : { ok: true };
@@ -214,7 +220,7 @@ export async function deleteAccount(password: string): Promise<AuthResult> {
     if (code === 'wrong_password') return { ok: false, message: 'passwordWrong' };
     // Vielleicht ging nur die Antwort verloren. Dann gibt es das Konto schon nicht mehr.
     const { error: gone } = await supabase.auth.getUser();
-    if (gone?.code !== 'user_not_found') return { ok: false, message: code === 'unauthorized' ? 'sessionExpired' : 'deleteFailed' };
+    if (gone?.code !== 'user_not_found') return { ok: false, message: code === 'unauthorized' ? 'sessionExpired' : gone && authProblem(gone) === 'signInOffline' ? 'deleteUnknown' : 'deleteFailed' };
   }
   forgetScope(scope);
   setAccount({ email: null, sync: 'idle' });
@@ -273,6 +279,22 @@ export async function accountRest() {
   const { scope } = getState();
   if (!supabase || scope === GUEST) return undefined;
   return downloadRest(supabase, scope).catch(() => null);
+}
+
+/**
+ * Vor dem Einlesen einer Sicherung: Nur wer den Stand im Konto kennt, weiß, was fehlt. Gibt den
+ * Stempel für Eingelesenes zurück, null ohne Verbindung. Er ist neuer als alles Gelöschte, auch
+ * wenn die Uhr eines anderen Geräts vorgeht.
+ */
+export async function freshLibrary(): Promise<number | null> {
+  const { scope, library } = getState();
+  if (!supabase || scope === GUEST) return Date.now();
+  await syncNow();
+  const now = getState();
+  // Jeder gelungene Abgleich bringt eine neue Kontokopie.
+  if (now.scope !== scope || now.library === library) return null;
+  const deleted = await newestDeletedWorkout(supabase, scope).catch(() => null);
+  return deleted == null || getState().scope !== scope ? null : Math.max(Date.now(), deleted + 1);
 }
 
 let started = false;
