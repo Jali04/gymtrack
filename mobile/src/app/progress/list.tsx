@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { findExercise, fold } from '../../core/exercises';
+import { findExercise, namesOf, fold } from '../../core/exercises';
 import { curves } from '../../core/progress';
 import { ExerciseLine } from '../../features/ExerciseLine';
 import { t } from '../../lib/i18n';
@@ -18,7 +18,7 @@ export default function ProgressList() {
   const library = useApp(fullLibrary);
   const [query, setQuery] = useState('');
   const all = useMemo(() => curves(library), [library]);
-  const shown = all.filter((x) => fold(findExercise(library, x.exId)?.name ?? '').includes(fold(query)));
+  const shown = all.filter((x) => namesOf(findExercise(library, x.exId)?.name ?? '').some((name) => fold(name).includes(fold(query))));
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <SearchField value={query} onChange={setQuery} label={t('searchExercise')} />

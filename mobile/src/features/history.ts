@@ -16,8 +16,7 @@ export const longDay = (day: number) => weekday(day, 'long');
 export const monthText = (w: Workout) =>
   new Date(w.startTime).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
 
-export const minutesOf = (w: Workout) =>
-  w.endTime ? Math.max(1, Math.round((w.endTime - w.startTime) / 60000)) : null;
+export { minutesOf } from '../core/past';
 
 /** „3 × 8–12“ */
 export function targetText({ sets, repsMin, repsMax }: Target): string {

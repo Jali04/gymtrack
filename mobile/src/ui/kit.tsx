@@ -61,14 +61,17 @@ const MATERIAL = {
   link: 'link',
   'list.bullet': 'format_list_bulleted',
   'key.fill': 'key',
+  'lock.fill': 'lock',
   magnifyingglass: 'search',
   'moon.zzz.fill': 'bedtime',
   'pause.fill': 'pause',
   'person.crop.circle.fill': 'account_circle',
+  'photo.on.rectangle': 'photo_library',
   'pills.fill': 'pill',
   'play.fill': 'play_arrow',
   plus: 'add',
   'questionmark.circle.fill': 'help',
+  'text.book.closed.fill': 'menu_book',
   'rectangle.portrait.and.arrow.right': 'logout',
   'scalemass.fill': 'scale',
   'speaker.wave.2.fill': 'volume_up',
@@ -128,9 +131,9 @@ export function Tap({
 }
 
 export function Button({
-  label, onPress, kind = 'primary', icon, busy, disabled, style,
+  label, accessibilityLabel = label, onPress, kind = 'primary', icon, busy, disabled, style,
 }: {
-  label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger';
+  label: string; accessibilityLabel?: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger';
   icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
@@ -140,7 +143,7 @@ export function Button({
     <Tap
       onPress={onPress}
       disabled={disabled || busy}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ busy: !!busy, disabled: !!(disabled || busy) }}
       style={[styles.button, { backgroundColor: background }, style]}>
       {busy ? <ActivityIndicator color={c[color]} /> : (

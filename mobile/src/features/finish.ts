@@ -1,0 +1,51 @@
+import { router } from 'expo-router';
+
+import { openItems } from '../core/workout';
+import { haptic } from '../lib/haptics';
+import { t } from '../lib/i18n';
+import { syncNow } from '../state/account';
+import { getState, workoutActions } from '../state/store';
+import { confirm, menu, notice } from '../ui/dialogs';
+import { inputRegistry } from './input-registry';
+
+/** Beendet das laufende Training nach einer Rückfrage und zeigt die Zusammenfassung. */
+export function finishWorkout(open: 'replace' | 'push') {
+  inputRegistry.close();
+  workoutActions.stopHolds();
+  const workout = getState().current;
+  if (!workout) return;
+  const items = openItems(workout);
+  if (!items.hasData) {
+    notice(t('nothingLogged'), t('nothingLoggedBody'));
+    return;
+  }
+  const save = (keepUnchecked: boolean) => {
+    const done = workoutActions.finish(keepUnchecked);
+    haptic.success();
+    void syncNow();
+    if (done) router[open]({ pathname: '/summary', params: { id: done.id } });
+  };
+  const lost = [
+    items.incompleteSets === 1 ? t('finishIncompleteOne') : items.incompleteSets ? t('finishIncomplete', { n: items.incompleteSets }) : '',
+    items.emptyExercises ? t('finishEmpty') : '',
+  ].filter(Boolean).join('\n');
+  if (!items.uncheckedSets) {
+    confirm(t('finishTitle'), lost, t('finish'), () => save(true));
+    return;
+  }
+  const title = items.uncheckedSets === 1
+    ? t('finishUncheckedShortOne')
+    : t('finishUncheckedShort', { n: items.uncheckedSets });
+  menu([title, lost].filter(Boolean).join('\n'), [
+    { label: t('finishKeep'), onPress: () => save(true) },
+    // Ohne einen einzigen abgehakten Satz bliebe nichts übrig.
+    ...(items.checkedSets ? [{ label: t('finishDrop'), onPress: () => save(false) }] : []),
+  ]);
+}
+
+export function askDiscard(before?: () => void) {
+  confirm(t('discardTitle'), t('discardBody'), t('discard'), () => {
+    before?.();
+    workoutActions.discard();
+  }, true);
+}

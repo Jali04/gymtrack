@@ -56,7 +56,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] Accessibility-Basics: `aria-label` an Icon-Buttons, Modal-Fokus, Kontrast, reduced motion ([09](09-accessibility.md))
 - [ ] Lighthouse-Messung, `defer` für Skripte, Lazy-Loading von Scanner/Konfetti
 - [ ] `SECURITY.md` + `security.txt`
-- [ ] Open-Source-Lizenzen-Seite in der App (auch die Körperkarte `body-muscles`, siehe `LICENSES/`), Open-Food-Facts-Quellenangabe
+- [x] Open-Source-Lizenzen-Seite in der App (`mobile/scripts/licenses.mjs` schreibt sie, ein Test prüft die direkten Abhängigkeiten, vor jedem Store-Build neu laufen lassen; auch die Körperkarte `body-muscles`, siehe `LICENSES/`), Open-Food-Facts-Quellenangabe
 - [ ] VVT und kurze DSFA angelegt (privat)
 - [x] Root-`README.md`
 
@@ -75,17 +75,20 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [x] Herzstück gebaut: Anmelden, Workout starten, Sätze eintragen, Pausentimer mit Mitteilung (PR #83, #85)
 - [x] Supabase-Dev-Projekt angelegt, Dev-Build lehnt Prod ab ([03](03-umgebungen-prod-dev.md))
 - [x] iOS-Build und Kernfluss im Simulator laufen in GitHub Actions
-- [ ] Auf Jalis iPhone getestet (Mitteilung bei gesperrtem Handy, Haptik, Offline)
+- [ ] Auf Jalis iPhone getestet (Mitteilung bei gesperrtem Handy, Haptik, Offline; Fortschrittsfotos: Kamera, Face ID samt Code, Abdeckung im App-Umschalter, Teilen ohne „Bild sichern“)
 - [ ] Weitere Bereiche: je Bereich Agent-Prüfung der alten Version → Vorschlagsliste → Entscheidung → Bau
 - [ ] Endgültige App-ID/Bundle-ID festgelegt
 - [ ] Entwicklerkonto privat oder als Organisation: Store-Regeln für Health-Apps geklärt ([10](10-native-apps-app-stores.md))
 - [x] Entschieden: lokale Daten kommen nicht in Geräte-Backups; dafür vor dem Release ein Export für Nutzer ohne Konto
 - [ ] Notschalter geprüft (Mindestversion, Cloud-Schreiben aus), weil Store-Korrekturen erst durchs Review müssen
-- [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt, spätestens vor dem ersten TestFlight-Build für fremde Tester
+- [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt (auch Fortschrittsfotos: nur auf dem Gerät, bleiben nach dem Abmelden, unverschlüsselt in der Sicherung nur auf Wahl), spätestens vor dem ersten TestFlight-Build für fremde Tester
 - [ ] Konto löschen und Datenexport auf dem iPhone prüfen (gebaut): falsches Passwort lässt das Konto stehen, richtiges löscht Konto und Gerätedaten
 - [ ] Einwilligung in der nativen App widerrufen können
 - [ ] Beim Löschen und Exportieren alles erfasst, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
-- [ ] Privacy Manifest: Gründe aller mitgelieferten `PrivacyInfo.xcprivacy` in `ios.privacyManifests` (`mobile/app.config.ts`) übernehmen, vor dem ersten Upload
+- [ ] Datenarten im Privacy Manifest (`mobile/app.config.ts`) und Privacy Label im Store gleich angeben
+- [x] Privacy Manifest: Gründe aller mitgelieferten `PrivacyInfo.xcprivacy` in `ios.privacyManifests` (`mobile/app.config.ts`) übernehmen, vor dem ersten Upload
+- [ ] `NSPhotoLibraryUsageDescription` (DE/EN) vor dem ersten Upload ergänzen und die Gegenprüfung in `mobile.yml` umdrehen: `expo-image-picker` enthält Mediathek-Aufrufe, Apple lehnt den Upload sonst wahrscheinlich ab (ITMS-90683). Die App fragt trotzdem nie nach der ganzen Mediathek.
+- [ ] Android: `READ/WRITE_EXTERNAL_STORAGE` aus `expo-image-picker` sperren
 - [ ] Claude in der Store-App prüfen: verbinden, Frage öffnen (mit und ohne Claude-App), trennen und danach in Claude ein Werkzeug aufrufen (muss abgelehnt werden)
 - [ ] TestFlight-Test, danach App Store (gestaffelter Rollout erst ab dem ersten Update möglich)
 - [ ] Store-Angaben: Barcodes und Suchbegriffe gehen an Open Food Facts (ohne Konto); Kontaktadresse im User-Agent (`mobile/src/lib/open-food.ts`) ergänzen, sobald es eine Support-Adresse gibt

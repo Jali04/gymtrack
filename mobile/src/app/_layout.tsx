@@ -10,6 +10,7 @@ import { t } from '../lib/i18n';
 import { clearIntervals } from '../lib/interval-notifications';
 import { clearExports } from '../lib/files';
 import { startAccount } from '../state/account';
+import { tidyPhotos } from '../state/photos';
 import { langOf, useApp } from '../state/store';
 import { CancelButton, CloseButton } from '../ui/CancelButton';
 import { useColors } from '../ui/theme';
@@ -27,6 +28,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     clearExports();
+    tidyPhotos();
     startAccount();
     // Wurde die App mitten in Intervallen beendet, sollen deren Töne nicht weiterlaufen.
     void clearIntervals();
@@ -76,6 +78,7 @@ function Screens() {
       <Stack.Screen name="account/index" options={{ title: t('account') }} />
       <Stack.Screen name="claude" options={{ title: 'Claude' }} />
       <Stack.Screen name="help" options={{ title: t('help') }} />
+      <Stack.Screen name="licenses" options={{ title: t('licenses') }} />
       <Stack.Screen name="data" options={{ title: t('yourData') }} />
       <Stack.Screen name="account/register" options={{ presentation: 'modal', title: t('createAccount'), headerBackVisible: false }} />
       <Stack.Screen name="account/forgot" options={{ presentation: 'modal', title: t('forgot'), headerBackVisible: false }} />
@@ -90,6 +93,9 @@ function Screens() {
       <Stack.Screen name="progress/goal" options={{ presentation: 'formSheet', title: t('weeklyGoalTitle'), sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="body/index" options={{ title: t('bodyWeight'), fullScreenGestureEnabled: false }} />
       <Stack.Screen name="body/edit" options={{ presentation: 'modal', title: t('addWeight'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="photos/index" options={{ title: t('progressPhotos') }} />
+      <Stack.Screen name="photos/[id]" options={{ title: '', fullScreenGestureEnabled: false }} />
+      <Stack.Screen name="photos/compare" options={{ title: t('comparePhotos') }} />
       <Stack.Screen name="supplement/list" options={{ title: t('supplements') }} />
       <Stack.Screen name="supplement/edit" options={{ presentation: 'modal', title: t('newSupplement'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="supplement/refill" options={{ presentation: 'formSheet', title: t('refill'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />

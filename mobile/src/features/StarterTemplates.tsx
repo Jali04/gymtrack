@@ -2,7 +2,7 @@ import { AccessibilityInfo, View } from 'react-native';
 
 import { STARTERS, starterNames } from '../core/starter';
 import { haptic } from '../lib/haptics';
-import { t } from '../lib/i18n';
+import { exerciseName, t } from '../lib/i18n';
 import { syncNow } from '../state/account';
 import { addStarters, fullLibrary, langOf, useApp } from '../state/store';
 import { Button, Group, Row, Text } from '../ui/kit';
@@ -21,7 +21,7 @@ export function StarterTemplates() {
   return (
     <Group title={t('starters')}>
       {STARTERS.map(({ name, slots }, i) => (
-        <Row key={name} first={i === 0} icon="dumbbell.fill" title={t(name)} detail={starterNames(library, slots, lang).join(', ')} />
+        <Row key={name} first={i === 0} icon="dumbbell.fill" title={t(name)} detail={starterNames(library, slots, lang).map(exerciseName).join(', ')} />
       ))}
       <View style={{ padding: space.l, paddingTop: space.s, gap: space.m }}>
         <Text variant="small" color="muted">{t('startersBody')}</Text>

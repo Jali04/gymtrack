@@ -1,5 +1,6 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "DSCPLN nutzt die Kamera nur, um Barcodes von Lebensmitteln zu scannen. Es werden keine Bilder gespeichert oder gesendet."
+    "NSCameraUsageDescription": "DSCPLN nutzt die Kamera für Barcodes von Lebensmitteln und für deine Fortschrittsfotos. Die Bilder werden nicht hochgeladen.",
+    "NSFaceIDUsageDescription": "DSCPLN zeigt deine Fortschrittsfotos erst nach Face ID."
   }
 }
