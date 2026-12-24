@@ -1,10 +1,12 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { findExercises, fold, type Area } from '../core/exercises';
+import { similarExercises } from '../core/arrange';
+import { entryName, findExercise, findExercises, fold, type Area } from '../core/exercises';
 import type { WorkoutEntry } from '../core/types';
+import { setHasData } from '../core/workout';
 import { exerciseIcon } from '../features/icons';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
@@ -20,7 +22,8 @@ export default function ExercisesScreen() {
   const insets = useSafeAreaInsets();
   const library = useApp(fullLibrary);
   // Dieselbe Auswahl fürs laufende Training, für ein gespeichertes und für eine Vorlage.
-  const target = useLocalSearchParams<{ for?: string }>().for;
+  const params = useLocalSearchParams<{ for?: string; key?: string }>();
+  const target = params.for;
   const forTemplate = target === 'template';
   const workout = useApp((s) => (target === 'past' ? s.past : s.current));
   const draft = useApp((s) => s.draft);
@@ -39,10 +42,16 @@ export default function ExercisesScreen() {
     setQuery('');
     setArea('all');
     // Aus dem Archiv geholt kann sie schon dabei sein.
-    if (!inWorkout.has(created)) setPicked((p) => (p.includes(created) ? p : [...p, created]));
+    if (target === 'swap') add([{ exId: created, sets: [] }]);
+    else if (!inWorkout.has(created)) setPicked((p) => (p.includes(created) ? p : [...p, created]));
   }, [created]);
 
-  const list = findExercises(library, query, area);
+  // Tauschen: Ein Tipp genügt, und Übungen für dieselben Muskeln stehen oben.
+  const swapped = target === 'swap' ? workout?.exercises.find((e) => e.key === params.key) : undefined;
+  const swappedExercise = findExercise(library, swapped?.exId);
+  const similar = swappedExercise && !query.trim() && area === 'all'
+    ? similarExercises(library, swappedExercise).filter((e) => !inWorkout.has(e.id)) : [];
+  const list = [...similar, ...findExercises(library, query, area).filter((e) => !similar.includes(e))];
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
   const elsewhere = area !== 'all' && !list.length && findExercises(library, query).length > 0;
   const free = query.trim();
@@ -61,18 +70,21 @@ export default function ExercisesScreen() {
     added.current = true;
     haptic.press();
     if (forTemplate) draftActions.addExercises(entries.flatMap((e) => e.exId ?? []));
+    else if (target === 'swap') workoutActions.swapExercise(params.key!, entries[0]);
     else (target === 'past' ? pastActions : workoutActions).addExercises(entries);
     router.back();
   };
   const toggle = (id: string) => {
     // Sonst liegt der Knopf zum Hinzufügen hinter der Tastatur.
     Keyboard.dismiss();
+    if (target === 'swap') return add([{ exId: id, sets: [] }]);
     haptic.tap();
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {target === 'swap' && <Stack.Screen options={{ title: t('swapExercise') }} />}
       <SearchField value={query} onChange={setQuery} label={t('searchExercise')} />
       <AreaFilter value={area} onChange={setArea} style={{ marginHorizontal: space.l, marginBottom: space.s }} />
       <FlatList
@@ -81,6 +93,11 @@ export default function ExercisesScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
+        ListHeaderComponent={swapped ? (
+          <Text variant="small" color="muted" style={{ paddingHorizontal: space.l, paddingBottom: space.s }}>
+            {`${t(swapped.sets.some(setHasData) ? 'swapKeeps' : 'swapFor', { name: entryName(library, swapped) })}${similar.length ? ` ${t('swapSimilar')}` : ''}`}
+          </Text>
+        ) : undefined}
         renderItem={({ item, index }) => {
           const taken = inWorkout.has(item.id);
           const on = picked.includes(item.id);
@@ -90,14 +107,14 @@ export default function ExercisesScreen() {
               icon={exerciseIcon(library, item)}
               quiet
               title={item.name}
-              detail={taken ? t('alreadyIn') : undefined}
+              detail={taken ? t('alreadyIn') : similar.includes(item) ? t('sameMuscles') : undefined}
               onPress={taken ? undefined : () => toggle(item.id)}
               selected={on}
-              right={
+              right={target === 'swap' && !taken ? false : (
                 <View style={[styles.mark, on || taken ? { backgroundColor: on ? c.accent : c.field } : { borderWidth: 2, borderColor: c.muted }]}>
                   {(on || taken) && <Icon name="checkmark" size={13} color={on ? 'onAccent' : 'muted'} />}
                 </View>
-              }
+              )}
             />
           );
         }}

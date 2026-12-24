@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { partnersOf } from '../core/arrange';
 import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
@@ -70,9 +71,33 @@ export function ExerciseCard({
     else drop();
   };
 
+  const partners = partnersOf(workout.exercises, index);
+  const others = workout.exercises.map((e, i) => ({ e, i })).filter(({ e, i }) => i !== index && !partners.includes(e));
+  const chooseSuperset = () =>
+    // Zwei Menüs nacheinander: iOS muss das erste erst schließen.
+    setTimeout(
+      () => menu(t('supersetWith'), others.map(({ e, i }) => ({
+        label: entryName(library, e),
+        onPress: () => {
+          inputRegistry.close();
+          haptic.success();
+          workoutActions.linkSuperset(index, i);
+          onMessage(t('supersetLinked'));
+        },
+      }))),
+      350,
+    );
+  const swap = () => {
+    inputRegistry.close();
+    router.push({ pathname: '/exercises', params: { for: 'swap', key: entry.key } });
+  };
+
   const openMenu = () =>
     menu(name, [
       { label: t('note'), onPress: () => router.push({ pathname: '/note', params: { index } }) },
+      { label: t('swapExercise'), onPress: swap },
+      ...(others.length ? [{ label: t(partners.length ? 'supersetMore' : 'supersetWith'), onPress: chooseSuperset }] : []),
+      ...(partners.length ? [{ label: t('supersetEnd'), onPress: () => workoutActions.unlinkSuperset(index) }] : []),
       ...(canWarmUp ? [{ label: t('addWarmup'), onPress: addWarmup }] : []),
       ...(type === 'strength' && usesPlates(library, entry) ? [{ label: t('plates'), onPress: () => router.push({ pathname: '/plates', params: { index } }) }] : []),
       ...(type === 'cardio' || type === 'time' ? [{ label: t('intervals'), onPress: () => router.push({ pathname: '/intervals', params: { index } }) }] : []),
@@ -105,7 +130,12 @@ export function ExerciseCard({
     <Card style={styles.card}>
       <View style={styles.head}>
         <View style={{ flex: 1, gap: 2 }}>
-          {entry.supersetGroup && <Text variant="label" color="warn">{t('superset')}</Text>}
+          {partners.length > 0 && (
+            <View style={styles.superset}>
+              <Icon name="link" size={13} color="warn" />
+              <Text variant="label" color="warn" style={{ flex: 1 }}>{t('supersetNamed', { name: partners.map((e) => entryName(library, e)).join(', ') })}</Text>
+            </View>
+          )}
           <Text variant="title" accessibilityRole="header">{name}</Text>
           {!!exercise?.notes && <Text variant="small" color="muted" numberOfLines={3}>{exercise.notes}</Text>}
           {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
@@ -231,6 +261,7 @@ function lastTimeText(last: { date: number; otherDay: string | null }): string {
 export const styles = StyleSheet.create({
   card: { paddingHorizontal: 0, paddingBottom: space.m, gap: 0, overflow: 'hidden' },
   head: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: space.l, paddingRight: space.s, paddingBottom: space.s },
+  superset: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   note: { paddingHorizontal: space.l, paddingBottom: space.s },
   columns: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.s, paddingBottom: space.xs },
   column: { textAlign: 'center' },

@@ -179,6 +179,18 @@ name: Training von Anfang bis Ende
     optional: true
 - launchApp:
     stopApp: false
+# Supersatz anlegen und die Auswahl zum Tauschen ansehen.
+- tapOn: 'Mehr: Bankdrücken'
+- takeScreenshot: 06d-uebung-menue
+- tapOn: 'Supersatz mit …'
+- tapOn: 'Laufen'
+- assertVisible: 'Supersatz mit Laufen'
+- takeScreenshot: 06e-supersatz
+- tapOn: 'Mehr: Bankdrücken'
+- tapOn: 'Übung tauschen'
+- assertVisible: 'Deine Sätze bei „Bankdrücken“ bleiben.*'
+- takeScreenshot: 06f-tauschen
+- tapOn: 'Abbrechen'
 - tapOn: 'Fertig'
 - takeScreenshot: 07-beenden
 # „Fertig“ steht oben und in der Rückfrage. Die Reihenfolge ist nicht fest.

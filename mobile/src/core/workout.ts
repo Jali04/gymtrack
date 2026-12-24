@@ -512,7 +512,7 @@ export function finishWorkout(
 ): Workout {
   const { normal: _normal, ...workout } = current;
   const keep = (s: WorkoutSet) => setHasData(s) && (keepUnchecked || !!s.done);
-  const exercises = workout.exercises
+  const exercises = dropLoneSupersets(workout.exercises
     .map((entry) => ({ ...entry, sets: entry.sets.filter(keep) }))
     .map((entry) => ({ ...entry, ...easedAtEnd(lib, current, entry) }))
     .map(({ key: _key, goal: _goal, ...e }) => {
@@ -524,7 +524,7 @@ export function finishWorkout(
         sets: e.sets.map(({ key: _setKey, holdAt: _hold, ...s }) => s),
       };
     })
-    .filter(entryHasData);
+    .filter(entryHasData));
   const done: Workout = { ...workout, exercises, endTime: endTimeOf(workout, now), updated_at: now };
   done.domain = workoutDomain(lib, done);
   return done;
