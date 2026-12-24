@@ -60,7 +60,7 @@ export default function PlatesScreen() {
   const used = Object.entries(prefs.bars ?? {}).flatMap(([key, value]) => (key.startsWith(`${unit}:`) ? [value] : []));
   const bars = [...new Set([...BARS[unit], own.bar, bar, ...used])].sort((a, b) => b - a);
   const last = lastTime(library, workout, entry);
-  const weights = [...new Set(entry.sets.map((s, k) => Number(s.weight ?? ghostSet(entry.sets, k, last)?.weight) || 0))]
+  const weights = [...new Set(entry.sets.map((s, k) => Number(s.weight ?? ghostSet(entry, k, last)?.weight) || 0))]
     .filter((kg) => kg > 0)
     .map((kg) => weightIn(kg, unit))
     .sort((a, b) => a - b);

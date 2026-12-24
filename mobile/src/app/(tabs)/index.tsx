@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { inArea, templateDomain, templateExercises, type Area } from '../../core/exercises';
-import { absenceOn, dayKey } from '../../core/ease';
+import { entryName, inArea, templateDomain, templateExercises, type Area } from '../../core/exercises';
+import { absenceOn, comebackPlan, dayKey, type ComebackPlan } from '../../core/ease';
 import { clock } from '../../core/format';
 import { todaysPlan } from '../../core/program';
 import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '../../core/types';
-import { newWorkout, repeatWorkout, thisWeek, workoutFromTemplate } from '../../core/workout';
-import { ABSENCE_ICON, ABSENCE_NAME, rangeText } from '../../features/absence';
+import { isForgotten, newWorkout, openItems, repeatWorkout, thisWeek, workoutFromTemplate, workoutFromUnit } from '../../core/workout';
+import { ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
+import { askDiscard, finishWorkout } from '../../features/finish';
 import { mobilityText } from '../../features/history';
 import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
@@ -17,7 +18,7 @@ import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
-import { t, type TextKey } from '../../lib/i18n';
+import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import { absenceActions, fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
@@ -50,7 +51,9 @@ export default function TrainingScreen() {
 
   // Beim App-Start direkt zurück ins laufende Training.
   useEffect(() => {
-    if (!launch.resumed && getState().current) router.push('/workout');
+    const { current: running } = getState();
+    // Wohl vergessen zu beenden: Dann fragt die Karte hier, wie es weitergeht.
+    if (!launch.resumed && running && !isForgotten(running)) router.push('/workout');
     launch.resumed = true;
   }, []);
 
@@ -60,6 +63,7 @@ export default function TrainingScreen() {
   const absence = absenceOn(library, dayKey(date.getTime()));
   // Wer krank ist, bekommt kein Training vorgeschlagen. Das Programm wartet.
   const sick = absence?.mode === 'sick';
+  const comeback = comebackPlan(library, Date.now());
   const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
   const others = library.templates
     .filter((x) => x.type === 'training' && !(today.kind === 'template' && !sick && x.id === today.template.id))
@@ -82,7 +86,8 @@ export default function TrainingScreen() {
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
           {absence && <AbsenceCard absence={absence} />}
-          {today.kind === 'template' && !sick && <TodayCard library={library} {...today} />}
+          {comeback && !sick && <ComebackCard library={library} plan={comeback} />}
+          {today.kind === 'template' && !sick && <TodayCard library={library} {...today} quiet={!!comeback} />}
           {today.kind === 'rest' && !sick && (
             <Card>
               <Text variant="label" color="accentText">{t('today')}</Text>
@@ -97,7 +102,7 @@ export default function TrainingScreen() {
             <Button
               label={t('freeWorkout')}
               icon="plus"
-              kind={today.kind === 'template' || sick ? 'secondary' : 'primary'}
+              kind={today.kind === 'template' || sick || comeback ? 'secondary' : 'primary'}
               onPress={() => begin(newWorkout())}
             />
             {last && (
@@ -171,7 +176,7 @@ function TemplateRow({ library, template, first }: { library: Library; template:
   );
 }
 
-function TodayCard({ library, program, template, done }: { library: Library; program: Program; template: Template; done: boolean }) {
+function TodayCard({ library, program, template, done, quiet }: { library: Library; program: Program; template: Template; done: boolean; quiet: boolean }) {
   // Der Reihe nach steht hier schon das nächste Training, an festen Tagen das von heute.
   const label = done && !program.inOrder ? 'doneToday' : program.inOrder ? 'upNext' : 'today';
   return (
@@ -191,7 +196,7 @@ function TodayCard({ library, program, template, done }: { library: Library; pro
         <Icon name={done && !program.inOrder ? 'checkmark' : 'chevron.right'} size={done && !program.inOrder ? 22 : 14} color={done && !program.inOrder ? 'accentText' : 'muted'} />
       </Tap>
       {!(done && !program.inOrder) && (
-        <Button label={t('start')} icon="play.fill" kind={done ? 'secondary' : 'primary'} onPress={() => begin(workoutFromTemplate(library, template))} />
+        <Button label={t('start')} accessibilityLabel={t('startNamed', { name: template.name })} icon="play.fill" kind={done || quiet ? 'secondary' : 'primary'} onPress={() => begin(workoutFromTemplate(library, template))} />
       )}
     </Card>
   );
@@ -228,8 +233,52 @@ function AbsenceCard({ absence }: { absence: Absence }) {
   );
 }
 
+/** Von Claude für den Wiedereinstieg geplant. Nach der letzten Einheit verschwindet die Karte von selbst. */
+function ComebackCard({ library, plan: { units, at, until, sickSince, doneToday } }: { library: Library; plan: ComebackPlan }) {
+  const c = useColors();
+  const unit = units[at];
+  const name = unit.name || t('comebackUnit', { n: at + 1 });
+  return (
+    <Card style={{ gap: space.l }}>
+      <View style={{ gap: space.xs }}>
+        <Text variant="label" color="accentText">{t('comebackByClaude')}</Text>
+        <Text variant="hero">{name}</Text>
+        <Text color="muted" numberOfLines={3}>{unit.exerciseIds.map((exId) => exerciseName(entryName(library, { exId, sets: [] }))).join(', ')}</Text>
+      </View>
+      {units.length > 1 && (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={{ flexDirection: 'row', gap: space.xs }}>
+            {units.map((_, i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= at ? c.accentText : c.field, opacity: i < at ? 0.5 : 1 }} />)}
+          </View>
+        </View>
+      )}
+      <Text variant="small" color="muted">{[units.length > 1 && t('unitOf', { i: at + 1, n: units.length }), until && t('until', { date: dateText(dayKey(until)) })].filter(Boolean).join(' · ')}</Text>
+      {(sickSince || doneToday) && <Text variant="small" color="warn">{t(sickSince ? 'comebackSick' : 'comebackRest')}</Text>}
+      <Button label={t('start')} accessibilityLabel={t('startNamed', { name })} kind={sickSince || doneToday ? 'secondary' : 'primary'} icon="play.fill" onPress={() => begin(workoutFromUnit(unit))} />
+    </Card>
+  );
+}
+
 function RunningCard({ workout }: { workout: Workout }) {
   const now = useNow();
+  if (isForgotten(workout, now)) {
+    const { hasData, endKnown } = openItems(workout);
+    return (
+      <Card style={{ gap: space.l }}>
+        <View style={{ gap: space.xs }}>
+          <Text variant="label" color="accentText">{workout.templateName ?? t('freeWorkout')}</Text>
+          <Text variant="title">{t('forgottenTitle')}</Text>
+          <Text color="muted">{t(hasData ? (endKnown ? 'forgottenBody' : 'forgottenGuess') : 'forgottenEmpty', { n: Math.floor((now - workout.startTime) / 3_600_000) })}</Text>
+        </View>
+        <View style={{ gap: space.m }}>
+          {hasData
+            ? <Button label={t('finishAndSave')} icon="checkmark" onPress={() => finishWorkout('push')} />
+            : <Button label={t('discard')} kind="danger" onPress={() => askDiscard()} />}
+          <Button label={t('keepTraining')} kind="secondary" onPress={() => router.push('/workout')} />
+        </View>
+      </Card>
+    );
+  }
   return (
     <Card style={{ gap: space.l }}>
       <View style={{ gap: space.xs }}>

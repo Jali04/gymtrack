@@ -7,7 +7,7 @@ import { clock } from '../core/format';
 import type { Library, Workout } from '../core/types';
 import { entryHasData, setHasData } from '../core/workout';
 import { haptic } from '../lib/haptics';
-import { t } from '../lib/i18n';
+import { exerciseName, t } from '../lib/i18n';
 import { pastActions } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Card, IconButton, Text } from '../ui/kit';
@@ -22,7 +22,7 @@ export function PastExerciseCard({
 }: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: ShowMessage }) {
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
-  const name = entryName(library, entry);
+  const name = exerciseName(entryName(library, entry));
   const fields = fieldsFor(type, settings);
   const effort = settings.effort && type === 'strength';
   const [asked, setAsked] = useState<string | null>(null);

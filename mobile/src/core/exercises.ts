@@ -1,5 +1,6 @@
 // Herleitung von Typ und Abteilung, gleich wie js/db.js in der Web-App.
 
+import type { Lang } from './format';
 import { START_FOODS } from './start-foods';
 import { EX_TYPES } from './types';
 import type { Domain, ExType, Exercise, Library, Template, Workout, WorkoutEntry } from './types';
@@ -20,6 +21,12 @@ export const DEFAULT_EXERCISES: Exercise[] = [
   { id: 'e9', name: 'Laufen', category: 'Cardio' },
   { id: 'e10', name: 'Hüftbeuger', category: 'Dehnen' },
 ];
+
+/** Nur zum Anzeigen und Suchen. Gespeichert bleibt der deutsche Name, danach erkennen beide Apps die Übung. */
+export const START_NAMES_EN: Record<string, string> = {
+  'Bankdrücken': 'Bench press', 'Kniebeugen': 'Squats', 'Kreuzheben': 'Deadlift', 'Schulterdrücken': 'Shoulder press', 'Klimmzüge': 'Pull-ups',
+  'Bizeps Curls': 'Bicep curls', 'Trizeps Dips': 'Tricep dips', 'Beinpresse': 'Leg press', 'Laufen': 'Running', 'Hüftbeuger': 'Hip flexor',
+};
 
 /** Dieselben, mit dem Bereich, den auch die Web-App dazu speichert. */
 export const START_EXERCISES: Exercise[] = DEFAULT_EXERCISES.map((x) => ({
@@ -152,16 +159,22 @@ export const inArea = (domain: Domain, area: Area) => area === 'all' || domain =
 
 export const isArchived = (lib: Library, id: string) => !!lib.profile.exerciseFlags[id]?.archived;
 
-/** Häufig benutzte stehen oben. Archivierte kommen nur mit `archived`, dann ausschließlich. */
-export function findExercises(lib: Library, query: string, area: Area = 'all', archived = false): Exercise[] {
+/** Gespeicherter und englischer Name, beide sollen sich finden lassen. */
+export const namesOf = (name: string): string[] => (Object.hasOwn(START_NAMES_EN, name) ? [name, START_NAMES_EN[name]] : [name]);
+
+/** Angezeigter Name: Die Startübungen heißen auf Englisch anders, gespeichert bleibt der deutsche. */
+export const nameIn = (name: string, lang: Lang) => (lang === 'en' ? namesOf(name).at(-1)! : name);
+
+/** Häufig benutzte stehen oben, sonst nach dem angezeigten Namen. Archivierte kommen nur mit `archived`, dann ausschließlich. */
+export function findExercises(lib: Library, query: string, area: Area = 'all', archived = false, lang: Lang = 'de'): Exercise[] {
   const usage = new Map<string, number>();
   for (const w of lib.workouts) {
     for (const e of w.exercises) if (e.exId) usage.set(e.exId, (usage.get(e.exId) ?? 0) + 1);
   }
   const q = fold(query);
   return lib.exercises
-    .filter((e) => isArchived(lib, e.id) === archived && fold(e.name).includes(q) && inArea(exerciseDomain(lib, e), area))
-    .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.name.localeCompare(b.name));
+    .filter((e) => isArchived(lib, e.id) === archived && namesOf(e.name).some((name) => fold(name).includes(q)) && inArea(exerciseDomain(lib, e), area))
+    .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || nameIn(a.name, lang).localeCompare(nameIn(b.name, lang)));
 }
 
 /** Für Vergleiche: ohne Groß- und Kleinschreibung und Akzente. */

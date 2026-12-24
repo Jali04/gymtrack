@@ -104,6 +104,7 @@ Weglassen heißt: nicht anzeigen. Gespeicherte Daten des Bereichs bleiben unange
 - Ein erneuter Upload darf nichts überschreiben (`ignoreDuplicates`) und in der Web-App Gelöschtes nicht zurückholen: nur Workouts mit Status „ausstehend“ senden. Einzige Ausnahme: Der Nutzer liest selbst eine Sicherung ein. Dann kommt dazu, was fehlt, auch zuvor Gelöschtes; Vorhandenes wird nie überschrieben.
 - Lokale Daten sind **je Konto getrennt** und werden nie unter einem anderen Konto angezeigt oder hochgeladen. Vor dem Abmelden auf nicht hochgeladene Workouts hinweisen.
 - **Konto löschen** muss vor dem ersten Store-Release drin sein: nur über `delete-account` mit Passwort. Die App meldet sich direkt bei Supabase Auth an, nicht über den OAuth-Server des Connectors. Danach auch lokale Daten, Tokens und geplante Mitteilungen entfernen.
+- **Fortschrittsfotos** bleiben auf dem Gerät (`mobile/src/state/photos.ts`): nie hochladen, nie in die Mediathek kopieren, nie in Logs, je Konto getrennt, von der iCloud-Sicherung ausgenommen. Gezeigt und exportiert werden sie erst nach Face ID oder Code, solange die Sperre an ist. In eine Sicherungsdatei kommen sie nur auf ausdrückliche Wahl.
 - Beide Apps nutzen dieselben Tabellen. Unbekannte Felder in JSON-Blobs beim Schreiben erhalten.
 - Login-Tokens gehören in den sicheren Speicher des Geräts (Keychain/Keystore), nie in Klartext, auch nicht als Notlösung. Keine Gesundheitsdaten in Logs. Mitteilungen nur lokal und neutral („Pause vorbei“).
 
