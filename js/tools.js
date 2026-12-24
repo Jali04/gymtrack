@@ -24,11 +24,11 @@ function openToolsModal() {
   openModal('toolsModal');
 }
 
-// "25, 20, 2,5" → [25, 20, 2.5]. A comma without a space is a decimal comma only if a
-// real plate fraction follows ("2,5", "1,25"). Otherwise it separates ("25,20,15").
+// "25, 20, 2,5" → [25, 20, 2.5]. A comma without a space is a decimal comma only in
+// real plate sizes ("2,5", "1,25"). Otherwise it separates ("25,20,15", "10,5").
 function _parsePlates(text) {
   return [...new Set(String(text || '').split(/[;\s]+|,(?=\s|$)/)
-    .flatMap(x => /^\d+,(5|25|50|75|125|625)$/.test(x) ? [x] : x.split(','))
+    .flatMap(x => /^(0,\d+|1,25|1,5|2,5|7,5|12,5)$/.test(x) ? [x] : x.split(','))
     .map(x => parseFloat(x.replace(',', '.')))
     .filter(n => !isNaN(n) && n > 0))].sort((a, b) => b - a);
 }
