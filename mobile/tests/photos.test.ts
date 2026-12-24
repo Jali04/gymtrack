@@ -4,6 +4,7 @@ import { inOrder, photosFromBackup, photoToBackup, takenAt, weightAt } from '../
 
 const mockDisk = new Map<string, string>();
 const mockFiles = new Map<string, string>();
+const mockStuck = { on: false };
 const mockFull = { on: false };
 const mockDiscarded: string[] = [];
 const mockLock = { has: true, ok: true, asked: 0 };
@@ -35,7 +36,10 @@ jest.mock('../src/lib/photo-files', () => ({
     return mockFiles.get(`${scope}/${id}`)!;
   },
   deletePhoto: (scope: string, id: string) => void mockFiles.delete(`${scope}/${id}`),
-  deletePhotos: (scope: string) => [...mockFiles.keys()].filter((k) => k.startsWith(`${scope}/`)).forEach((k) => mockFiles.delete(k)),
+  deletePhotos: (scope: string) => {
+    if (mockStuck.on) throw new Error('busy');
+    [...mockFiles.keys()].filter((k) => k.startsWith(`${scope}/`)).forEach((k) => mockFiles.delete(k));
+  },
   copyPhoto: async (from: string, to: string, id: string) => {
     if (!mockFiles.has(`${from}/${id}`) && mockFiles.has(`${to}/${id}`)) return;
     if (!mockFiles.has(`${from}/${id}`)) throw new Error('no such file');
@@ -198,4 +202,26 @@ test('Konto weg, während Fotos eingelesen werden: nichts davon bleibt liegen', 
   photos.forgetPhotos('u1');
   await job;
   expect([mockFiles.size, photos.photosOf('u1').length]).toEqual([0, 0]);
+});
+
+test('Konto löschen klappt auch ohne freien Speicher; was nicht wegging, räumt der nächste Start weg', async () => {
+  switchScope('u1');
+  await photos.addPhotos([{ uri: 'a', date: NOW }]);
+  mockStuck.on = true;
+  photos.forgetPhotos('u1');
+  mockStuck.on = false;
+  expect(mockFiles.size).toBe(1);
+  photos.tidyPhotos();
+  expect(mockFiles.size).toBe(0);
+  await photos.addPhotos([{ uri: 'b', date: NOW }]);
+  mockFull.on = true;
+  expect(() => photos.forgetPhotos('u1')).not.toThrow();
+  mockFull.on = false;
+  expect(mockFiles.size).toBe(0);
+});
+
+test('Erneut versuchen nach einem Kontowechsel legt nichts beim falschen Konto ab', async () => {
+  switchScope('u2');
+  expect(await photos.addPhotos([{ uri: 'a', date: NOW }], 'u1')).toEqual([]);
+  expect([mockFiles.size, mockDiscarded]).toEqual([0, ['a']]);
 });

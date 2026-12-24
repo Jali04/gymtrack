@@ -93,7 +93,7 @@ function Screens() {
       <Stack.Screen name="body/index" options={{ title: t('bodyWeight'), fullScreenGestureEnabled: false }} />
       <Stack.Screen name="body/edit" options={{ presentation: 'modal', title: t('addWeight'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="photos/index" options={{ title: t('progressPhotos') }} />
-      <Stack.Screen name="photos/[id]" options={{ title: '' }} />
+      <Stack.Screen name="photos/[id]" options={{ title: '', fullScreenGestureEnabled: false }} />
       <Stack.Screen name="photos/compare" options={{ title: t('comparePhotos') }} />
       <Stack.Screen name="supplement/list" options={{ title: t('supplements') }} />
       <Stack.Screen name="supplement/edit" options={{ presentation: 'modal', title: t('newSupplement'), headerBackVisible: false, gestureEnabled: false }} />

@@ -87,10 +87,14 @@ async function keep(scope: string, photo: Photo, store: () => Promise<void>) {
 }
 
 /** Gibt zurück, was sich nicht speichern ließ. Ein Kamerafoto gibt es sonst nirgends, seine Kopie bleibt deshalb liegen. */
-export async function addPhotos(picked: Picked[]): Promise<Picked[]> {
-  const { scope } = getState();
+export async function addPhotos(picked: Picked[], scope = getState().scope): Promise<Picked[]> {
   const failed: Picked[] = [];
   for (const one of picked) {
+    // Inzwischen abgemeldet: Die Bilder gehören zu keinem anderen Konto.
+    if (getState().scope !== scope) {
+      discard(one.uri);
+      continue;
+    }
     const id = uid();
     try {
       await keep(scope, { id, date: one.date }, () => storePhoto(scope, id, one.uri));
@@ -116,13 +120,24 @@ export function removePhoto(id: string) {
 
 /** Nur nach dem Löschen des Kontos. Klappt es nicht gleich, versucht es jeder App-Start wieder. */
 export function forgetPhotos(scope: string) {
-  save(scope, []);
-  storage.savePhotoTrash([...new Set([...storage.photoTrash(), scope])]);
-  emptyPhotoTrash();
+  cache.delete(scope);
+  try {
+    deletePhotos(scope);
+    storage.savePhotos(scope, []);
+  } catch {
+    try {
+      storage.savePhotoTrash([...new Set([...storage.photoTrash(), scope])]);
+    } catch {
+      // Kein Speicher frei. Das Abmelden darf daran nicht scheitern.
+    }
+  }
+  changed();
 }
 
 function emptyPhotoTrash() {
-  storage.savePhotoTrash(storage.photoTrash().filter((scope) => {
+  const trash = storage.photoTrash();
+  if (!trash.length) return;
+  storage.savePhotoTrash(trash.filter((scope) => {
     try {
       deletePhotos(scope);
       return false;
@@ -134,7 +149,11 @@ function emptyPhotoTrash() {
 
 /** Beim App-Start */
 export function tidyPhotos() {
-  emptyPhotoTrash();
+  try {
+    emptyPhotoTrash();
+  } catch {
+    // Der nächste Start versucht es wieder.
+  }
   clearPhotoCache();
 }
 
