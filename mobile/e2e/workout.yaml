@@ -326,11 +326,11 @@ name: Training von Anfang bis Ende
     centerElement: true
 - tapOn: 'Ernährungsplan.*'
 - assertVisible: 'Abbrechen'
-- inputText: 'Frühstück: Haferflocken'
+- inputText: 'Haferflocken und Skyr'
 - takeScreenshot: 09u-plan-schreiben
 - tapOn: 'Speichern'
 - tapOn: 'Ernährungsplan, Mein Plan'
-- assertVisible: 'Frühstück: Haferflocken'
+- assertVisible: 'Haferflocken und Skyr'
 - assertVisible: 'Bearbeiten'
 - takeScreenshot: 09v-plan
 - tapOn:

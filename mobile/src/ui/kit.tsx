@@ -57,6 +57,7 @@ const MATERIAL = {
   'info.circle.fill': 'info',
   'leaf.fill': 'eco',
   'lightbulb.fill': 'lightbulb',
+  'keyboard.chevron.compact.down': 'keyboard_hide',
   link: 'link',
   'list.bullet': 'format_list_bulleted',
   'key.fill': 'key',

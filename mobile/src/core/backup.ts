@@ -7,6 +7,7 @@ import { absencesOf, dayKey, lastDay } from './ease';
 import { EX_TYPES, type ExerciseFlags, type Library, type Workout } from './types';
 import { emptyLibrary, entryName, entryType, START_EXERCISES } from './exercises';
 import type { Lang, Unit } from './format';
+import { hasPlanText } from './nutrition';
 import { MAX_STOCK } from './supplements';
 import { GOALS_ID, toProfile, type Row } from './rows';
 
@@ -85,7 +86,7 @@ const VALID: { [K in List]: (x: EditableTypes[K]) => boolean } = {
   nutrition_logs: (x) => DAY.test(x.date) && !!x.entry.name && upTo(1e5, x.entry.calories, x.entry.protein, x.entry.carbs, x.entry.fat, x.entry.grams, x.entry.amount ?? 0),
   nutrition_goals: (x) => x.goals.calories > 0 && upTo(1e5, ...Object.values(x.goals)),
   food_library: (x) => !!x.name.trim() && upTo(1e5, ...Object.values(x.per)),
-  meal_plans: (x) => !!x.content.trim() && Number.isInteger(x.order) && upTo(1e6, x.order),
+  meal_plans: (x) => hasPlanText(x) && Number.isInteger(x.order) && upTo(1e6, x.order),
 };
 
 function read<K extends List>(table: K, raw: unknown, toRow: (x: Row) => Row): EditableTypes[K][] {
@@ -153,7 +154,9 @@ export function readBackup(raw: unknown, now = Date.now()): Backup | null {
   const own = raw.app === APP && isMap(raw.library);
   const source = own ? raw.library : raw;
   if (!Array.isArray(source.exercises) || !Array.isArray(source.workouts)) return null;
-  const list = <K extends List>(table: K) => read(table, source[own ? table : WEB_NAME[table] ?? table], own ? (x) => ownRow(table, x) : FROM_WEB[table] ?? ((x) => x));
+  // Sehr alte Dateien haben den Plan als einzelnen Text.
+  const oldPlan = !own && !maps(source.mealPlans).length && typeof source.mealPlanText === 'string' ? [{ id: 'mp_text', content: source.mealPlanText, active: true }] : undefined;
+  const list = <K extends List>(table: K, raw = source[own ? table : WEB_NAME[table] ?? table]) => read(table, raw, own ? (x) => ownRow(table, x) : FROM_WEB[table] ?? ((x) => x));
   const settings = own ? source.profile?.settings : source.settings;
   const profile = own
     ? toProfile({ ...source.profile, active_program_id: source.profile?.activeProgramId, exercise_flags: source.profile?.exerciseFlags, custom_categories: source.profile?.customCategories, week_status: source.profile?.weekStatus })
@@ -169,7 +172,7 @@ export function readBackup(raw: unknown, now = Date.now()): Backup | null {
       exercises: list('exercises'), templates: list('templates'), programs: list('programs'), workouts: list('workouts'), profile,
       measurements: list('measurements'), supplements: list('supplements'), supplement_log: list('supplement_log'),
       nutrition_logs: list('nutrition_logs'), nutrition_goals: goals, food_library: list('food_library'),
-      meal_plans: list('meal_plans'),
+      meal_plans: list('meal_plans', oldPlan),
     }, own ? ms(raw.exportedAt) : 0, now),
     body: bodyOf(own ? raw.body : source.nutritionGoals),
     unit: [raw.unit, settings?.unit].find((x) => x === 'kg' || x === 'lbs'),
@@ -185,7 +188,7 @@ export const usedExercises = ({ exercises, templates, workouts, profile }: Libra
 ]);
 
 /** So viele Einträge kennt die Sammlung. Zum Vergleich vor und nach dem Einlesen. */
-export const sizeOf = (library: Library) => LISTS.reduce((n, table) => n + (library[table]?.length ?? 0), 0);
+export const sizeOf = (library: Library) => LISTS.reduce((n, table) => n + ((table === 'meal_plans' ? library.meal_plans?.filter(hasPlanText) : library[table])?.length ?? 0), 0);
 
 /* ---- Trainings als Tabelle ---- */
 
