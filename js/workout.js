@@ -254,7 +254,7 @@ function deleteLogWorkout(id) {
 
 function openStartOptionsModal() {
   const btnProg = document.getElementById('btnStartProgOpt');
-  if (db.activeProgram && (db.programs || []).some(p => String(p.id) === String(db.activeProgram.id))) {
+  if (db.activeProgram && (db.programs || []).some(p => p.schedule && String(p.id) === String(db.activeProgram.id))) {
     btnProg.style.display = 'block';
   } else {
     btnProg.style.display = 'none';
@@ -266,6 +266,7 @@ function openStartOptionsModal() {
 
 // B3: start a fresh workout from the last one's exercises + supersets (no sets).
 function repeatLastWorkout() {
+  if (workoutInTheWay()) return;
   const last = [...(db.workouts || [])]
     .sort((a, b) => (b.startTime || b.date || 0) - (a.startTime || a.date || 0))[0];
   if (!last) { showToast(lang === 'en' ? 'No previous workout' : 'Kein vorheriges Training'); return; }
@@ -295,7 +296,17 @@ function repeatLastWorkout() {
   showToast(lang === 'en' ? 'Last workout loaded' : 'Letztes Training geladen');
 }
 
+// Starting another workout replaces the running one, so its sets would be lost.
+// An empty one may be replaced.
+function workoutInTheWay() {
+  const cw = db.currentWorkout;
+  if (!cw || !(cw.exercises || []).length) return false;
+  showToast(lang === 'en' ? 'Finish your current workout first' : 'Beende zuerst dein laufendes Training');
+  return true;
+}
+
 function openNewWorkout() {
+  if (workoutInTheWay()) return;
   db.currentWorkout = { id: uid(), date: Date.now(), startTime: Date.now(), exercises: [] };
   save();
   document.getElementById('quickStart').style.display    = 'none';
