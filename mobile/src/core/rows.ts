@@ -1,6 +1,6 @@
 // Übersetzung zwischen Supabase-Zeilen und App-Daten, gleich wie js/sync.js.
 
-import type { Domain, Exercise, Measurement, Profile, Program, Supplement, SupplementLog, Template, Workout, WorkoutEntry } from './types';
+import type { Domain, Exercise, Food, FoodLog, MealPlan, Measurement, NutritionGoals, Profile, Program, Supplement, SupplementLog, Template, Workout, WorkoutEntry } from './types';
 
 export type Row = Record<string, any>;
 
@@ -159,6 +159,42 @@ export const toSupplementLog = (r: Row): SupplementLog => ({
   id: String(r.id), suppId: String(r.supp_id), date: String(r.date), taken: r.taken !== false, updated_at: Number(r.updated_at) || 0,
 });
 export const fromSupplementLog = (x: SupplementLog): Row => ({ supp_id: x.suppId, date: x.date, taken: x.taken });
+
+const nutrients = (r: Row) => ({ calories: Number(r.calories) || 0, protein: Number(r.protein) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0 });
+
+export const toFoodLog = (r: Row): FoodLog => ({
+  id: String(r.id),
+  date: String(r.date),
+  meal: String(r.time_of_day ?? ''),
+  entry: { name: String(r.name ?? ''), ...nutrients(r), grams: Number(r.grams) || 0, amount: Number(r.logged_amount) || null, unit: textOrNull(r.logged_unit) },
+  updated_at: Number(r.updated_at) || 0,
+});
+export const fromFoodLog = (x: FoodLog): Row => ({ date: x.date, time_of_day: x.meal, entry: x.entry });
+export function foodLogColumns({ entry, ...columns }: Row): Row {
+  if (!entry) return columns;
+  const { amount, unit, ...values } = entry;
+  return { ...columns, ...values, logged_amount: amount, logged_unit: unit };
+}
+
+/** Die Zeile hat keine eigene Kennung, sie gehört zum Konto. */
+export const GOALS_ID = 'goals';
+export const toNutritionGoals = (r: Row): NutritionGoals => ({ id: GOALS_ID, goals: nutrients(r), updated_at: Number(r.updated_at) || 0 });
+export const fromNutritionGoals = (x: NutritionGoals): Row => ({ goals: x.goals });
+export const nutritionGoalsColumns = ({ goals }: Row): Row => ({ ...goals });
+
+export const toFood = (r: Row): Food => ({
+  id: String(r.id), name: String(r.name ?? ''), per: { ...nutrients(r), size: Number(r.serving_size) || 100 }, custom: r.is_custom !== false, updated_at: Number(r.updated_at) || 0,
+});
+export const fromFood = (x: Food): Row => ({ name: x.name, per: x.per, is_custom: x.custom });
+export function foodColumns({ per, ...columns }: Row): Row {
+  if (!per) return columns;
+  const { size, ...values } = per;
+  return { ...columns, ...values, serving_size: size };
+}
+
+export const toMealPlan = (r: Row): MealPlan => ({
+  id: String(r.id), name: String(r.name ?? ''), content: String(r.content ?? ''), active: r.active === true, order: Number(r.sort_order) || 0,
+});
 
 export const toWorkout = (r: Row): Workout => ({
   id: String(r.id),

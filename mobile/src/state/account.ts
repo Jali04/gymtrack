@@ -4,7 +4,7 @@ import { AppState as NativeAppState } from 'react-native';
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
 import { editFor, isFresh, sendEdit, sendFresh, type Edit, type EditTable } from '../core/edits';
-import { ConsentMissing, downloadLibrary, ensureStartExercises, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
+import { ConsentMissing, downloadLibrary, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
 import { editSaved, editSending, editsSaved, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
@@ -44,7 +44,9 @@ export function syncSoon() {
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
  * Gelöscht wird zuletzt und andersherum: eine Übung erst, wenn kein Training und keine Vorlage mehr darauf zeigt.
  */
-const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements', 'supplements', 'supplement_log'];
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_goals', 'food_library', 'nutrition_logs'];
+/** Muss vor der ersten eigenen Zeile im Konto stehen. */
+const START = { exercises: ensureStartExercises, food_library: ensureStartFoods } as Partial<Record<EditTable, typeof ensureStartExercises>>;
 const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
 const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => rank(a) - rank(b));
 
@@ -61,11 +63,14 @@ function withoutProgram(edit: Edit, missing: Set<string>): Edit {
 const isRejected = (error: unknown) => /^\w{5}$|^PGRST\d+$/.test((error as { code?: string }).code ?? '');
 const FRESH_BLOCK = 50;
 
-/** Legt Haken gemeinsam an, einzeln bräuchte jeder vier Anfragen. Gibt zurück, was damit erledigt ist. */
+/** Legt Haken und Mahlzeiten gemeinsam an, einzeln bräuchte jede Zeile vier Anfragen. Gibt zurück, was damit erledigt ist. */
 async function sendAllFresh(client: NonNullable<typeof supabase>, scope: string, stillHere: () => boolean, fresh: Edit[]) {
   const done = new Set<string>();
-  for (let i = 0; i < fresh.length; i += FRESH_BLOCK) {
-    const block = fresh.slice(i, i + FRESH_BLOCK);
+  const blocks = [...new Set(fresh.map((e) => e.table))].flatMap((table) => {
+    const list = fresh.filter((e) => e.table === table);
+    return Array.from({ length: Math.ceil(list.length / FRESH_BLOCK) }, (_, i) => list.slice(i * FRESH_BLOCK, (i + 1) * FRESH_BLOCK));
+  });
+  for (const block of blocks) {
     // Ohne Antwort weiß man nicht, ob sie angekommen sind.
     editSending(block, (e) => [e.item!]);
     let saved: Awaited<ReturnType<typeof sendFresh>> = [];
@@ -104,7 +109,7 @@ async function runSync() {
     // Lehnt die Datenbank eine Änderung ab, bleibt sie liegen und hält die übrigen nicht auf.
     let rejected = false;
     const firstLoad = getState().lastSync == null;
-    let started = false;
+    const started = new Set<EditTable>();
     const missing = new Set<string>();
     // Vor dem ersten Laden fehlt die Kontokopie, in die das Ergebnis gehört.
     const waiting = firstLoad ? [] : inOrder(getState().edits);
@@ -116,9 +121,9 @@ async function runSync() {
           if (!stillHere()) return;
           if (together.has(edit.id)) continue;
         }
-        if (edit.table === 'exercises' && !started) await ensureStartExercises(supabase, scope);
+        if (!started.has(edit.table)) await START[edit.table]?.(supabase, scope);
         if (!stillHere()) return;
-        started ||= edit.table === 'exercises';
+        started.add(edit.table);
         if (edit.table === 'exercises' && !edit.item && await trainedInAccount(supabase, scope, edit.id)) {
           if (!stillHere()) return;
           keepTrained(edit.id);
@@ -195,6 +200,7 @@ function dropAccountCopy(scope: string) {
   if (scope === GUEST) return;
   storage.saveLastSync(scope, null);
   storage.saveLibrary(scope, null);
+  storage.saveBody(scope, null);
 }
 
 /**

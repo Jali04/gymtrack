@@ -1,0 +1,40 @@
+import { router } from 'expo-router';
+
+import { numberText, type Lang } from '../core/format';
+import { isQuick, isUnclear, type Meal } from '../core/nutrition';
+import type { Food, FoodEntry, Nutrients } from '../core/types';
+import { locale, t, type TextKey } from '../lib/i18n';
+import type { IconName } from '../ui/kit';
+
+export const MEAL_NAME: Record<Meal, TextKey> = { breakfast: 'mealBreakfast', lunch: 'mealLunch', dinner: 'mealDinner', snack: 'mealSnack' };
+export const MEAL_ICON: Record<Meal, IconName> = { breakfast: 'sunrise.fill', lunch: 'sun.max.fill', dinner: 'moon.zzz.fill', snack: 'leaf.fill' };
+export const NUTRIENT_NAME = { calories: 'calories', protein: 'protein', carbs: 'carbs', fat: 'fat' } satisfies Record<keyof Nutrients, TextKey>;
+
+/** „1.450“ */
+export const whole = (n: number) => Math.round(n).toLocaleString(locale());
+export const kcalText = (n: number) => `${whole(n)} kcal`;
+
+/** Einheiten der Web-App. Neu eingetragen wird hier immer in Gramm. */
+const UNITS: Record<string, TextKey> = { pcs: 'unitPieces', tbsp: 'unitTbsp', tsp: 'unitTsp', portion: 'unitPortion' };
+
+/** „150 g“, „2 Stück (120 g)“, leer bei „nur Kalorien“ */
+export function portionText(e: FoodEntry, lang: Lang): string {
+  if (isQuick(e)) return '';
+  const grams = `${numberText(e.grams, lang, 1)} g`;
+  if (!e.amount || !e.unit || e.unit === 'g') return grams;
+  if (e.unit === 'ml' || e.unit === 'kg') return `${numberText(e.amount, lang)} ${e.unit}`;
+  const unit = UNITS[e.unit];
+  return unit ? `${numberText(e.amount, lang)} ${t(unit)} (${grams})` : grams;
+}
+
+export const foodText = (x: Food): string => (isUnclear(x) ? t('foodUnclear') : t('per100', { kcal: kcalText(x.per.calories) }));
+
+/** Tag und Mahlzeit, zu denen eingetragen wird */
+export interface Slot {
+  day: string;
+  meal: Meal;
+}
+export const openAdd = (slot: Slot) => router.push({ pathname: '/nutrition/add', params: { ...slot } });
+export const openAmount = (slot: Slot, from: { food: string } | { log: string } | { again: string }) => router.push({ pathname: '/nutrition/amount', params: { ...slot, ...from } });
+export const openQuick = (slot: Slot, from: { log?: string; again?: string } = {}) => router.push({ pathname: '/nutrition/quick', params: { ...slot, ...from } });
+export const openFood = (params: { id?: string; name?: string } & Partial<Slot>) => router.push({ pathname: '/nutrition/food', params });

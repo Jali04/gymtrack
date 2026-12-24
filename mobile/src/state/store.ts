@@ -11,8 +11,10 @@ import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, typ
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
 import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
-import { fromExercise, fromProgram, PROFILE_ID } from '../core/rows';
-import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import { foodNamed, goalsOf, type Meal } from '../core/nutrition';
+import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
+import { START_FOODS } from '../core/start-foods';
+import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { intakesOf, logId } from '../core/supplements';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
@@ -647,6 +649,41 @@ export function setTaken(ids: string[], day: string, taken: boolean) {
   setEdits(rows.reduce((edits, x) => withoutItem(edits, 'supplement_log', x.id), state.edits));
 }
 
+/* ---- Ernährung ---- */
+
+/** Wie bei den Messungen. */
+export const nutritionReady = (s: AppState) => isReady(s) && !!s.library.nutrition_logs && !!s.library.nutrition_goals && !!s.library.food_library;
+
+export function addFoodLogs(entries: FoodEntry[], date: string, meal: Meal): string[] {
+  const logs = entries.map((entry): FoodLog => ({ id: uid(), date, meal, entry }));
+  saveItems(logs.map((x): Change => ['nutrition_logs', x]));
+  return logs.map((x) => x.id);
+}
+/** `opened` ist der Stand beim Öffnen. */
+export function saveFoodLog(opened: FoodLog, edited: FoodLog) {
+  const now = fullLibrary(state).nutrition_logs?.find((x) => x.id === opened.id);
+  const next = now ? mergeItem(opened, edited, now) : edited;
+  if (!same(next, now)) saveItem('nutrition_logs', next);
+}
+export function removeFoodLogs(ids: string[]) {
+  if (isReady(state)) setEdits(ids.reduce((edits, id) => withoutItem(edits, 'nutrition_logs', id), state.edits));
+}
+
+/** Nimmt das Löschen zurück. */
+export const restoreFoodLog = (x: FoodLog) => saveItem('nutrition_logs', x);
+
+/** `opened` ist der Stand beim Öffnen des Formulars, null bei einem neuen. */
+export function saveFood(opened: Food | null, edited: Food) {
+  const now = opened && fullLibrary(state).food_library?.find((x) => x.id === opened.id);
+  const next = opened && now ? mergeItem(opened, edited, now) : edited;
+  if (!same(next, now)) saveItem('food_library', next);
+}
+
+export function saveNutritionGoals(goals: GoalValues) {
+  const now = fullLibrary(state).nutrition_goals?.[0];
+  if (!same(goals, now?.goals)) saveItem('nutrition_goals', { ...now, id: GOALS_ID, goals });
+}
+
 export const pickCreated = (created: string | null) => set({ created });
 
 /** Leere Sätze im laufenden Training passen nach einem neuen Typ nicht mehr. */
@@ -812,6 +849,18 @@ function adoptSupplements(guest: Library, account: Library) {
   ]);
 }
 
+/** Einträge kommen dazu. Lebensmittel und Richtwerte nur, wenn es sie im Konto noch nicht gibt. */
+function adoptNutrition(guest: Library, account: Library) {
+  const goals = goalsOf(guest);
+  saveItems([
+    ...(goals && !goalsOf(account) ? [['nutrition_goals', { ...account.nutrition_goals?.[0], id: GOALS_ID, goals }] as Change] : []),
+    ...(guest.food_library ?? []).filter((x) => !START_FOODS.includes(x) && !foodNamed(account, x.name))
+      // Aus der Startliste und umbenannt: Unter ihrer Kennung steht im Konto noch das Original.
+      .map((x): Change => ['food_library', START_FOODS.some((y) => y.id === x.id) ? { ...x, id: uid(), custom: true } : x]),
+    ...(guest.nutrition_logs ?? []).map((x): Change => ['nutrition_logs', x]),
+  ]);
+}
+
 /** Übernimmt auf Wunsch alles, was ohne Konto entstanden ist, ins angemeldete Konto. */
 export function adoptGuest() {
   const workouts = guestWorkouts();
@@ -838,6 +887,7 @@ export function adoptGuest() {
   if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
   saveItems((guest.measurements ?? []).map((m): Change => ['measurements', m]));
   adoptSupplements(guest, account);
+  adoptNutrition(guest, account);
   const goal = guest.profile.settings.weeklyGoal;
   if (goal && !account.profile.settings.weeklyGoal) saveWeeklyGoal(goal);
   saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));

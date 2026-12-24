@@ -8,7 +8,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { hasHealthConsent } from './consent';
 import { START_EXERCISES } from './exercises';
-import { fromExercise, fromWorkout, toExercise, toMeasurement, toProfile, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout } from './rows';
+import { foodColumns, fromExercise, fromFood, fromWorkout, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfile, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout } from './rows';
+import { START_FOODS } from './start-foods';
 import type { Library, Workout } from './types';
 
 const PAGE = 1000; // Supabase liefert höchstens 1000 Zeilen pro Anfrage
@@ -53,13 +54,19 @@ export async function uploadWorkouts(client: SupabaseClient, userId: string, wor
  * Ein neues Konto hat noch keine Übungen, die App zeigt dann die Startliste. Sie
  * muss vor der ersten eigenen Übung im Konto stehen, sonst wäre sie danach weg.
  */
-export async function ensureStartExercises(client: SupabaseClient, userId: string): Promise<void> {
-  const { data, error } = await client.from('exercises').select('id').eq('user_id', userId).order('id').range(0, 0);
+export const ensureStartExercises = (client: SupabaseClient, userId: string) =>
+  ensureStart(client, userId, 'exercises', START_EXERCISES.map((x) => ({ ...fromExercise(x), id: x.id })));
+/** Für Lebensmittel gilt dasselbe. */
+export const ensureStartFoods = (client: SupabaseClient, userId: string) =>
+  ensureStart(client, userId, 'food_library', START_FOODS.map((x) => ({ ...foodColumns(fromFood(x)), id: x.id })));
+
+async function ensureStart(client: SupabaseClient, userId: string, table: string, items: Record<string, unknown>[]): Promise<void> {
+  const { data, error } = await client.from(table).select('id').eq('user_id', userId).order('id').range(0, 0);
   if (error) throw error;
   if (data.length) return;
   // Kleinster Stempel wie in der Web-App: Jede echte Änderung ist neuer, und dort Gelöschtes bleibt gelöscht.
-  const rows = START_EXERCISES.map((x) => ({ ...fromExercise(x), id: x.id, user_id: userId, updated_at: 1 }));
-  const added = await client.from('exercises').upsert(rows, { onConflict: 'id,user_id', ignoreDuplicates: true });
+  const rows = items.map((x) => ({ ...x, user_id: userId, updated_at: 1 }));
+  const added = await client.from(table).upsert(rows, { onConflict: 'id,user_id', ignoreDuplicates: true });
   if (added.error) throw added.error;
 }
 
@@ -76,14 +83,14 @@ export async function trainedInAccount(client: SupabaseClient, userId: string, e
   return workouts.data.length > 0 || (Array.isArray(running) && running.some((e) => e?.exId === exId));
 }
 
-async function readAll(client: SupabaseClient, table: string, userId: string): Promise<Record<string, any>[]> {
+async function readAll(client: SupabaseClient, table: string, userId: string, order = 'id'): Promise<Record<string, any>[]> {
   const rows: Record<string, any>[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await client
       .from(table)
       .select('*')
       .eq('user_id', userId)
-      .order('id')
+      .order(order)
       .range(from, from + PAGE - 1);
     if (error) throw error;
     rows.push(...data);
@@ -92,7 +99,7 @@ async function readAll(client: SupabaseClient, table: string, userId: string): P
 }
 
 export async function downloadLibrary(client: SupabaseClient, userId: string): Promise<Library> {
-  const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, profile] = await Promise.all([
+  const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, foodLogs, goals, foods, mealPlans, profile] = await Promise.all([
     readAll(client, 'exercises', userId),
     readAll(client, 'templates', userId),
     readAll(client, 'programs', userId),
@@ -101,6 +108,10 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     readAll(client, 'supplements', userId),
     // Immer alle: Der Vorrat zählt jede Einnahme.
     readAll(client, 'supplement_log', userId),
+    readAll(client, 'nutrition_logs', userId),
+    readAll(client, 'nutrition_goals', userId, 'user_id'),
+    readAll(client, 'food_library', userId),
+    readAll(client, 'meal_plans', userId),
     client
       .from('profiles')
       .select('active_program_id, exercise_flags, custom_categories, week_status, settings, updated_at')
@@ -122,5 +133,9 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     measurements: measurements.map(toMeasurement),
     supplements: supplements.map(toSupplement),
     supplement_log: supplementLog.map(toSupplementLog),
+    nutrition_logs: foodLogs.map(toFoodLog),
+    nutrition_goals: goals.map(toNutritionGoals),
+    food_library: foods.length ? foods.map(toFood) : START_FOODS,
+    meal_plans: mealPlans.map(toMealPlan),
   };
 }

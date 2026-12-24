@@ -8,8 +8,9 @@ import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { syncSoon } from '../state/account';
 import { fullLibrary, langOf, setTaken, useApp } from '../state/store';
-import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../ui/kit';
+import { Group, Icon, Row, Tap, Text } from '../ui/kit';
 import { space, TOUCH, useColors } from '../ui/theme';
+import { GroupHeader } from './GroupHeader';
 import { doseText, openRefill, openSupplement, setActive, shortageText, supplementMenu, TIME_ICON, TIME_NAME } from './supplement';
 import type { ShowMessage } from './Toast';
 
@@ -51,10 +52,9 @@ export function SupplementDay({ day, isToday, show }: { day: string; isToday: bo
 
   if (!library.supplements?.length) {
     return (
-      <Card style={{ paddingVertical: space.xl }}>
-        <Empty icon="pills.fill" title={t('noSupplements')} body={t('noSupplementsBody')} />
-        <Button label={t('addSupplement')} icon="plus" onPress={() => openSupplement()} />
-      </Card>
+      <Group title={t('supplements')}>
+        <Row first icon="pills.fill" title={t('addSupplement')} detail={t('noSupplementsBody')} onPress={() => openSupplement()} />
+      </Group>
     );
   }
   const planned = items.filter((x) => x.due);
@@ -68,14 +68,14 @@ export function SupplementDay({ day, isToday, show }: { day: string; isToday: bo
         const open = list.filter((x) => !x.taken).map((x) => x.supplement.id);
         return (
           <View key={time}>
-            <TimeHeader first={i === 0} icon={TIME_ICON[time]} title={t(TIME_NAME[time])}>
+            <GroupHeader first={i === 0} icon={TIME_ICON[time]} title={t(TIME_NAME[time])}>
               {open.length > 1 && (
                 <Tap onPress={() => takeAll(open)} accessibilityLabel={t('takeAllSpoken', { what: t(TIME_NAME[time]) })} style={styles.all}>
                   <Icon name="checkmark" size={14} color="accentText" />
                   <Text variant="label" color="accentText">{t('takeAll')}</Text>
                 </Tap>
               )}
-            </TimeHeader>
+            </GroupHeader>
             {list.map(row)}
           </View>
         );
@@ -92,17 +92,6 @@ export function SupplementDay({ day, isToday, show }: { day: string; isToday: bo
       {openOthers && others.map((supplement) => row({ supplement, due: false, taken: false }))}
       <Row title={t('manageSupplements')} onPress={() => router.push('/supplement/list')} />
     </Group>
-  );
-}
-
-function TimeHeader({ first, icon, title, children }: { first: boolean; icon: Parameters<typeof Icon>[0]['name']; title: string; children: React.ReactNode }) {
-  const c = useColors();
-  return (
-    <View style={[styles.header, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-      <Icon name={icon} size={16} color="muted" />
-      <Text variant="label" color="muted" accessibilityRole="header" style={{ flex: 1 }}>{title}</Text>
-      {children}
-    </View>
   );
 }
 
@@ -148,7 +137,6 @@ function SupplementRow({ supplement, taken, warn, onToggle, onMenu }: {
 }
 
 const styles = StyleSheet.create({
-  header: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingLeft: space.l },
   all: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.l },
   row: { flex: 1, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l, paddingVertical: space.s },
   circle: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

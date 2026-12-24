@@ -82,6 +82,13 @@ function Screens() {
       <Stack.Screen name="supplement/list" options={{ title: t('supplements') }} />
       <Stack.Screen name="supplement/edit" options={{ presentation: 'modal', title: t('newSupplement'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="supplement/refill" options={{ presentation: 'formSheet', title: t('refill'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
+      <Stack.Screen name="nutrition/add" options={{ presentation: 'modal', title: t('addFood'), headerBackVisible: false }} />
+      <Stack.Screen name="nutrition/amount" options={{ presentation: 'modal', title: t('howMuch'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="nutrition/quick" options={{ presentation: 'modal', title: t('kcalOnly'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="nutrition/food" options={{ presentation: 'modal', title: t('newFood'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="nutrition/goals" options={{ presentation: 'modal', title: t('goals'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="nutrition/calculator" options={{ presentation: 'modal', title: t('calculateGoals'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="nutrition/plan" options={{ title: t('mealPlan') }} />
       <Stack.Screen name="history/[id]" options={{ title: '' }} />
       <Stack.Screen name="history/edit" options={{ presentation: 'modal', title: t('editWorkout'), headerBackVisible: false, gestureEnabled: false }} />
     </Stack>

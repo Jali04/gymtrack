@@ -1,5 +1,6 @@
 // Lokale Ablage. Jedes Konto hat einen eigenen Bereich ("scope"), damit sich
 // Daten verschiedener Konten auf einem Gerät nie mischen.
+import type { BodyData } from '../core/calorie-goal';
 import type { Edit } from '../core/edits';
 import type { IntervalPlan } from '../core/intervals';
 import type { Library, Workout } from '../core/types';
@@ -59,6 +60,10 @@ export const storage = {
   /** Änderungen an Vorlagen, die noch nicht im Konto sind. Ohne Konto bleiben sie hier. */
   edits: (scope: string) => read<Edit[]>(`edits:${scope}`, []),
   saveEdits: (scope: string, edits: Edit[]) => write(`edits:${scope}`, edits.length ? edits : null),
+
+  /** Letzte Angaben im Rechner für Richtwerte. Sie verlassen das Gerät nicht. */
+  body: (scope: string) => read<Partial<BodyData>>(`body:${scope}`, {}),
+  saveBody: (scope: string, body: Partial<BodyData> | null) => write(`body:${scope}`, body),
 
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),
