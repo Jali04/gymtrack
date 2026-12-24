@@ -93,5 +93,6 @@ export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEnt
 export function firstNewExercise(lib: Library, current: Workout): number {
   return current.exercises.findIndex((entry) =>
     entryType(lib, entry) === 'strength' && entryDomain(lib, entry, current) !== 'mobility' && !isBodyweight(lib, entry) && !isAssisted(lib, entry) &&
-    !entry.sets.some((s) => s.done) && !lastTime(lib, current, entry));
+    // Bis zum letzten Satz, sonst rückt mitten im Tippen alles hoch.
+    !(entry.sets.length && entry.sets.every((s) => s.done)) && !lastTime(lib, current, entry));
 }

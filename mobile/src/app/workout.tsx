@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { firstNewExercise } from '../core/effort';
 import { clock } from '../core/format';
 import type { Workout } from '../core/types';
 import { easeInHint, openItems } from '../core/workout';
@@ -43,6 +44,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const show = useCallback<ShowMessage>((text, action) => setMessage({ id: Date.now(), text, action }), []);
   const hide = useCallback(() => setMessage(null), []);
   const easeIn = easeInHint(library, workout);
+  const newExercise = firstNewExercise(library, workout);
 
   const keyboard = useKeyboardHeight();
 
@@ -60,6 +62,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
               library={library}
               workout={workout}
               index={i}
+              isNew={i === newExercise}
               settings={settings}
               onMessage={show}
             />

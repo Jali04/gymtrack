@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +9,7 @@ import { langOf, updatePrefs, useApp } from '../state/store';
 import { DevBadge } from '../ui/DevBadge';
 import { Badge, Button, Text, type IconName } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
+import { launch } from './launch';
 
 const POINTS: [IconName, TextKey, TextKey][] = [
   ['dumbbell.fill', 'welcomeTrain', 'welcomeTrainBody'],
@@ -20,6 +22,9 @@ export function Welcome() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const lang = useApp(langOf);
+  useEffect(() => {
+    launch.resumed = true;
+  }, []);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + space.xl }]}>

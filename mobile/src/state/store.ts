@@ -102,7 +102,13 @@ const NO_DRAFTS = { draft: null, draftBase: null, past: null, pastBase: null, pa
 function initialState(): AppState {
   const prefs = storage.prefs();
   setLang(prefs.lang ?? deviceLang());
-  return { ...load(storage.scope()), ...NO_DRAFTS, email: null, rest: storage.rest(), prefs, sync: 'idle' };
+  const account = load(storage.scope());
+  // Wer von einer älteren App-Version kommt, braucht keine Startseite mehr.
+  if (!prefs.welcomed && (account.scope !== GUEST || account.current || account.localWorkouts.length || account.edits.length)) {
+    prefs.welcomed = true;
+    storage.savePrefs(prefs);
+  }
+  return { ...account, ...NO_DRAFTS, email: null, rest: storage.rest(), prefs, sync: 'idle' };
 }
 
 let state = initialState();
@@ -431,14 +437,17 @@ export function updatePrefs(patch: Partial<Prefs>) {
   set({ prefs });
 }
 
-/** Nur ganz am Anfang: Wer schon etwas eingetragen hat oder angemeldet ist, sieht die Startseite nicht. */
-export const showsWelcome = (s: AppState): boolean =>
-  s.scope === GUEST && !s.prefs.welcomed && !s.current && !s.localWorkouts.length && !s.edits.length;
+/** Nur ganz am Anfang, bis man ohne Konto loslegt oder sich anmeldet. */
+export const showsWelcome = (s: AppState): boolean => s.scope === GUEST && !s.prefs.welcomed;
+
+const hintKey = (scope: string, key: string) => `${scope}:${key}`;
+/** Je Konto, denn die Startübungen heißen in allen gleich. */
+export const hintHidden = (s: AppState, key: string, now: number): boolean => (s.prefs.hiddenHints?.[hintKey(s.scope, key)] ?? 0) > now;
 
 /** Blendet einen Hinweis im Fortschritt aus. Abgelaufene fallen dabei weg. */
 export function hideHint(key: string, until: number, now = Date.now()) {
   const others = Object.entries(state.prefs.hiddenHints ?? {}).filter(([, end]) => end > now);
-  updatePrefs({ hiddenHints: { ...Object.fromEntries(others), [key]: until } });
+  updatePrefs({ hiddenHints: { ...Object.fromEntries(others), [hintKey(state.scope, key)]: until } });
 }
 
 /* ---- Vorlagen und Programme ---- */
@@ -858,6 +867,7 @@ export function switchScope(scope: string) {
   workoutActions.skipRest();
   storage.saveScope(scope);
   set({ ...load(scope), ...NO_DRAFTS, sync: 'idle' });
+  if (!state.prefs.welcomed) updatePrefs({ welcomed: true });
 }
 
 /** Nach dem Löschen des Kontos: weiter ohne Konto, von diesem bleibt nichts auf dem Gerät. */
@@ -866,7 +876,8 @@ export function forgetScope(scope: string) {
   switchScope(GUEST);
   storage.forget(scope);
   // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
-  updatePrefs({ bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+  const hiddenHints = Object.fromEntries(Object.entries(state.prefs.hiddenHints ?? {}).filter(([key]) => !key.startsWith(hintKey(scope, ''))));
+  updatePrefs({ hiddenHints, bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { firstNewExercise, moreWeightHint, setToRate } from '../core/effort';
+import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
@@ -32,8 +32,8 @@ function easedText({ eased, goal }: WorkoutEntry): string {
 }
 
 export function ExerciseCard({
-  library, workout, index, settings, onMessage,
-}: { library: Library; workout: Workout; index: number; settings: RowSettings; onMessage: ShowMessage }) {
+  library, workout, index, isNew, settings, onMessage,
+}: { library: Library; workout: Workout; index: number; isNew: boolean; settings: RowSettings; onMessage: ShowMessage }) {
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
   const name = entryName(library, entry);
@@ -49,7 +49,6 @@ export function ExerciseCard({
   const [manual, setManual] = useState<{ during: string | null; open: string | null } | null>(null);
   const asked = manual?.during === auto ? manual.open : auto;
   const hint = moreWeightHint(library, workout, entry, settings.unit);
-  const isNew = !hint && firstNewExercise(library, workout) === index;
   const target = entryTarget(library, workout, entry);
   const canWarmUp = type === 'strength' && !entry.sets.some((s) => s.type === 'W') &&
     !isBodyweight(library, entry) && !isAssisted(library, entry);

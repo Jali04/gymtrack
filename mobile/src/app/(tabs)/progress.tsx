@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Lang } from '../../core/format';
@@ -16,9 +16,9 @@ import { mobilityText } from '../../features/history';
 import { muscleName } from '../../features/exercise-text';
 import { setsText, shortDate } from '../../features/progress';
 import { t } from '../../lib/i18n';
-import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
+import { fullLibrary, getState, hideHint, hintHidden, isReady, langOf, useApp } from '../../state/store';
 import { DevBadge } from '../../ui/DevBadge';
-import { Button, Card, Empty, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
+import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
@@ -30,7 +30,9 @@ export default function ProgressScreen() {
   const library = useApp(fullLibrary);
   const ready = useApp(isReady);
   const lang = useApp(langOf);
-  const hidden = useApp((s) => s.prefs.hiddenHints);
+  const prefs = useApp((s) => s.prefs);
+  // Nach dem Ausblenden rückt nicht gleich der nächste Hinweis nach.
+  const [quiet, setQuiet] = useState(false);
   const now = useToday().getTime();
   const data = useMemo(() => {
     const all = curves(library);
@@ -54,13 +56,17 @@ export default function ProgressScreen() {
     );
   }
   const { exercises, records, muscles } = data;
-  const hint = hintsFor(library, lang, data).find((x) => !((hidden?.[x.key] ?? 0) > now));
+  const hint = quiet ? undefined : hintsFor(library, lang, data).find((x) => !hintHidden({ ...getState(), prefs }, x.key, now));
   const levels = Object.fromEntries(muscles.groups.map((g) => [g.id, g.level]));
   return (
     <Screen title={t('tabProgress')} right={<DevBadge />}>
       <WeekCard library={library} now={now} />
       {hint && (
-        <Hint key={hint.key} title={hint.title} body={hint.body} onHide={() => hideHint(hint.key, now + HIDE_MS)}>
+        <Hint key={hint.key} title={hint.title} body={hint.body}
+          onHide={() => {
+            hideHint(hint.key, now + HIDE_MS);
+            setQuiet(true);
+          }}>
           <Button label={hint.action} kind="secondary" onPress={hint.onPress} />
         </Hint>
       )}
@@ -115,10 +121,10 @@ function Hint({ title, body, onHide, children }: { title: string; body: string; 
       <View style={styles.line}>
         <Icon name="lightbulb.fill" size={20} color="warn" />
         <Text variant="headline" style={{ flex: 1 }}>{title}</Text>
-        <View style={styles.hide}><IconButton icon="xmark" size={14} label={t('hideHint')} onPress={onHide} /></View>
       </View>
       <Text color="muted">{body}</Text>
       {children}
+      <Button kind="plain" label={t('hideHint')} onPress={onHide} />
     </Card>
   );
 }
@@ -183,7 +189,6 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   change: { alignSelf: 'flex-start', minHeight: TOUCH, marginVertical: -space.s },
-  hide: { margin: -space.m },
   goal: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed' },
   bar: { alignSelf: 'stretch', borderRadius: radius.field / 2, borderCurve: 'continuous' },
   none: { alignSelf: 'stretch', height: 3, borderRadius: 2 },
