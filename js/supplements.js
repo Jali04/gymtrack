@@ -847,7 +847,7 @@ function _toggleFreqDay(d) {
 function saveSupplement() {
   const name = document.getElementById('suppName').value.trim();
   if (!name) { showAlert(t('enterName')); return; }
-  const dosage = parseFloat(document.getElementById('suppDosage').value) || 1;
+  const dosage = parseFloat(document.getElementById('suppDosage').value.replace(',', '.')) || 1;
   const newSupplySize = parseFloat(document.getElementById('suppSupplySize').value) || 0;
 
   const data = {
