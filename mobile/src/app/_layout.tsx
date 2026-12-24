@@ -70,6 +70,11 @@ function Screens() {
       <Stack.Screen name="plates" options={{ presentation: 'formSheet', title: t('plates'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="intervals" options={{ presentation: 'modal', title: t('intervals'), headerLeft: CancelButton }} />
       <Stack.Screen name="sign-in" options={{ presentation: 'modal', title: t('signIn'), headerLeft: CancelButton }} />
+      <Stack.Screen name="account/index" options={{ title: t('account') }} />
+      <Stack.Screen name="account/register" options={{ presentation: 'modal', title: t('createAccount'), headerBackVisible: false }} />
+      <Stack.Screen name="account/forgot" options={{ presentation: 'modal', title: t('forgot'), headerBackVisible: false }} />
+      <Stack.Screen name="account/password" options={{ presentation: 'modal', title: t('changePassword'), headerBackVisible: false }} />
+      <Stack.Screen name="account/delete" options={{ presentation: 'modal', title: t('deleteAccount'), headerBackVisible: false }} />
       <Stack.Screen name="consent" options={{ presentation: 'modal', title: t('consentTitle') }} />
       {/* Sonst ginge die Seite ab iOS 26 zurück, wenn man auf der Kurve nach rechts fährt. Vom Rand aus geht es weiter. */}
       <Stack.Screen name="progress/[id]" options={{ title: '', fullScreenGestureEnabled: false }} />

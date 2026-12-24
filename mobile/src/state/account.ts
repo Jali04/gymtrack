@@ -1,13 +1,15 @@
 // Anmelden, Einwilligung und Abgleich.
+import type { User } from '@supabase/supabase-js';
 import { AppState as NativeAppState } from 'react-native';
 
+import { authProblem } from '../core/auth-problem';
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
 import { editFor, isFresh, sendEdit, sendFresh, type Edit, type EditTable } from '../core/edits';
 import { ConsentMissing, downloadLibrary, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
-import { supabase } from '../lib/supabase';
-import { editSaved, editSending, editsSaved, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { mailTarget, supabase } from '../lib/supabase';
+import { editSaved, editSending, editsSaved, forgetScope, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
 import { GUEST, storage } from './storage';
 
 let running: Promise<void> | null = null;
@@ -158,25 +160,75 @@ async function runSync() {
   }
 }
 
+export type AuthResult = { ok: true } | { ok: false; message: TextKey };
 export type SignInResult = { ok: true; needsConsent: boolean } | { ok: false; message: TextKey };
+const failure = (error: unknown) => ({ ok: false as const, message: authProblem(error) });
 
 export async function signIn(email: string, password: string): Promise<SignInResult> {
   if (!supabase) return { ok: false, message: 'devLocal' };
   if (getState().current && getState().scope === GUEST) return { ok: false, message: 'finishFirst' };
 
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) {
-    if (error.code === 'invalid_credentials') return { ok: false, message: 'signInFailed' };
-    if (error.code === 'email_not_confirmed') return { ok: false, message: 'signInUnconfirmed' };
-    if (error.status === 429) return { ok: false, message: 'tooMany' };
-    return { ok: false, message: 'signInOffline' };
+  return error ? failure(error) : enter(data.user);
+}
+
+/** `mail`: Das Konto gilt erst nach dem Link in der E-Mail. */
+export async function register(email: string, password: string): Promise<(SignInResult & { mail?: false }) | { ok: true; mail: true }> {
+  if (!supabase) return { ok: false, message: 'devLocal' };
+  if (getState().current && getState().scope === GUEST) return { ok: false, message: 'finishFirst' };
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(), password, options: { data: healthConsentMetadata(), emailRedirectTo: mailTarget },
+  });
+  if (error) return failure(error);
+  return data.session && data.user ? enter(data.user) : { ok: true, mail: true };
+}
+
+/** Die Antwort ist dieselbe, ob es das Konto gibt oder nicht. */
+export async function sendPasswordMail(email: string): Promise<AuthResult> {
+  if (!supabase) return { ok: false, message: 'devLocal' };
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: mailTarget });
+  return error ? failure(error) : { ok: true };
+}
+
+export async function changePassword(current: string, next: string): Promise<AuthResult> {
+  const { email, scope } = getState();
+  if (!supabase || !email) return { ok: false, message: 'sessionExpired' };
+  // Ein offenes Handy allein soll nicht reichen, um jemanden auszusperren.
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: current });
+  if (error) return error.code === 'invalid_credentials' ? { ok: false, message: 'passwordWrong' } : failure(error);
+  if (data.user.id !== scope || getState().scope !== scope) return { ok: false, message: 'sessionExpired' };
+  const changed = await supabase.auth.updateUser({ password: next });
+  return changed.error ? failure(changed.error) : { ok: true };
+}
+
+/** Löscht das Konto samt allen Daten, danach alles davon auf diesem Gerät. Das Passwort prüft der Server. */
+export async function deleteAccount(password: string): Promise<AuthResult> {
+  const { scope } = getState();
+  if (!supabase || scope === GUEST) return { ok: false, message: 'sessionExpired' };
+  // Nie ein anderes Konto als das angezeigte.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (session?.user.id !== scope) return { ok: false, message: 'sessionExpired' };
+  const { data, error } = await supabase.functions.invoke('delete-account', { body: { password } });
+  if (error || !data?.deleted) {
+    const code = await (error?.context as Response | undefined)?.json?.().then((x) => x?.error, () => undefined);
+    if (code === 'wrong_password') return { ok: false, message: 'passwordWrong' };
+    // Vielleicht ging nur die Antwort verloren. Dann gibt es das Konto schon nicht mehr.
+    const { error: gone } = await supabase.auth.getUser();
+    if (gone?.code !== 'user_not_found') return { ok: false, message: code === 'unauthorized' ? 'sessionExpired' : 'deleteFailed' };
   }
+  forgetScope(scope);
+  setAccount({ email: null, sync: 'idle' });
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+  return { ok: true };
+}
+
+function enter(user: User): SignInResult {
   const before = getState().scope;
-  switchScope(data.user.id);
+  switchScope(user.id);
   // Abgelaufene Sitzung, und jetzt meldet sich jemand anderes an.
-  if (before !== data.user.id) dropAccountCopy(before);
-  setAccount({ email: data.user.email ?? null, sync: 'idle' });
-  const needsConsent = !hasHealthConsent(data.user);
+  if (before !== user.id) dropAccountCopy(before);
+  setAccount({ email: user.email ?? null, sync: 'idle' });
+  const needsConsent = !hasHealthConsent(user);
   if (needsConsent) setAccount({ sync: 'consent' });
   else void syncNow();
   return { ok: true, needsConsent };

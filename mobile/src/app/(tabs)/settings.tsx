@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { Linking, Switch } from 'react-native';
 
 import { clock } from '../../core/format';
-import { askSignOut } from '../../features/sign-out';
 import { env, legalUrls } from '../../lib/env';
 import { locale, t } from '../../lib/i18n';
 import { notificationsAllowed } from '../../lib/rest-notification';
@@ -125,7 +124,7 @@ function Account() {
 
   return (
     <Group title={t('account')}>
-      <Row first icon="person.crop.circle.fill" quiet title={email ?? t('account')} />
+      <Row first icon="person.crop.circle.fill" quiet title={email ?? t('account')} detail={t('accountRow')} onPress={() => router.push('/account')} />
       <Row
         icon="arrow.triangle.2.circlepath"
         quiet
@@ -145,7 +144,6 @@ function Account() {
           })}
         />
       )}
-      <Row icon="rectangle.portrait.and.arrow.right" quiet title={t('signOut')} danger onPress={() => askSignOut()} />
     </Group>
   );
 }

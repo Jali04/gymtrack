@@ -16,3 +16,6 @@ AppState.addEventListener('change', (state) => {
   if (state === 'active') supabase?.auth.startAutoRefresh();
   else supabase?.auth.stopAutoRefresh();
 });
+
+/** Dorthin führen Links aus E-Mails. Die Testdatenbank hat keine Webseite. */
+export const mailTarget = env.webUrl ?? undefined;
