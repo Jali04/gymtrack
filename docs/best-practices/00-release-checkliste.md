@@ -82,7 +82,9 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [x] Entschieden: lokale Daten kommen nicht in Geräte-Backups; dafür vor dem Release ein Export für Nutzer ohne Konto
 - [ ] Notschalter geprüft (Mindestversion, Cloud-Schreiben aus), weil Store-Korrekturen erst durchs Review müssen
 - [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt, spätestens vor dem ersten TestFlight-Build für fremde Tester
-- [ ] Konto löschen, Widerruf und Datenexport in der nativen App, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
+- [ ] Konto löschen und Datenexport auf dem iPhone prüfen (gebaut): falsches Passwort lässt das Konto stehen, richtiges löscht Konto und Gerätedaten
+- [ ] Einwilligung in der nativen App widerrufen können
+- [ ] Beim Löschen und Exportieren alles erfasst, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
 - [ ] TestFlight-Test, danach App Store (gestaffelter Rollout erst ab dem ersten Update möglich)
 - [ ] Store-Angaben: Barcodes und Suchbegriffe gehen an Open Food Facts (ohne Konto); Kontaktadresse im User-Agent (`mobile/src/lib/open-food.ts`) ergänzen, sobald es eine Support-Adresse gibt
 - [ ] Android: Barcode-Scanner entscheiden. `expo-camera` nutzt dort Google ML Kit, das Gerätedaten an Google sendet (Datenschutzerklärung, Data Safety, Jalis OK), sonst Scanner ohne Google

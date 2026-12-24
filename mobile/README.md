@@ -37,7 +37,9 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. U
 | Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod |
 | Erkennbar an | gelbem DEV im Icon und in der App | |
 
-Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt). Dort nur Testdaten verwenden, nie echte kopieren.
+Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt) oder in der App. Die Bestätigungsmail kommt im Test-Projekt nicht sicher an, das Dashboard ist der verlässliche Weg. Dort nur Testdaten verwenden, nie echte kopieren.
+
+„Passwort vergessen“ ist in der Entwicklungs-App ausgeblendet, weil es zur Testdatenbank keine Webseite gibt. „Konto löschen“ braucht die Edge Function `delete-account` im Test-Projekt.
 
 Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
 
