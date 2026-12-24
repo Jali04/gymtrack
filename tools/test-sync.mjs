@@ -532,12 +532,14 @@ test('Profil: neues Konto, die Handy-App hat schon ein Feld geschrieben, hier bl
 test('Profil: neues Konto, Pausen aus der Handy-App und von hier bleiben beide', async () => {
   const cloud = new Cloud();
   const start = emptyDb();
-  start.weekStatus = { weekKey: 5, mode: 'normal', absences: [{ id: 'x', mode: 'sick', from: '2026-12-01', to: '2026-12-02' }] };
-  cloud.put('profiles', { id: 'u1', active_program_id: null, week_status: { mode: 'normal', weekKey: 7, absences: [{ id: 'y', mode: 'vacation', from: '2026-12-20', to: null }] }, custom_categories: {}, settings: { weeklyGoal: 4 }, exercise_flags: {}, current_workout: null, updated_at: now + 500 });
+  start.weekStatus = { weekKey: 5, mode: 'normal', absences: [
+    { id: 'v', mode: 'sick', from: '2026-12-01', to: '2026-12-02' }, { id: 'w', mode: 'deload', from: '2026-12-21', to: '2026-12-22' }, { id: 'x', mode: 'sick', from: '2026-12-10', to: null }] };
+  cloud.put('profiles', { id: 'u1', active_program_id: null, week_status: { mode: 'normal', weekKey: 7, absences: [{ id: 'y', mode: 'vacation', from: '2026-12-20', to: '2026-12-23' }] }, custom_categories: {}, settings: { weeklyGoal: 4 }, exercise_flags: {}, current_workout: null, updated_at: now + 500 });
   wait(1000);
   const a = new Device(cloud, 'A', start);
   await a.sync();
-  assert.deepEqual(ids(cloud.get('profiles', 'u1').week_status.absences), ['x', 'y']);
+  assert.deepEqual(cloud.get('profiles', 'u1').week_status.absences.map(x => [x.id, x.from, x.to]), [
+    ['v', '2026-12-01', '2026-12-02'], ['x', '2026-12-10', '2026-12-19'], ['y', '2026-12-20', '2026-12-23'], ['x_y', '2026-12-24', null]]);
   assert.equal(a.db.settings.weeklyGoal, 4);
   assert.equal(a.db.settings.barWeight, 20);
 });
@@ -545,7 +547,7 @@ test('Profil: neues Konto, Pausen aus der Handy-App und von hier bleiben beide',
 test('Profil: ohne Gedächtnis kommt ein anderswo beendetes Programm nicht zurück', async () => {
   const { cloud, a } = await twoDevices(s => { s.activeProgram = { id: 'p1' }; });
   delete a.storage.dscpln_sync_profile; delete a.storage.dscpln_sync_memory;
-  Object.assign(cloud.get('profiles', 'u1'), { active_program_id: null, updated_at: now });
+  Object.assign(cloud.get('profiles', 'u1'), { settings: {}, active_program_id: null, updated_at: now });
   a.boot(); await a.sync();
   assert.equal(a.db.activeProgram, null);
   assert.equal(cloud.get('profiles', 'u1').active_program_id, null);
