@@ -105,6 +105,7 @@ function Account() {
         {env.supabase
           ? <Row first icon="person.crop.circle.fill" quiet title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
           : <Row first icon="person.crop.circle.fill" quiet title={t('noAccount')} detail={t('devLocal')} />}
+        <Row icon="doc.text.fill" quiet title={t('yourData')} detail={t('yourDataRow')} onPress={() => router.push('/data')} />
       </Group>
     );
   }
@@ -144,6 +145,7 @@ function Account() {
           })}
         />
       )}
+      <Row icon="doc.text.fill" quiet title={t('yourData')} detail={t('yourDataRow')} onPress={() => router.push('/data')} />
     </Group>
   );
 }

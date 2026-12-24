@@ -66,6 +66,14 @@ const MAPPING: Record<EditTable, Mapping> = {
   profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item, columns: profileColumns },
 };
 
+/** Zeile → App und zurück, damit auch Sicherungen aus einer Datei durch dieselbe Prüfung laufen. */
+export const rowTo = <K extends EditTable>(table: K, r: Row) => MAPPING[table].to(r) as EditableTypes[K];
+export function ownRow(table: EditTable, item: Row): Row {
+  const { from, columns } = MAPPING[table];
+  const row = from(item as Item);
+  return { ...(columns ? columns(row, null) : row), id: item.id, updated_at: item.updated_at };
+}
+
 export const profileFields = ({ profile }: Library): ProfileFields => ({
   id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, weekStatus: profile.weekStatus,
   weeklyGoal: profile.settings.weeklyGoal, updated_at: profile.updated_at,

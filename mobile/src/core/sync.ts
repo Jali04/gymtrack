@@ -98,6 +98,19 @@ async function readAll(client: SupabaseClient, table: string, userId: string, or
   }
 }
 
+/** Für den vollständigen Export: was im Konto liegt, ohne dass diese App es braucht. */
+export async function downloadRest(client: SupabaseClient, userId: string) {
+  await requireConsent(client, userId);
+  const [user, profile, ...lists] = await Promise.all([
+    client.auth.getUser(),
+    client.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    ...REST.map((table) => readAll(client, table, userId)),
+  ]);
+  if (user.error ?? profile.error) throw user.error ?? profile.error;
+  return { email: user.data.user?.email, consent: user.data.user?.user_metadata, profile: profile.data, ...Object.fromEntries(REST.map((table, i) => [table, lists[i]])) };
+}
+const REST = ['progress_pics', 'achievements', 'ai_chats'];
+
 export async function downloadLibrary(client: SupabaseClient, userId: string): Promise<Library> {
   const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, foodLogs, goals, foods, mealPlans, profile] = await Promise.all([
     readAll(client, 'exercises', userId),
