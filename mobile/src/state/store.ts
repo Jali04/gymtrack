@@ -5,7 +5,8 @@ import { addEdit, applyEdits, editFor, mergeItem, profileFields, same, settleEdi
 import {
   adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
 } from '../core/exercise-edit';
-import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, templateDomain, usesBarbell } from '../core/exercises';
+import { sizeOf, usedExercises, type Backup } from '../core/backup';
+import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, START_EXERCISES, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
@@ -25,6 +26,7 @@ import { equipment, warmupSets } from '../core/loading';
 import { deviceLang, setLang, t } from '../lib/i18n';
 import { syncRestActivity } from '../lib/rest-activity';
 import { clearRestEnd, scheduleRestEnd } from '../lib/rest-notification';
+import { starterItems, STARTERS } from '../core/starter';
 import { GUEST, storage, type Prefs } from './storage';
 
 export type SyncStatus = 'idle' | 'syncing' | 'failed' | 'consent' | 'expired';
@@ -50,6 +52,8 @@ export interface AppState {
   created: string | null;
   current: Workout | null;
   rest: RestTimer | null;
+  /** Ausgeblendete Hinweise und bis wann */
+  hints: Record<string, number>;
   prefs: Prefs;
   sync: SyncStatus;
   lastSync: number | null;
@@ -88,6 +92,7 @@ function load(scope: string) {
     library: library ?? emptyLibrary(),
     localWorkouts,
     edits: storage.edits(scope),
+    hints: storage.hints(scope),
     current: finished ? null : current,
     // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
     lastSync: library ? storage.lastSync(scope) : null,
@@ -100,7 +105,13 @@ const NO_DRAFTS = { draft: null, draftBase: null, past: null, pastBase: null, pa
 function initialState(): AppState {
   const prefs = storage.prefs();
   setLang(prefs.lang ?? deviceLang());
-  return { ...load(storage.scope()), ...NO_DRAFTS, email: null, rest: storage.rest(), prefs, sync: 'idle' };
+  const account = load(storage.scope());
+  // Wer von einer älteren App-Version kommt, braucht keine Startseite mehr.
+  if (!prefs.welcomed && (account.scope !== GUEST || account.current || account.localWorkouts.length || account.edits.length)) {
+    prefs.welcomed = true;
+    storage.savePrefs(prefs);
+  }
+  return { ...account, ...NO_DRAFTS, email: null, rest: storage.rest(), prefs, sync: 'idle' };
 }
 
 let state = initialState();
@@ -429,6 +440,16 @@ export function updatePrefs(patch: Partial<Prefs>) {
   set({ prefs });
 }
 
+/** Nur ganz am Anfang, bis man ohne Konto loslegt oder sich anmeldet. */
+export const showsWelcome = (s: AppState): boolean => s.scope === GUEST && !s.prefs.welcomed;
+
+/** Blendet einen Hinweis im Fortschritt aus. Abgelaufene fallen dabei weg. */
+export function hideHint(key: string, until: number, now = Date.now()) {
+  const hints = { ...Object.fromEntries(Object.entries(state.hints).filter(([, end]) => end > now)), [key]: until };
+  storage.saveHints(state.scope, hints);
+  set({ hints });
+}
+
 /* ---- Vorlagen und Programme ---- */
 
 function setEdits(edits: Edit[]) {
@@ -535,6 +556,15 @@ export const pastActions = {
 /** Trainiert, oder schon im Konto und damit vielleicht auf einem anderen Gerät trainiert. */
 export const keepsType = (s: AppState, id: string): boolean =>
   (s.scope !== GUEST && s.library.exercises.some((x) => x.id === id)) || isTrained(fullLibrary(s), s.current, id);
+
+/** Übernimmt die beiden Vorlagen für den Anfang. */
+export function addStarters() {
+  const library = fullLibrary(state);
+  // Nach einem doppelten Tipp gibt es sie schon.
+  if (library.templates.length) return;
+  const { exercises, templates } = starterItems(library, langOf(state), STARTERS.map((x) => t(x.name)), uid);
+  saveItems([...exercises.map((x): Change => ['exercises', x]), ...templates.map((x): Change => ['templates', x])]);
+}
 
 const withFlags = (library: Library, flags: Record<string, ExerciseFlags>): Change[] => {
   const fields = profileFields(library);
@@ -837,6 +867,16 @@ export function switchScope(scope: string) {
   workoutActions.skipRest();
   storage.saveScope(scope);
   set({ ...load(scope), ...NO_DRAFTS, sync: 'idle' });
+  if (!state.prefs.welcomed) updatePrefs({ welcomed: true });
+}
+
+/** Nach dem Löschen des Kontos: weiter ohne Konto, von diesem bleibt nichts auf dem Gerät. */
+export function forgetScope(scope: string) {
+  if (scope === GUEST) return;
+  switchScope(GUEST);
+  storage.forget(scope);
+  // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
+  updatePrefs({ bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
@@ -844,7 +884,7 @@ export const guestWorkouts = () => (state.scope === GUEST ? [] : storage.localWo
 
 /** Gleicher Name heißt gleiches Supplement. Dann gelten die Angaben im Konto, und nur die Haken kommen dazu. */
 function adoptSupplements(guest: Library, account: Library) {
-  const target = new Map((guest.supplements ?? []).map((x) => [x.id, account.supplements?.find((y) => fold(y.name) === fold(x.name)) ?? x]));
+  const target = new Map((guest.supplements ?? []).map((x) => [x.id, account.supplements?.find((y) => y.id === x.id) ?? account.supplements?.find((y) => fold(y.name) === fold(x.name)) ?? x]));
   // Zwei Gleichnamige am selben Tag sind im Konto ein Haken.
   const adopted = (guest.supplement_log ?? []).flatMap((x): SupplementLog[] => {
     const suppId = target.get(x.suppId)?.id;
@@ -854,15 +894,14 @@ function adoptSupplements(guest: Library, account: Library) {
   // Übernommene Haken sind vom Vorrat im Konto nie abgezogen worden.
   const counted = (x: Supplement): Supplement => ({ ...x, dose: { ...x.dose, takenThen: x.dose.takenThen + logs.filter((l) => l.suppId === x.id).length } });
   saveItems([
-    ...[...target].filter(([id, x]) => x.id === id || (x.dose.stock && logs.some((l) => l.suppId === x.id)))
-      .map(([id, x]): Change => ['supplements', x.id === id ? x : counted(x)]),
+    ...[...target.values()].filter((x) => !account.supplements?.includes(x) || (x.dose.stock && logs.some((l) => l.suppId === x.id)))
+      .map((x): Change => ['supplements', account.supplements?.includes(x) ? counted(x) : x]),
     ...logs.map((x): Change => ['supplement_log', x]),
   ]);
 }
 
 /** Einträge kommen dazu. Lebensmittel und Richtwerte nur, wenn sie im Konto niemand selbst angelegt oder geändert hat. */
-function adoptNutrition(guest: Library, account: Library) {
-  const goals = goalsOf(guest, state.prefs.startGoalsChosen?.includes(GUEST));
+function adoptNutrition(guest: Library, account: Library, goals: GoalValues | null) {
   // Ein Startlebensmittel mit den Werten der eigenen Packung ersetzt das unveränderte im Konto.
   const corrected = (guest.food_library ?? []).flatMap((x): Food[] => {
     const theirs = foodNamed(account, x.name);
@@ -872,7 +911,7 @@ function adoptNutrition(guest: Library, account: Library) {
   saveItems([
     ...corrected.map((x): Change => ['food_library', x]),
     ...(goals && !chosenGoals(state) ? [['nutrition_goals', { ...account.nutrition_goals?.[0], id: GOALS_ID, goals }] as Change] : []),
-    ...(guest.food_library ?? []).filter((x) => !START_FOODS.includes(x) && !foodNamed(account, x.name))
+    ...(guest.food_library ?? []).filter((x) => !START_FOODS.some((y) => y.id === x.id && y.name === x.name && same(y.per, x.per)) && !foodNamed(account, x.name))
       // Aus der Startliste und umbenannt: Unter ihrer Kennung steht im Konto noch das Original.
       .map((x): Change => ['food_library', START_FOODS.some((y) => y.id === x.id) ? { ...x, id: uid(), custom: true } : x]),
     ...(guest.nutrition_logs ?? []).map((x): Change => ['nutrition_logs', x]),
@@ -885,14 +924,26 @@ export function adoptGuest() {
   const edits = state.scope === GUEST ? [] : storage.edits(GUEST);
   if (!(workouts.length || edits.length) || !isReady(state)) return;
   const guest = applyEdits(emptyLibrary(), edits);
-  const account = fullLibrary(state);
-  const used = new Set([
+  adoptLibrary(guest, workouts, new Set([
     ...edits.filter((e) => e.table === 'exercises').map((e) => e.id),
     ...guestFlagged(edits),
     ...guest.templates.flatMap((x) => x.exerciseIds),
     ...workouts.flatMap((w) => w.exercises.flatMap((e) => e.exId ?? [])),
-  ]);
+  ]), goalsOf(guest, state.prefs.startGoalsChosen?.includes(GUEST)));
+  storage.saveLocalWorkouts(GUEST, []);
+  storage.saveEdits(GUEST, []);
+  if (!Object.keys(storage.body(state.scope)).length) storage.saveBody(state.scope, storage.body(GUEST));
+  storage.saveBody(GUEST, null);
+  storage.saveProducts(state.scope, { ...storage.products(GUEST), ...storage.products(state.scope) });
+  storage.saveProducts(GUEST, null);
+  set({ guestWaiting: 0 });
+}
+
+/** Fügt hinzu, was hier fehlt. Vorhandenes bleibt, Gleiches findet sich am Namen. */
+function adoptLibrary(guest: Library, workouts: Workout[], used: Set<string>, goals: GoalValues | null, kept: string[] = []) {
+  const account = fullLibrary(state);
   const { ids, added, filled } = adoptExercises(guest, used, account);
+  kept.forEach((id) => ids.set(id, id));
   // Erst die Übungen: Bricht es hier ab, findet der nächste Versuch sie am Namen.
   saveItems([
     ...added.map(({ exercise }): Change => ['exercises', exercise]),
@@ -905,17 +956,79 @@ export function adoptGuest() {
   if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
   saveItems((guest.measurements ?? []).map((m): Change => ['measurements', m]));
   adoptSupplements(guest, account);
-  adoptNutrition(guest, account);
+  adoptNutrition(guest, account, goals);
   const goal = guest.profile.settings.weeklyGoal;
   if (goal && !account.profile.settings.weeklyGoal) saveWeeklyGoal(goal);
   saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));
   const known = new Set(account.workouts.map((w) => w.id));
   setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);
-  storage.saveLocalWorkouts(GUEST, []);
-  storage.saveEdits(GUEST, []);
-  if (!Object.keys(storage.body(state.scope)).length) storage.saveBody(state.scope, storage.body(GUEST));
-  storage.saveBody(GUEST, null);
-  storage.saveProducts(state.scope, { ...storage.products(GUEST), ...storage.products(state.scope) });
-  storage.saveProducts(GUEST, null);
-  set({ guestWaiting: 0 });
+}
+
+/** Was diese App zu einer Sicherung beiträgt */
+export const backupOf = (s: AppState): Backup => ({ library: fullLibrary(s), body: storage.body(s.scope), unit: unitOf(s) });
+
+/**
+ * Liest eine Sicherung ein und gibt zurück, wie viele Einträge dazukamen. Was es unter
+ * derselben Kennung schon gibt, bleibt, wie es hier ist, auch wenn es inzwischen anders heißt.
+ */
+export function importBackup({ library, body, unit }: Backup, at = Date.now()): number {
+  if (!isReady(state)) return 0;
+  const now = fullLibrary(state);
+  const fresh = <T extends { id: string }>(list: T[] | undefined, own: { id: string }[] | undefined) => {
+    const known = new Set(own?.map((x) => x.id));
+    return (list ?? []).filter((x) => !known.has(x.id));
+  };
+  // Dieselbe Übung, auch wenn sie hier inzwischen anders heißt oder einen anderen Typ hat. Eine
+  // unberührte Startübung darf dagegen Muskeln und Notizen aus der Datei bekommen.
+  const untouched = (id: string) => {
+    const [here, start] = [now.exercises, START_EXERCISES].map((list) => list.find((y) => y.id === id));
+    return !!here && here.name === start?.name && !here.notes && !now.profile.exerciseFlags[id];
+  };
+  const kept = library.exercises.filter((x) => {
+    const here = now.exercises.find((y) => y.id === x.id);
+    const start = START_EXERCISES.find((y) => y.id === x.id);
+    if (!here || untouched(x.id)) return false;
+    return !start || fold(x.name) === fold(start.name) || fold(x.name) === fold(here.name);
+  }).map((x) => x.id);
+  const used = usedExercises(library);
+  kept.forEach((id) => used.delete(id));
+  const foods = (library.food_library ?? []).filter((x) => {
+    const start = START_FOODS.find((y) => y.id === x.id);
+    const here = now.food_library?.find((y) => y.id === x.id);
+    return !here || (start && (here.name === start.name || x.name !== start.name));
+  });
+  const added: Library = {
+    ...library,
+    templates: fresh(library.templates, now.templates),
+    programs: fresh(library.programs, now.programs),
+    // Ein hier beendetes Programm fängt nicht von selbst wieder an.
+    profile: now.programs.some((x) => x.id === library.profile.activeProgramId) ? { ...library.profile, activeProgramId: null } : library.profile,
+    measurements: fresh(library.measurements, now.measurements),
+    nutrition_logs: fresh(library.nutrition_logs, now.nutrition_logs),
+    food_library: foods,
+  };
+  // Der neue Stempel (`at`) lässt ein im Konto gelöschtes Training wieder zu: Das ist hier ausdrücklich gewünscht.
+  const workouts = library.workouts.map((w) => ({
+    ...w,
+    updated_at: at,
+    // Eigene Kategorien der Web-App legt diese App nicht an. Der Typ bleibt so an der Übung stehen.
+    exercises: w.exercises.map((e) => (e.exType || !e.isCustom ? e : { ...e, exType: entryType(library, e) })),
+  }));
+  // Typ, Archiv und Muskeln vorweg: Dann findet sich die Übung auch mit geändertem Typ.
+  const flags = library.profile.exerciseFlags;
+  const plain = library.exercises.filter((x) => flags[x.id] && untouched(x.id) && x.name === findExercise(now, x.id)?.name);
+  if (plain.length) saveItems(withFlags(now, Object.fromEntries(plain.map((x) => [x.id, flags[x.id]]))));
+  const before = new Set(state.edits.map((e) => `${e.table}:${e.id}`));
+  const removed = new Set(state.edits.filter((e) => e.table === 'workouts' && !e.item).map((e) => e.id));
+  adoptLibrary(added, workouts, used, goalsOf(library, false), kept);
+  setEdits(state.edits.map((e) => (e.base || e.table === 'profiles' || before.has(`${e.table}:${e.id}`) ? e : { ...e, addOnly: true })));
+  // Das Löschen wartet noch auf den Abgleich: Es wird durch das Training ersetzt, sonst verschwände es gleich wieder.
+  const back = state.localWorkouts.filter((w) => removed.has(w.id));
+  if (back.length) {
+    setLocalWorkouts(state.localWorkouts.filter((w) => !removed.has(w.id)));
+    saveItems(back.map((w): Change => ['workouts', w]));
+  }
+  if (!Object.keys(storage.body(state.scope)).length) storage.saveBody(state.scope, body);
+  if (unit && !state.prefs.unit && !now.profile.settings.unit) updatePrefs({ unit });
+  return sizeOf(fullLibrary(state)) - sizeOf(now);
 }

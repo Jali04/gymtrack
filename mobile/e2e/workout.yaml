@@ -4,9 +4,15 @@ name: Training von Anfang bis Ende
 ---
 - launchApp:
     clearState: true
+- assertVisible: 'Ohne Konto starten'
+- takeScreenshot: 00-willkommen
+- tapOn: 'Ohne Konto starten'
 - assertVisible: 'Freies Training'
+- assertVisible: 'Ganzkörper A.*Latzug.*'
 - takeScreenshot: 01-start
 # Vorlage mit Zielwerten anlegen, auch ohne Konto.
+- scrollUntilVisible:
+    element: 'Neue Vorlage.*'
 - tapOn: 'Neue Vorlage.*'
 - tapOn: 'Name der Vorlage'
 - inputText: 'Push'
@@ -131,6 +137,12 @@ name: Training von Anfang bis Ende
 # Anstrengung zum gerade abgehakten Satz.
 - tapOn: '2 Wiederholungen übrig'
 - assertNotVisible: 'Wie viele saubere Wiederholungen wären noch gegangen?'
+# Pause um 2:30 verlängern: Auf langsamen Macs dauern der Mitteilungs-Dialog und
+# der Neustart zusammen länger als die Pause, dann wäre sie zu Recht vorbei.
+- tapOn:
+    text: '15 Sekunden mehr'
+    repeat: 10
+    delay: 200
 # Neustart mitten im Training: nichts darf verloren gehen.
 - stopApp
 - launchApp
@@ -155,7 +167,7 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 06b-sperrbildschirm
 - extendedWaitUntil:
     visible: '.*Pause beendet.*'
-    timeout: 180000
+    timeout: 330000
     optional: true
 # iOS schaltet den Countdown frühestens 2 Minuten nach der letzten Änderung um.
 # Der Text kommt nie, das ist nur Wartezeit.
@@ -346,6 +358,52 @@ name: Training von Anfang bis Ende
 - assertNotVisible: 'Deload beenden'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
+- tapOn: 'Claude fragen.*'
+- assertVisible: 'Verbinden geht nur in der Store-App.*'
+- takeScreenshot: 10f-claude
+- tapOn:
+    point: '8%,9%'
+# Das Teilen-Menü und die Dateiauswahl gehören zu iOS: nur öffnen und ansehen.
+- tapOn: 'Deine Daten.*'
+- assertVisible: 'Sicherung einlesen.*'
+- takeScreenshot: 10c-deine-daten
+- tapOn: 'Sicherung speichern.*'
+# Das Menü kommt auf langsamen Macs spät. Liegt es davor, ist die Seite nicht mehr „sichtbar“.
+- extendedWaitUntil:
+    notVisible: 'Sicherung einlesen.*'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 10d-teilen
+# Schließen-Knopf, sonst neben das Menü tippen.
+- tapOn:
+    text: 'Schließen|Close'
+    optional: true
+- tapOn:
+    point: '50%,8%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 10e-nach-teilen
+- assertVisible: 'Sicherung einlesen.*'
+- tapOn:
+    point: '8%,9%'
+# Nur ansehen und eine Eingabe prüfen: Angelegt oder angefragt wird nichts.
+- tapOn: 'Anmelden.*'
+- tapOn: 'Konto erstellen'
+- tapOn: 'E-Mail'
+- inputText: 'keine-adresse'
+- hideKeyboard:
+    optional: true
+- tapOn:
+    text: 'Konto erstellen'
+    index: 1
+    optional: true
+- tapOn:
+    text: 'Konto erstellen'
+    optional: true
+- assertVisible: 'Bitte gib eine gültige E-Mail-Adresse ein.'
+- takeScreenshot: 10b-konto-erstellen
+- tapOn: 'Abbrechen'
 # Nach dem Öffnen der App darf vom Countdown nichts mehr übrig sein.
 - pressKey: Home
 - swipe:

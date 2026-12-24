@@ -4,7 +4,6 @@ import { useCallback, useState } from 'react';
 import { Linking, Switch } from 'react-native';
 
 import { clock } from '../../core/format';
-import { askSignOut } from '../../features/sign-out';
 import { env, legalUrls } from '../../lib/env';
 import { locale, t } from '../../lib/i18n';
 import { notificationsAllowed } from '../../lib/rest-notification';
@@ -39,6 +38,9 @@ export default function SettingsScreen() {
   return (
     <Screen title={t('tabSettings')} right={<DevBadge />}>
       <Account />
+      <Group>
+        <Row first icon="text.bubble.fill" title={t('askClaude')} detail={t('claudeRow')} onPress={() => router.push('/claude')} />
+      </Group>
       <Group title={t('workout')}>
         <Row
           first
@@ -82,6 +84,7 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
+        <Row icon="questionmark.circle.fill" quiet title={t('help')} onPress={() => router.push('/help')} />
         <Row icon="hand.raised.fill" quiet title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
         <Row icon="doc.text.fill" quiet title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
         <Row icon="fork.knife" quiet title={t('foodData')} detail="Open Food Facts, ODbL 1.0" onPress={() => void Linking.openURL('https://opendatacommons.org/licenses/odbl/1-0/')} />
@@ -104,8 +107,9 @@ function Account() {
     return (
       <Group title={t('account')}>
         {env.supabase
-          ? <Row first icon="person.crop.circle.fill" quiet title={t('signIn')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
+          ? <Row first icon="person.crop.circle.fill" quiet title={t('signInOrCreate')} detail={t('noAccountBody')} onPress={() => router.push('/sign-in')} />
           : <Row first icon="person.crop.circle.fill" quiet title={t('noAccount')} detail={t('devLocal')} />}
+        <Row icon="doc.text.fill" quiet title={t('yourData')} detail={t('yourDataRow')} onPress={() => router.push('/data')} />
       </Group>
     );
   }
@@ -125,7 +129,7 @@ function Account() {
 
   return (
     <Group title={t('account')}>
-      <Row first icon="person.crop.circle.fill" quiet title={email ?? t('account')} />
+      <Row first icon="person.crop.circle.fill" quiet title={email ?? t('account')} detail={t('accountRow')} onPress={() => router.push('/account')} />
       <Row
         icon="arrow.triangle.2.circlepath"
         quiet
@@ -145,7 +149,7 @@ function Account() {
           })}
         />
       )}
-      <Row icon="rectangle.portrait.and.arrow.right" quiet title={t('signOut')} danger onPress={() => askSignOut()} />
+      <Row icon="doc.text.fill" quiet title={t('yourData')} detail={t('yourDataRow')} onPress={() => router.push('/data')} />
     </Group>
   );
 }

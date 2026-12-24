@@ -82,10 +82,18 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [x] Entschieden: lokale Daten kommen nicht in Geräte-Backups; dafür vor dem Release ein Export für Nutzer ohne Konto
 - [ ] Notschalter geprüft (Mindestversion, Cloud-Schreiben aus), weil Store-Korrekturen erst durchs Review müssen
 - [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt, spätestens vor dem ersten TestFlight-Build für fremde Tester
-- [ ] Konto löschen, Widerruf und Datenexport in der nativen App, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
+- [ ] Konto löschen und Datenexport auf dem iPhone prüfen (gebaut): falsches Passwort lässt das Konto stehen, richtiges löscht Konto und Gerätedaten
+- [ ] Einwilligung in der nativen App widerrufen können
+- [ ] Beim Löschen und Exportieren alles erfasst, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
+- [ ] Privacy Manifest: Gründe aller mitgelieferten `PrivacyInfo.xcprivacy` in `ios.privacyManifests` (`mobile/app.config.ts`) übernehmen, vor dem ersten Upload
+- [ ] Claude in der Store-App prüfen: verbinden, Frage öffnen (mit und ohne Claude-App), trennen und danach in Claude ein Werkzeug aufrufen (muss abgelehnt werden)
 - [ ] TestFlight-Test, danach App Store (gestaffelter Rollout erst ab dem ersten Update möglich)
 - [ ] Store-Angaben: Barcodes und Suchbegriffe gehen an Open Food Facts (ohne Konto); Kontaktadresse im User-Agent (`mobile/src/lib/open-food.ts`) ergänzen, sobald es eine Support-Adresse gibt
 - [ ] Android: Barcode-Scanner entscheiden. `expo-camera` nutzt dort Google ML Kit, das Gerätedaten an Google sendet (Datenschutzerklärung, Data Safety, Jalis OK), sonst Scanner ohne Google
+- [ ] Passwörter vom iPhone vorschlagen und sichern lassen: braucht Associated Domains (`webcredentials`), also eine Datei im Stamm der eigenen Domain und das Entwicklerkonto
+- [ ] Rechtstexte um die native App ergänzen: Löschen in der App (auch die Daten auf dem Gerät), Sicherung als unverschlüsselte Datei
+- [ ] Entscheiden: Auskunft über Kontodaten auch ohne Einwilligung in der App, oder nur per E-Mail
+- [ ] Android: Sicherung teilen braucht `expo-sharing` (`mobile/src/lib/files.ts` nutzt das iOS-Teilen)
 - [ ] Android: Google-Play-Testphase (12 Tester, 14 Tage) früh starten
 
 ## Kurz vor jedem Release (wiederkehrend)

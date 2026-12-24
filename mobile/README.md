@@ -37,7 +37,9 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. U
 | Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod |
 | Erkennbar an | gelbem DEV im Icon und in der App | |
 
-Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt). Dort nur Testdaten verwenden, nie echte kopieren.
+Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt) oder in der App. Die Bestätigungsmail kommt im Test-Projekt nicht sicher an, das Dashboard ist der verlässliche Weg. Dort nur Testdaten verwenden, nie echte kopieren.
+
+„Passwort vergessen“ ist in der Entwicklungs-App ausgeblendet, weil es zur Testdatenbank keine Webseite gibt. „Konto löschen“ braucht die Edge Function `delete-account` im Test-Projekt.
 
 Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
 
@@ -66,6 +68,7 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 - Gleich bleiben müssen Einwilligungstext, Produktiv-Adresse, Standardübungen und Muskelzuordnung. `tests/web-parity.test.ts` vergleicht sie mit den Dateien der Web-App.
 - Restfall: Geht die Bestätigung nach dem Hochladen verloren und wird das Training vor dem nächsten Abgleich im Web gelöscht, legt die App es noch einmal an. Ganz lösbar ist das erst mit Lösch-Markierungen.
 - Vom Profil landen nur die Felder auf dem Gerät, die diese App braucht (`toProfile`).
-- Die Datenbank auf dem Gerät ist von der iCloud- und Google-Sicherung ausgenommen (`modules/no-backup`, `allowBackup: false`). Trainings ohne Konto überstehen deshalb keinen Handywechsel.
+- Die Datenbank auf dem Gerät ist von der iCloud- und Google-Sicherung ausgenommen (`modules/no-backup`, `allowBackup: false`). Ohne Konto kommen Trainings nur mit einer Sicherung auf ein neues Handy.
+- „Deine Daten“ (`src/app/data.tsx`, `src/core/backup.ts`) speichert alles als JSON-Datei und liest sie wieder ein, auch Dateien der Web-App (`.gymdata`). Eingelesenes läuft durch dieselben Übersetzer wie Zeilen aus der Datenbank. Es kommt nur dazu, was hier fehlt; Vorhandenes bleibt. Fotos und Essenspläne aus einer Datei liest die App noch nicht ein. Android braucht zum Teilen einer Datei noch `expo-sharing`.
 - Nach einer Pause und im Deload stehen kleinere Werte im Training (`src/core/ease.ts`, `easedEntry` in `src/core/workout.ts`). Gespeichert wird dazu nur der Vermerk `eased` an der Übung, damit solche Einheiten nicht als letzter Stand gelten.
 - Gewichte immer in kg, Anstrengung immer als RPE, Übungstyp an jedem Eintrag.
