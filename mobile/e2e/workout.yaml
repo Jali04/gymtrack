@@ -398,6 +398,10 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Sicherung einlesen.*'
 - takeScreenshot: 10c-deine-daten
 - tapOn: 'Sicherung speichern.*'
+# Das Menü kommt auf langsamen Macs spät. Liegt es davor, ist die Seite nicht mehr „sichtbar“.
+- extendedWaitUntil:
+    notVisible: 'Sicherung einlesen.*'
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 10d-teilen
