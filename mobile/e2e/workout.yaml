@@ -233,6 +233,9 @@ name: Training von Anfang bis Ende
 - tapOn:
     point: '8%,9%'
 # Nach oben, damit die Tab-Leiste wieder ganz zu sehen ist.
+- scrollUntilVisible:
+    element: '1 von 3 Trainings'
+    direction: UP
 - swipe:
     start: '50%,35%'
     end: '50%,85%'
