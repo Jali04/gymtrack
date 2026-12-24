@@ -154,6 +154,8 @@ export interface Profile {
     plates?: number[];
     categoryMuscles?: Record<string, Record<string, number>>;
     customMuscles?: { id?: string; group?: string }[];
+    /** Trainings je Woche */
+    weeklyGoal?: number;
     restTimer?: { enabled?: boolean; sec?: number; sound?: boolean };
   };
 }

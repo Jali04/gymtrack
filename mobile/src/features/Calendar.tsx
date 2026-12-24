@@ -1,0 +1,95 @@
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+
+import { dayKey, dayTime } from '../core/ease';
+import { haptic } from '../lib/haptics';
+import { locale, t } from '../lib/i18n';
+import { Card, IconButton, Tap, Text } from '../ui/kit';
+import { radius, space, TOUCH, useColors } from '../ui/theme';
+import { shortDay } from './history';
+
+export interface Shown {
+  /** wie 2026-12 */
+  month: string;
+  /** Gewählter Tag wie 2026-12-23, sonst der ganze Monat */
+  day: string | null;
+}
+
+/** Etwas weniger als ein Siebtel: Aufgerundet passten auf manchen iPhones nur sechs Tage in eine Zeile. */
+const CELL = '14.28%';
+
+const shiftMonth = (month: string, by: number) => {
+  const [y, m] = month.split('-').map(Number);
+  return dayKey(new Date(y, m - 1 + by, 1, 12).getTime()).slice(0, 7);
+};
+
+/** Tage des Monats, davor leere Felder bis zum ersten Wochentag (ab Montag) */
+function cells(month: string): (string | null)[] {
+  const [y, m] = month.split('-').map(Number);
+  const before = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const days = new Date(y, m, 0).getDate();
+  return [...Array.from({ length: before }, () => null), ...Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)];
+}
+
+/** Trainingstage eines Monats. Ein Tag filtert die Liste darunter, nochmal antippen zeigt wieder alle. */
+export function Calendar({ shown, onChange, trained }: { shown: Shown; onChange: (shown: Shown) => void; trained: Set<string> }) {
+  const c = useColors();
+  const today = dayKey(Date.now());
+  const title = (month: string) => new Date(dayTime(`${month}-01`)).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+  const move = (by: number) => {
+    const month = shiftMonth(shown.month, by);
+    AccessibilityInfo.announceForAccessibility(title(month));
+    onChange({ month, day: null });
+  };
+  const latest = shown.month >= today.slice(0, 7);
+  return (
+    <Card style={{ padding: space.m, gap: space.s }}>
+      <View style={styles.head}>
+        <IconButton icon="chevron.left" label={t('previousMonth')} onPress={() => move(-1)} />
+        <Text variant="headline">
+          {title(shown.month)}
+        </Text>
+        {latest ? <View style={{ width: TOUCH }} /> : <IconButton icon="chevron.right" label={t('nextMonth')} onPress={() => move(1)} />}
+      </View>
+      <View style={styles.grid} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {Array.from({ length: 7 }, (_, i) => (
+          <Text key={i} variant="label" color="muted" maxFontSizeMultiplier={1.2} style={{ width: CELL, textAlign: 'center' }}>{shortDay(i)}</Text>
+        ))}
+      </View>
+      <View style={styles.grid}>
+        {cells(shown.month).map((day, i) => {
+          if (!day) return <View key={`leer-${i}`} style={styles.cell} />;
+          const done = trained.has(day);
+          const on = shown.day === day;
+          const number = (
+            <View style={[styles.day, done && { backgroundColor: c.accent }, on && { borderWidth: 3, borderColor: c.text }, day === today && !done && { borderWidth: 1, borderColor: c.muted }]}>
+              <Text variant="small" color={done ? 'onAccent' : 'muted'} maxFontSizeMultiplier={1.2} style={[done && { fontWeight: '700' }, day === today && { textDecorationLine: 'underline' }]}>{Number(day.slice(8))}</Text>
+            </View>
+          );
+          if (!done && !on) {
+            return <View key={day} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.cell}>{number}</View>;
+          }
+          return (
+            <Tap
+              key={day}
+              accessibilityLabel={`${new Date(dayTime(day)).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}, ${t('trainedOn')}`}
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                haptic.tap();
+                onChange({ ...shown, day: on ? null : day });
+              }}
+              style={styles.cell}>
+              {number}
+            </Tap>
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { width: CELL, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
+  day: { width: 36, height: 36, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+});

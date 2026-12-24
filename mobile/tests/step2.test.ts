@@ -106,7 +106,7 @@ describe('Rekorde', () => {
   });
   it('nimmt bei einer Wiederholung das gehobene Gewicht', () => {
     const lib = library({ workouts: [day(7, strength(100, 1))] });
-    expect(recordIn([strength(90, 4)], previousBest(lib, workout(), entry('e1')), 'x')).toMatchObject({ kind: 'e1rm', value: 102 });
+    expect(recordIn([strength(90, 4)], previousBest(lib, workout(), entry('e1')), 'x')).toMatchObject({ kind: 'e1rm', value: 90 * (1 + 4 / 30) });
   });
   it('hält ein vergessenes Gewicht nicht für einen Rekord', () => {
     const lib = library({ workouts: [day(7, strength(80, 8), strength(0, 5))] });
