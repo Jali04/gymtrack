@@ -113,8 +113,7 @@ function updateActiveProgramBanner() {
   
   const prog = db.programs.find(x => String(x.id) === String(db.activeProgram.id));
   if (!prog || !prog.schedule) {
-    db.activeProgram = null;
-    save();
+    // Not in this device's list (yet), e.g. before the first sync: keep the choice.
     banner.style.display = 'none';
     return;
   }
