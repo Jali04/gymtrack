@@ -3,6 +3,7 @@ import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { partnersOf } from '../core/arrange';
+import { plannedByClaude } from '../core/ease';
 import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
@@ -10,7 +11,7 @@ import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { entryTarget } from '../core/targets';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
-import { locale, t } from '../lib/i18n';
+import { exerciseName, locale, t } from '../lib/i18n';
 import { hasRest, restSecFor, useApp, workoutActions } from '../state/store';
 import { targetText } from './history';
 import { confirm, menu } from '../ui/dialogs';
@@ -37,7 +38,7 @@ export function ExerciseCard({
 }: { library: Library; workout: Workout; index: number; isNew: boolean; settings: RowSettings; onMessage: ShowMessage }) {
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
-  const name = entryName(library, entry);
+  const name = exerciseName(entryName(library, entry));
   const exercise = entry.isCustom ? undefined : findExercise(library, entry.exId);
   const fields = fieldsFor(type, settings);
   const last = lastTime(library, workout, entry);
@@ -51,6 +52,7 @@ export function ExerciseCard({
   const asked = manual?.during === auto ? manual.open : auto;
   const hint = moreWeightHint(library, workout, entry, settings.unit);
   const target = entryTarget(library, workout, entry);
+  const claude = workout.normal || entry.isCustom ? null : plannedByClaude(library, entry.exId, workout.startTime);
   const canWarmUp = type === 'strength' && !entry.sets.some((s) => s.type === 'W') &&
     !isBodyweight(library, entry) && !isAssisted(library, entry);
 
@@ -77,12 +79,12 @@ export function ExerciseCard({
   const submenu = (...args: Parameters<typeof menu>) => setTimeout(() => menu(...args), 350);
   const chooseSuperset = () => submenu(t('superset'), [
     ...others.map(({ e, i }) => ({
-      label: t(e.supersetGroup ? 'supersetTake' : 'supersetPair', { name: entryName(library, e) }),
+      label: t(e.supersetGroup ? 'supersetTake' : 'supersetPair', { name: exerciseName(entryName(library, e)) }),
       onPress: () => {
         inputRegistry.close();
         haptic.success();
         workoutActions.linkSuperset(index, i);
-        onMessage(t('supersetLinked', { name: entryName(library, e) }));
+        onMessage(t('supersetLinked', { name: exerciseName(entryName(library, e)) }));
       },
     })),
     ...(partners.length ? [{
@@ -137,16 +139,16 @@ export function ExerciseCard({
           {partners.length > 0 && (
             <View style={styles.superset}>
               <Icon name="link" size={13} color="warn" />
-              <Text variant="label" color="warn" style={{ flex: 1 }}>{t('supersetNamed', { name: partners.map((e) => entryName(library, e)).join(', ') })}</Text>
+              <Text variant="label" color="warn" style={{ flex: 1 }}>{t('supersetNamed', { name: partners.map((e) => exerciseName(entryName(library, e))).join(', ') })}</Text>
             </View>
           )}
           <Text variant="title" accessibilityRole="header">{name}</Text>
           {!!exercise?.notes && <Text variant="small" color="muted" numberOfLines={3}>{exercise.notes}</Text>}
           {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
           {last && <LastTimeLine text={lastTimeText(last)} />}
-          {entry.eased && easedText(entry) !== '' && (
+          {(claude ? !!(claude.note || entry.goal) : entry.eased && easedText(entry) !== '') && (
             <Text variant="small" color="accentText">
-              {easedText(entry)}
+              {claude ? claude.note ?? t('byClaude') : easedText(entry)}
             </Text>
           )}
           {isNew && <Text variant="small" color="accentText">{t('newExerciseHint')}</Text>}
@@ -175,7 +177,7 @@ export function ExerciseCard({
               index={k}
               number={number}
               set={set}
-              ghost={ghostSet(entry.sets, k, last)}
+              ghost={ghostSet(entry, k, last)}
               type={type}
               fields={fields}
               effort={effort}

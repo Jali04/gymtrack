@@ -139,7 +139,11 @@ export interface Absence {
 export interface WeekStatus {
   mode?: string;
   absences?: Absence[];
-  comeback?: { status?: string; startedAt?: number; sessions?: number; expiresAt?: number };
+  comeback?: {
+    status?: string; startedAt?: number; sessions?: number; expiresAt?: number;
+    /** Einheiten und Ziele, die Claude über den Connector anlegt. Gelesen wird mit comebackUnit und plannedSets. */
+    units?: unknown; plan?: unknown;
+  };
   [key: string]: unknown;
 }
 

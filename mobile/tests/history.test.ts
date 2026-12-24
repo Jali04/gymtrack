@@ -90,6 +90,21 @@ it('ohne Änderung wird nichts geschrieben', async () => {
   expect(app.getState()).toMatchObject({ edits: [], pastUndo: null });
 });
 
+it('Dauer ändern schreibt nur das Ende, dieselbe oder keine Zahl nichts', async () => {
+  mockDb.tables.workouts[0].end_time = T + 3_610_000;
+  const app = await signedIn();
+  app.pastActions.open('w1');
+  for (const text of ['', '0', '1441', '1,5', 'x', '60']) {
+    app.pastActions.setMinutes(text);
+    expect(app.pastActions.changed()).toBe(false);
+  }
+  app.pastActions.setMinutes('75');
+  app.pastActions.save();
+  await app.syncNow();
+  const [update] = mockDb.calls.filter((c) => c.table === 'workouts' && c.op === 'update');
+  expect(update.values).toEqual({ end_time: T + 75 * 60_000, updated_at: expect.any(Number) });
+});
+
 it('Übungen dazu und weg, leere fallen weg', async () => {
   const app = await signedIn();
   app.pastActions.open('w1');

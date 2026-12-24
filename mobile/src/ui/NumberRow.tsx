@@ -7,9 +7,11 @@ import { space, TOUCH, useColors } from './theme';
 const MAX_SCALE = 1.6;
 
 /** Zeile in einer Gruppe mit einem Zahlenfeld rechts. Ein Tipp irgendwo in die Zeile öffnet das Feld. */
-export function NumberRow({ title, unit, spoken = title, value, onChange, onBlur, first, autoFocus, placeholder = '–', maxLength = 6 }: {
+export function NumberRow({ title, unit, spoken = title, value, onChange, onBlur, first, autoFocus, placeholder = '–', maxLength = 6, whole = false, spokenUnit = unit }: {
   title: string; unit: string; spoken?: string; value: string; onChange: (text: string) => void; onBlur?: () => void; first?: boolean; autoFocus?: boolean;
-  placeholder?: string; maxLength?: number;
+  placeholder?: string; maxLength?: number; spokenUnit?: string;
+  /** Nur ganze Zahlen, dann ohne Kommataste. */
+  whole?: boolean;
 }) {
   const c = useColors();
   const field = useRef<ComponentRef<typeof TextInput>>(null);
@@ -29,8 +31,8 @@ export function NumberRow({ title, unit, spoken = title, value, onChange, onBlur
               onBlur={onBlur}
               placeholder={placeholder}
               placeholderTextColor={c.muted}
-              accessibilityLabel={`${spoken}, ${unit}`}
-              keyboardType="decimal-pad"
+              accessibilityLabel={`${spoken}, ${spokenUnit}`}
+              keyboardType={whole ? 'number-pad' : 'decimal-pad'}
               autoFocus={autoFocus}
               selectTextOnFocus
               maxLength={maxLength}
