@@ -6,7 +6,7 @@ import { authProblem } from '../core/auth-problem';
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
 import { editFor, isFresh, sendEdit, sendFresh, type Edit, type EditTable } from '../core/edits';
-import { ConsentMissing, downloadLibrary, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
+import { ConsentMissing, downloadLibrary, downloadRest, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { mailTarget, supabase } from '../lib/supabase';
 import { editSaved, editSending, editsSaved, forgetScope, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
@@ -266,6 +266,13 @@ export async function signOut() {
   setAccount({ email: null, sync: 'idle' });
   dropAccountCopy(scope);
   await supabase?.auth.signOut({ scope: 'local' }).catch(() => {});
+}
+
+/** undefined = ohne Konto, null = gerade nicht erreichbar */
+export async function accountRest() {
+  const { scope } = getState();
+  if (!supabase || scope === GUEST) return undefined;
+  return downloadRest(supabase, scope).catch(() => null);
 }
 
 let started = false;
