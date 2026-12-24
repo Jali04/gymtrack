@@ -160,6 +160,17 @@ export interface Profile {
   };
 }
 
+export interface Measurement {
+  id: string;
+  date: number;
+  /** Immer kg */
+  weight: number;
+  /** Körperfett in Prozent */
+  bf?: number | null;
+  note?: string | null;
+  updated_at?: number;
+}
+
 /** Alles, was die App aus dem Konto liest. Änderungen gehen über core/edits.ts. */
 export interface Library {
   exercises: Exercise[];
@@ -167,4 +178,6 @@ export interface Library {
   programs: Program[];
   profile: Profile;
   workouts: Workout[];
+  /** Fehlt in Kontokopien aus älteren App-Versionen, bis zum nächsten Abgleich. */
+  measurements?: Measurement[];
 }
