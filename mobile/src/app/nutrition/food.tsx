@@ -13,7 +13,7 @@ import { FoodSourceNote } from '../../features/FoodSourceNote';
 import { haptic } from '../../lib/haptics';
 import { t, type TextKey } from '../../lib/i18n';
 import { syncSoon } from '../../state/account';
-import { deleteItem, fullLibrary, langOf, nutritionReady, saveFood, useApp } from '../../state/store';
+import { deleteItem, fullLibrary, langOf, nutritionReady, rememberProduct, saveFood, useApp } from '../../state/store';
 import { confirm } from '../../ui/dialogs';
 import { FormPage } from '../../ui/FormPage';
 import { Button, Card, Group, Text } from '../../ui/kit';
@@ -24,7 +24,7 @@ import { radius, space, useColors } from '../../ui/theme';
 /** Lebensmittel anlegen oder ändern. Mit Tag und Mahlzeit geht es danach zur Menge. */
 export default function EditFood() {
   const c = useColors();
-  const { id, name: suggested, day, meal, found, ...online } = useLocalSearchParams<{ id?: string; name?: string; day?: string; meal?: Meal; found?: string } & Partial<Record<keyof Nutrients, string>>>();
+  const { id, name: suggested, day, meal, found, code, ...online } = useLocalSearchParams<{ id?: string; name?: string; day?: string; meal?: Meal; found?: string; code?: string } & Partial<Record<keyof Nutrients, string>>>();
   const library = useApp(fullLibrary);
   const lang = useApp(langOf);
   const ready = useApp(nutritionReady);
@@ -79,6 +79,7 @@ export default function EditFood() {
       haptic.success();
       const next: Food = { ...old, id: old?.id ?? uid(), custom: old?.custom ?? true, name: form.name.trim(), per: { ...values, size: 100 } };
       saveFood(old ?? null, next);
+      if (code) rememberProduct(code, next.id);
       syncSoon();
       if (day && meal) router.replace({ pathname: '/nutrition/amount', params: { day, meal, food: next.id } });
       else router.back();

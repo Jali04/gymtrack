@@ -301,11 +301,13 @@ describe('Abgleich', () => {
     const mine = { ...START_FOODS[0].per, calories: 355 };
     guest.saveFood(START_FOODS[0], { ...START_FOODS[0], per: mine });
     guest.storage.saveBody('guest', { height: 170 });
+    guest.storage.saveProducts('guest', { 1: 'a' });
     const app = await signedIn();
     app.adoptGuest();
     await app.syncNow();
     expect(inAccount('food_library').filter((x) => x.name === 'Haferflocken')).toMatchObject([{ calories: 355 }]);
     expect([app.storage.body('guest'), app.storage.body(user)]).toEqual([{}, { height: 170 }]);
+    expect([app.storage.products('guest'), app.storage.products(user)]).toEqual([{}, { 1: 'a' }]);
   });
   it('eigene Richtwerte schlagen die Startwerte, die das Web inzwischen angelegt hat', async () => {
     const app = await signedIn();
@@ -344,9 +346,10 @@ describe('Abgleich', () => {
   it('Angaben aus dem Rechner bleiben auf dem Gerät und verschwinden beim Abmelden', async () => {
     const app = await signedIn();
     app.storage.saveBody(user, { weight: 80, height: 180, age: 30, sex: 'none' });
+    app.storage.saveProducts(user, { 1: 'a' });
     await app.syncNow();
     expect(JSON.stringify(mockDb.calls)).not.toContain('height');
     await app.signOut();
-    expect(app.storage.body(user)).toEqual({});
+    expect([app.storage.body(user), app.storage.products(user)]).toEqual([{}, {}]);
   });
 });

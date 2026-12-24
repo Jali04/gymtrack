@@ -682,6 +682,10 @@ export function saveFood(opened: Food | null, edited: Food) {
   if (!same(next, now)) saveItem('food_library', next);
 }
 
+export const products = () => storage.products(state.scope);
+/** Beim nächsten Scan geht es damit gleich zur Menge, auch mit berichtigten Werten und offline. */
+export const rememberProduct = (code: string, food: string) => storage.saveProducts(state.scope, { ...storage.products(state.scope), [code]: food });
+
 export const chosenGoals = (s: AppState) => goalsOf(fullLibrary(s), s.prefs.startGoalsChosen?.includes(s.scope));
 
 export function saveNutritionGoals(goals: GoalValues) {
@@ -911,5 +915,7 @@ export function adoptGuest() {
   storage.saveEdits(GUEST, []);
   if (!Object.keys(storage.body(state.scope)).length) storage.saveBody(state.scope, storage.body(GUEST));
   storage.saveBody(GUEST, null);
+  storage.saveProducts(state.scope, { ...storage.products(GUEST), ...storage.products(state.scope) });
+  storage.saveProducts(GUEST, null);
   set({ guestWaiting: 0 });
 }

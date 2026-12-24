@@ -2,7 +2,8 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { findByBarcode, isSameFood, normalizeBarcode, searchOnline, toFoundFood, type FoodSource } from '../src/core/open-food';
+import { findByBarcode, normalizeBarcode, ownFood, searchOnline, toFoundFood, type FoodSource } from '../src/core/open-food';
+import type { Library } from '../src/core/types';
 
 const answer = (status: number, body: unknown) => {
   const calls: [string, RequestInit][] = [];
@@ -30,10 +31,13 @@ describe('Produkte', () => {
     const kcal = (nutriments: object) => toFoundFood({ product_name: 'A', nutriments }, 'de')!.per.calories;
     expect([kcal({ 'energy-kcal_100g': 0, 'energy-kj_100g': 105 }), kcal({ 'energy-kcal_100g': 1500, energy_100g: 1500 }), kcal({ 'energy-kcal_100g': 100, energy_100g: 420 })]).toEqual([undefined, undefined, 100]);
   });
-  it('gleicher Name mit anderen Werten ist etwas anderes', () => {
-    const mine = { id: 'a', name: 'Skyr', custom: true, per: { calories: 63, protein: 11, carbs: 4, fat: 0.2, size: 100 } };
-    const same = (per: object, food = mine) => isSameFood({ name: 'Skyr', per }, food);
-    expect([same({ calories: 70, protein: 10 }), same({}), same({ calories: 80 }), same({ calories: 63, carbs: 9 }), same({ calories: 63 }, { ...mine, per: { ...mine.per, size: 1 } })]).toEqual([true, true, false, false, false]);
+  it('findet das eigene Lebensmittel über Barcode oder Name mit gleichen Werten', () => {
+    const food = (id: string, calories: number, size = 100) => ({ id, name: 'Skyr', custom: true, per: { calories, protein: 11, carbs: 4, fat: 0.2, size } });
+    const lib = { food_library: [food('natur', 63), food('vanille', 90), food('stueck', 63, 1)] } as unknown as Library;
+    const own = (per: object, code?: string) => ownFood(lib, { 1: 'vanille', 2: 'weg', 3: 'stueck' }, { name: 'Skyr', per, code })?.id;
+    expect([own({ calories: 70, protein: 10 }), own({ calories: 88 }), own({ calories: 200 }), own({ calories: 63, carbs: 9 }), own({})]).toEqual(['natur', 'vanille', undefined, undefined, undefined]);
+    // Berichtigte Werte gelten weiter, ein gelöschtes oder unklares Lebensmittel nicht.
+    expect([own({ calories: 63 }, '1'), own({}, '2'), own({}, '3')]).toEqual(['vanille', undefined, undefined]);
   });
   it('Kaputtes', () => {
     const odd = toFoundFood({ product_name: `a\u0000b${'x'.repeat(76)}😀😀` }, 'de')!.name;

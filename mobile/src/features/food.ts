@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { AccessibilityInfo } from 'react-native';
 
 import { numberText, type Lang } from '../core/format';
-import { foodsNamed, isQuick, isUnclear, type Meal } from '../core/nutrition';
-import { isSameFood, type FoundFood } from '../core/open-food';
+import { isQuick, isUnclear, type Meal } from '../core/nutrition';
+import { ownFood, type FoundFood, type Products } from '../core/open-food';
 import type { Food, FoodEntry, Library, Nutrients } from '../core/types';
 import { locale, t, type TextKey } from '../lib/i18n';
 import type { IconName } from '../ui/kit';
@@ -46,11 +46,11 @@ export const openFood = (params: { id?: string; name?: string } & Partial<Slot>)
 export const openScan = (slot: Slot) => router.push({ pathname: '/nutrition/scan', params: { ...slot } });
 
 /** Was online gefunden wurde. Schon einmal übernommen geht es gleich zur Menge, sonst zuerst zum Prüfen. */
-export function openFound(lib: Library, slot: Slot, food: FoundFood, replace = false) {
-  const { name, per } = food;
-  const [mine, twin] = foodsNamed(lib, name);
+export function openFound(lib: Library, products: Products, slot: Slot, food: FoundFood, replace = false) {
+  const { name, per, code } = food;
+  const mine = ownFood(lib, products, food);
   const go = replace ? router.replace : router.push;
-  if (mine && !twin && isSameFood(food, mine)) return go({ pathname: '/nutrition/amount', params: { ...slot, food: mine.id } });
+  if (mine) return go({ pathname: '/nutrition/amount', params: { ...slot, food: mine.id } });
   const values = Object.fromEntries(Object.entries(per).filter(([, n]) => n != null).map(([k, n]) => [k, String(n)]));
-  return go({ pathname: '/nutrition/food', params: { ...slot, ...values, name, found: '1' } });
+  return go({ pathname: '/nutrition/food', params: { ...slot, ...values, name, found: '1', ...(code && { code }) } });
 }
