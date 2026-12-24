@@ -8,7 +8,7 @@ import { isWork } from '../../core/progress';
 import { dayText, intervalText, minutesOf, setText } from '../../features/history';
 import { PastUndo } from '../../features/PastUndo';
 import { haptic } from '../../lib/haptics';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { fullLibrary, getState, isReady, langOf, pastActions, unitOf, useApp } from '../../state/store';
 import { Button, Card, Icon, Tap, Text } from '../../ui/kit';
@@ -80,10 +80,10 @@ export default function WorkoutDetail() {
                 onPress={() => router.push({ pathname: '/progress/[id]', params: { id: e.exId! } })}
                 accessibilityHint={t('showProgress')}
                 style={{ minHeight: TOUCH, marginVertical: -space.s, flexDirection: 'row', alignItems: 'center', gap: space.s }}>
-                <Text variant="headline" style={{ flex: 1 }}>{entryName(library, e)}</Text>
+                <Text variant="headline" style={{ flex: 1 }}>{exerciseName(entryName(library, e))}</Text>
                 <Icon name="chart.line.uptrend.xyaxis" size={17} color="accentText" />
               </Tap>
-            ) : <Text variant="headline">{entryName(library, e)}</Text>}
+            ) : <Text variant="headline">{exerciseName(entryName(library, e))}</Text>}
             {!!e.note && <Text variant="small" color="muted">{e.note}</Text>}
             {e.sets.map((s, k) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>

@@ -12,7 +12,7 @@ import { EX_TYPES } from '../../core/types';
 import { muscleName, musclesText, TYPE_TEXT } from '../../features/exercise-text';
 import { TYPE_ICON } from '../../features/icons';
 import { haptic } from '../../lib/haptics';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { exerciseActions, fullLibrary, isReady, keepsType, pickCreated, useApp } from '../../state/store';
 import { Chip, Chips } from '../../ui/Chip';
@@ -88,10 +88,10 @@ export default function EditExercise() {
     const newType = replaced && form.type !== before.type;
     const askType = () => {
       between.current = false;
-      if (newType) confirm(t('newTypeTitle'), t('newTypeBody', { name: before.name }), t('newTypeConfirm'), write);
+      if (newType) confirm(t('newTypeTitle'), t('newTypeBody', { name: exerciseName(before.name) }), t('newTypeConfirm'), write);
       else write();
     };
-    const twins = !isNew && name === before.name ? [] : library.exercises.filter((x) => x.id !== exercise?.id && fold(x.name) === fold(name));
+    const twins = !isNew && name === before.name ? [] : library.exercises.filter((x) => x.id !== exercise?.id && [x.name, exerciseName(x.name)].some((known) => fold(known) === fold(name)));
     const twin = twins.find((x) => !isArchived(library, x.id)) ?? twins[0];
     // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
     const anyway = () => {
@@ -101,7 +101,7 @@ export default function EditExercise() {
     };
     if (!twin) askType();
     else if (isNew && isArchived(library, twin.id)) {
-      menu(t('nameArchived', { name: twin.name }), [
+      menu(t('nameArchived', { name: exerciseName(twin.name) }), [
         {
           label: t('unarchive'),
           onPress: () => leave(() => {
@@ -111,10 +111,10 @@ export default function EditExercise() {
         },
         { label: t('saveAnyway'), onPress: anyway },
       ]);
-    } else confirm(t(isArchived(library, twin.id) ? 'nameArchived' : 'nameTaken', { name: twin.name }), '', t('saveAnyway'), anyway);
+    } else confirm(t(isArchived(library, twin.id) ? 'nameArchived' : 'nameTaken', { name: exerciseName(twin.name) }), '', t('saveAnyway'), anyway);
   };
   const remove = () =>
-    confirm(t('deleteTemplateTitle', { name: before.name }), t('deleteExerciseBody'), t('deleteIt'), () => leave(() => exerciseActions.remove(exercise!.id)), true);
+    confirm(t('deleteTemplateTitle', { name: exerciseName(before.name) }), t('deleteExerciseBody'), t('deleteIt'), () => leave(() => exerciseActions.remove(exercise!.id)), true);
   const strength = form.type === 'strength';
   const more = [
     t('notes'), strength && t('bodyweight'), !fixedDomain(form.type) && t('area'), exercise && !archived && t('archive'),
@@ -141,7 +141,7 @@ export default function EditExercise() {
         )}
         <TextInput
           ref={nameField}
-          defaultValue={form.name}
+          defaultValue={exerciseName(form.name)}
           onChangeText={(name) => setForm((f) => withName(f, name, before))}
           placeholder={t('exerciseName')}
           accessibilityLabel={t('exerciseName')}

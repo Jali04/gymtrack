@@ -7,7 +7,7 @@ import { findExercise } from '../../core/exercises';
 import { targetOf } from '../../core/targets';
 import { targetText } from '../../features/history';
 import { haptic } from '../../lib/haptics';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { draftActions, fullLibrary, useApp } from '../../state/store';
 import { confirm, menu } from '../../ui/dialogs';
@@ -38,7 +38,7 @@ export default function EditTemplate() {
 
   const ids = draft.exerciseIds;
   const proposed = base && opened && base.exerciseIds.join() !== opened.exerciseIds.join();
-  const nameOf = (exId: string) => findExercise(library, exId)?.name ?? t('exerciseGone');
+  const nameOf = (exId: string) => exerciseName(findExercise(library, exId)?.name ?? t('exerciseGone'));
   const move = (i: number, to: number) => {
     const next = ids.filter((_, k) => k !== i);
     next.splice(to, 0, ids[i]);
@@ -96,7 +96,8 @@ export default function EditTemplate() {
         {ids.length > 0 && (
           <Card style={{ padding: 0, gap: 0 }}>
             {ids.map((exId, i) => {
-              const name = findExercise(library, exId)?.name;
+              const saved = findExercise(library, exId)?.name;
+              const name = saved && exerciseName(saved);
               const target = targetOf(draft, exId);
               return (
                 <View key={`${exId}-${ids.slice(0, i).filter((x) => x === exId).length}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>

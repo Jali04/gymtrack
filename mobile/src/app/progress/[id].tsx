@@ -6,7 +6,7 @@ import { findExercise, isAssisted } from '../../core/exercises';
 import { change, exerciseProgress, isWork, type Curve, type ExerciseBest } from '../../core/progress';
 import { dayText, setText } from '../../features/history';
 import { BEST_NAME, chartPoints, METRIC_NAME, shortDate, valueText } from '../../features/progress';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, langOf, unitOf, useApp } from '../../state/store';
 import { Card, Empty, Group, Icon, Row, Text } from '../../ui/kit';
 import { LineChart } from '../../ui/LineChart';
@@ -25,7 +25,7 @@ export default function ExerciseProgressPage() {
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
   const { curve, bests, done } = useMemo(() => exerciseProgress(library, id), [library, id]);
-  const name = findExercise(library, id)?.name ?? done[0]?.entry.exName ?? '?';
+  const name = exerciseName(findExercise(library, id)?.name ?? done[0]?.entry.exName ?? '?');
   // Beim Gewicht gehören die Wiederholungen dazu.
   const bestText = ({ kind, value, set }: ExerciseBest) =>
     `${valueText(kind, value, unit, lang)}${kind === 'weight' ? ` × ${set.reps}` : ''}`;
