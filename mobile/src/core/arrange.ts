@@ -27,7 +27,7 @@ export const unlinkSuperset = (entries: WorkoutEntry[], index: number): WorkoutE
   dropLoneSupersets(entries.map((e, i) => (i === index ? ungrouped(e) : e)));
 
 /** Auch ein schon getipptes Gewicht soll nicht verschwinden. */
-const hasValue = (s: WorkoutSet) => setHasData(s) || !isEmpty(s.weight);
+export const hasValue = (s: WorkoutSet) => setHasData(s) || !isEmpty(s.weight);
 const isWork = (s: WorkoutSet) => (s.type ?? 'N') === 'N';
 
 /** So viele Arbeitssätze, wie bei der getauschten Übung noch offen sind. */
@@ -35,7 +35,7 @@ export function openSetsFor(lib: Library, old: WorkoutEntry, next: WorkoutEntry)
   const type = entryType(lib, next);
   if (entryType(lib, old) !== type) return next;
   const work = next.sets.filter(isWork).length;
-  const open = Math.max(1, old.sets.filter((s) => isWork(s) && !hasValue(s)).length);
+  const open = Math.max(1, old.sets.filter((s) => isWork(s) && !setHasData(s)).length);
   // Nach einer Pause oder im Deload sind weniger Sätze Absicht.
   const count = next.eased ? Math.min(open, work) : open;
   let left = count;
@@ -104,9 +104,11 @@ export function templateFromWorkout(lib: Library, template: Template, workout: W
   const replaced: TemplateChange['replaced'] = [];
   const skipped = new Set<string>();
   for (const { exId, insteadOf } of entries) {
-    if (!insteadOf || !old.includes(insteadOf) || old.includes(exId!)) continue;
+    if (!insteadOf || old.includes(exId!)) continue;
     // Angefangen und dann gewechselt: Das war nur heute so.
-    if (ids.has(insteadOf) || !findExercise(lib, insteadOf) || replaced.some((x) => x.from.id === insteadOf)) skipped.add(exId!);
+    if (ids.has(insteadOf)) skipped.add(exId!);
+    else if (!old.includes(insteadOf)) continue;
+    else if (!findExercise(lib, insteadOf) || replaced.some((x) => x.from.id === insteadOf)) skipped.add(exId!);
     else replaced.push({ from: find(insteadOf), to: find(exId!) });
   }
   // Dieselbe Aufgabe in der Vorlage, also an derselben Stelle und mit demselben Ziel.

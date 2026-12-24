@@ -1,7 +1,7 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
-import { linkSuperset, openSetsFor, swapEntry, unlinkSuperset } from '../core/arrange';
+import { hasValue, linkSuperset, openSetsFor, swapEntry, unlinkSuperset } from '../core/arrange';
 import { addEdit, applyEdits, editFor, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
 import {
   adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
@@ -295,7 +295,10 @@ export const workoutActions = {
     const { current } = state;
     const fresh = current?.exercises.find((e) => e.key === key);
     if (!current || !fresh || isStarted(fresh)) return;
-    const exercises = current.exercises.filter((e) => e.key !== before.key).map((e) => (e === fresh ? before : e));
+    // Was seit dem Tausch an der alten dazukam, bleibt. Nur ihre leeren Sätze kommen zurück.
+    const kept = current.exercises.find((e) => e.key === before.key);
+    const old = kept ? { ...kept, supersetGroup: before.supersetGroup, sets: [...kept.sets, ...before.sets.filter((s) => !hasValue(s))] } : before;
+    const exercises = current.exercises.filter((e) => e !== kept).map((e) => (e === fresh ? old : e));
     setCurrent({ ...current, exercises: dropLoneSupersets(exercises) });
   },
   swapSeen: () => set({ swapUndo: null }),

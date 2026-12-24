@@ -17,7 +17,7 @@ function groupOf(lib: Library, id: string): string | undefined {
 }
 
 /** Übersetzt alte Gruppen, behält Einzelmuskeln und verwirft Unbekanntes. */
-function readSelection(lib: Library, stored: unknown, hint: MuscleShares = {}): MuscleShares {
+export function readSelection(lib: Library, stored: unknown, hint: MuscleShares = {}): MuscleShares {
   const out: MuscleShares = {};
   if (!stored || typeof stored !== 'object') return out;
   for (const [id, value] of Object.entries(stored)) {
