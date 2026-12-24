@@ -864,9 +864,9 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
       if (remoteTs > localTs) localStorage.removeItem(NEW_PROFILE_KEY);
 
       merged = { current_workout: local.current_workout };
-      // Only the native app has written to this account so far, single columns. What it
-      // left alone or lacks says nothing about the values on this device.
-      const nativeOnly = !memory.profile && Object.keys(remote.settings || {}).every(k => k === 'weeklyGoal');
+      // First sync here, and only the native app has written to this account so far, single
+      // columns. What it left alone or lacks says nothing about the values on this device.
+      const nativeOnly = !memory.profile && !localTs && Object.keys(remote.settings || {}).every(k => k === 'weeklyGoal');
       const unwritten = col => remote[col] == null || (nativeOnly && _isUnwritten(col, remote[col]));
       merged.active_program_id = nativeOnly && !remote.active_program_id ? local.active_program_id
         : _mergeValue(base.active_program_id, local.active_program_id, remote.active_program_id, localIsNewer);
@@ -876,7 +876,8 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
         merged[col] = unwritten(col) ? local[col]
           : _mergeMap(base[col], local[col], remote[col], localIsNewer, nativeOnly || col === 'settings' || (col === 'exercise_flags' && !memory.profile));
       }
-      merged.week_status = _withMergedAbsences(merged.week_status, nativeOnly ? null : base.week_status, local.week_status, remote.week_status, localIsNewer);
+      merged.week_status = nativeOnly ? _withAddedAbsences(merged.week_status, local.week_status, remote.week_status)
+        : _withMergedAbsences(merged.week_status, base.week_status, local.week_status, remote.week_status, localIsNewer);
       changed = Object.keys(merged).filter(col => col === 'current_workout'
         ? !_same(local[col], memory.profile ? memory.profile[col] : remote[col])
         : !_same(merged[col], remote[col]));
@@ -931,6 +932,25 @@ function _withMergedAbsences(merged, base, local, remote, localIsNewer) {
   const byId = ws => Object.fromEntries(((ws && ws.absences) || []).map(a => [a.id, a]));
   const absences = Object.values(_mergeMap(byId(base), byId(local), byId(remote), localIsNewer))
     .sort((a, b) => (a.from + a.id < b.from + b.id ? -1 : 1)); // same order on every device
+  return Object.assign({}, merged, { absences });
+}
+
+// The account's absences plus those of this device, on days that are still free there:
+// two at once cannot be ended properly.
+function _withAddedAbsences(merged, local, remote) {
+  const listOf = ws => ((ws && ws.absences) || []).filter(a => a && a.from);
+  const mine = listOf(local), taken = listOf(remote);
+  if (!mine.length) return merged;
+  const nextTo = (iso, days) => new Date(Date.parse(iso) + days * 86400000).toISOString().slice(0, 10);
+  const end = a => a.to || '9999-12-31';
+  const free = taken.reduce((left, t) => left.flatMap(a => {
+    if (end(a) < t.from || a.from > end(t)) return [a];
+    const parts = [];
+    if (a.from < t.from) parts.push(Object.assign({}, a, { to: nextTo(t.from, -1) }));
+    if (end(a) > end(t)) parts.push(Object.assign({}, a, { from: nextTo(t.to, 1) }, parts.length ? { id: a.id + '_' + t.id } : {}));
+    return parts;
+  }), mine);
+  const absences = taken.concat(free).sort((a, b) => (a.from + a.id < b.from + b.id ? -1 : 1));
   return Object.assign({}, merged, { absences });
 }
 
