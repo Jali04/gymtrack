@@ -344,6 +344,23 @@ name: Training von Anfang bis Ende
 - assertNotVisible: 'Deload beenden'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
+# Nur ansehen und eine Eingabe prüfen: Angelegt oder angefragt wird nichts.
+- tapOn: 'Anmelden.*'
+- tapOn: 'Konto erstellen'
+- tapOn: 'E-Mail'
+- inputText: 'keine-adresse'
+- hideKeyboard:
+    optional: true
+- tapOn:
+    text: 'Konto erstellen'
+    index: 1
+    optional: true
+- tapOn:
+    text: 'Konto erstellen'
+    optional: true
+- assertVisible: 'Bitte gib eine gültige E-Mail-Adresse ein.'
+- takeScreenshot: 10b-konto-erstellen
+- tapOn: 'Abbrechen'
 # Nach dem Öffnen der App darf vom Countdown nichts mehr übrig sein.
 - pressKey: Home
 - swipe:

@@ -1,17 +1,18 @@
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Linking, ScrollView, TextInput } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, ScrollView, type TextInput } from 'react-native';
 
 import { env } from '../lib/env';
 import { t, type TextKey } from '../lib/i18n';
 import { signIn } from '../state/account';
 import { Button, Text } from '../ui/kit';
-import { radius, space, useColors } from '../ui/theme';
+import { EmailField, PasswordField } from '../ui/TextField';
+import { space } from '../ui/theme';
 
 export default function SignInScreen() {
-  const c = useColors();
-  const passwordInput = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const [email, setEmail] = useState('');
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const params = useLocalSearchParams<{ email?: string }>();
+  const [email, setEmail] = useState(params.email ?? '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<TextKey | null>(null);
@@ -22,57 +23,23 @@ export default function SignInScreen() {
     setError(null);
     const result = await signIn(email, password);
     setBusy(false);
-    if (!result.ok) setError(result.message);
-    else if (result.needsConsent) router.replace('/consent');
+    if (!result.ok) {
+      setError(result.message);
+      AccessibilityInfo.announceForAccessibility(t(result.message));
+    } else if (result.needsConsent) router.replace('/consent');
     else router.back();
-  };
-
-  const field = {
-    height: 52, borderRadius: radius.field, borderCurve: 'continuous' as const, paddingHorizontal: space.l,
-    fontSize: 17, backgroundColor: c.field, color: c.text,
   };
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: space.l, gap: space.l }}>
       <Text color="muted">{t('signInIntro')}</Text>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        placeholder={t('email')}
-        accessibilityLabel={t('email')}
-        placeholderTextColor={c.muted}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="email-address"
-        textContentType="username"
-        autoComplete="email"
-        returnKeyType="next"
-        onSubmitEditing={() => passwordInput.current?.focus()}
-        style={field}
-      />
-      <TextInput
-        ref={passwordInput}
-        value={password}
-        onChangeText={setPassword}
-        placeholder={t('password')}
-        accessibilityLabel={t('password')}
-        placeholderTextColor={c.muted}
-        secureTextEntry
-        textContentType="password"
-        autoComplete="current-password"
-        returnKeyType="go"
-        onSubmitEditing={() => void submit()}
-        style={field}
-      />
-      {error && <Text color="danger" accessibilityLiveRegion="polite">{t(error)}</Text>}
+      <EmailField label={t('email')} value={email} onChangeText={setEmail} returnKeyType="next" onSubmitEditing={() => passwordInput.current?.focus()} />
+      <PasswordField ref={passwordInput} label={t('password')} value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={() => void submit()} />
+      {error && <Text color="danger">{t(error)}</Text>}
       <Button label={t('signIn')} busy={busy} disabled={!email.trim() || !password} onPress={() => void submit()} />
-      {/* Konto anlegen und Passwort zurücksetzen laufen vorerst über die Web-App. */}
-      {env.webUrl && (
-        <>
-          <Button kind="plain" label={t('createAccount')} onPress={() => void Linking.openURL(env.webUrl!)} />
-          <Button kind="plain" label={t('forgot')} onPress={() => void Linking.openURL(env.webUrl!)} />
-        </>
-      )}
+      <Button kind="secondary" label={t('createAccount')} onPress={() => router.replace({ pathname: '/account/register', params: { email } })} />
+      {/* Den Link aus der Mail öffnet die Web-App. Zur Testdatenbank gibt es keine. */}
+      {env.webUrl && <Button kind="plain" label={t('forgot')} onPress={() => router.push({ pathname: '/account/forgot', params: { email } })} />}
     </ScrollView>
   );
 }

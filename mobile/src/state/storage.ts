@@ -78,6 +78,14 @@ export const storage = {
   rest: () => read<RestTimer | null>('rest', null),
   saveRest: (rest: RestTimer | null) => write('rest', rest),
 
+  /** Entfernt alles, was zu diesem Konto auf dem Gerät liegt. Nur nach dem Löschen des Kontos. */
+  forget: (scope: string) => {
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'current', 'sync']) {
+      kv.remove(`${kind}:${scope}`);
+      kv.remove(`broken:${kind}:${scope}`);
+    }
+  },
+
   lastSync: (scope: string) => read<number | null>(`sync:${scope}`, null),
   saveLastSync: (scope: string, at: number | null) => write(`sync:${scope}`, at),
 };

@@ -58,6 +58,7 @@ const MATERIAL = {
   'leaf.fill': 'eco',
   'lightbulb.fill': 'lightbulb',
   'list.bullet': 'format_list_bulleted',
+  'key.fill': 'key',
   magnifyingglass: 'search',
   'moon.zzz.fill': 'bedtime',
   'pause.fill': 'pause',

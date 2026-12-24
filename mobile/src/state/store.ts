@@ -839,6 +839,14 @@ export function switchScope(scope: string) {
   set({ ...load(scope), ...NO_DRAFTS, sync: 'idle' });
 }
 
+/** Nach dem Löschen des Kontos: weiter ohne Konto, von diesem bleibt nichts auf dem Gerät. */
+export function forgetScope(scope: string) {
+  if (scope === GUEST) return;
+  switchScope(GUEST);
+  storage.forget(scope);
+  updatePrefs({ startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+}
+
 /** Trainings, die ohne Konto entstanden sind. */
 export const guestWorkouts = () => (state.scope === GUEST ? [] : storage.localWorkouts(GUEST));
 
