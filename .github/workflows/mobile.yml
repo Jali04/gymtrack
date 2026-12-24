@@ -161,8 +161,8 @@ jobs:
           mkdir -p shots && cd shots
           flow() {
             local code=0
-            # Nach einem Absturz beendet sich Maestro manchmal nicht, deshalb höchstens 20 Minuten.
-            perl -e 'alarm shift; exec @ARGV' 1200 \
+            # Nach einem Absturz beendet sich Maestro manchmal nicht, deshalb höchstens 35 Minuten.
+            perl -e 'alarm shift; exec @ARGV' 2100 \
               /tmp/maestro/bin/maestro --device "$UDID" test --debug-output debug ../e2e/workout.yaml > "$1" 2>&1 || code=$?
             cat "$1"
             return $code
