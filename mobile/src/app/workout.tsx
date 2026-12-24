@@ -1,6 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -43,6 +43,12 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const [message, setMessage] = useState<Message | null>(null);
   const show = useCallback<ShowMessage>((text, action) => setMessage({ id: Date.now(), text, action }), []);
   const hide = useCallback(() => setMessage(null), []);
+  const swapped = useApp((s) => s.swapUndo);
+  useEffect(() => {
+    if (!swapped) return;
+    show(t('swapDone', { name: swapped.name }), { label: t('undo'), onPress: () => workoutActions.undoSwap(swapped) });
+    workoutActions.swapSeen();
+  }, [swapped, show]);
   const easeIn = easeInHint(library, workout);
   const newExercise = firstNewExercise(library, workout);
 

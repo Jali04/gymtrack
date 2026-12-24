@@ -7,12 +7,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  foodColumns, foodLogColumns, fromExercise, fromFood, fromFoodLog, fromMeasurement, fromNutritionGoals, fromProfileFields, fromProgram, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, nutritionGoalsColumns, profileColumns, supplementColumns, toExercise, toFood, toFoodLog, toMeasurement, toNutritionGoals, toProfileFields, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout,
+  foodColumns, foodLogColumns, fromExercise, fromFood, fromFoodLog, fromMealPlan, fromMeasurement, fromNutritionGoals, fromProfileFields, fromProgram, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, nutritionGoalsColumns, profileColumns, supplementColumns, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfileFields, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout,
   type ProfileFields, type Row,
 } from './rows';
 import { isStartGoals } from './start-foods';
 import { SignedOut } from './sync';
-import type { Exercise, Food, FoodLog, GoalValues, Library, Measurement, NutritionGoals, Program, Supplement, SupplementLog, Template, Workout } from './types';
+import type { Exercise, Food, FoodLog, GoalValues, Library, MealPlan, Measurement, NutritionGoals, Program, Supplement, SupplementLog, Template, Workout } from './types';
 
 export interface EditableTypes {
   templates: Template;
@@ -25,6 +25,7 @@ export interface EditableTypes {
   nutrition_logs: FoodLog;
   nutrition_goals: NutritionGoals;
   food_library: Food;
+  meal_plans: MealPlan;
   /** Nur die Felder, die diese App ändern darf. Der Rest des Profils bleibt unberührt. */
   profiles: ProfileFields;
 }
@@ -65,6 +66,7 @@ const MAPPING: Record<EditTable, Mapping> = {
   nutrition_logs: { from: fromFoodLog as (item: Item) => Row, to: toFoodLog as (r: Row) => Item, columns: foodLogColumns },
   nutrition_goals: { from: fromNutritionGoals as (item: Item) => Row, to: toNutritionGoals as (r: Row) => Item, columns: nutritionGoalsColumns },
   food_library: { from: fromFood as (item: Item) => Row, to: toFood as (r: Row) => Item, columns: foodColumns },
+  meal_plans: { from: fromMealPlan as (item: Item) => Row, to: toMealPlan as (r: Row) => Item },
   profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item, columns: profileColumns },
 };
 
@@ -321,6 +323,15 @@ export async function sendEdit(
     for (const key of Object.keys(local)) {
       const value = mergeValue(base[key], local[key], remote[key], localIsNewer, ownRows.map((x) => x[key]), key);
       if (!same(value, remote[key])) changes[key] = value ?? null;
+    }
+    if (edit.table === 'meal_plans' && edit.base && ![base.content, local.content, ...ownRows.map((x) => x.content)].includes(remote.content) && local.content !== base.content) {
+      // Zwei Geräte haben den Text geändert. Der unterlegene bleibt als weiterer Plan, bei jedem Versuch unter derselben Kennung.
+      const content = String(changes.content == null ? local.content : remote.content);
+      if (content.trim()) {
+        const other = { ...remote, ...own, id: `${edit.id}_${row.updated_at}`, content, active: false, updated_at: at };
+        const { error } = await client.from(edit.table).upsert([other], { onConflict: 'id,user_id', ignoreDuplicates: true });
+        if (error) throw error;
+      }
     }
     if (!Object.keys(changes).length) return to(row);
     changes.updated_at = Math.max(edit.at, Number(row.updated_at) + 1);

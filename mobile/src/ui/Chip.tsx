@@ -30,5 +30,5 @@ export function Chip({ label, spoken, on, mark, icon, onPress }: {
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  chip: { minHeight: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, paddingHorizontal: space.m, borderRadius: radius.field, borderCurve: 'continuous' },
+  chip: { minHeight: TOUCH, minWidth: TOUCH, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, paddingHorizontal: space.m, borderRadius: radius.field, borderCurve: 'continuous' },
 });

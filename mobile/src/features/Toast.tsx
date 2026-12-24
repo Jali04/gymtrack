@@ -21,9 +21,9 @@ export function Toast({ message, onDone, bottom }: { message: Message | null; on
     AccessibilityInfo.announceForAccessibility(message.text);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let left = false;
-    // Mit VoiceOver dauert es, bis man den Knopf gefunden hat. Dort bleibt er stehen.
+    // Längere Texte brauchen länger. Mit VoiceOver dauert es, bis man den Knopf gefunden hat. Dort bleibt er stehen.
     void AccessibilityInfo.isScreenReaderEnabled().catch(() => false).then((on) => {
-      if (!left && !(on && message.action)) timer = setTimeout(onDone, message.action ? 8000 : 2600);
+      if (!left && !(on && message.action)) timer = setTimeout(onDone, message.action ? 8000 : Math.max(2600, message.text.length * 55));
     });
     return () => {
       left = true;

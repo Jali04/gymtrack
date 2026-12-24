@@ -1,15 +1,24 @@
 // Scheiben je Seite für alle Gewichte der Übung, ohne etwas eintippen zu müssen.
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { numberText, weightIn } from '../core/format';
-import { BARS, equipment, platesPerSide } from '../core/loading';
+import { ALL_PLATES, BARS, equipment, platesPerSide } from '../core/loading';
+import { parseAmount } from '../core/supplements';
 import { ghostSet, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { barKey, barOf, fullLibrary, getState, langOf, unitOf, updatePrefs, useApp } from '../state/store';
-import { Tap, Text } from '../ui/kit';
+import { Chip, Chips } from '../ui/Chip';
+import { Button, Group, Tap, Text } from '../ui/kit';
+import { NumberRow } from '../ui/NumberRow';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
+
+/** So schwer ist keine Stange, in kg und in lbs. */
+const MAX_BAR = 100;
+const MIN_BAR = 2;
 
 export default function PlatesScreen() {
   const c = useColors();
@@ -20,10 +29,36 @@ export default function PlatesScreen() {
   const lang = useApp(langOf);
   const entry = workout?.exercises[index];
   const bar = useApp((s) => (entry ? barOf(s, entry) : 0));
+  const insets = useSafeAreaInsets();
+  const prefs = useApp((s) => s.prefs);
+  const [changing, setChanging] = useState(false);
+  const [ownBar, setOwnBar] = useState('');
+  const [wrong, setWrong] = useState(false);
+  // Erst beim Verlassen des Felds: Auf dem Weg zu 17,5 steht dort 1 und 17. Das gilt auch, wenn man das Blatt gleich zuzieht.
+  const commit = useRef(() => {});
+  useEffect(() => () => commit.current(), []);
   if (!workout || !entry) return null;
 
   const own = equipment(library.profile.settings, unit);
-  const bars = [...new Set([...BARS[unit], own.bar])].sort((a, b) => b - a);
+  const plates = prefs.plates?.[unit] ?? own.plates;
+
+  const setBar = (value: number) => {
+    const state = getState();
+    updatePrefs({ bars: { ...state.prefs.bars, [barKey(state, entry)]: value } });
+  };
+  const togglePlate = (value: number) =>
+    updatePrefs({ plates: { ...getState().prefs.plates, [unit]: plates.includes(value) ? plates.filter((x) => x !== value) : [...plates, value].sort((a, b) => b - a) } });
+  commit.current = () => {
+    if (!ownBar.trim()) return setWrong(false);
+    const weight = parseAmount(ownBar, lang, MAX_BAR);
+    const valid = !!weight && weight >= MIN_BAR;
+    setWrong(!valid);
+    if (!valid) return AccessibilityInfo.announceForAccessibility(t('ownBarInvalid'));
+    setBar(weight);
+    setOwnBar('');
+  };
+  const used = Object.entries(prefs.bars ?? {}).flatMap(([key, value]) => (key.startsWith(`${unit}:`) ? [value] : []));
+  const bars = [...new Set([...BARS[unit], own.bar, bar, ...used])].sort((a, b) => b - a);
   const last = lastTime(library, workout, entry);
   const weights = [...new Set(entry.sets.map((s, k) => Number(s.weight ?? ghostSet(entry.sets, k, last)?.weight) || 0))]
     .filter((kg) => kg > 0)
@@ -32,14 +67,18 @@ export default function PlatesScreen() {
   const text = (n: number) => numberText(n, lang);
 
   const side = (weight: number) => {
-    const result = platesPerSide(weight, bar, own.plates);
+    const result = platesPerSide(weight, bar, plates);
     if (!result) return t('belowBar');
     const missing = result.missing ? ` (${t('platesMissing', { weight: `${text(result.missing)} ${unit}` })})` : '';
     return (result.plates.map(text).join(' + ') || t('barOnly')) + missing;
   };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.l, gap: space.l }}>
+    <ScrollView
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.l, gap: space.l }}>
       <View style={styles.bars}>
         <Text variant="headline" style={{ flexGrow: 1 }}>{t('bar')}</Text>
         {bars.map((value) => (
@@ -47,8 +86,8 @@ export default function PlatesScreen() {
             key={value}
             onPress={() => {
               haptic.tap();
-              const state = getState();
-              updatePrefs({ bars: { ...state.prefs.bars, [barKey(state, entry)]: value } });
+              setOwnBar('');
+              setBar(value);
             }}
             accessibilityLabel={`${t('bar')} ${text(value)} ${unit}`}
             accessibilityState={{ selected: value === bar }}
@@ -57,6 +96,12 @@ export default function PlatesScreen() {
           </Tap>
         ))}
       </View>
+      {changing && (
+        <View style={{ gap: space.s }}>
+          <Group><NumberRow first title={t('ownBar')} unit={unit} value={ownBar} onChange={setOwnBar} onBlur={() => commit.current()} /></Group>
+          <Text variant="small" color={wrong ? 'danger' : 'muted'}>{t(wrong ? 'ownBarInvalid' : 'ownBarHint')}</Text>
+        </View>
+      )}
       {weights.length > 0 ? (
         <View>
           <Text variant="label" color="muted" style={{ textAlign: 'right' }}>{t('platesSide')}</Text>
@@ -68,6 +113,16 @@ export default function PlatesScreen() {
           ))}
         </View>
       ) : <Text color="muted">{t('platesNone')}</Text>}
+      {changing ? (
+          <View style={{ gap: space.m }}>
+            <Text variant="headline">{t('ownPlates')}</Text>
+            <Chips>
+              {[...new Set([...ALL_PLATES[unit], ...plates])].sort((a, b) => b - a).map((value) => (
+                <Chip key={value} label={text(value)} spoken={`${text(value)} ${unit}`} on={plates.includes(value)} mark="✓" onPress={() => togglePlate(value)} />
+              ))}
+            </Chips>
+          </View>
+      ) : <Button label={t('changePlates')} kind="plain" onPress={() => setChanging(true)} />}
     </ScrollView>
   );
 }

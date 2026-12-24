@@ -52,6 +52,7 @@ export default function ProgramList() {
             {ready && <Button label={t('newProgram')} icon="plus" onPress={() => open()} />}
           </>
         )}
+        {ready && <Button label={t('insertShared')} icon="square.and.arrow.down.fill" kind="plain" onPress={() => router.push('/template/import')} />}
       </ScrollView>
     </View>
   );
