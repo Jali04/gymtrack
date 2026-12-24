@@ -90,6 +90,9 @@ function Screens() {
       <Stack.Screen name="progress/goal" options={{ presentation: 'formSheet', title: t('weeklyGoalTitle'), sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true }} />
       <Stack.Screen name="body/index" options={{ title: t('bodyWeight'), fullScreenGestureEnabled: false }} />
       <Stack.Screen name="body/edit" options={{ presentation: 'modal', title: t('addWeight'), headerBackVisible: false, gestureEnabled: false }} />
+      <Stack.Screen name="photos/index" options={{ title: t('progressPhotos') }} />
+      <Stack.Screen name="photos/[id]" options={{ title: '' }} />
+      <Stack.Screen name="photos/compare" options={{ title: t('comparePhotos') }} />
       <Stack.Screen name="supplement/list" options={{ title: t('supplements') }} />
       <Stack.Screen name="supplement/edit" options={{ presentation: 'modal', title: t('newSupplement'), headerBackVisible: false, gestureEnabled: false }} />
       <Stack.Screen name="supplement/refill" options={{ presentation: 'formSheet', title: t('refill'), sheetAllowedDetents: [0.6, 1], sheetGrabberVisible: true }} />
