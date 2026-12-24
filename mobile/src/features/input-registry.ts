@@ -48,8 +48,7 @@ export const inputRegistry = {
   next() {
     const keys = ordered();
     // Aus einem anderen Zahlenfeld geht es beim ersten Satz weiter.
-    if (!focus) return inputs.get(keys[0])?.focus();
-    const next = keys[keys.indexOf(id(focus.entry, focus.index, focus.column)) + 1];
+    const next = keys[focus ? keys.indexOf(id(focus.entry, focus.index, focus.column)) + 1 : 0];
     if (next) inputs.get(next)?.focus();
     else inputRegistry.close();
   },

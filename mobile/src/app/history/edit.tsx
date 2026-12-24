@@ -29,7 +29,7 @@ function cancel() {
 }
 
 /** Zum Beispiel, wenn das Beenden vergessen wurde. Ohne lesbare Zahl bleibt es bei der alten Dauer. */
-function Duration({ start }: { start: number | null }) {
+function Duration({ start, onMessage }: { start: number | null; onMessage: ShowMessage }) {
   const [text, setText] = useState(start == null ? '' : String(start));
   const change = (next: string) => {
     setText(next);
@@ -37,9 +37,12 @@ function Duration({ start }: { start: number | null }) {
   };
   return (
     <Group>
-      <NumberRow first title={t('duration')} unit={t('minutesShort')} value={text} maxLength={4} onChange={change} onBlur={() => {
+      <NumberRow first title={t('duration')} unit={t('minutesShort')} spokenUnit={t('minutes')} whole value={text} maxLength={4} onChange={change} onBlur={() => {
         const { past } = getState();
-        if (past) setText(String(minutesOf(past) ?? ''));
+        if (!past) return;
+        const kept = String(minutesOf(past) ?? '');
+        if (text && Number(text) !== Number(kept)) onMessage(t('durationRange'));
+        setText(kept);
       }} />
     </Group>
   );
@@ -103,7 +106,7 @@ export default function EditWorkout() {
             <Text variant="title" accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
             <Text color="muted">{dayText(workout)}</Text>
           </View>
-          <Duration start={minutesOf(workout)} />
+          <Duration start={minutesOf(workout)} onMessage={show} />
           {workout.exercises.map((e, i) => (
             <PastExerciseCard key={e.key} library={library} workout={workout} index={i} settings={settings} onMessage={show} />
           ))}
