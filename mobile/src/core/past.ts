@@ -2,7 +2,7 @@
 import { same } from './edits';
 import { entryName, entryType, findExercise, workoutDomain } from './exercises';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
-import { bestOf, dropLoneSupersets, entryHasData, previousBest, recordIn, setHasData, uid } from './workout';
+import { bestOf, dropLoneSupersets, easedAtEnd, entryHasData, previousBest, recordIn, setHasData, uid } from './workout';
 
 /** Zum Bearbeiten braucht jede Übung und jeder Satz eine feste Kennung. */
 export const withKeys = (w: Workout): Workout => ({
@@ -38,7 +38,9 @@ function editedEntry(lib: Library, before: Workout, draft: Workout, e: WorkoutEn
   const best = previousBest(lib, draft, next);
   const rated = (s: WorkoutSet, k: number) =>
     !isIn(oldSets, s) && !s.pr && recordIn([s], best && bestOf(best, sets.slice(0, k)), entryName(lib, next)) ? { ...s, pr: true } : s;
-  return { ...next, sets: sets.map(rated) };
+  // Doch schwerer trainiert als vorgegeben? Dann zählt es als neuer Stand.
+  const eased = same(sets, oldSets) || !next.eased ? {} : easedAtEnd(lib, draft, next);
+  return { ...next, ...eased, sets: sets.map(rated) };
 }
 
 /** Der Stand zum Speichern. Was nicht geändert wurde, bleibt genau, wie es war. */

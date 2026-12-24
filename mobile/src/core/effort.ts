@@ -4,7 +4,8 @@ import { entryDomain, entryType, isAssisted } from './exercises';
 import { entryTarget } from './targets';
 import { toKg, type Unit, weightIn } from './format';
 import type { Library, Target, Workout, WorkoutEntry, WorkoutSet } from './types';
-import { easeInHint, inDeload, isSameDay, pastEntries, valuesAreOld } from './workout';
+import { inDeload, pausedSince } from './ease';
+import { easeInHint, fullEntries, isOld, isSameDay, lastTime, wasEased } from './workout';
 
 /** 4 steht für "4 oder mehr". */
 export const REPS_LEFT = [0, 1, 2, 3, 4] as const;
@@ -63,11 +64,12 @@ function nextWeight(kg: number, unit: Unit): number | null {
 export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEntry, unit: Unit): { weightKg: number | null; reached?: true } | null {
   if (entryType(lib, entry) !== 'strength' || isAssisted(lib, entry) || entryDomain(lib, entry, current) === 'mobility') return null;
   // Nach einer Pause und in der Deload-Woche gilt das Gegenteil.
-  if (easeInHint(lib, current) || inDeload(lib, current.startTime)) return null;
-  const past = pastEntries(lib, current, entry);
+  if (entry.eased || easeInHint(lib, current) || inDeload(lib, current.startTime)) return null;
+  const past = fullEntries(lib, current, entry);
   const sameDay = past.filter((p) => isSameDay(p.workout, current));
   const [last, ...earlierOnes] = sameDay.length ? sameDay : past;
-  if (!last || inDeload(lib, last.workout.startTime) || valuesAreOld(lib, current, last.workout.startTime)) return null;
+  // Nach einer Pause erst einmal wieder auf das alte Gewicht kommen.
+  if (!last || wasEased(lib, last) || pausedSince(lib, last.workout.startTime, current.startTime) || isOld(lib, current, entry, lastTime(lib, current, entry))) return null;
   const target = entryTarget(lib, current, entry);
   const reached = reachedTarget(last.entry, target);
   const now = reached ?? reserve(last.entry, target?.repsMin);

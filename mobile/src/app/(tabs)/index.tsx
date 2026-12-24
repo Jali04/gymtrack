@@ -3,21 +3,24 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { inArea, templateDomain, templateExercises, type Area } from '../../core/exercises';
+import { absenceOn, dayKey } from '../../core/ease';
 import { clock } from '../../core/format';
 import { todaysPlan } from '../../core/program';
-import type { Library, Program, Template, Workout } from '../../core/types';
+import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '../../core/types';
 import { newWorkout, repeatWorkout, thisWeek, workoutFromTemplate } from '../../core/workout';
+import { ABSENCE_ICON, ABSENCE_NAME, rangeText } from '../../features/absence';
 import { mobilityText } from '../../features/history';
 import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
-import { t } from '../../lib/i18n';
+import { t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
-import { fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
+import { absenceActions, fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
+import { confirm } from '../../ui/dialogs';
 import { Badge, Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { space, TOUCH, useColors } from '../../ui/theme';
@@ -50,9 +53,12 @@ export default function TrainingScreen() {
   const [chosen, setArea] = useState<Area>('all');
   const date = useToday();
   const today = todaysPlan(library, date);
+  const absence = absenceOn(library, dayKey(date.getTime()));
+  // Wer krank ist, bekommt kein Training vorgeschlagen. Das Programm wartet.
+  const sick = absence?.mode === 'sick';
   const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
   const others = library.templates
-    .filter((x) => x.type === 'training' && !(today.kind === 'template' && x.id === today.template.id))
+    .filter((x) => x.type === 'training' && !(today.kind === 'template' && !sick && x.id === today.template.id))
     .map((template) => ({ template, domain: templateDomain(library, template) }));
   // Den Filter gibt es nur, wenn es auch etwas zu trennen gibt.
   const filters = new Set(others.map((x) => x.domain)).size > 1;
@@ -71,8 +77,9 @@ export default function TrainingScreen() {
       {ready && <SyncProblem />}
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
-          {today.kind === 'template' && <TodayCard library={library} {...today} />}
-          {today.kind === 'rest' && (
+          {absence && <AbsenceCard absence={absence} />}
+          {today.kind === 'template' && !sick && <TodayCard library={library} {...today} />}
+          {today.kind === 'rest' && !sick && (
             <Card>
               <Text variant="label" color="accentText">{t('today')}</Text>
               <View style={styles.line}>
@@ -86,7 +93,7 @@ export default function TrainingScreen() {
             <Button
               label={t('freeWorkout')}
               icon="plus"
-              kind={today.kind === 'template' ? 'secondary' : 'primary'}
+              kind={today.kind === 'template' || sick ? 'secondary' : 'primary'}
               onPress={() => begin(newWorkout())}
             />
             {last && (
@@ -112,6 +119,7 @@ export default function TrainingScreen() {
           <Group>
             <Row first icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
             <Row icon="calendar" title={t('programs')} detail={active ? t('activeNamed', { name: active.name }) : t('programsHint')} onPress={() => router.push('/program/list')} />
+            <Row icon="leaf.fill" title={t('absences')} detail={t('absencesHint')} onPress={() => router.push('/absence/list')} />
           </Group>
         </View>
       )}
@@ -180,6 +188,37 @@ function TodayCard({ library, program, template, done }: { library: Library; pro
       {!(done && !program.inOrder) && (
         <Button label={t('start')} icon="play.fill" kind={done ? 'secondary' : 'primary'} onPress={() => begin(workoutFromTemplate(library, template))} />
       )}
+    </Card>
+  );
+}
+
+const END: Record<AbsenceMode, TextKey> = { sick: 'endSick', vacation: 'endAway', travel: 'endAway', deload: 'endDeload' };
+
+/** Was gerade gilt, mit einem Knopf zum Beenden. */
+function AbsenceCard({ absence }: { absence: Absence }) {
+  const { mode } = absence;
+  const open = () => router.push(absence.id ? { pathname: '/absence/edit', params: { id: absence.id } } : '/absence/list');
+  return (
+    <Card style={{ gap: space.m }}>
+      <Tap onPress={open} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+        <Badge icon={ABSENCE_ICON[mode]} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="headline">{t(ABSENCE_NAME[mode])}</Text>
+          <Text variant="small" color="muted">{rangeText(absence)}</Text>
+        </View>
+        <Icon name="chevron.right" size={14} color="muted" />
+      </Tap>
+      {(mode === 'sick' || mode === 'deload') && <Text color="muted">{t(mode === 'sick' ? 'sickBody' : 'deloadBody')}</Text>}
+      <Button
+        label={t(END[mode])}
+        kind="secondary"
+        // Mit Rückfrage: Danach rückt „Starten“ genau an diese Stelle, ein doppelter Tipp träfe es.
+        onPress={() => confirm(t('endEntryTitle', { name: t(ABSENCE_NAME[mode]) }), t(absence.from === dayKey(Date.now()) ? 'endEntryToday' : 'endEntryBody'), t(END[mode]), () => {
+          haptic.success();
+          absenceActions.end();
+          void syncNow();
+        })}
+      />
     </Card>
   );
 }

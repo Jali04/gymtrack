@@ -3,6 +3,7 @@ import { moreWeightHint, repsLeft, rpeFromLeft, setToRate } from '../src/core/ef
 import { equipment, platesPerSide, warmupSets } from '../src/core/loading';
 import { autoRestSec } from '../src/core/rest';
 import { bestOf, previousBest, recordIn } from '../src/core/workout';
+import type { Library } from '../src/core/types';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const entry = (exId: string, ...sets: ReturnType<typeof strength>[]) => ({ exId, sets });
@@ -37,13 +38,13 @@ describe('Anstrengung', () => {
     const easy = strength(80, 8, { rpe: 6 });
     const today = new Date(NOW).toISOString().slice(0, 10);
     const from = new Date(NOW - 4 * DAY).toISOString().slice(0, 10);
-    const lib = (weekStatus: object, name = 'Bankdrücken') => library({
+    const lib = (weekStatus: Library['profile']['weekStatus'], name = 'Bankdrücken') => library({
       exercises: [{ id: 'e1', name, category: '' }], workouts: [day(3, easy)], profile: { ...library().profile, weekStatus },
     });
     const ask = (l: ReturnType<typeof lib>) => moreWeightHint(l, workout(), entry('e1'), 'kg');
     expect(ask(lib({}))).not.toBeNull();
-    expect(ask(lib({ absences: [{ mode: 'deload', from: today, to: null }] }))).toBeNull();
-    expect(ask(lib({ absences: [{ mode: 'deload', from, to: from.slice(0, 8) + String(Number(from.slice(8)) + 1).padStart(2, '0') }] }))).toBeNull();
+    expect(ask(lib({ absences: [{ id: 'd', mode: 'deload', from: today, to: null }] }))).toBeNull();
+    expect(ask(lib({ absences: [{ id: 'd', mode: 'deload', from, to: from.slice(0, 8) + String(Number(from.slice(8)) + 1).padStart(2, '0') }] }))).toBeNull();
     expect(ask(lib({}, 'Klimmzüge assistiert'))).toBeNull();
     expect(hint(day(3, strength(55, 8, { rpe: 6 })), day(7, strength(80, 8)))).toBeNull();
   });
