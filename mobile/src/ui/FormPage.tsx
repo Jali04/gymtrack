@@ -9,8 +9,8 @@ import { space, TOUCH, useColors } from './theme';
 import { useKeyboardHeight } from './useKeyboardHeight';
 
 /** Formular mit Abbrechen oben und dem Speichern-Knopf über der Tastatur. `error` steht direkt darüber, dort sieht man es immer. */
-export function FormPage({ title, action, disabled, busy, danger, error, cancelLabel, onCancel, onSave, page, children }: {
-  title: string; action: string; disabled?: boolean; busy?: boolean; danger?: boolean; error?: string | null; cancelLabel?: string; onCancel: () => void; onSave: () => void; page?: Ref<ComponentRef<typeof ScrollView>>; children: ReactNode;
+export function FormPage({ title, action, disabled, busy, danger, lockable, error, cancelLabel, onCancel, onSave, page, children }: {
+  title: string; action: string; disabled?: boolean; busy?: boolean; danger?: boolean; lockable?: boolean; error?: string | null; cancelLabel?: string; onCancel: () => void; onSave: () => void; page?: Ref<ComponentRef<typeof ScrollView>>; children: ReactNode;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -19,8 +19,8 @@ export function FormPage({ title, action, disabled, busy, danger, error, cancelL
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{
         title,
-        // Was schon beim Server ist, lässt sich nicht mehr abbrechen.
-        gestureEnabled: !busy,
+        // Was schon beim Server ist, lässt sich nicht mehr abbrechen. Nur `lockable`: Andere Formulare lassen sich nie wegwischen.
+        ...(lockable && { gestureEnabled: !busy }),
         headerLeft: () => <Tap onPress={onCancel} disabled={busy} style={[styles.cancel, busy && { opacity: 0.4 }]}><Text color="accentText">{cancelLabel ?? t('cancel')}</Text></Tap>,
       }} />
       <ScrollView ref={page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: space.l, gap: space.xl }}>

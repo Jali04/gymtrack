@@ -950,10 +950,14 @@ export function importBackup({ library, body, unit }: Backup, at = Date.now()): 
   };
   // Dieselbe Übung, auch wenn sie hier inzwischen anders heißt oder einen anderen Typ hat. Eine
   // unberührte Startübung darf dagegen Muskeln und Notizen aus der Datei bekommen.
+  const untouched = (id: string) => {
+    const [here, start] = [now.exercises, START_EXERCISES].map((list) => list.find((y) => y.id === id));
+    return !!here && here.name === start?.name && !here.notes && !now.profile.exerciseFlags[id];
+  };
   const kept = library.exercises.filter((x) => {
     const here = now.exercises.find((y) => y.id === x.id);
     const start = START_EXERCISES.find((y) => y.id === x.id);
-    if (!here || (start && here.name === start.name && !here.notes && !now.profile.exerciseFlags[x.id])) return false;
+    if (!here || untouched(x.id)) return false;
     return !start || fold(x.name) === fold(start.name) || fold(x.name) === fold(here.name);
   }).map((x) => x.id);
   const used = usedExercises(library);
@@ -980,6 +984,10 @@ export function importBackup({ library, body, unit }: Backup, at = Date.now()): 
     // Eigene Kategorien der Web-App legt diese App nicht an. Der Typ bleibt so an der Übung stehen.
     exercises: w.exercises.map((e) => (e.exType || !e.isCustom ? e : { ...e, exType: entryType(library, e) })),
   }));
+  // Typ, Archiv und Muskeln vorweg: Dann findet sich die Übung auch mit geändertem Typ.
+  const flags = library.profile.exerciseFlags;
+  const plain = library.exercises.filter((x) => flags[x.id] && untouched(x.id) && x.name === findExercise(now, x.id)?.name);
+  if (plain.length) saveItems(withFlags(now, Object.fromEntries(plain.map((x) => [x.id, flags[x.id]]))));
   const before = new Set(state.edits.map((e) => `${e.table}:${e.id}`));
   const removed = new Set(state.edits.filter((e) => e.table === 'workouts' && !e.item).map((e) => e.id));
   adoptLibrary(added, workouts, used, goalsOf(library, false), kept);

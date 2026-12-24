@@ -44,7 +44,7 @@ export default function Password() {
   };
 
   return (
-    <FormPage title={t('changePassword')} action={t('save')} error={error && t(error)} busy={busy} disabled={!current || !next} onCancel={() => router.back()} onSave={() => void save()}>
+    <FormPage title={t('changePassword')} action={t('save')} error={error && t(error)} lockable busy={busy} disabled={!current || !next} onCancel={() => router.back()} onSave={() => void save()}>
       <PasswordField label={t('currentPassword')} value={current} onChangeText={typed(setCurrent)} autoFocus returnKeyType="next" onSubmitEditing={() => nextInput.current?.focus()} />
       <PasswordField ref={nextInput} fresh label={t('newPassword')} value={next} onChangeText={typed(setNext)} returnKeyType="next" onSubmitEditing={() => againInput.current?.focus()} />
       <PasswordField ref={againInput} fresh label={t('repeatPassword')} value={again} onChangeText={typed(setAgain)} />

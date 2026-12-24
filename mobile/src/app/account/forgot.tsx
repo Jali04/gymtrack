@@ -32,7 +32,7 @@ export default function Forgot() {
   };
 
   return (
-    <FormPage title={t('forgot')} action={t(sent ? 'finish' : 'sendLink')} busy={busy} disabled={!email.trim()} onCancel={() => router.back()} onSave={() => void save()}>
+    <FormPage title={t('forgot')} action={t(sent ? 'finish' : 'sendLink')} lockable busy={busy} disabled={!email.trim()} onCancel={() => router.back()} onSave={() => void save()}>
       <Text color="muted">{t('resetIntro')}</Text>
       <EmailField label={t('email')} value={email} onChangeText={(v) => {
         setEmail(v);
