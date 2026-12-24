@@ -1,6 +1,7 @@
 // Zustand der App. Jede Änderung am laufenden Training wird sofort gespeichert.
 import { useSyncExternalStore } from 'react';
 
+import { hasValue, linkSuperset, openSetsFor, swapEntry, unlinkSuperset } from '../core/arrange';
 import { addEdit, applyEdits, editFor, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
 import {
   adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
@@ -12,10 +13,11 @@ import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, typ
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
 import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
-import { foodNamed, goalsOf, type Meal } from '../core/nutrition';
+import { foodNamed, goalsOf, hasPlanText, mealPlanOf, type Meal } from '../core/nutrition';
 import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
+import { sharedItems, type Shared } from '../core/share';
 import { isStartGoals, START_FOODS } from '../core/start-foods';
-import type { ExerciseFlags, ExType, IntervalSet, Library, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
+import type { ExerciseFlags, ExType, IntervalSet, Library, MealPlan, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { intakesOf, logId } from '../core/supplements';
 import {
   bestOf, blankSet, dropLoneSupersets, fillFromGhost, finishWorkout, ghostSet, isEmpty, lastTime, markDone,
@@ -43,6 +45,10 @@ export interface AppState {
   draft: Template | null;
   /** Stand beim Öffnen, null bei einer neuen */
   draftBase: Template | null;
+  /** So ging das Formular auf. Beim Vorschlag nach dem Training ist das schon anders als gespeichert. */
+  draftOpened: Template | null;
+  /** Gerade getauscht: für „Rückgängig“ */
+  swapUndo: { key: string; before: WorkoutEntry; name: string } | null;
   /** Gespeichertes Training, das gerade bearbeitet wird, und sein Stand beim Öffnen */
   past: Workout | null;
   pastBase: Workout | null;
@@ -73,7 +79,7 @@ const guestFlagged = (edits: Edit[]) => {
 /** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */
 const guestItems = (edits: Edit[]) => new Set([
   // Haken gehören zu ihrem Supplement.
-  ...edits.filter((e) => e.item && e.table !== 'profiles' && e.table !== 'supplement_log').map((e) => e.id), ...guestFlagged(edits),
+  ...edits.filter((e) => e.item && e.table !== 'profiles' && e.table !== 'supplement_log' && !(e.table === 'meal_plans' && !hasPlanText(e.item as MealPlan))).map((e) => e.id), ...guestFlagged(edits),
   ...absencesOf(applyEdits(emptyLibrary(), edits)).map((a) => a.id),
 ]).size;
 
@@ -100,7 +106,7 @@ function load(scope: string) {
   };
 }
 
-const NO_DRAFTS = { draft: null, draftBase: null, past: null, pastBase: null, pastUndo: null, created: null };
+const NO_DRAFTS = { draft: null, draftBase: null, draftOpened: null, swapUndo: null, past: null, pastBase: null, pastUndo: null, created: null };
 
 function initialState(): AppState {
   const prefs = storage.prefs();
@@ -264,6 +270,39 @@ export const workoutActions = {
     setCurrent({ ...current, exercises });
   },
 
+  linkSuperset(index: number, partner: number) {
+    if (state.current) setCurrent({ ...state.current, exercises: linkSuperset(state.current.exercises, index, partner) });
+  },
+  unlinkSuperset(index: number) {
+    if (state.current) setCurrent({ ...state.current, exercises: unlinkSuperset(state.current.exercises, index) });
+  },
+  /** `key` statt Platz: Während der Auswahl kann sich die Reihenfolge ändern. */
+  swapExercise(key: string, next: WorkoutEntry) {
+    const position = () => state.current?.exercises.findIndex((e) => e.key === key) ?? -1;
+    const index = position();
+    if (index < 0 || (next.exId && state.current!.exercises.some((e) => e.exId === next.exId))) return;
+    // Eine laufende Zeit an einer anderen Übung geht weiter.
+    if (state.current!.exercises[index].sets.some((s) => s.holdAt)) workoutActions.stopHolds();
+    const current = state.current!;
+    const before = current.exercises[index];
+    const library = fullLibrary(state);
+    const fresh = keyed(openSetsFor(library, before, prepareEntry(library, current, next, unitOf(state))));
+    setCurrent({ ...current, exercises: swapEntry(current.exercises, index, fresh) });
+    set({ swapUndo: { key: fresh.key!, before, name: entryName(library, fresh) } });
+  },
+  /** Nur solange an der neuen Übung nichts eingetragen ist. */
+  undoSwap({ key, before }: NonNullable<AppState['swapUndo']>) {
+    const { current } = state;
+    const fresh = current?.exercises.find((e) => e.key === key);
+    if (!current || !fresh || isStarted(fresh)) return;
+    // Was seit dem Tausch an der alten dazukam, bleibt. Nur ihre leeren Sätze kommen zurück.
+    const kept = current.exercises.find((e) => e.key === before.key);
+    const old = kept ? { ...kept, supersetGroup: before.supersetGroup, sets: [...kept.sets, ...before.sets.filter((s) => !hasValue(s))] } : before;
+    const exercises = current.exercises.filter((e) => e !== kept).map((e) => (e === fresh ? old : e));
+    setCurrent({ ...current, exercises: dropLoneSupersets(exercises) });
+  },
+  swapSeen: () => set({ swapUndo: null }),
+
   setNote: (index: number, note: string) => editEntry(index, (e) => ({ ...e, note })),
   /** null = wieder passend zur Übung */
   setRest: (index: number, sec: number | null) =>
@@ -386,10 +425,12 @@ export const workoutActions = {
     // Ein Dropsatz folgt direkt, ohne Pause und vor dem Supersatz-Partner.
     const following = sets[k + 1];
     if (following?.type === 'D' && !following.done) return { kind: 'done', next: null, record };
-    const partner = nextInSuperset(current.exercises, index);
+    // Aufgewärmt wird für sich, gewechselt erst ab dem ersten Arbeitssatz.
+    const warmup = filled.type === 'W';
+    const partner = warmup ? undefined : nextInSuperset(current.exercises, index);
     if (partner) return { kind: 'done', next: entryName(library, partner), record };
     // Nach dem Supersatz geht es wieder vorne los: Die längste Pause der Gruppe zählt.
-    const group = entry.supersetGroup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];
+    const group = entry.supersetGroup && !warmup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];
     const rests = group.filter((e) => hasRest(library, current, e)).map((e) => restSecFor(state, e, filled.type));
     if (restEnabledOf(state) && rests.length) workoutActions.startRest(Math.max(...rests));
     return { kind: 'done', next: null, record };
@@ -712,6 +753,38 @@ export function saveFood(opened: Food | null, edited: Food) {
   if (!same(next, now)) saveItem('food_library', next);
 }
 
+export const mealPlansReady = (s: AppState) => isReady(s) && !!s.library.meal_plans;
+
+/** Schreibt, was sich daran geändert hat. Aktiv ist danach genau einer, auch die Web-App zeigt dann denselben. */
+function savePlans(plans: MealPlan[]) {
+  const current = (mealPlanOf({ meal_plans: plans }) ?? plans.find((x) => x.active) ?? plans[0])?.id;
+  const saved = new Map(fullLibrary(state).meal_plans?.map((x) => [x.id, x]));
+  saveItems(plans.map((x) => ({ ...x, active: x.id === current })).filter((x) => !same(x, saved.get(x.id))).map((x): Change => ['meal_plans', x]));
+}
+
+/** Speichert den Text und macht den Plan zum geltenden, ohne Text den nächsten. `opened` ist der Stand beim Öffnen, null beim ersten Plan. */
+export function saveMealPlan(opened: MealPlan | null, content: string) {
+  const plans = fullLibrary(state).meal_plans ?? [];
+  const now = opened && plans.find((x) => x.id === opened.id);
+  const next: MealPlan = { ...(now ?? opened ?? { id: uid(), name: t('myMealPlan'), order: 0 }), content, active: true };
+  // Inzwischen auch woanders geändert: Der andere Text bleibt als weiterer Plan.
+  const theirs = now && hasPlanText(now) && now.content !== opened.content && now.content !== content ? [{ ...now, id: uid(), active: false }] : [];
+  savePlans([next, ...theirs, ...plans.filter((x) => x.id !== next.id).map((x) => ({ ...x, active: false }))]);
+}
+
+/** Der geltende Plan bleibt, andere kommen dazu. Derselbe Text nicht doppelt. */
+function adoptPlans(guest: Library, account: Library) {
+  const own = account.meal_plans ?? [];
+  const added = (guest.meal_plans ?? []).filter((x) => hasPlanText(x) && !own.some((y) => y.content.trim() === x.content.trim())).map((x) => {
+    const here = own.find((y) => y.id === x.id);
+    if (!here) return x;
+    // Ein geleerter bekommt seinen Text zurück, ein inzwischen geänderter bleibt.
+    return hasPlanText(here) ? { ...x, id: uid() } : { ...here, content: x.content, active: x.active };
+  });
+  const kept = own.filter((x) => !added.some((y) => y.id === x.id));
+  if (added.length) savePlans([...kept, ...added.map((x) => (mealPlanOf(account) ? { ...x, active: false } : x))]);
+}
+
 export const products = () => storage.products(state.scope);
 /** Beim nächsten Scan geht es damit gleich zur Menge, auch mit berichtigten Werten und offline. */
 export const rememberProduct = (code: string, food: string) => storage.saveProducts(state.scope, { ...storage.products(state.scope), [code]: food });
@@ -745,11 +818,21 @@ export const draftActions = {
   /** Ohne ID eine neue Vorlage */
   open(id?: string) {
     const saved = (id && templateById(id)) || null;
-    set({ draft: saved ?? { id: uid(), name: '', type: 'training', exerciseIds: [] }, draftBase: saved });
+    const draft = saved ?? { id: uid(), name: '', type: 'training', exerciseIds: [] };
+    set({ draft, draftBase: saved, draftOpened: draft });
+  },
+  /** Öffnet eine Vorlage mit geänderten Übungen. Gespeichert wird erst im Formular. */
+  openWith(id: string, { exerciseIds, targets }: Pick<Template, 'exerciseIds' | 'targets'>) {
+    const saved = templateById(id);
+    if (!saved) return;
+    const draft = { ...saved, exerciseIds, targets };
+    set({ draft, draftBase: saved, draftOpened: draft });
   },
   openCopy(id: string) {
     const source = templateById(id);
-    if (source) set({ draft: { ...source, id: uid(), name: t('copyOf', { name: source.name }) }, draftBase: null });
+    if (!source) return;
+    const draft = { ...source, id: uid(), name: t('copyOf', { name: source.name }) };
+    set({ draft, draftBase: null, draftOpened: draft });
   },
   edit(patch: Partial<Template>) {
     if (state.draft) set({ draft: { ...state.draft, ...patch } });
@@ -764,6 +847,8 @@ export const draftActions = {
     const next = { ...unknown, ...target };
     draftActions.edit({ targets: Object.keys(next).length ? { ...others, [exId]: next } : others });
   },
+  /** Hat hier jemand etwas eingegeben? Nur dann fragt „Abbrechen“ nach. */
+  touched: () => !!state.draft && !same(tidy(state.draft), tidy(state.draftOpened ?? state.draft)),
   changed(): boolean {
     const { draft, draftBase } = state;
     if (!draft) return false;
@@ -777,6 +862,20 @@ export const draftActions = {
     saveItem('templates', tidy(now ? mergeItem(tidy(draftBase), tidy(draft), now) : draft));
   },
 };
+
+/** Fügt eine geteilte Vorlage oder ein geteiltes Programm hinzu. false = Es war schon alles da. */
+export function addShared(shared: Shared): boolean {
+  const library = fullLibrary(state);
+  const { exercises, templates, program } = sharedItems(library, shared, uid);
+  if (!isReady(state) || (!templates.length && !program)) return false;
+  saveItems([
+    ...exercises.filter((x) => !findExercise(library, x.exercise.id)).map((x): Change => ['exercises', x.exercise]),
+    ...withFlags(library, Object.fromEntries(exercises.map((x) => [x.exercise.id, x.flags]))),
+  ]);
+  // Der Bereich einer Vorlage folgt aus ihren Übungen, die müssen dafür schon da sein.
+  saveItems([...templates.map((x): Change => ['templates', tidy(x)]), ...(program ? [['programs', program] as Change] : [])]);
+  return true;
+}
 
 export const programActions = {
   /** Speichert das Formular. Geschrieben wird nur, was seit `before` geändert wurde. */
@@ -876,7 +975,7 @@ export function forgetScope(scope: string) {
   switchScope(GUEST);
   storage.forget(scope);
   // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
-  updatePrefs({ bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+  updatePrefs({ bars: undefined, plates: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
@@ -918,12 +1017,25 @@ function adoptNutrition(guest: Library, account: Library, goals: GoalValues | nu
   ]);
 }
 
+function missingFrom<T extends { id: string }>(list: T[] | undefined, own: { id: string }[] | undefined): T[] {
+  const known = new Set(own?.map((x) => x.id));
+  return (list ?? []).filter((x) => !known.has(x.id));
+}
+
 /** Übernimmt auf Wunsch alles, was ohne Konto entstanden ist, ins angemeldete Konto. */
 export function adoptGuest() {
   const workouts = guestWorkouts();
   const edits = state.scope === GUEST ? [] : storage.edits(GUEST);
   if (!(workouts.length || edits.length) || !isReady(state)) return;
-  const guest = applyEdits(emptyLibrary(), edits);
+  const all = applyEdits(emptyLibrary(), edits);
+  const account = fullLibrary(state);
+  // Was aus einer Sicherung kommt und hier nie geändert wurde, überschreibt den Stand im Konto nicht.
+  const loaded = new Set(edits.filter((e) => e.addOnly).map((e) => `${e.table}:${e.id}`));
+  const newer = <K extends 'templates' | 'programs' | 'measurements' | 'nutrition_logs'>(table: K) =>
+    (all[table] ?? []).filter((x) => !(loaded.has(`${table}:${x.id}`) && account[table]?.some((y) => y.id === x.id))) as NonNullable<Library[K]>;
+  const guest: Library = {
+    ...all, templates: newer('templates'), programs: newer('programs'), measurements: newer('measurements'), nutrition_logs: newer('nutrition_logs'),
+  };
   adoptLibrary(guest, workouts, new Set([
     ...edits.filter((e) => e.table === 'exercises').map((e) => e.id),
     ...guestFlagged(edits),
@@ -957,6 +1069,7 @@ function adoptLibrary(guest: Library, workouts: Workout[], used: Set<string>, go
   saveItems((guest.measurements ?? []).map((m): Change => ['measurements', m]));
   adoptSupplements(guest, account);
   adoptNutrition(guest, account, goals);
+  adoptPlans(guest, account);
   const goal = guest.profile.settings.weeklyGoal;
   if (goal && !account.profile.settings.weeklyGoal) saveWeeklyGoal(goal);
   saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));
@@ -974,10 +1087,6 @@ export const backupOf = (s: AppState): Backup => ({ library: fullLibrary(s), bod
 export function importBackup({ library, body, unit }: Backup, at = Date.now()): number {
   if (!isReady(state)) return 0;
   const now = fullLibrary(state);
-  const fresh = <T extends { id: string }>(list: T[] | undefined, own: { id: string }[] | undefined) => {
-    const known = new Set(own?.map((x) => x.id));
-    return (list ?? []).filter((x) => !known.has(x.id));
-  };
   // Dieselbe Übung, auch wenn sie hier inzwischen anders heißt oder einen anderen Typ hat. Eine
   // unberührte Startübung darf dagegen Muskeln und Notizen aus der Datei bekommen.
   const untouched = (id: string) => {
@@ -999,13 +1108,14 @@ export function importBackup({ library, body, unit }: Backup, at = Date.now()): 
   });
   const added: Library = {
     ...library,
-    templates: fresh(library.templates, now.templates),
-    programs: fresh(library.programs, now.programs),
+    templates: missingFrom(library.templates, now.templates),
+    programs: missingFrom(library.programs, now.programs),
     // Ein hier beendetes Programm fängt nicht von selbst wieder an.
     profile: now.programs.some((x) => x.id === library.profile.activeProgramId) ? { ...library.profile, activeProgramId: null } : library.profile,
-    measurements: fresh(library.measurements, now.measurements),
-    nutrition_logs: fresh(library.nutrition_logs, now.nutrition_logs),
+    measurements: missingFrom(library.measurements, now.measurements),
+    nutrition_logs: missingFrom(library.nutrition_logs, now.nutrition_logs),
     food_library: foods,
+    meal_plans: missingFrom(library.meal_plans, now.meal_plans?.filter(hasPlanText)),
   };
   // Der neue Stempel (`at`) lässt ein im Konto gelöschtes Training wieder zu: Das ist hier ausdrücklich gewünscht.
   const workouts = library.workouts.map((w) => ({

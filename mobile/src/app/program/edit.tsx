@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
 import { formOfProgram, MAX_UNITS, spread, unitsOf, type ProgramForm } from '../../core/program';
+import { programCode } from '../../core/share';
 import { longDay } from '../../features/history';
-import { editTemplate } from '../../features/template-menu';
+import { editTemplate, shareCode } from '../../features/template-menu';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -68,6 +69,10 @@ export default function EditProgram() {
       haptic.success();
       programActions.save(id ?? null, before, form);
     });
+  };
+  const share = () => {
+    const program = library.programs.find((x) => x.id === id);
+    if (program) shareCode(program.name, programCode(library, program));
   };
   const remove = () => confirm(
     t('deleteTemplateTitle', { name: before.name }), t('deleteProgramBody'), t('deleteIt'),
@@ -169,6 +174,7 @@ export default function EditProgram() {
             right={<Switch value={form.active} onValueChange={(active) => edit({ active })} accessibilityLabel={t('activeProgram')} trackColor={{ true: c.accentText }} />}
           />
         </Group>
+        {id && same(form, opened) && <Button label={t('shareIt')} icon="square.and.arrow.up.fill" kind="secondary" onPress={share} />}
         {id && <Button label={t('deleteProgram')} kind="danger" onPress={remove} />}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: keyboard ? space.m : insets.bottom + space.m, marginBottom: keyboard ?? 0, borderTopColor: c.line }]}>
