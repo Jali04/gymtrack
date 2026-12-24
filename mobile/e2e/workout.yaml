@@ -361,6 +361,13 @@ name: Training von Anfang bis Ende
     text: 'Deload beenden'
     optional: true
 - assertNotVisible: 'Deload beenden'
+# Nach unten gescrollt ist die Tab-Leiste zusammengeklappt. Ganz oben ist sie wieder vollständig.
+- swipe:
+    start: '50%,35%'
+    end: '50%,85%'
+# Bleibt sie trotzdem klein, klappt ein Tipp auf ihr Symbol sie auf. Ist sie schon offen, trifft er den aktiven Tab.
+- tapOn:
+    point: '12%,94%'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
 - tapOn: 'Claude fragen.*'
