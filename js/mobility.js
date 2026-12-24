@@ -117,6 +117,7 @@ function updateMobilityInterconnectCard() {
 
 /* ---- Sessions starten ---- */
 function startMobilitySession() {
+  if (workoutInTheWay()) return;
   db.currentWorkout = {
     id: uid(), date: Date.now(), startTime: Date.now(),
     intendedDomain: DOMAIN_MOBILITY,
@@ -128,6 +129,7 @@ function startMobilitySession() {
 }
 
 function startMobilityRoutine(tmplId) {
+  if (workoutInTheWay()) return;
   const tmpl = (db.templates || []).find(x => String(x.id) === String(tmplId));
   if (!tmpl) return;
   db.currentWorkout = {

@@ -2,6 +2,27 @@
    DSCPLN — Onboarding & Guide System
    ============================================= */
 
+// The log tour shows a practice workout. It must never touch a real one: only an
+// empty workout is discarded, and the tour does not start while one with exercises is running.
+function _tourOpenWorkout() {
+  if (typeof closeModal === 'function') closeModal('startOptionsModal');
+  if (!db.currentWorkout && typeof openNewWorkout === 'function') openNewWorkout();
+}
+
+function _tourLeaveWorkout() {
+  const cw = db.currentWorkout;
+  if (!cw || (cw.exercises || []).length) return;
+  if (typeof stopTimer === 'function') stopTimer();
+  if (typeof swReset === 'function') swReset();
+  db.currentWorkout = null;
+  save();
+  const activeWo = document.getElementById('activeWorkout');
+  const qs = document.getElementById('quickStart');
+  if (activeWo) activeWo.style.display = 'none';
+  if (qs) qs.style.display = 'block';
+  if (typeof renderLog === 'function') renderLog();
+}
+
 // Structured Multi-Step Onboarding Tours
 const TOUR_STEPS = {
   de: {
@@ -18,29 +39,15 @@ const TOUR_STEPS = {
         title: 'Schritt 2 von 3: Freies Training',
         text: 'Wähle "Leeres Training", um ein freies Workout ohne Vorlage zu beginnen. Hier lernst du das Protokollieren deiner Sätze.',
         onEnter: () => { if (typeof openStartOptionsModal === 'function') openStartOptionsModal(); },
-        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); }
+        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); _tourLeaveWorkout(); }
       },
       {
         page: 'log',
         target: '#btnFinishWorkout',
         title: 'Schritt 3 von 3: Training loggen & Sätze',
         text: 'Dein Workout läuft! Hier kannst du Übungen hinzufügen, deine Sätze protokollieren (Typen: Normal, Warmup, Dropsatz) und dein Training mit "Fertig" speichern.',
-        onEnter: () => { 
-          if (typeof closeModal === 'function') closeModal('startOptionsModal'); 
-          if (typeof openNewWorkout === 'function') openNewWorkout(); 
-        },
-        onLeave: () => { 
-          // Silently discard mock workout to keep database clean
-          if (typeof stopTimer === 'function') stopTimer();
-          if (typeof swReset === 'function') swReset();
-          db.currentWorkout = null;
-          save();
-          const activeWo = document.getElementById('activeWorkout');
-          const qs = document.getElementById('quickStart');
-          if (activeWo) activeWo.style.display = 'none';
-          if (qs) qs.style.display = 'block';
-          if (typeof renderLog === 'function') renderLog();
-        }
+        onEnter: _tourOpenWorkout,
+        onLeave: _tourLeaveWorkout
       }
     ],
     gymlab: [
@@ -188,29 +195,15 @@ const TOUR_STEPS = {
         title: 'Step 2 of 3: Free Workout',
         text: 'Select "Empty Workout" to start a free workout without a template. Here you will learn how to log sets.',
         onEnter: () => { if (typeof openStartOptionsModal === 'function') openStartOptionsModal(); },
-        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); }
+        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); _tourLeaveWorkout(); }
       },
       {
         page: 'log',
         target: '#btnFinishWorkout',
         title: 'Step 3 of 3: Log & Edit Sets',
         text: 'Your workout is now running! Here you can add exercises, log sets (Normal, Warmup, Drop Sets), and tap "Done" to save.',
-        onEnter: () => { 
-          if (typeof closeModal === 'function') closeModal('startOptionsModal'); 
-          if (typeof openNewWorkout === 'function') openNewWorkout(); 
-        },
-        onLeave: () => { 
-          // Silently discard mock workout to keep database clean
-          if (typeof stopTimer === 'function') stopTimer();
-          if (typeof swReset === 'function') swReset();
-          db.currentWorkout = null;
-          save();
-          const activeWo = document.getElementById('activeWorkout');
-          const qs = document.getElementById('quickStart');
-          if (activeWo) activeWo.style.display = 'none';
-          if (qs) qs.style.display = 'block';
-          if (typeof renderLog === 'function') renderLog();
-        }
+        onEnter: _tourOpenWorkout,
+        onLeave: _tourLeaveWorkout
       }
     ],
     gymlab: [
@@ -419,7 +412,6 @@ const GUIDE_TOUR_ITEMS = {
   de: [
     { id: 'log', icon: '🏋️', title: 'Gym — Training & Timer', text: 'Workouts starten, Sätze loggen und Pausentimer einstellen.' },
     { id: 'gymlab', icon: '📋', title: 'Gym — Pläne & Übungen', text: 'Vorlagen, Programme und deine Übungsbibliothek an einem Ort.' },
-    { id: 'mobility', icon: '🧘', title: 'Mobility', text: 'Dehn- und Mobility-Routinen — auch mitten in einer Gym-Einheit.' },
     { id: 'aicoach', icon: '🤖', title: 'Claude verbinden', text: 'Verbinde Claude mit deinen Daten und frag nach Tipps und Plänen.' },
     { id: 'calendar', icon: '📅', title: 'Kalender & Verlauf', text: 'Trainingskalender, Streaks, Verlauf bearbeiten und löschen.' },
     { id: 'supps', icon: '💊', title: 'Supplements', text: 'Tägliche Einnahmen planen, loggen und Vorrat verwalten.' },
@@ -429,7 +421,6 @@ const GUIDE_TOUR_ITEMS = {
   en: [
     { id: 'log', icon: '🏋️', title: 'Gym — Workout & Timer', text: 'Start workouts, log sets, and set the rest timer.' },
     { id: 'gymlab', icon: '📋', title: 'Gym — Plans & Exercises', text: 'Templates, programs and your exercise library in one place.' },
-    { id: 'mobility', icon: '🧘', title: 'Mobility', text: 'Stretching and mobility routines — even inside a gym session.' },
     { id: 'aicoach', icon: '🤖', title: 'Connect Claude', text: 'Connect Claude to your data and ask for tips and plans.' },
     { id: 'calendar', icon: '📅', title: 'Calendar & History', text: 'Streak calendars, workout history editing, and statistics.' },
     { id: 'supps', icon: '💊', title: 'Supplements', text: 'Schedule supplements intake and track stock.' },
@@ -582,6 +573,7 @@ function renderGuide() {
 
 // Start Multi-Step Tour
 function startTour(tourId) {
+  if (tourId === 'log' && workoutInTheWay()) return;
   const currentLang = (typeof lang !== 'undefined') ? lang : 'de';
   const group = TOUR_STEPS[currentLang] || TOUR_STEPS['de'];
   currentTourSteps = group[tourId] || [];
