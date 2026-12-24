@@ -71,7 +71,7 @@ describe('Konto löschen', () => {
     const app = boot();
     app.storage.saveBody('guest', { height: 180 });
     await app.signIn('test@example.com', 'alt');
-    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'current', 'sync']) mockDisk.set(`${kind}:u1`, mockDisk.get(`${kind}:u1`) ?? '{}');
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync']) mockDisk.set(`${kind}:u1`, mockDisk.get(`${kind}:u1`) ?? '{}');
     mockDisk.set('broken:local:u1', '[');
     app.updatePrefs({ startGoalsChosen: ['guest', 'u1'] });
     return app;

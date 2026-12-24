@@ -16,7 +16,7 @@ import { mobilityText } from '../../features/history';
 import { muscleName } from '../../features/exercise-text';
 import { setsText, shortDate } from '../../features/progress';
 import { t } from '../../lib/i18n';
-import { fullLibrary, getState, hideHint, hintHidden, isReady, langOf, useApp } from '../../state/store';
+import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
 import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
@@ -30,7 +30,7 @@ export default function ProgressScreen() {
   const library = useApp(fullLibrary);
   const ready = useApp(isReady);
   const lang = useApp(langOf);
-  const prefs = useApp((s) => s.prefs);
+  const hidden = useApp((s) => s.hints);
   // Nach dem Ausblenden rückt nicht gleich der nächste Hinweis nach.
   const [quiet, setQuiet] = useState(false);
   const now = useToday().getTime();
@@ -56,7 +56,7 @@ export default function ProgressScreen() {
     );
   }
   const { exercises, records, muscles } = data;
-  const hint = quiet ? undefined : hintsFor(library, lang, data).find((x) => !hintHidden({ ...getState(), prefs }, x.key, now));
+  const hint = quiet ? undefined : hintsFor(library, lang, data).find((x) => (hidden[x.key] ?? 0) <= now);
   const levels = Object.fromEntries(muscles.groups.map((g) => [g.id, g.level]));
   return (
     <Screen title={t('tabProgress')} right={<DevBadge />}>
