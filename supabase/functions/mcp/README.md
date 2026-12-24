@@ -53,7 +53,7 @@ Connector URL: `https://<project-ref>.supabase.co/functions/v1/mcp`
 
 ## Connecting in Claude
 
-Settings → Connectors → Add custom connector → name `DSCPLN`, URL as above →
+Customize → Connectors → Add custom connector → name `DSCPLN`, URL as above →
 Connect → sign in with the DSCPLN account → Allow. The app shows the same
 steps under the ✨ button in the header ("Mit Claude verbinden").
 
