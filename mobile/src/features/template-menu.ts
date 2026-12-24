@@ -1,10 +1,17 @@
 import { router } from 'expo-router';
 
 import type { Template } from '../core/types';
+import { Share } from 'react-native';
+
+import { templateCode } from '../core/share';
 import { t } from '../lib/i18n';
 import { syncNow } from '../state/account';
-import { deleteItem, draftActions } from '../state/store';
+import { deleteItem, draftActions, fullLibrary, getState } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
+
+/** Der Code steht für sich am Ende: Die Web-App nimmt nur ihn allein. Vor dem Teilen-Menü muss iOS erst das andere Menü schließen. */
+export const shareCode = (name: string, code: string) =>
+  setTimeout(() => void Share.share({ message: `${t('shareText', { name })}\n\n${code}` }).catch(() => {}), 350);
 
 export function editTemplate(id?: string) {
   draftActions.open(id);
@@ -29,6 +36,7 @@ export function templateMenu(template: Template, leave?: () => void) {
         router.push('/template/edit');
       },
     },
+    ...(template.exerciseIds.length ? [{ label: t('shareIt'), onPress: () => shareCode(template.name, templateCode(fullLibrary(getState()), template)) }] : []),
     // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
     { label: t('deleteIt'), danger: true, onPress: () => setTimeout(remove, 350) },
   ]);

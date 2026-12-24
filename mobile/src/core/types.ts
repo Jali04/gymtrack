@@ -50,6 +50,8 @@ export interface WorkoutEntry {
   restSec?: number;
   supersetGroup?: string;
   timerSec?: number;
+  /** Im Training getauscht: die Übung, die eigentlich dran gewesen wäre */
+  insteadOf?: string;
   /**
    * Bewusst leichter trainiert: Anteil an Gewicht (`weight`) oder Wiederholungen (`reps`) und Sätzen.
    * Gilt später nicht als letzter Stand. false = trotz Pause oder Deload mit voller Last.
@@ -246,13 +248,14 @@ export interface Food {
   updated_at?: number;
 }
 
-/** Freier Text, hier nur zum Lesen */
+/** Freier Text */
 export interface MealPlan {
   id: string;
   name: string;
   content: string;
   active: boolean;
   order: number;
+  updated_at?: number;
 }
 
 /** Alles, was die App aus dem Konto liest. Änderungen gehen über core/edits.ts. */

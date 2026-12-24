@@ -7,8 +7,8 @@ import { space, TOUCH, useColors } from './theme';
 const MAX_SCALE = 1.6;
 
 /** Zeile in einer Gruppe mit einem Zahlenfeld rechts. Ein Tipp irgendwo in die Zeile öffnet das Feld. */
-export function NumberRow({ title, unit, spoken = title, value, onChange, first, autoFocus, placeholder = '–', maxLength = 6 }: {
-  title: string; unit: string; spoken?: string; value: string; onChange: (text: string) => void; first?: boolean; autoFocus?: boolean;
+export function NumberRow({ title, unit, spoken = title, value, onChange, onBlur, first, autoFocus, placeholder = '–', maxLength = 6 }: {
+  title: string; unit: string; spoken?: string; value: string; onChange: (text: string) => void; onBlur?: () => void; first?: boolean; autoFocus?: boolean;
   placeholder?: string; maxLength?: number;
 }) {
   const c = useColors();
@@ -26,6 +26,7 @@ export function NumberRow({ title, unit, spoken = title, value, onChange, first,
               ref={field}
               value={value}
               onChangeText={onChange}
+              onBlur={onBlur}
               placeholder={placeholder}
               placeholderTextColor={c.muted}
               accessibilityLabel={`${spoken}, ${unit}`}

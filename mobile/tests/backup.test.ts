@@ -74,6 +74,7 @@ it('liest eine Datei der Web-App, zweimal ergibt dasselbe', () => {
   expect(lib.nutrition_logs![0]).toMatchObject({ meal: 'lunch', entry: { calories: 126, grams: 200 } });
   expect(lib.nutrition_goals![0].goals.calories).toBe(2400);
   expect(lib.food_library!.some((x) => x.name === 'Mein Brot')).toBe(true);
+  expect(lib.meal_plans).toMatchObject([{ id: 'mp', name: 'Plan', content: 'Text', active: true }]);
   // Der offene Krankenstand aus einer alten Datei gilt nicht für heute.
   expect(lib.profile.weekStatus.absences!.map((a) => a.id)).toEqual(['a1']);
   expect([lib.profile.settings.weeklyGoal, app.getState().prefs.unit, app.storage.body('guest')]).toEqual([4, 'lbs', { height: 181, age: 30 }]);
@@ -106,7 +107,7 @@ it('eigene Sicherung: neues Handy hat danach dasselbe', () => {
   app.importBackup(readBackup(file)!);
   const stamped = (x: unknown) => JSON.parse(JSON.stringify(x, (k, v) => (k === 'updated_at' ? undefined : v)));
   expect(sizeOf(app.lib())).toBe(sizeOf(lib));
-  for (const k of ['templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals'] as const) expect(stamped(app.lib()[k])).toEqual(stamped(lib[k]));
+  for (const k of ['templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'meal_plans'] as const) expect(stamped(app.lib()[k])).toEqual(stamped(lib[k]));
   expect(app.storage.body('guest')).toEqual({ height: 181, age: 30 });
 });
 
@@ -121,7 +122,7 @@ it('ein laufender Krankenstand kommt nur aus einer frischen Datei mit', () => {
 
 it('Fremdes und Kaputtes', () => {
   for (const x of [null, [], 'x', {}, { exercises: [] }, { app: 'DSCPLN', library: null }, { exercises: 'x', workouts: [] }]) expect(readBackup(x)).toBeNull();
-  const lists = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library'];
+  const lists = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library', 'meal_plans'];
   const junk = [null, 1, 'x', [], {}, { id: null }, { id: 'a' }, { id: { x: 1 }, name: {} }];
   const file = { app: 'DSCPLN', library: { ...Object.fromEntries(lists.map((k) => [k, junk])), profile: 'x' } };
   const app = boot();
