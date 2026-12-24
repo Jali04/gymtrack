@@ -1,41 +1,50 @@
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useRef, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { Row, Text } from './kit';
 import { space, TOUCH, useColors } from './theme';
 
-/** Zeile in einer Gruppe mit einem Zahlenfeld rechts */
-export function NumberRow({ title, unit, spoken = title, value, onChange, first, autoFocus, placeholder, maxLength = 6 }: {
+const MAX_SCALE = 1.6;
+
+/** Zeile in einer Gruppe mit einem Zahlenfeld rechts. Ein Tipp irgendwo in die Zeile öffnet das Feld. */
+export function NumberRow({ title, unit, spoken = title, value, onChange, first, autoFocus, placeholder = '–', maxLength = 6 }: {
   title: string; unit: string; spoken?: string; value: string; onChange: (text: string) => void; first?: boolean; autoFocus?: boolean;
   placeholder?: string; maxLength?: number;
 }) {
   const c = useColors();
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  const width = 96 * Math.min(useWindowDimensions().fontScale, MAX_SCALE);
   return (
-    <Row
-      first={first}
-      title={title}
-      right={
-        <View style={styles.right}>
-          <TextInput
-            value={value}
-            onChangeText={onChange}
-            placeholder={placeholder}
-            placeholderTextColor={c.muted}
-            accessibilityLabel={`${spoken}, ${unit}`}
-            keyboardType="decimal-pad"
-            autoFocus={autoFocus}
-            selectTextOnFocus
-            maxLength={maxLength}
-            maxFontSizeMultiplier={1.6}
-            style={[styles.input, { color: c.text }]}
-          />
-          <Text color="muted" style={{ minWidth: 34 }}>{unit}</Text>
-        </View>
-      }
-    />
+    // Für VoiceOver zählt nur das Feld selbst, es nennt auch den Namen.
+    <Pressable accessible={false} onPress={() => field.current?.focus()}>
+      <Row
+        first={first}
+        title={title}
+        right={
+          <View style={styles.right}>
+            <TextInput
+              ref={field}
+              value={value}
+              onChangeText={onChange}
+              placeholder={placeholder}
+              placeholderTextColor={c.muted}
+              accessibilityLabel={`${spoken}, ${unit}`}
+              keyboardType="decimal-pad"
+              autoFocus={autoFocus}
+              selectTextOnFocus
+              maxLength={maxLength}
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[styles.input, { width, color: c.text }]}
+            />
+            <Text color="muted" style={{ minWidth: 34 }}>{unit}</Text>
+          </View>
+        }
+      />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  input: { width: 96, minHeight: TOUCH, fontSize: 17, fontWeight: '600', textAlign: 'right', padding: 0 },
+  input: { minHeight: TOUCH, fontSize: 17, fontWeight: '600', textAlign: 'right', padding: 0 },
 });

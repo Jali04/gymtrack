@@ -3,6 +3,7 @@
 import { shiftDay } from './ease';
 import { fold } from './exercises';
 import type { Lang } from './format';
+import { isStartGoals } from './start-foods';
 import { parseAmount } from './supplements';
 import type { Food, FoodEntry, FoodLog, GoalValues, Library, MealPlan, Nutrients } from './types';
 
@@ -86,8 +87,15 @@ const PIECES: [RegExp, number][] = [
   [/(^|\s)(tomaten?|tomato(es)?)(\s|$)/, 80],
   [/(^|\s)(kartoffeln?|potato(es)?)(\s|$)/, 100],
 ];
+/** Hier ist ein Stück etwas anderes als die Frucht oder das Ei im Namen. */
+const NOT_WHOLE = /chips|brot|bread|kuchen|cake|pie\b|saft|juice|milch|milk|nudeln|noodles|cherry|kirsch|cocktail|getrocknet|dried|pulver|powder|mus\b|suppe|soup|salat|salad/;
 /** Was ein Stück ungefähr wiegt, wenn es sich am Namen erkennen lässt. Gewichte wie in der Web-App. */
-export const pieceWeight = (name: string): number | null => PIECES.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? null;
+export function pieceWeight(name: string): number | null {
+  const text = name.toLowerCase();
+  const slices = /(^|\s)(scheiben?|slices?)(\s|$)/.test(text);
+  if (NOT_WHOLE.test(text) && !slices) return null;
+  return PIECES.find(([re]) => re.test(text))?.[1] ?? null;
+}
 
 /** Wie parseAmount, aber null ist erlaubt. */
 export const parseValue = (text: string, lang: Lang, max: number): number | null => (/^0+([.,]0*)?$/.test(text.trim()) ? 0 : parseAmount(text, lang, max));
@@ -101,7 +109,8 @@ export function foodsOf(lib: Library, search = ''): Food[] {
     .filter((x) => fold(x.name).includes(query))
     .sort((a, b) => Number(starts(b)) - Number(starts(a)) || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
 }
-export const foodNamed = (lib: Library, name: string) => lib.food_library?.find((x) => fold(x.name) === fold(name));
+export const foodsNamed = (lib: Library, name: string) => (lib.food_library ?? []).filter((x) => fold(x.name) === fold(name));
+export const foodNamed = (lib: Library, name: string): Food | undefined => foodsNamed(lib, name)[0];
 
 /**
  * Die Web-App merkt sich „Stück“, fragt die Werte aber je nach Weg je Stück oder je 100 g ab.
@@ -129,13 +138,10 @@ export const macroKcal = ({ protein, carbs, fat }: Omit<Nutrients, 'calories'>) 
 
 /* ---- Richtwerte ---- */
 
-/** Die Web-App legt diese Werte bei jedem neuen Konto ab. Niemand hat sie ausgesucht. */
-const WEB_DEFAULT: GoalValues = { calories: 2000, protein: 150, carbs: 200, fat: 70 };
-
 /** null, solange nichts festgelegt ist */
 export function goalsOf(lib: Library): GoalValues | null {
   const goals = lib.nutrition_goals?.[0]?.goals;
-  if (!goals || !(goals.calories > 0) || NUTRIENTS.every((k) => goals[k] === WEB_DEFAULT[k])) return null;
+  if (!goals || !(goals.calories > 0) || isStartGoals(goals)) return null;
   return goals;
 }
 

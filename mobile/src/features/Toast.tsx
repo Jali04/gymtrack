@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AccessibilityInfo } from 'react-native';
-import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, FadeOutDown, FadeOutUp } from 'react-native-reanimated';
 
 import { Tap, Text } from '../ui/kit';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
@@ -13,8 +13,8 @@ export interface Message {
 
 export type ShowMessage = (text: string, action?: Message['action']) => void;
 
-/** Kurze Meldung unter dem Kopf, damit sie den Pausentimer nicht verdeckt. */
-export function Toast({ message, onDone }: { message: Message | null; onDone: () => void }) {
+/** Kurze Meldung unter dem Kopf, damit sie den Pausentimer nicht verdeckt. Mit `bottom` unten, wo oben etwas zu tippen ist. */
+export function Toast({ message, onDone, bottom }: { message: Message | null; onDone: () => void; bottom?: number }) {
   const c = useColors();
   useEffect(() => {
     if (!message) return;
@@ -34,11 +34,11 @@ export function Toast({ message, onDone }: { message: Message | null; onDone: ()
   return (
     <Animated.View
       key={message.id}
-      entering={FadeInUp.duration(180)}
-      exiting={FadeOutUp.duration(180)}
+      entering={(bottom == null ? FadeInUp : FadeInDown).duration(180)}
+      exiting={(bottom == null ? FadeOutUp : FadeOutDown).duration(180)}
       pointerEvents={message.action ? 'auto' : 'none'}
       style={{
-        position: 'absolute', top: space.s, alignSelf: 'center', maxWidth: '90%', zIndex: 10,
+        position: 'absolute', ...(bottom == null ? { top: space.s } : { bottom }), alignSelf: 'center', maxWidth: '90%', zIndex: 10,
         flexDirection: 'row', alignItems: 'center', gap: space.m,
         backgroundColor: c.text, borderRadius: radius.button, paddingHorizontal: space.l, paddingVertical: space.m,
       }}>

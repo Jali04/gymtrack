@@ -31,8 +31,8 @@ function read<T>(key: string, fallback: T): T {
     return JSON.parse(raw) as T;
   } catch {
     // Nicht lesbar: beiseitelegen statt überschreiben, damit nichts verloren geht.
-    // Die Kontokopie ist ausgenommen, sie lässt sich neu laden.
-    if (!key.startsWith('library:')) kv.set(`broken:${key}`, raw);
+    // Die Kontokopie lässt sich neu laden, die Angaben im Rechner sind schnell wieder eingetippt.
+    if (!/^(library|body):/.test(key)) kv.set(`broken:${key}`, raw);
     return fallback;
   }
 }

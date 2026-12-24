@@ -670,7 +670,10 @@ export function removeFoodLogs(ids: string[]) {
 }
 
 /** Nimmt das Löschen zurück. */
-export const restoreFoodLog = (x: FoodLog) => saveItem('nutrition_logs', x);
+export function restoreFoodLog(x: FoodLog) {
+  // Hat ein anderes Gerät ihn nach dem Löschen geändert, ist er schon wieder da, und zwar neuer.
+  if (!fullLibrary(state).nutrition_logs?.some((y) => y.id === x.id)) saveItem('nutrition_logs', x);
+}
 
 /** `opened` ist der Stand beim Öffnen des Formulars, null bei einem neuen. */
 export function saveFood(opened: Food | null, edited: Food) {
@@ -849,10 +852,17 @@ function adoptSupplements(guest: Library, account: Library) {
   ]);
 }
 
-/** Einträge kommen dazu. Lebensmittel und Richtwerte nur, wenn es sie im Konto noch nicht gibt. */
+/** Einträge kommen dazu. Lebensmittel und Richtwerte nur, wenn sie im Konto niemand selbst angelegt oder geändert hat. */
 function adoptNutrition(guest: Library, account: Library) {
   const goals = goalsOf(guest);
+  // Ein Startlebensmittel mit den Werten der eigenen Packung ersetzt das unveränderte im Konto.
+  const corrected = (guest.food_library ?? []).flatMap((x): Food[] => {
+    const theirs = foodNamed(account, x.name);
+    const original = theirs && START_FOODS.find((y) => fold(y.name) === fold(x.name));
+    return original && same(theirs.per, original.per) && !same(x.per, original.per) ? [{ ...theirs, per: x.per }] : [];
+  });
   saveItems([
+    ...corrected.map((x): Change => ['food_library', x]),
     ...(goals && !goalsOf(account) ? [['nutrition_goals', { ...account.nutrition_goals?.[0], id: GOALS_ID, goals }] as Change] : []),
     ...(guest.food_library ?? []).filter((x) => !START_FOODS.includes(x) && !foodNamed(account, x.name))
       // Aus der Startliste und umbenannt: Unter ihrer Kennung steht im Konto noch das Original.
@@ -895,5 +905,7 @@ export function adoptGuest() {
   setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);
   storage.saveLocalWorkouts(GUEST, []);
   storage.saveEdits(GUEST, []);
+  if (!Object.keys(storage.body(state.scope)).length) storage.saveBody(state.scope, storage.body(GUEST));
+  storage.saveBody(GUEST, null);
   set({ guestWaiting: 0 });
 }

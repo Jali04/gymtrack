@@ -4,10 +4,10 @@ import { AccessibilityInfo, StyleSheet, TextInput, View } from 'react-native';
 
 import { dayKey } from '../../core/ease';
 import { numberText } from '../../core/format';
-import { foodNamed, isUnclear, MAX_GRAMS, mealAt, mealOf, pieceWeight, portion, type Meal } from '../../core/nutrition';
+import { foodsNamed, isUnclear, MAX_GRAMS, mealAt, mealOf, pieceWeight, portion, type Meal } from '../../core/nutrition';
 import { parseAmount } from '../../core/supplements';
 import type { FoodLog, Nutrients } from '../../core/types';
-import { foodText, openFood } from '../../features/food';
+import { announceAdded, foodText, kcalText, openFood } from '../../features/food';
 import { MealPicker } from '../../features/MealPicker';
 import { NutrientSummary } from '../../features/NutrientSummary';
 import { haptic } from '../../lib/haptics';
@@ -34,21 +34,24 @@ export default function Amount() {
   const left = useRef(false);
 
   // Auf die Portion gerundete Werte werden ungenau, wenn man sie hochrechnet. Beim Ändern gilt trotzdem, was eingetragen war.
-  const named = params.again && log ? foodNamed(library, log.entry.name) : undefined;
-  const food = library.food_library?.find((x) => x.id === params.food) ?? (named && !isUnclear(named) ? named : undefined);
-  const name = food?.name ?? log?.entry.name;
-  if (!name || !ready) return null;
+  // Bei zwei Lebensmitteln mit demselben Namen ist offen, welches es war.
+  const named = params.again && log ? foodsNamed(library, log.entry.name) : [];
+  // Verschwindet es, während die Seite offen ist, gelten die Werte vom Öffnen.
+  const [opened] = useState(() => library.food_library?.find((x) => x.id === params.food));
+  const food = library.food_library?.find((x) => x.id === params.food) ?? opened ?? (named.length === 1 && !isUnclear(named[0]) ? named[0] : undefined);
+  const back = () => {
+    if (left.current) return;
+    left.current = true;
+    router.back();
+  };
+  if (!food && !log) return <FormPage title={t('howMuch')} action={t('addIt')} disabled onCancel={back} onSave={back}><Text color="muted">{t('foodGone')}</Text></FormPage>;
+  const name = food?.name ?? log!.entry.name;
   const from: Nutrients & { grams: number } = food ? { ...food.per, grams: 100 } : log!.entry;
   const same = !!log && text === numberText(log.entry.grams, lang, 1);
   const grams = same ? log.entry.grams : parseAmount(text, lang, MAX_GRAMS);
   const entry = grams == null ? null : same && !food ? log.entry : portion(name, from, grams);
   const piece = pieceWeight(name);
 
-  const back = () => {
-    if (left.current) return;
-    left.current = true;
-    router.back();
-  };
   const leave = (action: () => void) => {
     if (left.current) return;
     haptic.success();
@@ -64,15 +67,22 @@ export default function Amount() {
     }
     leave(() => {
       if (params.log && log) saveFoodLog(log, { ...log, meal: meal === mealOf(log) ? log.meal : meal, entry });
-      else addFoodLogs([entry], params.day ?? dayKey(Date.now()), meal);
+      else {
+        addFoodLogs([entry], params.day ?? dayKey(Date.now()), meal);
+        announceAdded(name);
+      }
     });
   };
-  const addPiece = () => setText(numberText(Math.min(MAX_GRAMS, (grams ?? 0) + piece!), lang, 1));
+  const addPiece = () => {
+    const sum = Math.min(MAX_GRAMS, (grams ?? 0) + piece!);
+    setText(numberText(sum, lang, 1));
+    AccessibilityInfo.announceForAccessibility(`${numberText(sum, lang, 1)} g, ${kcalText(portion(name, from, sum).calories)}`);
+  };
 
   return (
-    <FormPage title={t(params.log ? 'editFoodLog' : 'howMuch')} action={t(params.log ? 'save' : 'addIt')} disabled={!text.trim()} onCancel={back} onSave={save}>
+    <FormPage title={t(params.log ? 'editFoodLog' : 'howMuch')} action={t(params.log ? 'save' : 'addIt')} disabled={!ready || !text.trim()} onCancel={back} onSave={save}>
       <View style={{ gap: space.xs }}>
-        <Text variant="title" accessibilityRole="header">{name}</Text>
+        <Text variant="title" accessibilityRole="header">{name || t('quickName')}</Text>
         {food && <Text color="muted">{foodText(food)}</Text>}
       </View>
       <View style={{ gap: space.m }}>
@@ -100,7 +110,7 @@ export default function Amount() {
       <MealPicker value={meal} onChange={setMeal} />
       {params.food && food && <Button label={t('editFood')} kind="plain" onPress={() => openFood({ id: food.id })} />}
       {params.log && log && (
-        <Button label={t('deleteEntry')} kind="danger" onPress={() => confirm(t('deleteNamed', { name }), '', t('deleteIt'), () => leave(() => removeFoodLogs([log.id])), true)} />
+        <Button label={t('deleteEntry')} kind="danger" onPress={() => confirm(t('deleteNamed', { name: name || t('quickName') }), '', t('deleteIt'), () => leave(() => removeFoodLogs([log.id])), true)} />
       )}
     </FormPage>
   );

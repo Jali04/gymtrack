@@ -31,8 +31,12 @@ export const LOWEST_KCAL = 800;
 export const minKcal = (sex: Sex) => (sex === 'female' ? 1200 : 1500);
 
 export const bmi = (weight: number, height: number) => weight / (height / 100) ** 2;
+/** Was vor dem Speichern zu sagen ist: gar nicht, nur nach Rückfrage oder ohne Weiteres (null) */
+export const goalProblem = (calories: number, sex: Sex = 'none') => (calories < LOWEST_KCAL ? 'tooLow' : calories < minKcal(sex) ? 'low' : null);
 /** Mit Untergewicht rechnet die App kein Defizit aus. */
 export const canLose = ({ weight, height }: Pick<BodyData, 'weight' | 'height'>) => bmi(weight, height) >= 18.5;
+/** Nahe am Untergewicht höchstens das kleine Defizit */
+export const loseCarefully = ({ weight, height }: Pick<BodyData, 'weight' | 'height'>) => bmi(weight, height) < 20;
 
 export interface Suggestion {
   goals: GoalValues;
@@ -40,6 +44,8 @@ export interface Suggestion {
   burned: number;
   /** Das Ziel wurde angehoben, damit es nicht unter Grundumsatz oder Mindestmenge fällt. */
   raised: boolean;
+  /** Abnehmen gewählt, aber fast kein Defizit möglich */
+  holds: boolean;
 }
 
 const round10 = (n: number) => Math.round(n / 10) * 10;
@@ -49,11 +55,11 @@ export function suggestGoals(b: BodyData): Suggestion {
   const burned = base * FACTOR[b.activity];
   const lose = b.aim === 'lose' && canLose(b);
   const floor = Math.ceil(Math.max(base, minKcal(b.sex)) / 10) * 10;
-  const wanted = round10(burned - Math.min(b.slow ? 300 : 500, 0.2 * burned));
+  const wanted = round10(burned - (loseCarefully(b) ? Math.min(300, 0.1 * burned) : Math.min(b.slow ? 300 : 500, 0.2 * burned)));
   const calories = b.aim === 'gain' ? round10(burned + Math.min(300, 0.1 * burned))
     : !lose || floor >= burned ? round10(burned)
     : Math.max(wanted, floor);
-  return { goals: { calories, ...macros(calories, b, lose) }, burned: round10(burned), raised: lose && calories > wanted };
+  return { goals: { calories, ...macros(calories, b, lose) }, burned: round10(burned), raised: lose && calories > wanted, holds: lose && burned - calories < 100 };
 }
 
 function macros(calories: number, { weight, height }: BodyData, lose: boolean) {

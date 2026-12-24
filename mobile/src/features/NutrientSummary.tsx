@@ -15,7 +15,12 @@ export function NutrientSummary({ values }: { values: Nutrients | null }) {
   const macros = MACROS.map((key) => [t(NUTRIENT_NAME[key]), values ? `${numberText(values[key], lang, 1)} g` : '–'] as const);
   return (
     <Card>
-      <View accessible accessibilityLabel={values ? [kcalText(values.calories), ...macros.map((m) => m.join(': '))].join(', ') : ''} style={{ gap: space.m }}>
+      <View
+        accessible={!!values}
+        accessibilityElementsHidden={!values}
+        importantForAccessibility={values ? 'auto' : 'no-hide-descendants'}
+        accessibilityLabel={values ? [kcalText(values.calories), ...macros.map((m) => m.join(': '))].join(', ') : undefined}
+        style={{ gap: space.m }}>
         <Text variant="hero" style={styles.kcal}>{values ? whole(values.calories) : '–'} <Text color="muted">kcal</Text></Text>
         <View style={{ flexDirection: 'row' }}>
           {macros.map(([name, value]) => (
