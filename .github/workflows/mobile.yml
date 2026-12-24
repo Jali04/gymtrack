@@ -95,10 +95,10 @@ jobs:
         run: |
           npx expo prebuild -p ios
           # Die Kamera ist nur für Barcodes da: Begründung ja, Mikrofon nein.
-          plist=$(ls ios/*/Info.plist | grep -v -i activity | head -1)
+          plist=ios/DSCPLNDev/Info.plist
           plutil -extract NSCameraUsageDescription raw "$plist"
           if plutil -extract NSMicrophoneUsageDescription raw "$plist"; then echo "Mikrofon-Text in $plist"; exit 1; fi
-          grep -rq NSCameraUsageDescription ios/*/Supporting/de.lproj || { echo 'Deutscher Kamera-Text fehlt'; find ios -name '*.lproj' -not -path '*/Pods/*'; exit 1; }
+          grep -rq NSCameraUsageDescription ios/DSCPLNDev/Supporting/de.lproj || { echo 'Deutscher Kamera-Text fehlt'; find ios -name '*.lproj' -not -path '*/Pods/*'; exit 1; }
       - name: Für den Simulator bauen
         if: steps.built.outputs.cache-hit != 'true'
         run: |

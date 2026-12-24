@@ -84,9 +84,16 @@ export default function AddFood() {
     });
   };
 
+  // Wer weitergeht, soll dort nicht „5 Treffer“ hören.
+  useFocusEffect(useCallback(() => () => {
+    request.current?.abort();
+    setOnline((now) => (now === 'loading' ? null : now));
+  }, []));
+
   const searchWeb = async () => {
     if (online === 'loading') return;
     Keyboard.dismiss();
+    request.current?.abort();
     const stop = new AbortController();
     request.current = stop;
     setOnline('loading');
@@ -96,11 +103,11 @@ export default function AddFood() {
     AccessibilityInfo.announceForAccessibility(typeof found === 'string' ? t(found === 'busy' ? 'onlineBusy' : 'onlineFailed') : found.length ? t('onlineCount', { n: found.length }) : t('onlineNone'));
   };
 
+  const scan = <Row first={!search.trim()} icon="barcode.viewfinder" title={t('scanBarcode')} detail={t('scanBarcodeHint')} onPress={() => openScan(slot)} />;
   const create = (
     <Group>
-      {search.trim().length > 1 && <Row first icon="magnifyingglass" title={t('searchOnline')} detail={t('searchOnlineHint')} onPress={() => void searchWeb()} right={online === 'loading' ? <ActivityIndicator /> : undefined} />}
-      {!search.trim() && <Row first icon="barcode.viewfinder" title={t('scanBarcode')} detail={t('scanBarcodeHint')} onPress={() => openScan(slot)} />}
-      <Row first={search.trim().length === 1} icon="plus" title={search.trim() ? t('createFood', { name: search.trim() }) : t('newFood')} detail={t('newFoodHint')} onPress={() => openFood({ ...slot, name: search.trim() })} />
+      {!search.trim() && scan}
+      <Row first={!!search.trim()} icon="plus" title={search.trim() ? t('createFood', { name: search.trim() }) : t('newFood')} detail={t('newFoodHint')} onPress={() => openFood({ ...slot, name: search.trim() })} />
       <Row icon="flame.fill" title={t('kcalOnly')} detail={t('kcalOnlyHint')} onPress={() => openQuick(slot)} />
     </Group>
   );
@@ -148,18 +155,24 @@ export default function AddFood() {
         )}
         {!recent.length && !foods.length && <Text color="muted" style={{ marginLeft: space.l }}>{t('noFoodMatch')}</Text>}
         {/* Wer sucht, will zuerst die Treffer sehen. */}
-        {!!search.trim() && create}
+        {!!search.trim() && (
+          <Group>
+            <Row first icon="magnifyingglass" title={t('searchOnline')} detail={t('searchOnlineHint')} onPress={() => void searchWeb()} right={online === 'loading' ? <ActivityIndicator /> : undefined} />
+            {scan}
+          </Group>
+        )}
         {(online === 'busy' || online === 'failed') && <Text color="muted" style={{ marginLeft: space.l }}>{t(online === 'busy' ? 'onlineBusy' : 'onlineFailed')}</Text>}
         {Array.isArray(online) && (
           <View style={{ gap: space.s }}>
             {online.length ? (
               <Group title={t('foundOnline')}>
-                {online.map((x, i) => <Row key={x.name} first={i === 0} title={x.name} detail={t('per100', { kcal: kcalText(x.per.calories!) })} onPress={() => openFound(library, slot, x)} />)}
+                {online.map((x, i) => <Row key={i} first={i === 0} title={x.name} detail={t('per100', { kcal: kcalText(x.per.calories!) })} onPress={() => openFound(library, slot, x)} />)}
               </Group>
             ) : <Text color="muted" style={{ marginLeft: space.l }}>{t('onlineNone')}</Text>}
-            <FoodSourceNote text="onlineSource" />
+            <View style={{ marginLeft: space.l }}><FoodSourceNote text="onlineSource" /></View>
           </View>
         )}
+        {!!search.trim() && create}
       </ScrollView>
       <Toast message={message} onDone={hide} bottom={(keyboard || insets.bottom) + space.l} />
     </View>

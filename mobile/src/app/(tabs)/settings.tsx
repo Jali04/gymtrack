@@ -84,6 +84,7 @@ export default function SettingsScreen() {
         />
         <Row icon="hand.raised.fill" quiet title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
         <Row icon="doc.text.fill" quiet title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
+        <Row icon="fork.knife" quiet title={t('foodData')} detail="Open Food Facts, ODbL 1.0" onPress={() => void Linking.openURL('https://opendatacommons.org/licenses/odbl/1-0/')} />
         <Row icon="info.circle.fill" quiet title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? '' : ' Dev'}`)} />
       </Group>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{t('disclaimer')}</Text>
