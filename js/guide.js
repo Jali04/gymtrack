@@ -39,7 +39,7 @@ const TOUR_STEPS = {
         title: 'Schritt 2 von 3: Freies Training',
         text: 'Wähle "Leeres Training", um ein freies Workout ohne Vorlage zu beginnen. Hier lernst du das Protokollieren deiner Sätze.',
         onEnter: () => { if (typeof openStartOptionsModal === 'function') openStartOptionsModal(); },
-        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); }
+        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); _tourLeaveWorkout(); }
       },
       {
         page: 'log',
@@ -195,7 +195,7 @@ const TOUR_STEPS = {
         title: 'Step 2 of 3: Free Workout',
         text: 'Select "Empty Workout" to start a free workout without a template. Here you will learn how to log sets.',
         onEnter: () => { if (typeof openStartOptionsModal === 'function') openStartOptionsModal(); },
-        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); }
+        onLeave: () => { if (typeof closeModal === 'function') closeModal('startOptionsModal'); _tourLeaveWorkout(); }
       },
       {
         page: 'log',
@@ -574,7 +574,7 @@ function renderGuide() {
 // Start Multi-Step Tour
 function startTour(tourId) {
   if (tourId === 'log' && db.currentWorkout) {
-    showToast(lang === 'en' ? 'Finish your running workout first, then start the tour.' : 'Beende zuerst dein laufendes Training, dann startet die Tour.');
+    showToast(lang === 'en' ? 'Finish your current workout first' : 'Beende zuerst dein laufendes Training');
     return;
   }
   const currentLang = (typeof lang !== 'undefined') ? lang : 'de';
