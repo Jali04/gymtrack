@@ -4,6 +4,7 @@ import type { Products } from '../core/open-food';
 import type { BodyData } from '../core/calorie-goal';
 import type { Edit } from '../core/edits';
 import type { IntervalPlan } from '../core/intervals';
+import type { Photo } from '../core/photos';
 import type { Library, Workout } from '../core/types';
 import type { RestTimer } from '../core/rest';
 import type { Lang, Unit } from '../core/format';
@@ -27,6 +28,8 @@ export interface Prefs {
   startGoalsChosen?: string[];
   /** Nach jedem Satz fragen, wie viele Wiederholungen noch gegangen wären */
   effort?: boolean;
+  /** Fotos nur nach Face ID oder Code zeigen, an, solange hier nichts steht */
+  photoLock?: boolean;
   /** Startseite gesehen */
   welcomed?: boolean;
 }
@@ -76,6 +79,10 @@ export const storage = {
   products: (scope: string) => read<Products>(`products:${scope}`, {}),
   saveProducts: (scope: string, products: Products | null) => write(`products:${scope}`, products),
 
+  /** Fortschrittsfotos ohne die Bilder selbst. Es gibt sie nur hier, auch nach dem Abmelden. */
+  photos: (scope: string) => read<Photo[]>(`photos:${scope}`, []),
+  savePhotos: (scope: string, photos: Photo[]) => write(`photos:${scope}`, photos.length ? photos : null),
+
   /** Ausgeblendete Hinweise im Fortschritt und bis wann */
   hints: (scope: string) => read<Record<string, number>>(`hints:${scope}`, {}),
   saveHints: (scope: string, hints: Record<string, number> | null) => write(`hints:${scope}`, hints),
@@ -88,7 +95,7 @@ export const storage = {
 
   /** Entfernt alles, was zu diesem Konto auf dem Gerät liegt. Nur nach dem Löschen des Kontos. */
   forget: (scope: string) => {
-    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync']) {
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos']) {
       kv.remove(`${kind}:${scope}`);
       kv.remove(`broken:${kind}:${scope}`);
     }

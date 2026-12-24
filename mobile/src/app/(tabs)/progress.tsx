@@ -52,6 +52,7 @@ export default function ProgressScreen() {
       <Screen title={t('tabProgress')} right={<DevBadge />}>
         <Empty icon="chart.line.uptrend.xyaxis" title={t('noProgress')} body={t('noProgressBody')} />
         <BodyWeight />
+        <PhotosRow />
       </Screen>
     );
   }
@@ -86,6 +87,7 @@ export default function ProgressScreen() {
         </Group>
       )}
       <BodyWeight />
+      <PhotosRow />
       <Group title={t('records')}>
         {records.slice(0, 3).map((r, i) => <RecordRow key={`${r.workoutId}-${r.exId}`} record={r} first={i === 0} />)}
         {records.length > 3 && <Row title={t('allRecords', { n: records.length })} onPress={() => router.push('/progress/records')} />}
@@ -94,6 +96,12 @@ export default function ProgressScreen() {
     </Screen>
   );
 }
+
+const PhotosRow = () => (
+  <Group>
+    <Row first icon="photo.on.rectangle" title={t('progressPhotos')} detail={t('progressPhotosHint')} onPress={() => router.push('/photos')} />
+  </Group>
+);
 
 /** Höchstens einer: zuerst eine leichtere Woche, dann Stillstand, dann ein vergessener Muskel. */
 function hintsFor(library: Library, lang: Lang, { deload, stuck, neglected }: { deload: boolean; stuck: Stuck[]; neglected: Neglected | null }) {

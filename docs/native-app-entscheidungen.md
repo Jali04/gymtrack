@@ -46,7 +46,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Muskeln: Sätze pro Woche statt drei verschiedener Ansichten.
 - Rekordliste statt Rängen, Trophäen und Abzeichen. Tagesserie, Tonnen-Volumen und Monatsrückblick entfallen.
 - Körpergewicht in zwei Tipps mit 7-Tage-Schnitt.
-- Fortschrittsfotos kommen als letzter Schritt, nur auf dem Handy und mit Face ID.
+- Fortschrittsfotos liegen nur auf dem Handy und sind mit Face ID geschützt.
 
 ## Ernährung und Supplements (2026-12-23)
 - Ein Tab „Ernährung“ mit einer Tagesseite statt vier Unterbereichen. Essenspläne bleiben lesbar.

@@ -10,6 +10,7 @@ import { ConsentMissing, downloadLibrary, downloadRest, newestDeletedWorkout, en
 import type { TextKey } from '../lib/i18n';
 import { mailTarget, supabase } from '../lib/supabase';
 import { editSaved, editSending, editsSaved, forgetScope, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
+import { forgetPhotos } from './photos';
 import { GUEST, storage } from './storage';
 
 let running: Promise<void> | null = null;
@@ -228,6 +229,7 @@ export const deleteAccount = guarded(async (password: string): Promise<AuthResul
     if (gone?.code !== 'user_not_found') return { ok: false, message: code === 'unauthorized' ? 'sessionExpired' : gone && authProblem(gone) === 'signInOffline' ? 'deleteUnknown' : 'deleteFailed' };
   }
   forgetScope(scope);
+  forgetPhotos(scope);
   setAccount({ email: null, sync: 'idle' });
   await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
   return { ok: true };

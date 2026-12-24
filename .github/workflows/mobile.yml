@@ -94,10 +94,12 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           npx expo prebuild -p ios
-          # Die Kamera ist nur für Barcodes da: Begründung ja, Mikrofon nein.
+          # Kamera für Barcodes und Fotos, Face ID vor den Fotos: Begründung ja. Mikrofon und ganze Mediathek: nein.
           plist=ios/DSCPLNDev/Info.plist
           plutil -extract NSCameraUsageDescription raw "$plist"
+          plutil -extract NSFaceIDUsageDescription raw "$plist"
           if plutil -extract NSMicrophoneUsageDescription raw "$plist"; then echo "Mikrofon-Text in $plist"; exit 1; fi
+          if plutil -extract NSPhotoLibraryUsageDescription raw "$plist"; then echo "Mediathek-Text in $plist"; exit 1; fi
           grep -rq NSCameraUsageDescription ios/DSCPLNDev/Supporting/de.lproj || { echo 'Deutscher Kamera-Text fehlt'; find ios -name '*.lproj' -not -path '*/Pods/*'; exit 1; }
       - name: Für den Simulator bauen
         if: steps.built.outputs.cache-hit != 'true'
@@ -169,12 +171,14 @@ jobs:
             xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
             flow flow-2.log
           fi
-      - name: Datenbank ist von der iCloud-Sicherung ausgenommen
+      - name: Datenbank und Fotos sind von der iCloud-Sicherung ausgenommen
         if: ${{ !cancelled() && env.UDID != '' }}
         run: |
           DATA=$(xcrun simctl get_app_container "$UDID" app.dscpln.dev data)
-          ls -l "$DATA/Documents/SQLite"
-          xattr -l "$DATA/Documents/SQLite" | tee /dev/stderr | grep -qi backup
+          for folder in SQLite Photos; do
+            ls -l "$DATA/Documents/$folder"
+            xattr -l "$DATA/Documents/$folder" | tee /dev/stderr | grep -qi backup
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

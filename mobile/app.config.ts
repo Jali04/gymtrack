@@ -14,6 +14,10 @@ function appId(): string {
   return id;
 }
 
+// Der deutsche Text steht in config/locales.
+const CAMERA = 'DSCPLN uses the camera to scan food barcodes and to take progress photos. Photos stay on this device, nothing is uploaded.';
+const FACE_ID = 'DSCPLN shows your progress photos only after Face ID.';
+
 const config: ExpoConfig = {
   name: isProduction ? 'DSCPLN' : 'DSCPLN Dev',
   slug: 'dscpln',
@@ -41,13 +45,17 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-sqlite',
     'expo-localization',
-    ['expo-secure-store', { faceIDPermission: false }],
+    // Den Schlüsselbund liest die App ohne Face ID, die Fotos zeigt sie erst danach.
+    ['expo-secure-store', { faceIDPermission: FACE_ID }],
+    ['expo-local-authentication', { faceIDPermission: FACE_ID }],
+    // Die Auswahl gehört iOS und braucht keine Erlaubnis für die ganze Mediathek.
+    ['expo-image-picker', { photosPermission: false, cameraPermission: CAMERA, microphonePermission: false }],
     // Nur lokale Mitteilungen (Pausentimer). Ohne Push-Berechtigung lässt sich
     // die App auch mit einer kostenlosen Apple-ID signieren.
     ['expo-notifications', { enableRemoteNotifications: false }],
-    // Nur Barcodes. Ohne die Angaben kämen Texte und Rechte fürs Mikrofon dazu.
+    // Barcodes und Fortschrittsfotos. Ohne die Angaben kämen Texte und Rechte fürs Mikrofon dazu.
     ['expo-camera', {
-      cameraPermission: 'DSCPLN uses the camera only to scan food barcodes. No images are saved or sent.',
+      cameraPermission: CAMERA,
       microphonePermission: false,
       recordAudioAndroid: false,
       // EAN und UPC liest iOS selbst, ohne ZXing. Auf Android fehlt damit der Scanner: Dort bräuchte es
