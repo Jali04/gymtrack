@@ -344,6 +344,7 @@ async function deleteTemplate() {
 }
 
 function startWorkoutFromTemplate(tmplId) {
+  if (workoutInTheWay()) return;
   const tmpl = db.templates.find(x => String(x.id) === String(tmplId)); if (!tmpl) return;
   db.currentWorkout = {
     id: uid(), date: Date.now(), startTime: Date.now(),
