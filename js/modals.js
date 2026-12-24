@@ -698,7 +698,8 @@ function _mergeBackup(imported, signedIn, photosReady) {
   }
 
   const ap = imported.activeProgram;
-  if (!db.activeProgram && _isMap(ap) && (db.programs || []).some(p => String(p.id) === String(ap.id))) db.activeProgram = ap;
+  const knownProgram = prog => _isMap(prog) && (db.programs || []).some(p => String(p.id) === String(prog.id));
+  if (!knownProgram(db.activeProgram) && knownProgram(ap)) db.activeProgram = ap;
 
   // Running workout: same rules as taking it over from the cloud (js/sync.js).
   if (imported.currentWorkout) _adoptRemoteCurrentWorkout({ current_workout: imported.currentWorkout });
