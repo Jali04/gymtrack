@@ -1029,11 +1029,12 @@ export function adoptGuest() {
   if (!(workouts.length || edits.length) || !isReady(state)) return;
   const all = applyEdits(emptyLibrary(), edits);
   const account = fullLibrary(state);
-  // Aus einer Sicherung können Kennungen stammen, die es im Konto schon gibt. Dort steht der neuere Stand.
+  // Was aus einer Sicherung kommt und hier nie geändert wurde, überschreibt den Stand im Konto nicht.
+  const loaded = new Set(edits.filter((e) => e.addOnly).map((e) => `${e.table}:${e.id}`));
+  const newer = <K extends 'templates' | 'programs' | 'measurements' | 'nutrition_logs'>(table: K) =>
+    (all[table] ?? []).filter((x) => !(loaded.has(`${table}:${x.id}`) && account[table]?.some((y) => y.id === x.id))) as NonNullable<Library[K]>;
   const guest: Library = {
-    ...all,
-    templates: missingFrom(all.templates, account.templates), programs: missingFrom(all.programs, account.programs),
-    measurements: missingFrom(all.measurements, account.measurements), nutrition_logs: missingFrom(all.nutrition_logs, account.nutrition_logs),
+    ...all, templates: newer('templates'), programs: newer('programs'), measurements: newer('measurements'), nutrition_logs: newer('nutrition_logs'),
   };
   adoptLibrary(guest, workouts, new Set([
     ...edits.filter((e) => e.table === 'exercises').map((e) => e.id),

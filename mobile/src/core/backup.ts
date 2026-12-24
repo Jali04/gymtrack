@@ -148,6 +148,8 @@ function closed(library: Library, exportedAt: number, now: number): Library {
   return { ...library, profile: { ...library.profile, weekStatus: { absences } } };
 }
 
+const hash = (text: string) => ([...text].reduce((h, ch) => (Math.imul(h, 31) + ch.codePointAt(0)!) | 0, 7) >>> 0).toString(36);
+
 /** null, wenn das keine Sicherung von DSCPLN ist */
 export function readBackup(raw: unknown, now = Date.now()): Backup | null {
   if (!isMap(raw)) return null;
@@ -155,7 +157,9 @@ export function readBackup(raw: unknown, now = Date.now()): Backup | null {
   const source = own ? raw.library : raw;
   if (!Array.isArray(source.exercises) || !Array.isArray(source.workouts)) return null;
   // Sehr alte Dateien haben den Plan als einzelnen Text.
-  const oldPlan = !own && !maps(source.mealPlans).length && typeof source.mealPlanText === 'string' ? [{ id: 'mp_text', content: source.mealPlanText, active: true }] : undefined;
+  const oldText = !own && !maps(source.mealPlans).length && typeof source.mealPlanText === 'string' ? source.mealPlanText.trim() : '';
+  // Die Kennung kommt aus dem Text: Dieselbe Datei zweimal ergibt einen Plan, eine andere noch einen.
+  const oldPlan = oldText ? [{ id: `mp_${hash(oldText)}`, content: oldText, active: true }] : undefined;
   const list = <K extends List>(table: K, raw = source[own ? table : WEB_NAME[table] ?? table]) => read(table, raw, own ? (x) => ownRow(table, x) : FROM_WEB[table] ?? ((x) => x));
   const settings = own ? source.profile?.settings : source.settings;
   const profile = own

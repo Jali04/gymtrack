@@ -362,6 +362,20 @@ describe('Abgleich', () => {
       expect(active()).toEqual(['A neu']);
       expect(inAccount('meal_plans').map((x) => x.content).sort()).toEqual(['A im Web', 'A neu', 'B', 'C']);
     });
+    it('offline auf beiden Geräten geändert: Der andere Text bleibt als weiterer Plan', async () => {
+      for (const later of [-60_000, 60_000]) {
+        mockDisk.clear();
+        mockDb.tables.meal_plans = [plan('a', 'A', true)];
+        const app = await signedIn();
+        app.saveMealPlan(planToEdit(lib(app)), 'A neu');
+        Object.assign(inAccount('meal_plans')[0], { content: 'A im Web', updated_at: Date.now() + later });
+        await app.syncNow();
+        await app.syncNow();
+        expect(active()).toEqual([later < 0 ? 'A neu' : 'A im Web']);
+        expect(mealPlansOf(lib(app)).map((x) => x.content).sort()).toEqual(['A im Web', 'A neu']);
+        expect(app.getState().edits).toEqual([]);
+      }
+    });
     it('nach dem Leeren gilt der nächste, und das Einlesen bringt den Text zurück', async () => {
       mockDb.tables.meal_plans = [plan('a', 'A', true), plan('b', 'B', false, 1)];
       const app = await signedIn();
@@ -380,18 +394,20 @@ describe('Abgleich', () => {
       app.importBackup(file({ mealPlanText: 'Alter Plan' }));
       await app.syncNow();
       expect(active()).toEqual(['Alter Plan']);
+      expect([app.importBackup(file({ mealPlanText: 'Alter Plan ' })), app.importBackup(file({ mealPlanText: 'Noch einer' }))]).toEqual([0, 1]);
     });
     it('ein Stand aus einer alten Sicherung überschreibt beim Übernehmen nichts', async () => {
       mockDb.tables.meal_plans = [plan('a', 'Neu und lang', true)];
-      mockDb.tables.measurements = [{ id: 'm', user_id: user, date: NOW, weight: 80, updated_at: 5 }];
+      mockDb.tables.measurements = [{ id: 'm', user_id: user, date: NOW, weight: 80, updated_at: 5 }, { id: 'n', user_id: user, date: NOW, weight: 60, updated_at: 5 }];
       const guest = boot();
-      guest.importBackup(file({ mealPlans: [{ id: 'a', content: 'Alt', active: true }, { id: 'l', content: ' ' }], measurements: [{ id: 'm', date: NOW, weight: 70 }] }));
+      guest.importBackup(file({ mealPlans: [{ id: 'a', content: 'Alt', active: true }, { id: 'l', content: ' ' }], measurements: [{ id: 'm', date: NOW, weight: 70 }, { id: 'n', date: NOW, weight: 60 }] }));
+      guest.saveItem('measurements', { ...lib(guest).measurements!.find((x) => x.id === 'n')!, weight: 71 });
       const app = await signedIn();
       app.adoptGuest();
       await app.syncNow();
       expect(active()).toEqual(['Neu und lang']);
       expect(inAccount('meal_plans').map((x) => x.content)).toEqual(['Neu und lang', 'Alt']);
-      expect(inAccount('measurements').map((x) => x.weight)).toEqual([80]);
+      expect(inAccount('measurements').map((x) => x.weight)).toEqual([80, 71]);
     });
     it('ohne Konto geschrieben und geleert ist nichts zum Übernehmen', async () => {
       const guest = boot();

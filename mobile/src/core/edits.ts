@@ -324,6 +324,15 @@ export async function sendEdit(
       const value = mergeValue(base[key], local[key], remote[key], localIsNewer, ownRows.map((x) => x[key]), key);
       if (!same(value, remote[key])) changes[key] = value ?? null;
     }
+    if (edit.table === 'meal_plans' && edit.base && ![base.content, local.content, ...ownRows.map((x) => x.content)].includes(remote.content) && local.content !== base.content) {
+      // Zwei Geräte haben den Text geändert. Der unterlegene bleibt als weiterer Plan, bei jedem Versuch unter derselben Kennung.
+      const content = String(changes.content == null ? local.content : remote.content);
+      if (content.trim()) {
+        const other = { ...remote, ...own, id: `${edit.id}_${row.updated_at}`, content, active: false, updated_at: at };
+        const { error } = await client.from(edit.table).upsert([other], { onConflict: 'id,user_id', ignoreDuplicates: true });
+        if (error) throw error;
+      }
+    }
     if (!Object.keys(changes).length) return to(row);
     changes.updated_at = Math.max(edit.at, Number(row.updated_at) + 1);
     sending(changes.updated_at);
