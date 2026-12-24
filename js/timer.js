@@ -552,7 +552,7 @@ function _saveHiitLog() {
     if (exEntry) {
       if (!exEntry.hiitSets) exEntry.hiitSets = [];
       exEntry.hiitSets.push(setObj);
-      if (tNote) exEntry.note = exEntry.note ? exEntry.note + '\\n' + tNote : tNote;
+      if (tNote) exEntry.note = exEntry.note ? exEntry.note + '\n' + tNote : tNote;
     }
   }
 
