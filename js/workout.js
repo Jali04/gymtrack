@@ -254,7 +254,7 @@ function deleteLogWorkout(id) {
 
 function openStartOptionsModal() {
   const btnProg = document.getElementById('btnStartProgOpt');
-  if (db.activeProgram && db.activeProgram.id) {
+  if (db.activeProgram && (db.programs || []).some(p => String(p.id) === String(db.activeProgram.id))) {
     btnProg.style.display = 'block';
   } else {
     btnProg.style.display = 'none';
