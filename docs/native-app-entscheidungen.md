@@ -38,3 +38,12 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Keine Tagestypen „Active Rest“ und „Couch Potato“: Ein Tag ohne Vorlage ist ein Ruhetag.
 - Programme auch als Reihenfolge („als Nächstes dran“), damit ein verpasster Tag nicht verloren geht. Feste Wochentage bleiben möglich.
 - Krankheit, Urlaub und Deload an einer Stelle eintragen. Nach langer Pause „Leichter starten“ anbieten, auch ohne Claude.
+
+## Fortschritt (2026-12-23)
+- Eigener Tab mit einer Übersicht statt vier Unterseiten. Der Kalender steht im Verlauf.
+- Eine Wochenkarte: Trainings zum Wochenziel, Sätze, Mobility. Die Wochenserie pausiert bei Krank und Urlaub.
+- Eine Seite je Übung mit Kurve und Bestwerten.
+- Muskeln: Sätze pro Woche statt drei verschiedener Ansichten.
+- Rekordliste statt Rängen, Trophäen und Abzeichen. Tagesserie, Tonnen-Volumen und Monatsrückblick entfallen.
+- Körpergewicht in zwei Tipps mit 7-Tage-Schnitt.
+- Fortschrittsfotos kommen als letzter Schritt, nur auf dem Handy und mit Face ID.
