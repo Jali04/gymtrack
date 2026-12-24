@@ -1,4 +1,4 @@
-// Änderungen an Vorlagen, Programmen, Übungen, gespeicherten Trainings und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
+// Änderungen an Vorlagen, Programmen, Übungen, gespeicherten Trainings, Messungen und einzelnen Feldern des Profils: erst auf dem Gerät, dann im Konto.
 //
 // Jede Änderung merkt sich den Stand, von dem sie ausging. Beim Hochladen wird
 // nur geschrieben, was sich hier geändert hat, und nur, wenn die Zeile im Konto
@@ -7,17 +7,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  fromExercise, fromProfileFields, fromProgram, fromTemplate, fromWorkoutFields, PROFILE_ID, toExercise, toProfileFields, toProgram, toTemplate, toWorkout,
+  fromExercise, fromMeasurement, fromProfileFields, fromProgram, fromTemplate, fromWorkoutFields, PROFILE_ID, profileColumns, toExercise, toMeasurement, toProfileFields, toProgram, toTemplate, toWorkout,
   type ProfileFields, type Row,
 } from './rows';
 import { SignedOut } from './sync';
-import type { Exercise, Library, Program, Template, Workout } from './types';
+import type { Exercise, Library, Measurement, Program, Template, Workout } from './types';
 
 export interface EditableTypes {
   templates: Template;
   programs: Program;
   exercises: Exercise;
   workouts: Workout;
+  measurements: Measurement;
   /** Nur die Felder, die diese App ändern darf. Der Rest des Profils bleibt unberührt. */
   profiles: ProfileFields;
 }
@@ -44,19 +45,23 @@ const MAPPING = {
   programs: { from: fromProgram as (item: Item) => Row, to: toProgram as (r: Row) => Item },
   exercises: { from: fromExercise as (item: Item) => Row, to: toExercise as (r: Row) => Item },
   workouts: { from: fromWorkoutFields as (item: Item) => Row, to: toWorkout as (r: Row) => Item },
+  measurements: { from: fromMeasurement as (item: Item) => Row, to: toMeasurement as (r: Row) => Item },
   profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item },
 };
 
 export const profileFields = ({ profile }: Library): ProfileFields => ({
-  id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, weekStatus: profile.weekStatus, updated_at: profile.updated_at,
+  id: PROFILE_ID, activeProgramId: profile.activeProgramId, exerciseFlags: profile.exerciseFlags, weekStatus: profile.weekStatus,
+  weeklyGoal: profile.settings.weeklyGoal, updated_at: profile.updated_at,
 });
 
-const itemsOf = (library: Library, table: EditTable): Item[] => (table === 'profiles' ? [profileFields(library)] : library[table]);
+const itemsOf = (library: Library, table: EditTable): Item[] => (table === 'profiles' ? [profileFields(library)] : library[table] ?? []);
 
 function withItems(library: Library, table: EditTable, items: Item[]): Library {
   if (table !== 'profiles') return { ...library, [table]: items };
-  const { id: _id, ...fields } = items[0] as ProfileFields;
-  return { ...library, profile: { ...library.profile, ...fields } };
+  const { id: _id, weeklyGoal, ...fields } = items[0] as ProfileFields;
+  // Änderungen aus älteren App-Versionen kennen das Wochenziel noch nicht.
+  const settings = weeklyGoal === undefined ? library.profile.settings : { ...library.profile.settings, weeklyGoal };
+  return { ...library, profile: { ...library.profile, ...fields, settings } };
 }
 
 /** Postgres gibt die Schlüssel in eigener Reihenfolge zurück. */
@@ -133,11 +138,16 @@ export function applyEdits(library: Library, edits: Edit[]): Library {
   }, library);
 }
 
+const hasGoal = (table: EditTable, item: Item | null) => table !== 'profiles' || (item as ProfileFields).weeklyGoal !== undefined;
+const withGoal = (item: Item, from: Item | null): Item => ({ ...item, weeklyGoal: (from as ProfileFields | null)?.weeklyGoal }) as ProfileFields;
+
 /** Trägt eine Änderung ein. Mehrere an derselben Sache werden zu einer. */
 export function addEdit(edits: Edit[], library: Library, table: EditTable, id: string, item: Item | null, now = Date.now()): Edit[] {
   const previous = editFor(edits, table, id);
   const inAccount = itemsOf(library, table).find((x) => x.id === id) ?? null;
-  const base = previous ? previous.base : inAccount;
+  // Wartet noch eine Änderung aus einer App-Version ohne Wochenziel, fehlt es in ihrem Ausgangsstand. Das heißt nicht „hier geändert“.
+  const older = previous?.base && !hasGoal(table, previous.item);
+  const base = older ? withGoal(previous.base!, inAccount) : previous ? previous.base : inAccount;
   // Später als der Stand, den sie ersetzt oder zurückholt, auch wenn die Uhr dieses Geräts nachgeht.
   const at = Math.max(now, ...(previous?.sent ?? []).map((x) => (x.updated_at ?? 0) + 1), (previous?.at ?? 0) + 1, (base?.updated_at ?? 0) + 1, (item?.updated_at ?? 0) + 1);
   const edit: Edit = { table, id, item: item && { ...item, updated_at: at }, base, at, rev: (previous?.rev ?? 0) + 1, sent: previous?.sent };
@@ -153,7 +163,8 @@ export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[
     const at = Math.max(e.at, (saved?.updated_at ?? 0) + 1);
     // Beim Hochladen kann etwas von anderen Geräten dazugekommen sein.
     // Nach einem abgelehnten Löschen auch.
-    const start = sent.item ?? sent.base;
+    const known = sent.item ?? sent.base;
+    const start = known && !hasGoal(e.table, known) ? withGoal(known, e.base) : known;
     const item = e.item && start && saved ? mergeItem(start, e.item, saved) : e.item;
     return [{ ...e, item: item && { ...item, updated_at: at }, base: saved, at, sent: undefined }];
   });
@@ -161,6 +172,8 @@ export function settleEdit(edits: Edit[], sent: Edit, saved: Item | null): Edit[
 
 /** Trägt den Stand aus dem Konto in die Kontokopie ein. */
 export function withSaved(library: Library, table: EditTable, id: string, saved: Item | null): Library {
+  // Noch nie geladen: Eine einzelne Zeile sähe aus, als wäre das alles. Der nächste Abgleich bringt die ganze Liste.
+  if (table !== 'profiles' && !library[table]) return library;
   const items = itemsOf(library, table);
   const next = items.some((x) => x.id === id)
     ? items.flatMap((x) => (x.id === id ? (saved ? [saved] : []) : [x]))
@@ -261,7 +274,7 @@ export async function sendEdit(
     changes.updated_at = Math.max(edit.at, Number(row.updated_at) + 1);
     sending(changes.updated_at);
     const { data, error } = await client.from(edit.table)
-      .update(changes)
+      .update(isProfile ? profileColumns(changes, row) : changes)
       .match(key).eq('updated_at', row.updated_at).select('*');
     if (error) throw error;
     if (data.length) return to(data[0]);

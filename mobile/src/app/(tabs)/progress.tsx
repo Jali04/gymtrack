@@ -6,6 +6,7 @@ import { findExercise } from '../../core/exercises';
 import { curves, musclesPerWeek, needsDeload, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStreak } from '../../core/progress';
 import type { Library } from '../../core/types';
 import { BodyMap } from '../../features/BodyMap';
+import { BodyWeight } from '../../features/BodyWeight';
 import { ExerciseLine } from '../../features/ExerciseLine';
 import { LoadingCard } from '../../features/LoadingCard';
 import { RecordRow } from '../../features/RecordRow';
@@ -16,7 +17,7 @@ import { fullLibrary, isReady, useApp } from '../../state/store';
 import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
-import { radius, space, useColors } from '../../ui/theme';
+import { radius, space, TOUCH, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
 
 const SHOWN = 4;
@@ -40,6 +41,7 @@ export default function ProgressScreen() {
     return (
       <Screen title={t('tabProgress')} right={<DevBadge />}>
         <Empty icon="chart.line.uptrend.xyaxis" title={t('noProgress')} body={t('noProgressBody')} />
+        <BodyWeight />
       </Screen>
     );
   }
@@ -75,6 +77,7 @@ export default function ProgressScreen() {
           <Row title={t('allMuscles')} onPress={() => router.push('/progress/muscles')} />
         </Group>
       )}
+      <BodyWeight />
       <Group title={t('records')}>
         {records.slice(0, 3).map((r, i) => <RecordRow key={`${r.workoutId}-${r.exId}`} record={r} first={i === 0} />)}
         {records.length > 3 && <Row title={t('allRecords', { n: records.length })} onPress={() => router.push('/progress/records')} />}
@@ -148,12 +151,17 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
           <Text style={{ flex: 1 }}>{streak === 1 ? t('streakWeek') : t('streakWeeks', { n: streak })}</Text>
         </View>
       )}
+      <Tap onPress={() => router.push('/progress/goal')} style={[styles.line, styles.change]}>
+        <Text variant="label" color="accentText">{t('changeGoal')}</Text>
+        <Icon name="chevron.right" size={12} color="accentText" />
+      </Tap>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  change: { alignSelf: 'flex-start', minHeight: TOUCH, marginVertical: -space.s },
   goal: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed' },
   bar: { alignSelf: 'stretch', borderRadius: radius.field / 2, borderCurve: 'continuous' },
   none: { alignSelf: 'stretch', height: 3, borderRadius: 2 },

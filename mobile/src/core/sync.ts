@@ -1,14 +1,14 @@
 // Abgleich mit dem Konto.
 //
 // Trainings legt die App nur neu an (insert, vorhandene Zeilen bleiben
-// unberührt). Vorlagen, Übungen und einzelne Felder des Profils lassen sich
+// unberührt). Alles Übrige, auch einzelne Felder des Profils, lässt sich
 // ändern, siehe edits.ts.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { hasHealthConsent } from './consent';
 import { START_EXERCISES } from './exercises';
-import { fromExercise, fromWorkout, toExercise, toProfile, toProgram, toTemplate, toWorkout } from './rows';
+import { fromExercise, fromWorkout, toExercise, toMeasurement, toProfile, toProgram, toTemplate, toWorkout } from './rows';
 import type { Library, Workout } from './types';
 
 const PAGE = 1000; // Supabase liefert höchstens 1000 Zeilen pro Anfrage
@@ -92,11 +92,12 @@ async function readAll(client: SupabaseClient, table: string, userId: string): P
 }
 
 export async function downloadLibrary(client: SupabaseClient, userId: string): Promise<Library> {
-  const [exercises, templates, programs, workouts, profile] = await Promise.all([
+  const [exercises, templates, programs, workouts, measurements, profile] = await Promise.all([
     readAll(client, 'exercises', userId),
     readAll(client, 'templates', userId),
     readAll(client, 'programs', userId),
     readAll(client, 'workouts', userId),
+    readAll(client, 'measurements', userId),
     client
       .from('profiles')
       .select('active_program_id, exercise_flags, custom_categories, week_status, settings, updated_at')
@@ -115,5 +116,6 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     programs: programs.map(toProgram),
     profile: toProfile(profile.data),
     workouts: workouts.map(toWorkout),
+    measurements: measurements.map(toMeasurement),
   };
 }

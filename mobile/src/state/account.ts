@@ -37,7 +37,7 @@ export function syncNow(): Promise<void> {
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
  * Gelöscht wird zuletzt und andersherum: eine Übung erst, wenn kein Training und keine Vorlage mehr darauf zeigt.
  */
-const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts'];
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements'];
 const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
 const inOrder = (edits: Edit[]) => [...edits].sort((a, b) => rank(a) - rank(b));
 

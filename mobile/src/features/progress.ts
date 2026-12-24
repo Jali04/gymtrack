@@ -54,3 +54,7 @@ export const METRIC_SHORT: Record<Metric, TextKey> = { ...METRIC_NAME, e1rm: 'me
 export const setsText = (n: number, lang: Lang) => (n === 1 ? t('setsPerWeekOne') : t('setsPerWeek', { n: numberText(n, lang) }));
 
 export const chartPoints = (points: Point[]) => points.map(({ time, value, eased }) => ({ time, value, pale: eased }));
+
+/** Eine Nachkommastelle: Genauer ist keine Waage zu Hause. */
+export const bodyWeightNumber = (kg: number, unit: Unit, lang: Lang) => numberText(weightIn(kg, unit), lang, 1);
+export const bodyWeightText = (kg: number, unit: Unit, lang: Lang) => `${bodyWeightNumber(kg, unit, lang)} ${unit}`;
