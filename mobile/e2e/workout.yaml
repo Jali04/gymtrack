@@ -303,9 +303,9 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09x-foto-auswahl
 - tapOn:
     point: '17%,45%'
+# Der Haken oben rechts übernimmt die Auswahl.
 - tapOn:
-    text: 'Hinzufügen|Add|Fertig|Done'
-    optional: true
+    point: '90%,16%'
 - extendedWaitUntil:
     visible: 'Foto vom.*'
     timeout: 15000
@@ -348,6 +348,11 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Bisher 2 Einträge, 672 kcal'
 # Der Simulator hat keine Kamera, und abgefragt wird hier nichts: nur die Seite und eine falsche Nummer.
 - tapOn: 'Barcode scannen.*'
+# Erst wenn das Kamerabild da ist, bleibt das Feld an seiner Stelle.
+- extendedWaitUntil:
+    visible: 'Halte den Barcode.*'
+    timeout: 20000
+    optional: true
 - tapOn: 'Oder Nummer eintippen'
 - inputText: '12345678'
 - tapOn: 'Nachschlagen'
