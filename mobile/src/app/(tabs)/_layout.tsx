@@ -6,7 +6,7 @@ import { useColors } from '../../ui/theme';
 export default function TabLayout() {
   const c = useColors();
   return (
-    <NativeTabs tintColor={c.accentText} minimizeBehavior="onScrollDown">
+    <NativeTabs tintColor={c.accentText} minimizeBehavior="never">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf="dumbbell.fill" md="fitness_center" />
         <NativeTabs.Trigger.Label>{t('tabTraining')}</NativeTabs.Trigger.Label>
