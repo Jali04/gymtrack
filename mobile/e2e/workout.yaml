@@ -351,7 +351,7 @@ name: Training von Anfang bis Ende
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
 - tapOn: 'Claude fragen.*'
-- assertVisible: 'Dafür brauchst du ein Konto'
+- assertVisible: 'Verbinden geht nur in der Store-App.*'
 - takeScreenshot: 10f-claude
 - tapOn:
     point: '8%,9%'

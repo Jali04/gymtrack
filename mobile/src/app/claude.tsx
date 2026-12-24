@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import { env, isDev, legalUrls } from '../lib/env';
@@ -38,9 +38,10 @@ export default function ClaudePage() {
     setChecking(false);
     if (found && !found.length) notice(t('notConnected'), t('notConnectedBody'));
   };
-  useEffect(() => {
+  // Bei jeder Rückkehr neu, etwa nach dem Anmelden oder Verbinden.
+  useFocusEffect(useCallback(() => {
     if (!guest && !isDev) void claudeAccess().then(setApps);
-  }, [guest]);
+  }, [guest]));
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl }}>
@@ -69,7 +70,7 @@ export default function ClaudePage() {
             </Card>
           ))}
           {!!apps?.length && <Questions />}
-          {!!apps?.length && <Connected apps={apps} onChange={(id) => setApps(apps.filter((x) => x.id !== id))} />}
+          {!!apps?.length && <Connected apps={apps} onChange={(id) => setApps((now) => now?.filter((x) => x.id !== id) ?? now)} />}
           {!!apps && sync === 'consent' && (
             <Card>
               <Text color="muted">{t('claudeConsent')}</Text>

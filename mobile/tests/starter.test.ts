@@ -91,15 +91,14 @@ it('ausgeblendete Hinweise kommen nach der Frist wieder und sammeln sich nicht a
   const app = boot();
   app.hideHint('deload', 100, 50);
   app.hideHint('stuck:e1', 300, 200);
-  expect(app.getState().prefs.hiddenHints).toEqual({ 'guest:stuck:e1': 300 });
-  const hidden = () => app.hintHidden(app.getState(), 'stuck:e1', 200);
-  expect(hidden()).toBe(true);
+  expect(app.getState().hints).toEqual({ 'stuck:e1': 300 });
   // Je Konto, und mit dem Konto verschwinden sie.
   app.switchScope('u1');
-  expect(hidden()).toBe(false);
+  expect(app.getState().hints).toEqual({});
   app.hideHint('stuck:e1', 300, 200);
   app.forgetScope('u1');
-  expect(Object.keys(app.getState().prefs.hiddenHints!)).toEqual(['guest:stuck:e1']);
+  expect(app.getState().hints).toEqual({ 'stuck:e1': 300 });
+  expect(mockDisk.has('hints:u1')).toBe(false);
 });
 
 describe('Claude', () => {

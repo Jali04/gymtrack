@@ -52,6 +52,8 @@ export interface AppState {
   created: string | null;
   current: Workout | null;
   rest: RestTimer | null;
+  /** Ausgeblendete Hinweise und bis wann */
+  hints: Record<string, number>;
   prefs: Prefs;
   sync: SyncStatus;
   lastSync: number | null;
@@ -90,6 +92,7 @@ function load(scope: string) {
     library: library ?? emptyLibrary(),
     localWorkouts,
     edits: storage.edits(scope),
+    hints: storage.hints(scope),
     current: finished ? null : current,
     // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
     lastSync: library ? storage.lastSync(scope) : null,
@@ -440,14 +443,11 @@ export function updatePrefs(patch: Partial<Prefs>) {
 /** Nur ganz am Anfang, bis man ohne Konto loslegt oder sich anmeldet. */
 export const showsWelcome = (s: AppState): boolean => s.scope === GUEST && !s.prefs.welcomed;
 
-const hintKey = (scope: string, key: string) => `${scope}:${key}`;
-/** Je Konto, denn die Startübungen heißen in allen gleich. */
-export const hintHidden = (s: AppState, key: string, now: number): boolean => (s.prefs.hiddenHints?.[hintKey(s.scope, key)] ?? 0) > now;
-
 /** Blendet einen Hinweis im Fortschritt aus. Abgelaufene fallen dabei weg. */
 export function hideHint(key: string, until: number, now = Date.now()) {
-  const others = Object.entries(state.prefs.hiddenHints ?? {}).filter(([, end]) => end > now);
-  updatePrefs({ hiddenHints: { ...Object.fromEntries(others), [hintKey(state.scope, key)]: until } });
+  const hints = { ...Object.fromEntries(Object.entries(state.hints).filter(([, end]) => end > now)), [key]: until };
+  storage.saveHints(state.scope, hints);
+  set({ hints });
 }
 
 /* ---- Vorlagen und Programme ---- */
@@ -876,8 +876,7 @@ export function forgetScope(scope: string) {
   switchScope(GUEST);
   storage.forget(scope);
   // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
-  const hiddenHints = Object.fromEntries(Object.entries(state.prefs.hiddenHints ?? {}).filter(([key]) => !key.startsWith(hintKey(scope, ''))));
-  updatePrefs({ hiddenHints, bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+  updatePrefs({ bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
