@@ -13,7 +13,7 @@ import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, typ
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
 import { editedWorkout, withKeys } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
-import { foodNamed, goalsOf, mealPlanOf, type Meal } from '../core/nutrition';
+import { foodNamed, goalsOf, hasPlanText, mealPlanOf, type Meal } from '../core/nutrition';
 import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
 import { sharedItems, type Shared } from '../core/share';
 import { isStartGoals, START_FOODS } from '../core/start-foods';
@@ -79,7 +79,7 @@ const guestFlagged = (edits: Edit[]) => {
 /** Was sich ins Konto übernehmen lässt. Gelöschtes und Archiviertes ist für sich genommen nichts davon. */
 const guestItems = (edits: Edit[]) => new Set([
   // Haken gehören zu ihrem Supplement.
-  ...edits.filter((e) => e.item && e.table !== 'profiles' && e.table !== 'supplement_log').map((e) => e.id), ...guestFlagged(edits),
+  ...edits.filter((e) => e.item && e.table !== 'profiles' && e.table !== 'supplement_log' && !(e.table === 'meal_plans' && !hasPlanText(e.item as MealPlan))).map((e) => e.id), ...guestFlagged(edits),
   ...absencesOf(applyEdits(emptyLibrary(), edits)).map((a) => a.id),
 ]).size;
 
@@ -755,16 +755,34 @@ export function saveFood(opened: Food | null, edited: Food) {
 
 export const mealPlansReady = (s: AppState) => isReady(s) && !!s.library.meal_plans;
 
-/** Speichert den Text und macht den Plan zum geltenden. `opened` ist der Stand beim Öffnen, null beim ersten Plan. */
+/** Schreibt, was sich daran geändert hat. Aktiv ist danach genau einer, auch die Web-App zeigt dann denselben. */
+function savePlans(plans: MealPlan[]) {
+  const current = (mealPlanOf({ meal_plans: plans }) ?? plans.find((x) => x.active) ?? plans[0])?.id;
+  const saved = new Map(fullLibrary(state).meal_plans?.map((x) => [x.id, x]));
+  saveItems(plans.map((x) => ({ ...x, active: x.id === current })).filter((x) => !same(x, saved.get(x.id))).map((x): Change => ['meal_plans', x]));
+}
+
+/** Speichert den Text und macht den Plan zum geltenden, ohne Text den nächsten. `opened` ist der Stand beim Öffnen, null beim ersten Plan. */
 export function saveMealPlan(opened: MealPlan | null, content: string) {
   const plans = fullLibrary(state).meal_plans ?? [];
   const now = opened && plans.find((x) => x.id === opened.id);
-  const edited: MealPlan = { ...(opened ?? { id: uid(), name: t('myMealPlan'), order: 0 }), content, active: true };
-  const next = opened && now ? mergeItem(opened, edited, now) : edited;
-  saveItems([
-    ...(same(next, now) ? [] : [['meal_plans', next] as Change]),
-    ...plans.filter((x) => x.active && x.id !== next.id).map((x): Change => ['meal_plans', { ...x, active: false }]),
-  ]);
+  const next: MealPlan = { ...(now ?? opened ?? { id: uid(), name: t('myMealPlan'), order: 0 }), content, active: true };
+  // Inzwischen auch woanders geändert: Der andere Text bleibt als weiterer Plan.
+  const theirs = now && hasPlanText(now) && now.content !== opened.content && now.content !== content ? [{ ...now, id: uid(), active: false }] : [];
+  savePlans([next, ...theirs, ...plans.filter((x) => x.id !== next.id).map((x) => ({ ...x, active: false }))]);
+}
+
+/** Der geltende Plan bleibt, andere kommen dazu. Derselbe Text nicht doppelt. */
+function adoptPlans(guest: Library, account: Library) {
+  const own = account.meal_plans ?? [];
+  const added = (guest.meal_plans ?? []).filter((x) => hasPlanText(x) && !own.some((y) => y.content.trim() === x.content.trim())).map((x) => {
+    const here = own.find((y) => y.id === x.id);
+    if (!here) return x;
+    // Ein geleerter bekommt seinen Text zurück, ein inzwischen geänderter bleibt.
+    return hasPlanText(here) ? { ...x, id: uid() } : { ...here, content: x.content, active: x.active };
+  });
+  const kept = own.filter((x) => !added.some((y) => y.id === x.id));
+  if (added.length) savePlans([...kept, ...added.map((x) => (mealPlanOf(account) ? { ...x, active: false } : x))]);
 }
 
 export const products = () => storage.products(state.scope);
@@ -996,10 +1014,12 @@ function adoptNutrition(guest: Library, account: Library, goals: GoalValues | nu
       // Aus der Startliste und umbenannt: Unter ihrer Kennung steht im Konto noch das Original.
       .map((x): Change => ['food_library', START_FOODS.some((y) => y.id === x.id) ? { ...x, id: uid(), custom: true } : x]),
     ...(guest.nutrition_logs ?? []).map((x): Change => ['nutrition_logs', x]),
-    // Der Plan im Konto gilt weiter. Einen anderen kann man dort wählen, derselbe Text kommt nicht doppelt.
-    ...(guest.meal_plans ?? []).filter((x) => !account.meal_plans?.some((y) => y.content.trim() === x.content.trim()))
-      .map((x): Change => ['meal_plans', mealPlanOf(account) ? { ...x, active: false } : x]),
   ]);
+}
+
+function missingFrom<T extends { id: string }>(list: T[] | undefined, own: { id: string }[] | undefined): T[] {
+  const known = new Set(own?.map((x) => x.id));
+  return (list ?? []).filter((x) => !known.has(x.id));
 }
 
 /** Übernimmt auf Wunsch alles, was ohne Konto entstanden ist, ins angemeldete Konto. */
@@ -1007,7 +1027,14 @@ export function adoptGuest() {
   const workouts = guestWorkouts();
   const edits = state.scope === GUEST ? [] : storage.edits(GUEST);
   if (!(workouts.length || edits.length) || !isReady(state)) return;
-  const guest = applyEdits(emptyLibrary(), edits);
+  const all = applyEdits(emptyLibrary(), edits);
+  const account = fullLibrary(state);
+  // Aus einer Sicherung können Kennungen stammen, die es im Konto schon gibt. Dort steht der neuere Stand.
+  const guest: Library = {
+    ...all,
+    templates: missingFrom(all.templates, account.templates), programs: missingFrom(all.programs, account.programs),
+    measurements: missingFrom(all.measurements, account.measurements), nutrition_logs: missingFrom(all.nutrition_logs, account.nutrition_logs),
+  };
   adoptLibrary(guest, workouts, new Set([
     ...edits.filter((e) => e.table === 'exercises').map((e) => e.id),
     ...guestFlagged(edits),
@@ -1041,6 +1068,7 @@ function adoptLibrary(guest: Library, workouts: Workout[], used: Set<string>, go
   saveItems((guest.measurements ?? []).map((m): Change => ['measurements', m]));
   adoptSupplements(guest, account);
   adoptNutrition(guest, account, goals);
+  adoptPlans(guest, account);
   const goal = guest.profile.settings.weeklyGoal;
   if (goal && !account.profile.settings.weeklyGoal) saveWeeklyGoal(goal);
   saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));
@@ -1058,10 +1086,6 @@ export const backupOf = (s: AppState): Backup => ({ library: fullLibrary(s), bod
 export function importBackup({ library, body, unit }: Backup, at = Date.now()): number {
   if (!isReady(state)) return 0;
   const now = fullLibrary(state);
-  const fresh = <T extends { id: string }>(list: T[] | undefined, own: { id: string }[] | undefined) => {
-    const known = new Set(own?.map((x) => x.id));
-    return (list ?? []).filter((x) => !known.has(x.id));
-  };
   // Dieselbe Übung, auch wenn sie hier inzwischen anders heißt oder einen anderen Typ hat. Eine
   // unberührte Startübung darf dagegen Muskeln und Notizen aus der Datei bekommen.
   const untouched = (id: string) => {
@@ -1083,14 +1107,14 @@ export function importBackup({ library, body, unit }: Backup, at = Date.now()): 
   });
   const added: Library = {
     ...library,
-    templates: fresh(library.templates, now.templates),
-    programs: fresh(library.programs, now.programs),
+    templates: missingFrom(library.templates, now.templates),
+    programs: missingFrom(library.programs, now.programs),
     // Ein hier beendetes Programm fängt nicht von selbst wieder an.
     profile: now.programs.some((x) => x.id === library.profile.activeProgramId) ? { ...library.profile, activeProgramId: null } : library.profile,
-    measurements: fresh(library.measurements, now.measurements),
-    nutrition_logs: fresh(library.nutrition_logs, now.nutrition_logs),
+    measurements: missingFrom(library.measurements, now.measurements),
+    nutrition_logs: missingFrom(library.nutrition_logs, now.nutrition_logs),
     food_library: foods,
-    meal_plans: fresh(library.meal_plans, now.meal_plans),
+    meal_plans: missingFrom(library.meal_plans, now.meal_plans?.filter(hasPlanText)),
   };
   // Der neue Stempel (`at`) lässt ein im Konto gelöschtes Training wieder zu: Das ist hier ausdrücklich gewünscht.
   const workouts = library.workouts.map((w) => ({

@@ -193,7 +193,7 @@ export function foodColumns({ per, ...columns }: Row): Row {
 }
 
 export const toMealPlan = (r: Row): MealPlan => ({
-  id: String(r.id), name: String(r.name ?? ''), content: String(r.content ?? ''), active: r.active === true, order: Number(r.sort_order) || 0, updated_at: Number(r.updated_at) || 0,
+  id: String(r.id), name: String(r.name || 'Mein Plan'), content: String(r.content ?? ''), active: r.active === true, order: Number(r.sort_order) || 0, updated_at: Number(r.updated_at) || 0,
 });
 export const fromMealPlan = (x: MealPlan): Row => ({ name: x.name, content: x.content, active: x.active, sort_order: x.order });
 

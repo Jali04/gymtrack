@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { goalProblem, suggestGoals, type BodyData } from '../src/core/calorie-goal';
+import { readBackup } from '../src/core/backup';
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { dayKey, shiftDay } from '../src/core/ease';
 import { mergeItem } from '../src/core/edits';
@@ -339,7 +340,65 @@ describe('Abgleich', () => {
     Object.assign(inAccount('meal_plans')[1], { name: 'Masse', updated_at: Date.now() + 1000 });
     app.saveMealPlan(opened, 'Reis und Huhn');
     await app.syncNow();
+    expect(inAccount('meal_plans')).toHaveLength(2);
     expect(inAccount('meal_plans')[1]).toMatchObject({ name: 'Masse', content: 'Reis und Huhn' });
+  });
+  describe('mehrere Pläne', () => {
+    const plan = (id: string, content: string, active: boolean, sort_order = 0) => ({ id, user_id: user, name: id, content, active, sort_order, updated_at: 5 });
+    const change = (id: string, patch: object) => Object.assign(inAccount('meal_plans').find((x) => x.id === id)!, patch, { updated_at: Date.now() + 10 });
+    const lib = (app: App) => app.fullLibrary(app.getState());
+    const active = () => inAccount('meal_plans').filter((x) => x.active).map((x) => x.content);
+    const file = (x: object) => readBackup({ exercises: [], workouts: [], ...x })!;
+
+    it('wird derselbe Plan woanders geändert oder abgewählt, bleibt beides erhalten', async () => {
+      mockDb.tables.meal_plans = [plan('a', 'A', true, 2), plan('b', 'B', false, 1), plan('c', 'C', false)];
+      const app = await signedIn();
+      const opened = planToEdit(lib(app));
+      change('a', { active: false, content: 'A im Web' });
+      change('b', { active: true });
+      await app.syncNow();
+      app.saveMealPlan(opened, 'A neu');
+      await app.syncNow();
+      expect(active()).toEqual(['A neu']);
+      expect(inAccount('meal_plans').map((x) => x.content).sort()).toEqual(['A im Web', 'A neu', 'B', 'C']);
+    });
+    it('nach dem Leeren gilt der nächste, und das Einlesen bringt den Text zurück', async () => {
+      mockDb.tables.meal_plans = [plan('a', 'A', true), plan('b', 'B', false, 1)];
+      const app = await signedIn();
+      app.saveMealPlan(planToEdit(lib(app)), '');
+      await app.syncNow();
+      expect(active()).toEqual(['B']);
+      const old = file({ mealPlans: [{ id: 'a', content: 'A', active: true }] });
+      expect([app.importBackup(old), app.importBackup(old)]).toEqual([1, 0]);
+      await app.syncNow();
+      expect(active()).toEqual(['B']);
+      expect(inAccount('meal_plans').map((x) => [x.name, x.content])).toEqual([['a', 'A'], ['b', 'B']]);
+    });
+    it('ist der im Konto leer, gilt der neue', async () => {
+      mockDb.tables.meal_plans = [plan('a', '', true)];
+      const app = await signedIn();
+      app.importBackup(file({ mealPlanText: 'Alter Plan' }));
+      await app.syncNow();
+      expect(active()).toEqual(['Alter Plan']);
+    });
+    it('ein Stand aus einer alten Sicherung überschreibt beim Übernehmen nichts', async () => {
+      mockDb.tables.meal_plans = [plan('a', 'Neu und lang', true)];
+      mockDb.tables.measurements = [{ id: 'm', user_id: user, date: NOW, weight: 80, updated_at: 5 }];
+      const guest = boot();
+      guest.importBackup(file({ mealPlans: [{ id: 'a', content: 'Alt', active: true }, { id: 'l', content: ' ' }], measurements: [{ id: 'm', date: NOW, weight: 70 }] }));
+      const app = await signedIn();
+      app.adoptGuest();
+      await app.syncNow();
+      expect(active()).toEqual(['Neu und lang']);
+      expect(inAccount('meal_plans').map((x) => x.content)).toEqual(['Neu und lang', 'Alt']);
+      expect(inAccount('measurements').map((x) => x.weight)).toEqual([80]);
+    });
+    it('ohne Konto geschrieben und geleert ist nichts zum Übernehmen', async () => {
+      const guest = boot();
+      guest.saveMealPlan(null, 'x');
+      guest.saveMealPlan(lib(guest).meal_plans![0], '');
+      expect((await signedIn()).getState().guestWaiting).toBe(0);
+    });
   });
   it('ein Plan ohne Konto kommt dazu, der im Konto gilt weiter', async () => {
     mockDb.tables.meal_plans = [{ id: 'k', user_id: user, name: 'Mein Plan', content: 'Reis', active: true, sort_order: 0, updated_at: 5 }];
