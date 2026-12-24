@@ -16,7 +16,7 @@ import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { openFood as source } from '../../lib/open-food';
 import { syncSoon } from '../../state/account';
-import { addFoodLogs, fullLibrary, getState, langOf, nutritionReady, removeFoodLogs, useApp } from '../../state/store';
+import { addFoodLogs, fullLibrary, getState, langOf, nutritionReady, products, removeFoodLogs, useApp } from '../../state/store';
 import { DoneButton } from '../../ui/CancelButton';
 import { dayTitle } from '../../ui/DayBar';
 import { Group, IconButton, Row, Text } from '../../ui/kit';
@@ -166,7 +166,7 @@ export default function AddFood() {
           <View style={{ gap: space.s }}>
             {online.length ? (
               <Group title={t('foundOnline')}>
-                {online.map((x, i) => <Row key={i} first={i === 0} title={x.name} detail={t('per100', { kcal: kcalText(x.per.calories!) })} onPress={() => openFound(library, slot, x)} />)}
+                {online.map((x, i) => <Row key={i} first={i === 0} title={x.name} detail={t('per100', { kcal: kcalText(x.per.calories!) })} onPress={() => openFound(library, products(), slot, x)} />)}
               </Group>
             ) : <Text color="muted" style={{ marginLeft: space.l }}>{t('onlineNone')}</Text>}
             <View style={{ marginLeft: space.l }}><FoodSourceNote text="onlineSource" /></View>

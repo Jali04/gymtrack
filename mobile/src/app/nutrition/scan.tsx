@@ -5,13 +5,13 @@ import { AccessibilityInfo, ActivityIndicator, AppState, Keyboard, Linking, Plat
 
 import { dayKey } from '../../core/ease';
 import { mealAt, type Meal } from '../../core/nutrition';
-import { findByBarcode, FoodSearchError, normalizeBarcode } from '../../core/open-food';
+import { findByBarcode, foodOfCode, FoodSearchError, normalizeBarcode } from '../../core/open-food';
 import { openFound } from '../../features/food';
 import { FoodSourceNote } from '../../features/FoodSourceNote';
 import { haptic } from '../../lib/haptics';
 import { t, type TextKey } from '../../lib/i18n';
 import { openFood } from '../../lib/open-food';
-import { fullLibrary, langOf, useApp } from '../../state/store';
+import { fullLibrary, langOf, products, useApp } from '../../state/store';
 import { FormPage } from '../../ui/FormPage';
 import { Button, Card, Text } from '../../ui/kit';
 import { radius, space, useColors } from '../../ui/theme';
@@ -39,6 +39,7 @@ export default function Scan() {
   const box = useRef({ width: 0, height: 0 });
   // Mit Tastatur läge das Feld sonst hinter dem Knopf.
   const typing = useKeyboardHeight() != null;
+  const asked = useRef('');
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -56,6 +57,13 @@ export default function Scan() {
   const lookUp = async (code: string) => {
     if (busy.current) return;
     busy.current = true;
+    const mine = foodOfCode(library, products(), code);
+    if (mine) {
+      haptic.success();
+      router.replace({ pathname: '/nutrition/amount', params: { ...slot, food: mine.id } });
+      return;
+    }
+    asked.current = code;
     setState('loading');
     AccessibilityInfo.announceForAccessibility(t('lookingUp'));
     const stop = new AbortController();
@@ -65,7 +73,7 @@ export default function Scan() {
       if (stop.signal.aborted) return;
       if (found) {
         haptic.success();
-        openFound(library, slot, found, true);
+        openFound(library, products(), slot, found, true);
         return;
       }
       problem('missing');
@@ -132,7 +140,7 @@ export default function Scan() {
       {PROBLEM[state] ? (
         <Card>
           <Text>{t(PROBLEM[state])}</Text>
-          <Button label={t('createYourself')} kind={state === 'missing' ? 'primary' : 'secondary'} onPress={() => router.replace({ pathname: '/nutrition/food', params: { ...slot } })} />
+          <Button label={t('createYourself')} kind={state === 'missing' ? 'primary' : 'secondary'} onPress={() => router.replace({ pathname: '/nutrition/food', params: { ...slot, code: asked.current } })} />
           {permission?.granted && <Button label={t('scanAgain')} kind="secondary" onPress={again} />}
         </Card>
       ) : (state === 'loading' || (permission?.granted && !typing)) && <Text color="muted" style={{ textAlign: 'center' }}>{t(state === 'loading' ? 'lookingUp' : 'scanHint')}</Text>}

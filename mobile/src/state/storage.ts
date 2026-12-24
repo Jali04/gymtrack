@@ -1,5 +1,6 @@
 // Lokale Ablage. Jedes Konto hat einen eigenen Bereich ("scope"), damit sich
 // Daten verschiedener Konten auf einem Gerät nie mischen.
+import type { Products } from '../core/open-food';
 import type { BodyData } from '../core/calorie-goal';
 import type { Edit } from '../core/edits';
 import type { IntervalPlan } from '../core/intervals';
@@ -34,7 +35,7 @@ function read<T>(key: string, fallback: T): T {
   } catch {
     // Nicht lesbar: beiseitelegen statt überschreiben, damit nichts verloren geht.
     // Die Kontokopie lässt sich neu laden, die Angaben im Rechner sind schnell wieder eingetippt.
-    if (!/^(library|body):/.test(key)) kv.set(`broken:${key}`, raw);
+    if (!/^(library|body|products):/.test(key)) kv.set(`broken:${key}`, raw);
     return fallback;
   }
 }
@@ -66,6 +67,10 @@ export const storage = {
   /** Letzte Angaben im Rechner für Richtwerte. Sie verlassen das Gerät nicht. */
   body: (scope: string) => read<Partial<BodyData>>(`body:${scope}`, {}),
   saveBody: (scope: string, body: Partial<BodyData> | null) => write(`body:${scope}`, body),
+
+  /** Welches eigene Lebensmittel zu welchem Barcode gehört. Bleibt auf dem Gerät. */
+  products: (scope: string) => read<Products>(`products:${scope}`, {}),
+  saveProducts: (scope: string, products: Products | null) => write(`products:${scope}`, products),
 
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),

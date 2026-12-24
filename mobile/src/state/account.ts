@@ -201,6 +201,7 @@ function dropAccountCopy(scope: string) {
   storage.saveLastSync(scope, null);
   storage.saveLibrary(scope, null);
   storage.saveBody(scope, null);
+  storage.saveProducts(scope, null);
 }
 
 /**

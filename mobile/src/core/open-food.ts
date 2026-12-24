@@ -1,10 +1,12 @@
 // Lebensmittel aus Open Food Facts (Lizenz ODbL). Gefragt wird nur, wenn jemand scannt oder auf „Online suchen“ tippt.
 import type { Lang } from './format';
-import { NUTRIENTS } from './nutrition';
-import type { Food, Nutrients } from './types';
+import { foodsNamed, isUnclear, NUTRIENTS } from './nutrition';
+import type { Food, Library, Nutrients } from './types';
 
 /** Werte je 100 g. Was fehlt, bleibt offen: Fehlend heißt nicht null. */
 export interface FoundFood {
+  /** Barcode, wenn bekannt */
+  code?: string;
   /** Leer, wenn dort nur Werte stehen */
   name: string;
   per: Partial<Nutrients>;
@@ -48,7 +50,9 @@ export function toFoundFood(raw: unknown, lang: Lang): FoundFood | null {
   const conflict = given != null && fromKj != null && Math.abs(given - fromKj) > Math.max(5, fromKj * 0.1);
   const kcal = conflict ? undefined : given ?? fromKj;
   if (!name && kcal == null) return null;
+  const code = normalizeBarcode(String(p.code ?? ''));
   return {
+    ...(code && { code }),
     name: short(withBrand.length > 80 ? name : withBrand),
     per: {
       calories: kcal == null ? undefined : Math.round(kcal),
@@ -58,10 +62,18 @@ export function toFoundFood(raw: unknown, lang: Lang): FoundFood | null {
 }
 
 /** Zwei Sorten heißen dort oft gleich. Nur mit ungefähr gleichen Werten ist es dasselbe Lebensmittel. */
-export const isSameFood = (found: FoundFood, mine: Food) => mine.per.size === 100 && NUTRIENTS.every((k) => {
+const isSameFood = (found: FoundFood, mine: Food) => found.per.calories != null && mine.per.size === 100 && NUTRIENTS.every((k) => {
   const value = found.per[k];
   return value == null || Math.abs(value - mine.per[k]) <= (k === 'calories' ? Math.max(10, mine.per[k] * 0.1) : 2);
 });
+
+/** Barcode → Kennung des eigenen Lebensmittels */
+export type Products = Record<string, string>;
+export const foodOfCode = (lib: Library, products: Products, code?: string): Food | undefined =>
+  (code ? lib.food_library?.find((x) => x.id === products[code] && !isUnclear(x)) : undefined);
+/** Das eigene Lebensmittel zu etwas, das online gefunden wurde */
+export const ownFood = (lib: Library, products: Products, found: FoundFood): Food | undefined =>
+  foodOfCode(lib, products, found.code) ?? (found.name ? foodsNamed(lib, found.name).find((x) => isSameFood(found, x)) : undefined);
 
 /** `busy`: zu viele Anfragen, oder Open Food Facts ist überlastet */
 export class FoodSearchError extends Error {
@@ -102,7 +114,8 @@ async function load({ fetch, userAgent }: FoodSource, path: string, signal?: Abo
 /** null, wenn es das Produkt dort nicht gibt */
 export async function findByBarcode(source: FoodSource, code: string, lang: Lang, signal?: AbortSignal): Promise<FoundFood | null> {
   const data = await load(source, `/api/v2/product/${encodeURIComponent(code)}.json?${FIELDS}`, signal);
-  return toFoundFood(data?.product, lang);
+  const found = toFoundFood(data?.product, lang);
+  return found && { ...found, code };
 }
 
 export async function searchOnline(source: FoodSource, query: string, lang: Lang, signal?: AbortSignal): Promise<FoundFood[]> {
