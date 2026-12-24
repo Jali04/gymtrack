@@ -9,8 +9,8 @@ import { space, TOUCH, useColors } from './theme';
 import { useKeyboardHeight } from './useKeyboardHeight';
 
 /** Formular mit Abbrechen oben und dem Speichern-Knopf über der Tastatur */
-export function FormPage({ title, action, disabled, onCancel, onSave, page, children }: {
-  title: string; action: string; disabled?: boolean; onCancel: () => void; onSave: () => void; page?: Ref<ComponentRef<typeof ScrollView>>; children: ReactNode;
+export function FormPage({ title, action, disabled, busy, onCancel, onSave, page, children }: {
+  title: string; action: string; disabled?: boolean; busy?: boolean; onCancel: () => void; onSave: () => void; page?: Ref<ComponentRef<typeof ScrollView>>; children: ReactNode;
 }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
@@ -22,7 +22,7 @@ export function FormPage({ title, action, disabled, onCancel, onSave, page, chil
         {children}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: keyboard ? space.m : insets.bottom + space.m, marginBottom: keyboard ?? 0, borderTopColor: c.line }]}>
-        <Button label={action} disabled={disabled} onPress={onSave} />
+        <Button label={action} disabled={disabled} busy={busy} onPress={onSave} />
       </View>
     </View>
   );

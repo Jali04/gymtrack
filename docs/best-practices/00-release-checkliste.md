@@ -84,6 +84,8 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt, spätestens vor dem ersten TestFlight-Build für fremde Tester
 - [ ] Konto löschen, Widerruf und Datenexport in der nativen App, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
 - [ ] TestFlight-Test, danach App Store (gestaffelter Rollout erst ab dem ersten Update möglich)
+- [ ] Store-Angaben: Barcodes und Suchbegriffe gehen an Open Food Facts (ohne Konto); Kontaktadresse im User-Agent (`mobile/src/lib/open-food.ts`) ergänzen, sobald es eine Support-Adresse gibt
+- [ ] Android: Barcode-Scanner entscheiden. `expo-camera` nutzt dort Google ML Kit, das Gerätedaten an Google sendet (Datenschutzerklärung, Data Safety, Jalis OK), sonst Scanner ohne Google
 - [ ] Android: Google-Play-Testphase (12 Tester, 14 Tage) früh starten
 
 ## Kurz vor jedem Release (wiederkehrend)

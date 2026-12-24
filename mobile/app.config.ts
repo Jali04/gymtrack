@@ -50,6 +50,9 @@ const config: ExpoConfig = {
       cameraPermission: 'DSCPLN uses the camera only to scan food barcodes. No images are saved or sent.',
       microphonePermission: false,
       recordAudioAndroid: false,
+      // EAN und UPC liest iOS selbst, ohne ZXing. Auf Android fehlt damit der Scanner: Dort bräuchte es
+      // Google ML Kit, das Gerätedaten an Google sendet. Vor dem ersten Android-Build entscheiden.
+      barcodeScannerEnabled: false,
     }],
     './modules/rest-activity/plugin',
     ['expo-splash-screen', { backgroundColor: '#09090b', image: './assets/icon.png', imageWidth: 120 }],

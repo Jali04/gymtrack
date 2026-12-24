@@ -31,14 +31,14 @@ export default function EditFood() {
   const [old] = useState(() => library.food_library?.find((x) => x.id === id));
   const [before] = useState(() => {
     const value = (n?: number) => (n == null ? '' : numberText(n, lang, 2));
-    return { name: old?.name ?? suggested ?? '', calories: value(old?.per.calories), protein: value(old?.per.protein), carbs: value(old?.per.carbs), fat: value(old?.per.fat), basis: '', piece: '' };
+    return { name: old?.name ?? (found ? '' : suggested) ?? '', calories: value(old?.per.calories), protein: value(old?.per.protein), carbs: value(old?.per.carbs), fat: value(old?.per.fat), basis: '', piece: '' };
   });
-  // Online Gefundenes zählt als Eingabe: Es wird geprüft wie Getipptes, und Abbrechen fragt nach.
-  const [form, setForm] = useState(() => {
+  const [start] = useState(() => {
     if (!found) return before;
     const value = (k: keyof Nutrients) => (online[k] && Number(online[k]) >= 0 ? numberText(Number(online[k]), lang, 1) : '');
-    return { ...before, name: found, calories: value('calories'), protein: value('protein'), carbs: value('carbs'), fat: value('fat') };
+    return { ...before, name: suggested ?? '', calories: value('calories'), protein: value('protein'), carbs: value('carbs'), fat: value('fat') };
   });
+  const [form, setForm] = useState(start);
   const [error, setError] = useState<TextKey | null>(null);
   const left = useRef(false);
   const page = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -46,7 +46,7 @@ export default function EditFood() {
     setError(null);
     setForm((f) => ({ ...f, ...patch }));
   };
-  const changed = JSON.stringify(form) !== JSON.stringify(before);
+  const changed = JSON.stringify(form) !== JSON.stringify(start);
   const unclear = !!old && isUnclear(old);
 
   const leave = (action: () => void) => {
@@ -85,7 +85,7 @@ export default function EditFood() {
     });
     const twin = form.name === before.name && old ? undefined : library.food_library?.find((x) => x.id !== id && fold(x.name) === fold(form.name));
     const checkName = () => (twin ? confirm(t('nameTaken', { name: twin.name }), '', t('saveAnyway'), write) : write());
-    if (problem === 'mismatch' && (changed || unclear)) confirm(t('mismatchTitle'), t('mismatchBody'), t('saveAnyway'), checkName);
+    if (problem === 'mismatch' && (changed || unclear || !!found)) confirm(t('mismatchTitle'), t('mismatchBody'), t('saveAnyway'), checkName);
     else checkName();
   };
   const remove = () => confirm(t('deleteFoodTitle', { name: old?.name ?? '' }), t('deleteFoodBody'), t('deleteIt'), () => leave(() => {
@@ -101,7 +101,7 @@ export default function EditFood() {
       {error && <Text color="danger">{t(error)}</Text>}
       {!!found && (
         <View>
-          <Text>{t(NUTRIENTS.some((k) => !online[k]) ? 'foundIncomplete' : 'foundCheck')}</Text>
+          <Text>{t(NUTRIENTS.some((k) => !form[k]) ? 'foundIncomplete' : 'foundCheck')}</Text>
           <FoodSourceNote text="onlineSource" />
         </View>
       )}
