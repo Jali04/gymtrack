@@ -34,6 +34,14 @@ const config: ExpoConfig = {
     // Apple liest die Angaben statisch gelinkter Pakete nicht zuverlässig. Deshalb stehen hier alle Gründe
     // aus den mitgelieferten PrivacyInfo.xcprivacy, tests/licenses.test.ts vergleicht sie.
     privacyManifests: {
+      // Muss zum Privacy Label im App Store passen. Fotos fehlen, sie bleiben auf dem Gerät.
+      NSPrivacyTracking: false,
+      NSPrivacyCollectedDataTypes: ['EmailAddress', 'UserID', 'Health', 'Fitness', 'OtherUserContent'].map((type) => ({
+        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      })),
       NSPrivacyAccessedAPITypes: [
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['0A2A.1', '3B52.1', 'C617.1'] },

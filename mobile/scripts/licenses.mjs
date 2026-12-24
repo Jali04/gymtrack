@@ -42,9 +42,12 @@ for (const dir of dirs) {
   const author = typeof pkg.author === 'string' ? pkg.author : pkg.author?.name;
   entries.set(pkg.name, { name: pkg.name, license, text: file ? read(dir, file) : fallback(pkg.name, license, author) });
 }
+// Kommen erst mit „pod install“ dazu. mobile.yml meldet Pods, die hier fehlen.
 const NATIVE = {
   Boost: 'BSL-1.0', Folly: 'Apache-2.0', Hermes: 'MIT', SocketRocket: 'BSD-3-Clause', Yoga: 'MIT',
   'double-conversion': 'BSD-3-Clause', fast_float: 'MIT', fmt: 'MIT', glog: 'BSD-3-Clause',
+  // über expo-image-manipulator
+  SDWebImage: 'MIT', SDWebImageWebPCoder: 'MIT', libwebp: 'BSD-3-Clause',
 };
 for (const [name, license] of Object.entries(NATIVE)) entries.set(name, { name, license, text: read('scripts/native-licenses', `${name}.txt`) });
 entries.set('body-muscles', {

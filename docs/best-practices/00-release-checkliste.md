@@ -85,6 +85,7 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [ ] Konto löschen und Datenexport auf dem iPhone prüfen (gebaut): falsches Passwort lässt das Konto stehen, richtiges löscht Konto und Gerätedaten
 - [ ] Einwilligung in der nativen App widerrufen können
 - [ ] Beim Löschen und Exportieren alles erfasst, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)
+- [ ] Datenarten im Privacy Manifest (`mobile/app.config.ts`) und Privacy Label im Store gleich angeben
 - [x] Privacy Manifest: Gründe aller mitgelieferten `PrivacyInfo.xcprivacy` in `ios.privacyManifests` (`mobile/app.config.ts`) übernehmen, vor dem ersten Upload
 - [ ] `NSPhotoLibraryUsageDescription` (DE/EN) vor dem ersten Upload ergänzen und die Gegenprüfung in `mobile.yml` umdrehen: `expo-image-picker` enthält Mediathek-Aufrufe, Apple lehnt den Upload sonst wahrscheinlich ab (ITMS-90683). Die App fragt trotzdem nie nach der ganzen Mediathek.
 - [ ] Android: `READ/WRITE_EXTERNAL_STORAGE` aus `expo-image-picker` sperren
