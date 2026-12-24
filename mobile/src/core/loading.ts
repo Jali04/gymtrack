@@ -42,18 +42,36 @@ export function equipment(settings: Profile['settings'], unit: Unit): { bar: num
   };
 }
 
-/** Scheiben für eine Seite, große zuerst. `missing` ist, was am Gesamtgewicht fehlt. */
+const MAX_STEPS = 20_000;
+
+/**
+ * Scheiben für eine Seite, große zuerst: möglichst genau, dann möglichst wenige.
+ * `missing` ist, was am Gesamtgewicht fehlt.
+ */
 export function platesPerSide(target: number, bar: number, plates: number[]): { plates: number[]; missing: number } | null {
   if (target < bar) return null;
   // In Gramm rechnen, sonst fehlt durch Rundung manchmal eine Scheibe.
-  let left = Math.round(((target - bar) / 2) * 1000);
-  const used: number[] = [];
-  for (const plate of [...plates].sort((a, b) => b - a)) {
-    const size = Math.round(plate * 1000);
-    while (size > 0 && left >= size) {
-      used.push(plate);
-      left -= size;
+  const side = Math.round(((target - bar) / 2) * 1000);
+  const sizes = [...new Set(plates.map((x) => Math.round(x * 1000)))].filter((x) => x > 0).sort((a, b) => b - a);
+  if (!sizes.length) return { plates: [], missing: (side * 2) / 1000 };
+  // Immer die größte zuerst genügt nicht: 8 kg sind mit 5, 2,5 und 2 nur als 2 + 2 + 2 + 2 zu stecken.
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  const step = Math.max(sizes.reduce(gcd), Math.ceil(side / MAX_STEPS));
+  const steps = Math.floor(side / step);
+  // Je Gewicht die wenigsten Scheiben und die größte davon
+  const count = [0];
+  const largest = [0];
+  for (let i = 1; i <= steps; i++) {
+    count[i] = Infinity;
+    for (const size of sizes) {
+      const rest = i - Math.ceil(size / step);
+      if (rest >= 0 && count[rest] + 1 < count[i]) [count[i], largest[i]] = [count[rest] + 1, size];
     }
   }
-  return { plates: used, missing: (left * 2) / 1000 };
+  let at = steps;
+  while (count[at] === Infinity) at--;
+  const used: number[] = [];
+  for (; at > 0; at -= Math.ceil(largest[at] / step)) used.push(largest[at]);
+  const missing = side - used.reduce((sum, x) => sum + x, 0);
+  return { plates: used.sort((a, b) => b - a).map((x) => x / 1000), missing: (missing * 2) / 1000 };
 }

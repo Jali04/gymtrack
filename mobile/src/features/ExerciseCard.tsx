@@ -73,39 +73,48 @@ export function ExerciseCard({
 
   const partners = partnersOf(workout.exercises, index);
   const others = workout.exercises.map((e, i) => ({ e, i })).filter(({ e, i }) => i !== index && !partners.includes(e));
-  const chooseSuperset = () =>
-    // Zwei Menüs nacheinander: iOS muss das erste erst schließen.
-    setTimeout(
-      () => menu(t('supersetWith'), others.map(({ e, i }) => ({
-        label: entryName(library, e),
-        onPress: () => {
-          inputRegistry.close();
-          haptic.success();
-          workoutActions.linkSuperset(index, i);
-          onMessage(t('supersetLinked'));
-        },
-      }))),
-      350,
-    );
+  // Zwei Menüs nacheinander: iOS muss das erste erst schließen.
+  const submenu = (...args: Parameters<typeof menu>) => setTimeout(() => menu(...args), 350);
+  const chooseSuperset = () => submenu(t('superset'), [
+    ...others.map(({ e, i }) => ({
+      label: t(e.supersetGroup ? 'supersetTake' : 'supersetPair', { name: entryName(library, e) }),
+      onPress: () => {
+        inputRegistry.close();
+        haptic.success();
+        workoutActions.linkSuperset(index, i);
+        onMessage(t('supersetLinked', { name: entryName(library, e) }));
+      },
+    })),
+    ...(partners.length ? [{
+      label: t('supersetEnd'),
+      onPress: () => {
+        inputRegistry.close();
+        haptic.tap();
+        workoutActions.unlinkSuperset(index);
+        onMessage(t('supersetEnded'));
+      },
+    }] : []),
+  ]);
   const swap = () => {
     inputRegistry.close();
     router.push({ pathname: '/exercises', params: { for: 'swap', key: entry.key } });
   };
 
+  const moves = [
+    ...(index > 0 ? [{ label: t('moveUp'), onPress: () => workoutActions.moveExercise(index, -1) }] : []),
+    ...(index < workout.exercises.length - 1 ? [{ label: t('moveDown'), onPress: () => workoutActions.moveExercise(index, 1) }] : []),
+  ];
+
   const openMenu = () =>
     menu(name, [
       { label: t('note'), onPress: () => router.push({ pathname: '/note', params: { index } }) },
       { label: t('swapExercise'), onPress: swap },
-      ...(others.length ? [{ label: t(partners.length ? 'supersetMore' : 'supersetWith'), onPress: chooseSuperset }] : []),
-      ...(partners.length ? [{ label: t('supersetEnd'), onPress: () => workoutActions.unlinkSuperset(index) }] : []),
+      ...(workout.exercises.length > 1 ? [{ label: t('supersetMenu'), onPress: chooseSuperset }] : []),
       ...(canWarmUp ? [{ label: t('addWarmup'), onPress: addWarmup }] : []),
       ...(type === 'strength' && usesPlates(library, entry) ? [{ label: t('plates'), onPress: () => router.push({ pathname: '/plates', params: { index } }) }] : []),
       ...(type === 'cardio' || type === 'time' ? [{ label: t('intervals'), onPress: () => router.push({ pathname: '/intervals', params: { index } }) }] : []),
       ...(type === 'stretch' ? [] : [{ label: `${t('restLength')}: ${hasRest(library, workout, entry) ? clock(rest) : t('off')}`, onPress: chooseRest }]),
-      ...(index > 0 ? [{ label: t('moveUp'), onPress: () => workoutActions.moveExercise(index, -1) }] : []),
-      ...(index < workout.exercises.length - 1
-        ? [{ label: t('moveDown'), onPress: () => workoutActions.moveExercise(index, 1) }]
-        : []),
+      ...(moves.length > 1 ? [{ label: t('moveMenu'), onPress: () => submenu(name, moves) }] : moves),
       ...(exercise ? [{ label: t('editExercise'), onPress: () => router.push({ pathname: '/exercise/edit', params: { id: exercise.id } }) }] : []),
       { label: t('removeExercise'), onPress: remove, danger: true },
     ]);
@@ -115,15 +124,10 @@ export function ExerciseCard({
     if (result === 'added') haptic.tap();
     else onMessage(t(result === 'noWeight' ? 'warmupNoWeight' : 'warmupTooLight'));
   };
-  const chooseRest = () =>
-    // Zwei Menüs nacheinander: iOS muss das erste erst schließen.
-    setTimeout(
-      () => menu(t('restLength'), [
-        { label: t(hasRest(library, workout, { ...entry, restSec: undefined }) ? 'restAuto' : 'off'), onPress: () => workoutActions.setRest(index, null) },
-        ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => workoutActions.setRest(index, sec) })),
-      ]),
-      350,
-    );
+  const chooseRest = () => submenu(t('restLength'), [
+    { label: t(hasRest(library, workout, { ...entry, restSec: undefined }) ? 'restAuto' : 'off'), onPress: () => workoutActions.setRest(index, null) },
+    ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => workoutActions.setRest(index, sec) })),
+  ]);
 
   const counts = { N: 0, W: 0, D: 0 };
   return (

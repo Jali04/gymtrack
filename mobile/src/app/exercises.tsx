@@ -42,8 +42,9 @@ export default function ExercisesScreen() {
     setQuery('');
     setArea('all');
     // Aus dem Archiv geholt kann sie schon dabei sein.
+    if (inWorkout.has(created)) return;
     if (target === 'swap') add([{ exId: created, sets: [] }]);
-    else if (!inWorkout.has(created)) setPicked((p) => (p.includes(created) ? p : [...p, created]));
+    else setPicked((p) => (p.includes(created) ? p : [...p, created]));
   }, [created]);
 
   // Tauschen: Ein Tipp genügt, und Übungen für dieselben Muskeln stehen oben.

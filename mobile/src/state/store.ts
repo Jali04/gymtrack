@@ -45,6 +45,10 @@ export interface AppState {
   draft: Template | null;
   /** Stand beim Öffnen, null bei einer neuen */
   draftBase: Template | null;
+  /** So ging das Formular auf. Beim Vorschlag nach dem Training ist das schon anders als gespeichert. */
+  draftOpened: Template | null;
+  /** Gerade getauscht: für „Rückgängig“ */
+  swapUndo: { key: string; before: WorkoutEntry; name: string } | null;
   /** Gespeichertes Training, das gerade bearbeitet wird, und sein Stand beim Öffnen */
   past: Workout | null;
   pastBase: Workout | null;
@@ -102,7 +106,7 @@ function load(scope: string) {
   };
 }
 
-const NO_DRAFTS = { draft: null, draftBase: null, past: null, pastBase: null, pastUndo: null, created: null };
+const NO_DRAFTS = { draft: null, draftBase: null, draftOpened: null, swapUndo: null, past: null, pastBase: null, pastUndo: null, created: null };
 
 function initialState(): AppState {
   const prefs = storage.prefs();
@@ -175,8 +179,6 @@ export const hasRest = (library: Library, workout: Workout, entry: WorkoutEntry)
 export const barKey = (s: AppState, entry: WorkoutEntry) => `${unitOf(s)}:${entry.isCustom ? 'frei' : entry.exId}`;
 export const barOf = (s: AppState, entry: WorkoutEntry): number =>
   s.prefs.bars?.[barKey(s, entry)] ?? equipment(s.library.profile.settings, unitOf(s)).bar;
-export const platesOf = (s: AppState): number[] =>
-  s.prefs.plates?.[unitOf(s)] ?? equipment(s.library.profile.settings, unitOf(s)).plates;
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
 export const restEnabledOf = (s: AppState) => s.library.profile.settings.restTimer?.enabled !== false;
 /** Im Konto erst loslegen, wenn dessen Übungen geladen sind; sonst passen die IDs nicht. */
@@ -276,14 +278,27 @@ export const workoutActions = {
   },
   /** `key` statt Platz: Während der Auswahl kann sich die Reihenfolge ändern. */
   swapExercise(key: string, next: WorkoutEntry) {
-    workoutActions.stopHolds();
-    const { current } = state;
-    const index = current?.exercises.findIndex((e) => e.key === key) ?? -1;
-    if (!current || index < 0) return;
+    const position = () => state.current?.exercises.findIndex((e) => e.key === key) ?? -1;
+    const index = position();
+    if (index < 0 || (next.exId && state.current!.exercises.some((e) => e.exId === next.exId))) return;
+    // Eine laufende Zeit an einer anderen Übung geht weiter.
+    if (state.current!.exercises[index].sets.some((s) => s.holdAt)) workoutActions.stopHolds();
+    const current = state.current!;
+    const before = current.exercises[index];
     const library = fullLibrary(state);
-    const fresh = keyed(openSetsFor(library, current.exercises[index], prepareEntry(library, current, next, unitOf(state))));
+    const fresh = keyed(openSetsFor(library, before, prepareEntry(library, current, next, unitOf(state))));
     setCurrent({ ...current, exercises: swapEntry(current.exercises, index, fresh) });
+    set({ swapUndo: { key: fresh.key!, before, name: entryName(library, fresh) } });
   },
+  /** Nur solange an der neuen Übung nichts eingetragen ist. */
+  undoSwap({ key, before }: NonNullable<AppState['swapUndo']>) {
+    const { current } = state;
+    const fresh = current?.exercises.find((e) => e.key === key);
+    if (!current || !fresh || isStarted(fresh)) return;
+    const exercises = current.exercises.filter((e) => e.key !== before.key).map((e) => (e === fresh ? before : e));
+    setCurrent({ ...current, exercises: dropLoneSupersets(exercises) });
+  },
+  swapSeen: () => set({ swapUndo: null }),
 
   setNote: (index: number, note: string) => editEntry(index, (e) => ({ ...e, note })),
   /** null = wieder passend zur Übung */
@@ -407,10 +422,12 @@ export const workoutActions = {
     // Ein Dropsatz folgt direkt, ohne Pause und vor dem Supersatz-Partner.
     const following = sets[k + 1];
     if (following?.type === 'D' && !following.done) return { kind: 'done', next: null, record };
-    const partner = nextInSuperset(current.exercises, index);
+    // Aufgewärmt wird für sich, gewechselt erst ab dem ersten Arbeitssatz.
+    const warmup = filled.type === 'W';
+    const partner = warmup ? undefined : nextInSuperset(current.exercises, index);
     if (partner) return { kind: 'done', next: entryName(library, partner), record };
     // Nach dem Supersatz geht es wieder vorne los: Die längste Pause der Gruppe zählt.
-    const group = entry.supersetGroup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];
+    const group = entry.supersetGroup && !warmup ? current.exercises.filter((e) => e.supersetGroup === entry.supersetGroup) : [entry];
     const rests = group.filter((e) => hasRest(library, current, e)).map((e) => restSecFor(state, e, filled.type));
     if (restEnabledOf(state) && rests.length) workoutActions.startRest(Math.max(...rests));
     return { kind: 'done', next: null, record };
@@ -766,16 +783,21 @@ export const draftActions = {
   /** Ohne ID eine neue Vorlage */
   open(id?: string) {
     const saved = (id && templateById(id)) || null;
-    set({ draft: saved ?? { id: uid(), name: '', type: 'training', exerciseIds: [] }, draftBase: saved });
+    const draft = saved ?? { id: uid(), name: '', type: 'training', exerciseIds: [] };
+    set({ draft, draftBase: saved, draftOpened: draft });
   },
   /** Öffnet eine Vorlage mit geänderten Übungen. Gespeichert wird erst im Formular. */
-  openWith(id: string, exerciseIds: string[]) {
+  openWith(id: string, { exerciseIds, targets }: Pick<Template, 'exerciseIds' | 'targets'>) {
     const saved = templateById(id);
-    if (saved) set({ draft: { ...saved, exerciseIds }, draftBase: saved });
+    if (!saved) return;
+    const draft = { ...saved, exerciseIds, targets };
+    set({ draft, draftBase: saved, draftOpened: draft });
   },
   openCopy(id: string) {
     const source = templateById(id);
-    if (source) set({ draft: { ...source, id: uid(), name: t('copyOf', { name: source.name }) }, draftBase: null });
+    if (!source) return;
+    const draft = { ...source, id: uid(), name: t('copyOf', { name: source.name }) };
+    set({ draft, draftBase: null, draftOpened: draft });
   },
   edit(patch: Partial<Template>) {
     if (state.draft) set({ draft: { ...state.draft, ...patch } });
@@ -790,6 +812,8 @@ export const draftActions = {
     const next = { ...unknown, ...target };
     draftActions.edit({ targets: Object.keys(next).length ? { ...others, [exId]: next } : others });
   },
+  /** Hat hier jemand etwas eingegeben? Nur dann fragt „Abbrechen“ nach. */
+  touched: () => !!state.draft && !same(tidy(state.draft), tidy(state.draftOpened ?? state.draft)),
   changed(): boolean {
     const { draft, draftBase } = state;
     if (!draft) return false;
@@ -916,7 +940,7 @@ export function forgetScope(scope: string) {
   switchScope(GUEST);
   storage.forget(scope);
   // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
-  updatePrefs({ bars: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+  updatePrefs({ bars: undefined, plates: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */

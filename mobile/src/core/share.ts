@@ -2,7 +2,8 @@
 // (openTemplateShare in js/modals.js, openProgramShare in js/programs.js).
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 
-import { editedExercise, fixedDomain, newForm } from './exercise-edit';
+import { same } from './edits';
+import { editedExercise, fixedDomain, legacyCategory, newForm } from './exercise-edit';
 import { categoryDomain, categoryType, emptyLibrary, exerciseDomain, exerciseType, findExercise, fold, isArchived, templateExercises } from './exercises';
 import { groupShares, ownMuscles } from './muscles';
 import { daysOf, programOf, unitsOf } from './program';
@@ -10,7 +11,7 @@ import { targetOf } from './targets';
 import { EX_TYPES, type Exercise, type ExerciseFlags, type ExType, type Library, type Program, type Template } from './types';
 import type { MuscleShares } from './muscle-data';
 
-const MAX = { code: 200_000, bytes: 2_000_000, name: 80, templates: 40, exercises: 60 };
+const MAX = { code: 200_000, bytes: 2_000_000, name: 80, templates: 7, exercises: 200 };
 
 interface SharedExercise { id: string; name: string; type: ExType; domain: 'gym' | 'mobility'; muscles: MuscleShares | null }
 export interface Shared {
@@ -28,12 +29,13 @@ const pack = (payload: object) => {
   return `gz:${btoa(binary)}`;
 };
 
-/** Persönliche Notizen gehen nicht mit: Darin kann alles Mögliche stehen, auch zur Gesundheit. */
+/** Notizen und selbst benannte Kategorien gehen nicht mit: Darin kann alles Mögliche stehen, auch zur Gesundheit. */
 function sharedExercises(lib: Library, templates: Template[]) {
   const used = new Map(templates.flatMap((x) => templateExercises(lib, x)).map((x) => [x.id, x]));
   return [...used.values()].map((x) => {
     const muscles = ownMuscles(lib, x);
-    return { id: x.id, name: x.name, category: x.category, type: exerciseType(lib, x), domain: exerciseDomain(lib, x), ...(muscles && { muscles }) };
+    const [type, domain] = [exerciseType(lib, x), exerciseDomain(lib, x)];
+    return { id: x.id, name: x.name, category: legacyCategory(type, domain), type, domain, ...(muscles && { muscles }) };
   });
 }
 const sharedTemplate = (lib: Library, x: Template) => {
@@ -50,7 +52,7 @@ export function programCode(lib: Library, program: Program): string {
   const templates = lib.templates.filter((x) => used.has(x.id) && x.type === 'training');
   return pack({
     v: 'p',
-    p: { id: program.id, name: program.name, schedule: program.schedule, inOrder: !!program.inOrder },
+    p: { id: program.id, name: program.name, schedule: Object.fromEntries(Object.entries(program.schedule).filter(([, id]) => templates.some((x) => x.id === id))), inOrder: !!program.inOrder },
     t: templates.map((x) => sharedTemplate(lib, x)),
     e: sharedExercises(lib, templates),
   });
@@ -62,7 +64,10 @@ type Raw = Record<string, unknown>;
 const isMap = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
 const maps = (v: unknown): Raw[] => (Array.isArray(v) ? v.filter(isMap) : []);
 const idOf = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 100) : '');
-const nameOf = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX.name) : '');
+/** Ohne Steuerzeichen und halbe Emojis: Die nimmt die Datenbank nicht an. Unsichtbares fällt auch weg. */
+const nameOf = (v: unknown) => (typeof v !== 'string' ? ''
+  : Array.from(v.slice(0, 1000).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cs}\p{Bidi_Control}\u200B\u2060\uFEFF]/gu, '').trim()).slice(0, MAX.name).join('').trim());
+const once = <T extends { id: string }>(list: T[]) => [...new Map([...list].reverse().map((x) => [x.id, x])).values()].reverse();
 
 function unpack(text: string): unknown {
   const trimmed = text.trim();
@@ -90,7 +95,7 @@ function readExercise(raw: Raw): SharedExercise[] {
 }
 
 function readTemplate(raw: Raw, known: Set<string>): Template[] {
-  const exerciseIds = [...new Set((Array.isArray(raw.exerciseIds) ? raw.exerciseIds : []).map(idOf))].filter((id) => known.has(id)).slice(0, MAX.exercises);
+  const exerciseIds = [...new Set((Array.isArray(raw.exerciseIds) ? raw.exerciseIds : []).map(idOf))].filter((id) => known.has(id));
   const template = { id: idOf(raw.id), name: nameOf(raw.name), type: 'training', exerciseIds };
   if (!template.id || !template.name || !exerciseIds.length) return [];
   const goals = { ...template, targets: isMap(raw.targets) ? raw.targets as Template['targets'] : null };
@@ -107,9 +112,9 @@ export function readShared(text: string): Shared | null {
     return null;
   }
   if (!isMap(raw)) return null;
-  const all = maps(raw.e).slice(0, MAX.templates * MAX.exercises).flatMap(readExercise);
+  const all = once(maps(raw.e).slice(0, MAX.exercises).flatMap(readExercise));
   const known = new Set(all.map((x) => x.id));
-  const templates = (raw.v === 't' && isMap(raw.t) ? [raw.t] : raw.v === 'p' ? maps(raw.t).slice(0, MAX.templates) : []).flatMap((x) => readTemplate(x, known));
+  const templates = once((raw.v === 't' && isMap(raw.t) ? [raw.t] : raw.v === 'p' ? maps(raw.t).slice(0, MAX.templates) : []).flatMap((x) => readTemplate(x, known)));
   if (!templates.length) return null;
   const used = new Set(templates.flatMap((x) => x.exerciseIds));
   const exercises = all.filter((x) => used.has(x.id));
@@ -135,15 +140,22 @@ export interface SharedItems {
 export function sharedItems(lib: Library, shared: Shared, newId: () => string): SharedItems {
   const exercises: SharedItems['exercises'] = [];
   const ids = new Map<string, string>();
+  const keyOf = (name: string, type: ExType) => `${type}:${fold(name)}`;
+  const known = new Map<string, Exercise>();
+  for (const x of lib.exercises) {
+    const key = keyOf(x.name, exerciseType(lib, x));
+    const old = known.get(key);
+    if (!old || (isArchived(lib, old.id) && !isArchived(lib, x.id))) known.set(key, x);
+  }
   for (const x of shared.exercises) {
-    const alike = [...lib.exercises.map((e) => ({ exercise: e, type: exerciseType(lib, e) })), ...exercises.map(({ exercise, flags }) => ({ exercise, type: flags.type }))]
-      .filter((e) => fold(e.exercise.name) === fold(x.name) && e.type === x.type).map((e) => e.exercise);
-    const found = alike.find((e) => !isArchived(lib, e.id)) ?? alike[0];
+    const key = keyOf(x.name, x.type);
+    const found = known.get(key);
     const id = found?.id ?? newId();
     ids.set(x.id, id);
     if (!found) {
       const form = { ...newForm(x.name, x.domain), type: x.type, muscles: x.muscles };
       const made = editedExercise(lib, undefined, id, form, form);
+      known.set(key, made.exercise);
       exercises.push({ ...made, flags: { ...made.flags, type: x.type, domain: x.domain } });
     } else if (isArchived(lib, id) && !exercises.some((e) => e.exercise.id === id)) {
       const { archived: _archived, ...flags } = lib.profile.exerciseFlags[id];
@@ -154,25 +166,23 @@ export function sharedItems(lib: Library, shared: Shared, newId: () => string): 
   const templateIds = new Map<string, string>();
   for (const x of shared.templates) {
     const exerciseIds = [...new Set(x.exerciseIds.map((id) => ids.get(id)!))];
-    const same = lib.templates.find((y) => fold(y.name) === fold(x.name) && y.type === 'training' && y.exerciseIds.join() === exerciseIds.join());
-    const id = same?.id ?? newId();
-    templateIds.set(x.id, id);
     const targets = x.targets && Object.fromEntries(Object.entries(x.targets).map(([old, goal]) => [ids.get(old)!, goal]));
-    if (!same) templates.push({ id, name: x.name, type: 'training', exerciseIds, targets });
+    const there = lib.templates.find((y) => fold(y.name) === fold(x.name) && y.type === 'training' && y.exerciseIds.join() === exerciseIds.join() &&
+      exerciseIds.every((e) => !targets?.[e] || same(targets[e], targetOf(y, e))));
+    const id = there?.id ?? newId();
+    templateIds.set(x.id, id);
+    if (!there) templates.push({ id, name: x.name, type: 'training', exerciseIds, targets });
   }
   const { program } = shared;
   if (!program) return { exercises, templates, program: null };
   const days = daysOf(program).map((id) => (id ? templateIds.get(id) ?? null : null));
   const next = programOf({ name: program.name, inOrder: !!program.inOrder, days, active: false }, newId());
-  const known = lib.programs.some((x) => fold(x.name) === fold(next.name) && !!x.inOrder === !!next.inOrder && daysOf(x).join() === days.join());
-  return { exercises, templates, program: known ? null : next };
+  const there = lib.programs.some((x) => fold(x.name) === fold(next.name) && !!x.inOrder === !!next.inOrder && daysOf(x).join() === days.join());
+  return { exercises, templates, program: there ? null : next };
 }
 
-/** Namen für die Vorschau. `isNew`: Gibt es hier noch nicht. */
-export function sharedNames(lib: Library, shared: Shared, items: SharedItems, template: Template) {
-  return template.exerciseIds.map((id) => {
-    const { name, type } = shared.exercises.find((x) => x.id === id)!;
-    const isNew = items.exercises.some((x) => fold(x.exercise.name) === fold(name) && x.flags.type === type && !findExercise(lib, x.exercise.id));
-    return { name, isNew };
-  });
+/** Namen für die Vorschau, je Übung. `isNew`: Gibt es hier noch nicht. */
+export function sharedNames(lib: Library, shared: Shared, items: SharedItems): Map<string, { name: string; isNew: boolean }> {
+  const fresh = new Set(items.exercises.filter((x) => !findExercise(lib, x.exercise.id)).map((x) => `${x.flags.type}:${fold(x.exercise.name)}`));
+  return new Map(shared.exercises.map(({ id, name, type }) => [id, { name, isNew: fresh.has(`${type}:${fold(name)}`) }]));
 }

@@ -50,7 +50,8 @@ function isExType(v: unknown): v is ExType {
 export function categoryType(lib: Library, category: string | undefined): ExType {
   const own = category ? lib.profile.customCategories[category] : undefined;
   if (isExType(own)) return own;
-  return (category && LEGACY_CATEGORY_TYPE[category]) || 'strength';
+  // hasOwn: Eine Kategorie kann auch „constructor“ heißen.
+  return category && Object.hasOwn(LEGACY_CATEGORY_TYPE, category) ? LEGACY_CATEGORY_TYPE[category] : 'strength';
 }
 
 export function findExercise(lib: Library, id: string | undefined): Exercise | undefined {

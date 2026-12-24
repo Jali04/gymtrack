@@ -137,7 +137,8 @@ export function stopHold(set: WorkoutSet, type: ExType, now = Date.now()): Worko
 export function nextInSuperset(entries: WorkoutEntry[], index: number): WorkoutEntry | undefined {
   const group = entries[index]?.supersetGroup;
   if (!group) return undefined;
-  const open = (e: WorkoutEntry) => !e.sets.length || e.sets.some((s) => !s.done);
+  // Fertige Intervalle haben keine Sätze zum Abhaken. Ein leerer Satz daneben zählt dann nicht.
+  const open = (e: WorkoutEntry) => (e.hiitSets?.length ? e.sets.some((s) => !s.done && setHasData(s)) : !e.sets.length || e.sets.some((s) => !s.done));
   return entries.find((e, i) => i > index && e.supersetGroup === group && open(e));
 }
 
