@@ -206,6 +206,39 @@ name: Training von Anfang bis Ende
 - tapOn: 'Training löschen'
 - tapOn: 'Rückgängig'
 - assertVisible: 'Freies Training.*'
+- tapOn: 'Kalender anzeigen'
+- assertVisible: '.*trainiert'
+- takeScreenshot: 09e-kalender
+- tapOn: 'Kalender ausblenden'
+# Fortschritt: Übersicht, Muskeln und die Seite einer Übung.
+- tapOn: 'Fortschritt'
+- assertVisible: '1 von 3 Trainings'
+- takeScreenshot: 09f-fortschritt
+- scrollUntilVisible:
+    element: 'Rekorde'
+- takeScreenshot: 09g-fortschritt-unten
+- scrollUntilVisible:
+    element: 'Bankdrücken.*'
+    direction: UP
+- tapOn: 'Bankdrücken.*'
+- assertVisible: 'Bestwerte'
+- takeScreenshot: 09h-uebung
+- tapOn:
+    point: '8%,9%'
+- scrollUntilVisible:
+    element: 'Alle Muskeln'
+- tapOn: 'Alle Muskeln'
+- assertVisible: 'Brust.*'
+- takeScreenshot: 09i-muskeln
+- tapOn:
+    point: '8%,9%'
+# Nach oben, damit die Tab-Leiste wieder ganz zu sehen ist.
+- scrollUntilVisible:
+    element: '1 von 3 Trainings'
+    direction: UP
+- swipe:
+    start: '50%,35%'
+    end: '50%,85%'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
 - scrollUntilVisible:
@@ -241,6 +274,9 @@ name: Training von Anfang bis Ende
 - swipe:
     start: '50%,35%'
     end: '50%,85%'
+# Bleibt sie trotzdem klein, klappt ein Tipp auf ihr Symbol sie auf. Ist sie schon offen, trifft er den aktiven Tab.
+- tapOn:
+    point: '12%,94%'
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
 # Nach dem Öffnen der App darf vom Countdown nichts mehr übrig sein.

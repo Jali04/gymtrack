@@ -38,9 +38,16 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
 const listOf = (ws: WeekStatus): Absence[] => (Array.isArray(ws.absences) ? ws.absences : []);
 /** Neueste zuerst. Einträge, die keine Version lesen kann, bleiben gespeichert und fehlen hier. */
 export const absencesOf = (lib: Library): Absence[] => readable(lib.profile.weekStatus);
-const readable = (ws: WeekStatus) =>
-  listOf(ws).filter((a) => a && isDay(a.from) && [...PAUSE_MODES, 'deload'].includes(a.mode))
+// Wird je Training und Tag gefragt, sortiert aber nur einmal: Der Status wird nie verändert, nur ersetzt.
+const sorted = new WeakMap<WeekStatus, Absence[]>();
+function readable(ws: WeekStatus): Absence[] {
+  const known = sorted.get(ws);
+  if (known) return known;
+  const list = listOf(ws).filter((a) => a && isDay(a.from) && [...PAUSE_MODES, 'deload'].includes(a.mode))
     .sort((a, b) => (a.from < b.from ? 1 : -1));
+  sorted.set(ws, list);
+  return list;
+}
 
 /** Letzter Tag. Ein Deload ohne Ende hört nach einer Woche von selbst auf, sonst bliebe es für immer leicht. */
 export const lastDay = (a: Pick<Absence, 'mode' | 'from' | 'to'>): string => a.to ?? (a.mode === 'deload' ? shiftDay(a.from, DELOAD_DAYS - 1) : OPEN);

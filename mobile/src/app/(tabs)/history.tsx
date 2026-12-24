@@ -3,18 +3,21 @@ import { useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { dayKey } from '../../core/ease';
 import { inArea, workoutDomain, type Area } from '../../core/exercises';
 import type { Library, Workout } from '../../core/types';
 import { mobilityOf, workSets } from '../../core/workout';
+import { Calendar, type Shown } from '../../features/Calendar';
 import { dayText, minutesOf, mobilityText, monthText } from '../../features/history';
 import { workoutIcon } from '../../features/icons';
 import { PastUndo } from '../../features/PastUndo';
+import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { GUEST } from '../../state/storage';
 import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
-import { Badge, Button, Empty, Icon, Tap, Text } from '../../ui/kit';
+import { Badge, Button, Empty, Icon, IconButton, Tap, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
 
 export default function HistoryScreen() {
@@ -30,7 +33,14 @@ export default function HistoryScreen() {
   // Wer nur Kraft trainiert, braucht keinen Filter.
   const filters = [...domains.values()].some((d) => d !== 'gym');
   const area = filters ? chosen : 'all';
-  const workouts = library.workouts.filter((w) => inArea(domains.get(w.id) ?? 'gym', area));
+  const inFilter = library.workouts.filter((w) => inArea(domains.get(w.id) ?? 'gym', area));
+  // Mit Kalender zeigt die Liste nur den Monat oder den gewählten Tag.
+  const [calendar, setCalendar] = useState<Shown | null>(null);
+  const workouts = calendar ? inFilter.filter((w) => dayKey(w.startTime).startsWith(calendar.day ?? calendar.month)) : inFilter;
+  const toggle = () => {
+    haptic.tap();
+    setCalendar(calendar ? null : { month: dayKey((inFilter[0] ?? library.workouts[0]).startTime).slice(0, 7), day: null });
+  };
 
   const sections: { title: string; data: Workout[] }[] = [];
   for (const w of workouts) {
@@ -50,18 +60,30 @@ export default function HistoryScreen() {
           <View style={{ paddingHorizontal: space.l, gap: space.l }}>
             <View style={styles.header}>
               <Text variant="hero" accessibilityRole="header">{t('tabHistory')}</Text>
-              <DevBadge />
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <DevBadge />
+                {(library.workouts.length > 0 || calendar) && (
+                  <IconButton icon={calendar ? 'list.bullet' : 'calendar'} label={t(calendar ? 'hideCalendar' : 'showCalendar')} color="accentText" size={21} onPress={toggle} />
+                )}
+              </View>
             </View>
-            {filters && <AreaFilter value={area} onChange={setArea} />}
+            {filters && <AreaFilter value={area} onChange={(next) => {
+              setArea(next);
+              // Am gewählten Tag gibt es in diesem Bereich vielleicht nichts.
+              if (calendar) setCalendar({ ...calendar, day: null });
+            }} />}
+            {calendar && <Calendar shown={calendar} onChange={setCalendar} trained={new Set(inFilter.map((w) => dayKey(w.startTime)))} />}
           </View>
         }
-        ListEmptyComponent={area === 'all' ? <Empty icon="clock.arrow.circlepath" title={t('noHistory')} body={t('noHistoryBody')} /> : (
+        ListEmptyComponent={calendar && inFilter.length ? (
+          <Text color="muted" style={{ padding: space.l }}>{t(calendar.day ? 'noneThatDay' : 'noneThatMonth')}</Text>
+        ) : area === 'all' ? <Empty icon="clock.arrow.circlepath" title={t('noHistory')} body={t('noHistoryBody')} /> : (
           <View style={{ padding: space.l, gap: space.m }}>
             <Text color="muted">{t('noneInArea')}</Text>
             <Button label={t('showAll')} kind="secondary" onPress={() => setArea('all')} />
           </View>
         )}
-        renderSectionHeader={({ section }) => (
+        renderSectionHeader={({ section }) => (calendar ? null :
           <Text variant="label" color="muted" accessibilityRole="header" style={styles.month}>{section.title}</Text>
         )}
         renderItem={({ item }) => <Item library={library} workout={item} pending={pending.has(item.id)} />}

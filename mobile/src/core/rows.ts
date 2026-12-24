@@ -77,7 +77,7 @@ export const toProfile = (r: Row | null): Profile => ({
   updated_at: Number(r?.updated_at) || 0,
   customCategories: isMap(r?.custom_categories) ? r.custom_categories : {},
   weekStatus: isMap(r?.week_status) ? r.week_status : {},
-  settings: pick(r?.settings, ['unit', 'restTimer', 'barWeight', 'plates', 'categoryMuscles', 'customMuscles']),
+  settings: pick(r?.settings, ['unit', 'restTimer', 'barWeight', 'plates', 'categoryMuscles', 'customMuscles', 'weeklyGoal']),
 });
 
 export const toWorkout = (r: Row): Workout => ({
