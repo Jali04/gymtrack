@@ -238,22 +238,23 @@ export function pausedSince(lib: Library, date: number, now: number): boolean {
 
 const COMEBACK_EXPIRE_DAYS = 21;
 
-/** Trainings, die als Einheit zählen: Krafttrainings, bei einer reinen Mobility-Einheit auch die. */
+/** Trainings, die als Einheit zählen: Krafttrainings, bei einer reinen Mobility-Einheit auch eines mit deren Übungen. */
 function unitsDone(lib: Library, units: ComebackUnit[], begin: number): number[] {
   const mobility = units.map((u) => u.exerciseIds.length > 0 && workoutDomain(lib, { id: '', date: 0, startTime: 0, exercises: u.exerciseIds.map((exId) => ({ exId, sets: [] })) }) === 'mobility');
   const done: number[] = [];
   for (const w of lib.workouts.filter((x) => started(x) >= begin).sort((a, b) => started(a) - started(b))) {
-    if (isGym(lib, w) || mobility[done.length]) done.push(started(w));
+    if (isGym(lib, w) || (mobility[done.length] && w.exercises.some((e) => e.exId && units[done.length].exerciseIds.includes(e.exId)))) done.push(started(w));
   }
   return done;
 }
 
-/** Erledigte Einheiten seit Beginn. null, wenn kein Wiedereinstieg läuft. Den Status beendet nur die Web-App: Abgeschlossene und abgelaufene zählen hier trotzdem nicht mehr. */
-function comebackDone(lib: Library, now: number): { at: number; begin: number; last: number } | null {
+/** Erledigte Einheiten seit Beginn, auf Wunsch nur die vor einem Training. null, wenn kein Wiedereinstieg läuft. Den Status beendet nur die Web-App: Abgeschlossene und abgelaufene zählen hier trotzdem nicht mehr. */
+function comebackDone(lib: Library, now: number, before = Infinity): { at: number; begin: number; last: number } | null {
   const { comeback } = lib.profile.weekStatus;
   if (comeback?.status !== 'active') return null;
   const begin = Number(comeback.startedAt) || 0;
-  const since = unitsDone(lib, unitsOf(lib), begin);
+  if (before < begin) return null;
+  const since = unitsDone(lib, unitsOf(lib), begin).filter((time) => time < before);
   if (comeback.sessions && since.length >= comeback.sessions) return null;
   const runs = comeback.expiresAt ? now <= Number(comeback.expiresAt) : now - Math.max(begin, ...since) <= COMEBACK_EXPIRE_DAYS * DAY_MS;
   return runs ? { at: since.length, begin, last: since.at(-1) ?? 0 } : null;
@@ -283,7 +284,7 @@ function unitsOf(lib: Library): ComebackUnit[] {
   return (Array.isArray(units) ? units : []).map((x): ComebackUnit => {
     const { name, exercises } = (x ?? {}) as { name?: unknown; exercises?: unknown };
     return {
-      name: typeof name === 'string' ? name : '',
+      name: typeof name === 'string' ? name.trim().slice(0, 100) : '',
       exerciseIds: (Array.isArray(exercises) ? exercises : []).filter((id): id is string => typeof id === 'string' && !!findExercise(lib, id)),
     };
   });
@@ -296,14 +297,14 @@ export function comebackPlan(lib: Library, now: number): ComebackPlan | null {
   if (!run || !units[run.at]?.exerciseIds.length) return null;
   return {
     units, at: run.at, until: Number(lib.profile.weekStatus.comeback?.expiresAt) || null,
-    sickSince: absencesOf(lib).some((a) => a.mode === 'sick' && a.from > dayKey(run.begin) && a.from <= dayKey(now)),
+    sickSince: absencesOf(lib).some((a) => a.mode === 'sick' && a.from >= dayKey(run.begin) && a.from <= dayKey(now)),
     doneToday: dayKey(run.last) === dayKey(now),
   };
 }
 
-/** Was Claude für diese Übung in der heutigen Einheit vorgesehen hat */
+/** Was Claude für diese Übung in dem Training vorgesehen hat, das zu dieser Zeit begann */
 export function plannedByClaude(lib: Library, exId: string | undefined, now: number): { sets: number; weight?: number; reps?: number; secs?: number; note?: string } | null {
-  const at = comebackDone(lib, now)?.at;
+  const at = comebackDone(lib, now, now)?.at;
   const plan = lib.profile.weekStatus.comeback?.plan as Record<string, { sessions?: unknown[]; note?: unknown } | undefined> | null | undefined;
   if (at == null || !exId || !plan || typeof plan !== 'object' || !Object.hasOwn(plan, exId)) return null;
   const sessions = plan[exId]?.sessions;
