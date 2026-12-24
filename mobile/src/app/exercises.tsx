@@ -9,7 +9,7 @@ import type { WorkoutEntry } from '../core/types';
 import { setHasData } from '../core/workout';
 import { exerciseIcon } from '../features/icons';
 import { haptic } from '../lib/haptics';
-import { exerciseName, t } from '../lib/i18n';
+import { exerciseName, getLang, t } from '../lib/i18n';
 import { draftActions, fullLibrary, isReady, pastActions, pickCreated, useApp, workoutActions } from '../state/store';
 import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
@@ -52,7 +52,7 @@ export default function ExercisesScreen() {
   const swappedExercise = findExercise(library, swapped?.exId);
   const similar = swappedExercise && !query.trim() && area === 'all'
     ? similarExercises(library, swappedExercise).filter((e) => !inWorkout.has(e.id)) : [];
-  const list = [...similar, ...findExercises(library, query, area).filter((e) => !similar.includes(e))];
+  const list = [...similar, ...findExercises(library, query, area, false, getLang()).filter((e) => !similar.includes(e))];
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
   const elsewhere = area !== 'all' && !list.length && findExercises(library, query).length > 0;
   const free = query.trim();
