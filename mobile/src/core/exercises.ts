@@ -21,6 +21,12 @@ export const DEFAULT_EXERCISES: Exercise[] = [
   { id: 'e10', name: 'Hüftbeuger', category: 'Dehnen' },
 ];
 
+/** Nur zum Anzeigen und Suchen. Gespeichert bleibt der deutsche Name, danach erkennen beide Apps die Übung. */
+export const START_NAMES_EN: Record<string, string> = {
+  'Bankdrücken': 'Bench press', 'Kniebeugen': 'Squats', 'Kreuzheben': 'Deadlift', 'Schulterdrücken': 'Shoulder press', 'Klimmzüge': 'Pull-ups',
+  'Bizeps Curls': 'Bicep curls', 'Trizeps Dips': 'Tricep dips', 'Beinpresse': 'Leg press', 'Laufen': 'Running', 'Hüftbeuger': 'Hip flexor',
+};
+
 /** Dieselben, mit dem Bereich, den auch die Web-App dazu speichert. */
 export const START_EXERCISES: Exercise[] = DEFAULT_EXERCISES.map((x) => ({
   ...x, notes: null, domain: LEGACY_MOBILITY_CATEGORIES.includes(x.category) ? 'mobility' : 'gym',
@@ -160,7 +166,7 @@ export function findExercises(lib: Library, query: string, area: Area = 'all', a
   }
   const q = fold(query);
   return lib.exercises
-    .filter((e) => isArchived(lib, e.id) === archived && fold(e.name).includes(q) && inArea(exerciseDomain(lib, e), area))
+    .filter((e) => isArchived(lib, e.id) === archived && [e.name, START_NAMES_EN[e.name] ?? ''].some((name) => fold(name).includes(q)) && inArea(exerciseDomain(lib, e), area))
     .sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0) || a.name.localeCompare(b.name));
 }
 

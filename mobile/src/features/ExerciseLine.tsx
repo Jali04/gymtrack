@@ -8,7 +8,7 @@ import { Row } from '../ui/kit';
 import { Spark } from '../ui/LineChart';
 import { exerciseIcon } from './icons';
 import { chartPoints, METRIC_SHORT, valueText } from './progress';
-import { t } from '../lib/i18n';
+import { exerciseName, t } from '../lib/i18n';
 
 const SPARK_POINTS = 12;
 
@@ -24,7 +24,7 @@ export function ExerciseLine({ library, curve, first }: { library: Library; curv
     <Row
       first={first}
       icon={exerciseIcon(library, ex)}
-      title={ex.name}
+      title={exerciseName(ex.name)}
       detail={`${valueText(curve.metric, last.value, unit, lang)} · ${t(METRIC_SHORT[curve.metric])}`}
       right={spark.length > 1 ? <Spark points={spark} /> : undefined}
       onPress={() => router.push({ pathname: '/progress/[id]', params: { id: ex.id } })}

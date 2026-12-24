@@ -11,7 +11,7 @@ import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { entryTarget } from '../core/targets';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
-import { locale, t } from '../lib/i18n';
+import { exerciseName, locale, t } from '../lib/i18n';
 import { hasRest, restSecFor, useApp, workoutActions } from '../state/store';
 import { targetText } from './history';
 import { confirm, menu } from '../ui/dialogs';
@@ -38,7 +38,7 @@ export function ExerciseCard({
 }: { library: Library; workout: Workout; index: number; isNew: boolean; settings: RowSettings; onMessage: ShowMessage }) {
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
-  const name = entryName(library, entry);
+  const name = exerciseName(entryName(library, entry));
   const exercise = entry.isCustom ? undefined : findExercise(library, entry.exId);
   const fields = fieldsFor(type, settings);
   const last = lastTime(library, workout, entry);
@@ -79,12 +79,12 @@ export function ExerciseCard({
   const submenu = (...args: Parameters<typeof menu>) => setTimeout(() => menu(...args), 350);
   const chooseSuperset = () => submenu(t('superset'), [
     ...others.map(({ e, i }) => ({
-      label: t(e.supersetGroup ? 'supersetTake' : 'supersetPair', { name: entryName(library, e) }),
+      label: t(e.supersetGroup ? 'supersetTake' : 'supersetPair', { name: exerciseName(entryName(library, e)) }),
       onPress: () => {
         inputRegistry.close();
         haptic.success();
         workoutActions.linkSuperset(index, i);
-        onMessage(t('supersetLinked', { name: entryName(library, e) }));
+        onMessage(t('supersetLinked', { name: exerciseName(entryName(library, e)) }));
       },
     })),
     ...(partners.length ? [{
@@ -139,7 +139,7 @@ export function ExerciseCard({
           {partners.length > 0 && (
             <View style={styles.superset}>
               <Icon name="link" size={13} color="warn" />
-              <Text variant="label" color="warn" style={{ flex: 1 }}>{t('supersetNamed', { name: partners.map((e) => entryName(library, e)).join(', ') })}</Text>
+              <Text variant="label" color="warn" style={{ flex: 1 }}>{t('supersetNamed', { name: partners.map((e) => exerciseName(entryName(library, e))).join(', ') })}</Text>
             </View>
           )}
           <Text variant="title" accessibilityRole="header">{name}</Text>

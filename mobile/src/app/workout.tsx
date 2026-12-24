@@ -17,7 +17,7 @@ import type { RowSettings } from '../features/SetRow';
 import { SetScroll } from '../features/SetScroll';
 import { Toast, type Message, type ShowMessage } from '../features/Toast';
 import { haptic } from '../lib/haptics';
-import { t } from '../lib/i18n';
+import { exerciseName, t } from '../lib/i18n';
 import { fullLibrary, langOf, showsEffort, unitOf, useApp, workoutActions } from '../state/store';
 import { menu } from '../ui/dialogs';
 import { Button, Card, Empty, Icon, IconButton, Tap, Text } from '../ui/kit';
@@ -46,7 +46,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const swapped = useApp((s) => s.swapUndo);
   useEffect(() => {
     if (!swapped) return;
-    show(t('swapDone', { name: swapped.name }), { label: t('undo'), onPress: () => workoutActions.undoSwap(swapped) });
+    show(t('swapDone', { name: exerciseName(swapped.name) }), { label: t('undo'), onPress: () => workoutActions.undoSwap(swapped) });
     workoutActions.swapSeen();
   }, [swapped, show]);
   const easeIn = easeInHint(library, workout);

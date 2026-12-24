@@ -9,7 +9,7 @@ import type { WorkoutEntry } from '../core/types';
 import { setHasData } from '../core/workout';
 import { exerciseIcon } from '../features/icons';
 import { haptic } from '../lib/haptics';
-import { t } from '../lib/i18n';
+import { exerciseName, t } from '../lib/i18n';
 import { draftActions, fullLibrary, isReady, pastActions, pickCreated, useApp, workoutActions } from '../state/store';
 import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
@@ -58,7 +58,7 @@ export default function ExercisesScreen() {
   const free = query.trim();
   const freeTaken = workout?.exercises.some((e) => e.isCustom && e.customName === free);
 
-  const exact = findExercises(library, query).some((e) => fold(e.name) === fold(free));
+  const exact = findExercises(library, query).some((e) => [e.name, exerciseName(e.name)].some((name) => fold(name) === fold(free)));
   const create = () => {
     Keyboard.dismiss();
     router.push({ pathname: '/exercise/edit', params: { name: free, area, pick: '1' } });
@@ -96,7 +96,7 @@ export default function ExercisesScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
         ListHeaderComponent={swapped ? (
           <Text variant="small" color="muted" style={{ paddingHorizontal: space.l, paddingBottom: space.s }}>
-            {`${t(swapped.sets.some(setHasData) ? 'swapKeeps' : 'swapFor', { name: entryName(library, swapped) })}${similar.length ? ` ${t('swapSimilar')}` : ''}`}
+            {`${t(swapped.sets.some(setHasData) ? 'swapKeeps' : 'swapFor', { name: exerciseName(entryName(library, swapped)) })}${similar.length ? ` ${t('swapSimilar')}` : ''}`}
           </Text>
         ) : undefined}
         renderItem={({ item, index }) => {
@@ -107,7 +107,7 @@ export default function ExercisesScreen() {
               first={index === 0}
               icon={exerciseIcon(library, item)}
               quiet
-              title={item.name}
+              title={exerciseName(item.name)}
               detail={taken ? t('alreadyIn') : similar.includes(item) ? t('sameMuscles') : undefined}
               onPress={taken ? undefined : () => toggle(item.id)}
               selected={on}

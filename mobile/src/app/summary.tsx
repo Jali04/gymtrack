@@ -6,7 +6,7 @@ import { templateFromWorkout } from '../core/arrange';
 import { workoutDomain } from '../core/exercises';
 import { summarize } from '../core/workout';
 import { valueText } from '../features/progress';
-import { locale, t, type TextKey } from '../lib/i18n';
+import { exerciseName, locale, t, type TextKey } from '../lib/i18n';
 import { GUEST } from '../state/storage';
 import { draftActions, fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
 import { Button, Card, Icon, Text } from '../ui/kit';
@@ -63,7 +63,7 @@ export default function SummaryScreen() {
             {sum.records.map((r) => (
               <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
                 <Icon name="trophy.fill" color="accentText" />
-                <Text style={{ flex: 1 }}>{r.name}</Text>
+                <Text style={{ flex: 1 }}>{exerciseName(r.name)}</Text>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text variant="headline">{r.kind === 'reps' ? `${r.value} ${t('repsLong')}` : valueText(r.kind, r.value, unit, lang)}</Text>
                   {r.kind === 'e1rm' && <Text variant="small" color="muted">{t('estimated1rm')}</Text>}
@@ -78,8 +78,8 @@ export default function SummaryScreen() {
               <Icon name="list.bullet" color="accentText" />
               <Text style={{ flex: 1 }}>
                 {[
-                  ...changed.replaced.map(({ from, to }) => t('templateSwapped', { from: from.name, to: to.name })),
-                  changed.added.length ? t('templateNew', { exercises: changed.added.map((x) => x.name).join(', ') }) : '',
+                  ...changed.replaced.map(({ from, to }) => t('templateSwapped', { from: exerciseName(from.name), to: exerciseName(to.name) })),
+                  changed.added.length ? t('templateNew', { exercises: changed.added.map((x) => exerciseName(x.name)).join(', ') }) : '',
                   t(changed.added.length || changed.replaced.length ? 'templateKeep' : 'templateOrder', { name: template.name }),
                 ].filter(Boolean).join(' ')}
               </Text>

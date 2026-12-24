@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findExercises, type Area } from '../../core/exercises';
 import { exerciseText } from '../../features/exercise-text';
 import { exerciseIcon } from '../../features/icons';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { Button, IconButton, Row, Text } from '../../ui/kit';
@@ -43,7 +43,7 @@ export default function ExerciseList() {
           <Row
             first={index === 0}
             icon={exerciseIcon(library, item)}
-            title={item.name}
+            title={exerciseName(item.name)}
             detail={[index >= active.length && t('archived'), exerciseText(library, item)].filter(Boolean).join(' · ')}
             onPress={() => router.push({ pathname: '/exercise/edit', params: { id: item.id } })}
           />

@@ -18,7 +18,7 @@ import { templateIcon } from '../../features/icons';
 import { editTemplate, templateMenu } from '../../features/template-menu';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
-import { t, type TextKey } from '../../lib/i18n';
+import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import { absenceActions, fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
@@ -243,7 +243,7 @@ function ComebackCard({ library, plan: { units, at, until, sickSince, doneToday 
       <View style={{ gap: space.xs }}>
         <Text variant="label" color="accentText">{t('comebackByClaude')}</Text>
         <Text variant="hero">{name}</Text>
-        <Text color="muted" numberOfLines={3}>{unit.exerciseIds.map((exId) => entryName(library, { exId, sets: [] })).join(', ')}</Text>
+        <Text color="muted" numberOfLines={3}>{unit.exerciseIds.map((exId) => exerciseName(entryName(library, { exId, sets: [] }))).join(', ')}</Text>
       </View>
       {units.length > 1 && (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

@@ -1,3 +1,4 @@
+import { START_NAMES_EN } from '../core/exercises';
 import { getLocales } from 'expo-localization';
 
 import type { Lang } from '../core/format';
@@ -469,5 +470,8 @@ export const getLang = () => current;
 export function t(key: TextKey, vars: Record<string, string | number> = {}): string {
   return TEXTS[current][key].replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
 }
+
+/** Name einer Übung, wie er angezeigt wird: Die Startübungen heißen auf Englisch anders. */
+export const exerciseName = (name: string) => (current === 'en' && Object.hasOwn(START_NAMES_EN, name) ? START_NAMES_EN[name] : name);
 
 export const locale = () => (current === 'de' ? 'de-DE' : 'en-GB');

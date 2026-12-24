@@ -15,7 +15,7 @@ import { RecordRow } from '../../features/RecordRow';
 import { mobilityText } from '../../features/history';
 import { muscleName } from '../../features/exercise-text';
 import { setsText, shortDate } from '../../features/progress';
-import { t } from '../../lib/i18n';
+import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
 import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
@@ -112,7 +112,7 @@ function hintsFor(library: Library, lang: Lang, { deload, stuck, neglected }: { 
       onPress: () => router.push({ pathname: '/absence/edit', params: { mode: 'deload' } }),
     }] : []),
     ...stuck.map((x) => ({
-      key: `stuck:${x.exId}`, title: t('stuckTitle', { name: findExercise(library, x.exId)?.name ?? '', n: x.weeks }), body: t('stuckBody', { n: x.workouts }), action: t('showCurve'),
+      key: `stuck:${x.exId}`, title: t('stuckTitle', { name: exerciseName(findExercise(library, x.exId)?.name ?? ''), n: x.weeks }), body: t('stuckBody', { n: x.workouts }), action: t('showCurve'),
       onPress: () => router.push({ pathname: '/progress/[id]', params: { id: x.exId } }),
     })),
     ...(neglected ? [{
