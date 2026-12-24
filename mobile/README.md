@@ -53,6 +53,8 @@ Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die P
 
 - Die App liest das Konto, legt Trainings **neu an** und kann **Vorlagen, Programme und Übungen** anlegen, ändern und löschen. Trainierte Übungen werden archiviert statt gelöscht. Gespeicherte Trainings lassen sich ändern und löschen, beides mit „Rückgängig“.
 - Supplements lassen sich anlegen, ändern und pausieren, aber nicht löschen. Ihre Haken (`supplement_log`) setzt und entfernt die App.
+- Mahlzeiten und eigene Lebensmittel lassen sich anlegen, ändern und löschen, die Richtwerte (`nutrition_goals`, eine Zeile je Konto) setzen und ändern. Essenspläne liest die App nur. Größe, Alter und Geschlecht aus dem Kalorienrechner bleiben auf dem Gerät (`src/state/storage.ts`).
+- Vor dem ersten eigenen Lebensmittel in einem leeren Konto kommen die Startlebensmittel hinein (`ensureStartFoods`), wie bei den Übungen.
 - Vom Profil ändert sie nur `exercise_flags`, `active_program_id`, in `week_status` die Einträge zu Krank, Urlaub und Deload samt heutigem Modus und in `settings` das Wochenziel, je Übung und Feld bzw. je Eintrag (Tabelle `profiles` in `src/core/edits.ts`).
 - Vor der ersten eigenen Übung in einem leeren Konto kommt die Startliste hinein (`ensureStartExercises`), sonst wäre sie danach weg.
 - Ohne Konto Entstandenes wird auf Wunsch übernommen: Übungen am Namen und Typ erkannt, fehlende angelegt (`src/core/exercise-edit.ts`).
