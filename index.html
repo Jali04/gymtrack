@@ -1645,7 +1645,7 @@
         <div style="margin-bottom:12px;">
           <label class="form-label" id="lblPlateAvail">Verfügbare Scheiben (kg, kommagetrennt)</label>
           <input type="text" class="form-input" id="toolPlateAvail" placeholder="25, 20, 15, 10, 5, 2.5, 1.25"
-            inputmode="decimal" onchange="savePlateSettings()">
+            aria-labelledby="lblPlateAvail" onchange="savePlateSettings()">
         </div>
         <div style="background:var(--bg);padding:14px;border-radius:10px;">
           <div style="font-size:12px;color:var(--muted);text-transform:uppercase;margin-bottom:8px;text-align:center;">
@@ -1906,7 +1906,7 @@
         <div class="form-group">
           <label class="form-label" id="lblSuppDosage">Menge <span class="info-icon"
               onclick="showInfo('Menge (Dosierung)', 'Wie viel nimmst du? Gib hier einfach die Zahl ein, oder was du möchtest (z.B. 5 oder 1.5).')">ℹ️</span></label>
-          <input type="text" inputmode="decimal" class="form-input" id="suppDosage" placeholder="z.B. 5">
+          <input type="text" inputmode="decimal" class="form-input" id="suppDosage" aria-labelledby="lblSuppDosage" placeholder="z.B. 5">
         </div>
         <div class="form-group">
           <label class="form-label" id="lblSuppUnit">Einheit <span class="info-icon"
