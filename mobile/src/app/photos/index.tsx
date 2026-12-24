@@ -1,17 +1,20 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Image, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
 
 import { weightAt, type Photo } from '../../core/photos';
 import { weightIn } from '../../core/format';
 import { PhotoGate } from '../../features/PhotoGate';
 import { askForPhotos, photoDate } from '../../features/photo';
 import { bodyWeightNumber } from '../../features/progress';
+import { hasDeviceLock } from '../../lib/device-lock';
+import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { photoUri } from '../../lib/photo-files';
 import { adoptGuestPhotos, guestPhotos, lockPhotos, setPhotoLock, usePhotos } from '../../state/photos';
 import { fullLibrary, langOf, unitOf, useApp } from '../../state/store';
-import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
+import { notice } from '../../ui/dialogs';
+import { Button, Card, Empty, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { radius, space, useColors } from '../../ui/theme';
 
 export default function PhotosPage() {
@@ -26,15 +29,28 @@ function Photos() {
   const photos = usePhotos(scope);
   const locked = useApp((s) => s.prefs.photoLock !== false);
   const [busy, setBusy] = useState(false);
+  const [canLock, setCanLock] = useState(true);
+  useEffect(() => void hasDeviceLock().then(setCanLock), []);
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((width - 2 * space.l - 2 * space.m) / 3);
   const waiting = guestPhotos();
+  const add = () => askForPhotos(setBusy);
+  const adopt = async () => {
+    if (busy) return;
+    setBusy(true);
+    const failed = await adoptGuestPhotos();
+    setBusy(false);
+    if (failed) notice(t(failed === 1 ? 'photoFailed' : 'photosFailed', { n: failed }));
+    else haptic.success();
+  };
   const header = (
     <View style={{ gap: space.xl, flexGrow: 1 }}>
       {!photos.length && <Empty icon="photo.on.rectangle" title={t('noPhotos')} body={t('noPhotosBody')} />}
       {photos.length > 1 && <FirstAndLast photos={photos} scope={scope} />}
-      <Button label={t('addPhoto')} icon="plus" busy={busy} onPress={() => askForPhotos(setBusy)} />
+      {!photos.length && <Button label={t('addPhoto')} icon="plus" busy={busy} onPress={add} />}
       {waiting > 0 && (
         <Group>
-          <Row first icon="photo.on.rectangle" title={t(waiting === 1 ? 'adoptPhoto' : 'adoptPhotos', { n: waiting })} detail={t('adoptPhotosBody')} onPress={() => void adoptGuestPhotos()} />
+          <Row first icon="photo.on.rectangle" title={t(waiting === 1 ? 'adoptPhoto' : 'adoptPhotos', { n: waiting })} detail={t('adoptPhotosBody')} onPress={() => void adopt()} />
         </Group>
       )}
     </View>
@@ -42,30 +58,33 @@ function Photos() {
   const footer = (
     <View style={{ gap: space.s }}>
       <Group>
-        <Row first icon="lock.fill" title={t('photoLock')} right={<Switch value={locked} onValueChange={(on) => void setPhotoLock(on)} accessibilityLabel={t('photoLock')} trackColor={{ true: c.accentText }} />} />
+        <Row first icon="lock.fill" title={t('photoLock')} detail={canLock ? undefined : t('photoNoLock')} right={<Switch value={locked && canLock} disabled={!canLock} onValueChange={(on) => void setPhotoLock(on)} accessibilityLabel={t('photoLock')} trackColor={{ true: c.accentText }} />} />
       </Group>
       <Text variant="small" color="muted" style={{ marginHorizontal: space.l }}>{t('photosOnlyHere')}</Text>
     </View>
   );
   return (
-    <FlatList
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: space.l, gap: space.m, flexGrow: 1 }}
-      data={photos}
-      numColumns={3}
-      columnWrapperStyle={{ gap: space.m }}
-      keyExtractor={(p) => p.id}
-      ListHeaderComponent={header}
-      ListHeaderComponentStyle={{ marginBottom: space.m, flexGrow: photos.length ? 0 : 1 }}
-      ListFooterComponent={footer}
-      ListFooterComponentStyle={{ marginTop: space.m }}
-      renderItem={({ item }) => (
-        <Tap onPress={() => router.push({ pathname: '/photos/[id]', params: { id: item.id } })} accessibilityLabel={t('photoFrom', { date: photoDate(item.date) })} style={styles.tile}>
-          <Image source={{ uri: photoUri(scope, item.id) }} style={[styles.image, { backgroundColor: c.field }]} />
-          <Text variant="small" color="muted">{photoDate(item.date)}</Text>
-        </Tap>
-      )}
-    />
+    <>
+      <Stack.Screen options={{ headerRight: photos.length ? () => (busy ? <ActivityIndicator accessibilityLabel={t('preparing')} /> : <IconButton icon="plus" label={t('addPhoto')} color="accentText" onPress={add} />) : undefined }} />
+      <FlatList
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: space.l, gap: space.m, flexGrow: 1 }}
+        data={photos}
+        numColumns={3}
+        columnWrapperStyle={{ gap: space.m }}
+        keyExtractor={(p) => p.id}
+        ListHeaderComponent={header}
+        ListHeaderComponentStyle={{ marginBottom: space.m, flexGrow: photos.length ? 0 : 1 }}
+        ListFooterComponent={footer}
+        ListFooterComponentStyle={{ marginTop: space.m }}
+        renderItem={({ item }) => (
+          <Tap onPress={() => router.push({ pathname: '/photos/[id]', params: { id: item.id } })} accessibilityLabel={t('photoFrom', { date: photoDate(item.date) })} style={{ width: tile, gap: space.xs }}>
+            <Image source={{ uri: photoUri(scope, item.id) }} style={[styles.image, { backgroundColor: c.field }]} />
+            <Text variant="small" color="muted">{photoDate(item.date)}</Text>
+          </Tap>
+        )}
+      />
+    </>
   );
 }
 
@@ -104,7 +123,6 @@ function FirstAndLast({ photos, scope }: { photos: Photo[]; scope: string }) {
 }
 
 const styles = StyleSheet.create({
-  tile: { width: '31%', gap: space.xs },
   image: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.field, borderCurve: 'continuous' },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   pair: { flexDirection: 'row', gap: space.m },

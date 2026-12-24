@@ -35,27 +35,29 @@ export interface PhotoData extends Photo {
   base64: string;
 }
 
-const IMAGE = /^data:image\/(?:jpeg|jpg|png|webp|heic|heif);base64,([A-Za-z0-9+/]+={0,2})$/;
+const IMAGE = /^data:image\/[\w.+-]+;base64,([A-Za-z0-9+/]+={0,2})$/;
 /** Die Kennung ist auch der Dateiname. */
 const SAFE_ID = /^[\w-]{1,64}$/;
 
-/** Fotos aus einer Sicherung, aus dieser App oder der Web-App. Alles, was kein Bild ist, fällt weg. */
-export function photosFromBackup(raw: unknown): PhotoData[] {
+/** Fotos aus einer Sicherung, aus dieser App oder der Web-App. `unread` zählt, was ein Bild sein will, sich aber nicht lesen lässt. */
+export function photosFromBackup(raw: unknown): { photos: PhotoData[]; unread: number } {
   const file = raw as { progressPics?: unknown; account?: { progress_pics?: unknown } } | null;
   const lists = [file?.progressPics, file?.account?.progress_pics].filter(Array.isArray).flat() as unknown[];
-  const seen = new Set<string>();
-  return lists.flatMap((x): PhotoData[] => {
-    if (!x || typeof x !== 'object') return [];
+  const seen = new Map<string, PhotoData>();
+  let unread = 0;
+  for (const x of lists) {
+    if (!x || typeof x !== 'object') continue;
     const { id, date, dataUrl, data_url } = x as Record<string, unknown>;
     const url = dataUrl ?? data_url;
     const found = typeof url === 'string' ? IMAGE.exec(url) : null;
     const time = typeof date === 'number' ? date : Number(date) || Date.parse(String(date));
-    if (!found || !SAFE_ID.test(String(id)) || !isTime(time) || seen.has(String(id))) return [];
-    seen.add(String(id));
-    return [{ id: String(id), date: Math.round(time), base64: found[1] }];
-  });
+    if (!url || seen.has(String(id))) continue;
+    if (found && SAFE_ID.test(String(id)) && isTime(time)) seen.set(String(id), { id: String(id), date: Math.round(time), base64: found[1] });
+    else unread++;
+  }
+  return { photos: [...seen.values()], unread };
 }
 
-/** In der Form der Web-App, damit auch sie die Datei lesen kann */
+/** In der Form, die auch die Web-App für ihre Fotos verwendet */
 export const photoToBackup = ({ id, date, base64 }: PhotoData) =>
   ({ id, date: new Date(date).toISOString(), dataUrl: `data:image/jpeg;base64,${base64}` });

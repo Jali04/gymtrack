@@ -15,11 +15,10 @@ export const photoUri = (scope: string, id: string) => fileOf(scope, id).uri;
 
 /** Verkleinert und neu gespeichert: Ort und Kameradaten aus dem Original bleiben dabei nicht erhalten. */
 export async function storePhoto(scope: string, id: string, uri: string): Promise<void> {
-  const original = await ImageManipulator.manipulate(uri).renderAsync();
-  const { width, height } = original;
-  const small = Math.max(width, height) <= LONG_SIDE ? original
-    : await ImageManipulator.manipulate(uri).resize(width > height ? { width: LONG_SIDE } : { height: LONG_SIDE }).renderAsync();
+  // Gleich klein lesen: Große Fotos bräuchten sonst sehr viel Speicher.
+  const small = await ImageManipulator.manipulate(uri, { maxWidth: LONG_SIDE, maxHeight: LONG_SIDE }).renderAsync();
   const saved = new File((await small.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 })).uri);
+  small.release();
   folder(scope).create({ intermediates: true, idempotent: true });
   await saved.move(fileOf(scope, id), { overwrite: true });
 }
@@ -45,9 +44,22 @@ export function deletePhotos(scope: string) {
   if (folder(scope).exists) folder(scope).delete();
 }
 
-export async function movePhoto(from: string, to: string, id: string): Promise<void> {
+/** Liegt die Kopie nach einem Abbruch schon am Ziel und das Original nicht mehr da, ist nichts zu tun. */
+export async function copyPhoto(from: string, to: string, id: string): Promise<void> {
+  if (!fileOf(from, id).exists && fileOf(to, id).exists) return;
   folder(to).create({ intermediates: true, idempotent: true });
-  await fileOf(from, id).move(fileOf(to, id), { overwrite: true });
+  await fileOf(from, id).copy(fileOf(to, id), { overwrite: true });
+}
+
+/** Beim App-Start: Originale samt Ort, die nach einem Abbruch im Zwischenspeicher liegen geblieben sind */
+export function clearPhotoCache() {
+  try {
+    for (const item of new Directory(Paths.cache).list()) {
+      if (/^(ImagePicker|ImageManipulator|photo-.+)$/.test(item.name)) item.delete();
+    }
+  } catch {
+    // Der nächste Start versucht es wieder.
+  }
 }
 
 export interface Picked {

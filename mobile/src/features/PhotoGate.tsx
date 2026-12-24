@@ -2,7 +2,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
 import { t } from '../lib/i18n';
-import { lockPhotos, unlockPhotos, useUnlocked } from '../state/photos';
+import { unlockPhotos, useUnlocked } from '../state/photos';
 import { Button, Empty, Icon } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
 
@@ -12,10 +12,16 @@ export function PhotoGate({ children }: PropsWithChildren) {
   const unlocked = useUnlocked();
   const [active, setActive] = useState(AppState.currentState !== 'background');
   useEffect(() => {
+    let left = false;
     void unlockPhotos();
     const listener = AppState.addEventListener('change', (now) => {
       setActive(now === 'active');
-      if (now === 'background') lockPhotos();
+      // Zurück aus dem Hintergrund einmal von selbst fragen. Der Dialog von Face ID macht die App nur „inactive“.
+      if (now === 'background') left = true;
+      if (now === 'active' && left) {
+        left = false;
+        void unlockPhotos();
+      }
     });
     return () => listener.remove();
   }, []);
