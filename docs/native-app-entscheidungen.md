@@ -70,3 +70,6 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Geteilt wird als Text im Format der Web-App, ohne persönliche Notizen. Vor dem Hinzufügen sieht man, was dazukommt.
 - Vorhandene Scheiben und Stangen merkt sich nur das Gerät.
 - Der Ernährungsplan ist ein einfacher Text. Es gilt immer einer, weitere lassen sich auswählen.
+- Ein Wiedereinstiegsplan von Claude steht als Karte auf der Startseite und verschwindet nach der letzten Einheit oder nach Ablauf von selbst. Die geplanten Werte stehen zum Abhaken bereit.
+- Ein Training, das wohl vergessen wurde, öffnet sich beim Start nicht von selbst. Die Startseite fragt, ob es beendet werden soll.
+- Der Kalender markiert Krank, Urlaub und Deload und nennt sie darunter in Worten.
