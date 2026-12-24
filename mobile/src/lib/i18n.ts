@@ -60,7 +60,7 @@ const de = {
   // Training
   workout: 'Training', finish: 'Fertig', addExercise: 'Übung hinzufügen', addSet: 'Satz',
   emptyWorkout: 'Womit fängst du an?', emptyWorkoutBody: 'Füge deine erste Übung hinzu.',
-  set: 'Satz', weight: 'Gewicht', reps: 'Wdh.', km: 'km', time: 'Zeit', minutes: 'Minuten', hold: 'Halten',
+  set: 'Satz', weight: 'Gewicht', reps: 'Wdh.', km: 'km', time: 'Zeit', minutes: 'Minuten', durationRange: 'Die Dauer geht von 1 bis 1440 Minuten.', hold: 'Halten',
   duration: 'Dauer', done: 'Erledigt', kindN: 'Normaler Satz', kindW: 'Aufwärmsatz', kindD: 'Dropsatz',
   lastTime: 'Letztes Mal', from: 'aus', fillFirst: 'Trag zuerst einen Wert ein.', deleteSet: 'Satz löschen', setDeleted: 'Satz gelöscht', undo: 'Rückgängig',
   next: 'Weiter', check: 'Abhaken', close: 'Schließen', cancel: 'Abbrechen', more: 'Mehr',
@@ -288,7 +288,7 @@ const en: Record<TextKey, string> = {
   endEntryTitle: 'End {name}?', endEntryBody: 'Yesterday was the last day.', endEntryToday: 'It only started today, so the entry is removed.', easedOpen: 'It’s been a while: feel your way in with little weight.',
   workout: 'Workout', finish: 'Finish', addExercise: 'Add exercise', addSet: 'Set',
   emptyWorkout: 'What are you starting with?', emptyWorkoutBody: 'Add your first exercise.',
-  set: 'Set', weight: 'Weight', reps: 'Reps', km: 'km', time: 'Time', minutes: 'Minutes', hold: 'Hold',
+  set: 'Set', weight: 'Weight', reps: 'Reps', km: 'km', time: 'Time', minutes: 'Minutes', durationRange: 'Duration can be 1 to 1440 minutes.', hold: 'Hold',
   duration: 'Duration', done: 'Done', kindN: 'Normal set', kindW: 'Warm-up set', kindD: 'Drop set',
   lastTime: 'Last time', from: 'from', fillFirst: 'Enter a value first.', deleteSet: 'Delete set', setDeleted: 'Set deleted', undo: 'Undo',
   next: 'Next', check: 'Check off', close: 'Close', cancel: 'Cancel', more: 'More',
