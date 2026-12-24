@@ -63,12 +63,14 @@ export function Calendar({ library, shown, onChange, trained }: { library: Libra
           if (!day) return <View key={`leer-${i}`} style={styles.cell} />;
           const done = trained.has(day);
           const on = shown.day === day;
-          const away = day <= today && breaks.some((a) => a.from <= day && day <= lastDay(a));
+          const away = breaks.find((a) => a.from <= day && day <= (a.to || a.mode === 'deload' ? lastDay(a) : today));
           const number = (
+            <>
             <View style={[styles.day, done && { backgroundColor: c.accent }, on && { borderWidth: 3, borderColor: c.text }, day === today && !done && { borderWidth: 1, borderColor: c.muted }]}>
-              {away && <View style={[styles.away, { backgroundColor: done ? c.onAccent : c.warn }]} />}
               <Text variant="small" color={done ? 'onAccent' : 'muted'} maxFontSizeMultiplier={1.2} style={[done && { fontWeight: '700' }, day === today && { textDecorationLine: 'underline' }]}>{Number(day.slice(8))}</Text>
             </View>
+            {away && <View style={[styles.away, { backgroundColor: c.warn }]} />}
+            </>
           );
           if (!done && !on) {
             return <View key={day} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.cell}>{number}</View>;
@@ -76,7 +78,7 @@ export function Calendar({ library, shown, onChange, trained }: { library: Libra
           return (
             <Tap
               key={day}
-              accessibilityLabel={`${new Date(dayTime(day)).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}, ${t('trainedOn')}`}
+              accessibilityLabel={`${new Date(dayTime(day)).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}${done ? `, ${t('trainedOn')}` : ''}${away ? `, ${t(ABSENCE_NAME[away.mode])}` : ''}`}
               accessibilityState={{ selected: on }}
               onPress={() => {
                 haptic.tap();
@@ -103,7 +105,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: CELL, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
-  away: { position: 'absolute', bottom: 4, width: 14, height: 3, borderRadius: 1.5 },
+  away: { position: 'absolute', bottom: 0, width: 14, height: 3, borderRadius: 1.5 },
   mark: { width: 14, height: 3, borderRadius: 1.5 },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.s },
   day: { width: 36, height: 36, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },

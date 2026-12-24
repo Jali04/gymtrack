@@ -130,9 +130,9 @@ export function Tap({
 }
 
 export function Button({
-  label, onPress, kind = 'primary', icon, busy, disabled, style,
+  label, accessibilityLabel = label, onPress, kind = 'primary', icon, busy, disabled, style,
 }: {
-  label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger';
+  label: string; accessibilityLabel?: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger';
   icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
@@ -142,7 +142,7 @@ export function Button({
     <Tap
       onPress={onPress}
       disabled={disabled || busy}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ busy: !!busy, disabled: !!(disabled || busy) }}
       style={[styles.button, { backgroundColor: background }, style]}>
       {busy ? <ActivityIndicator color={c[color]} /> : (

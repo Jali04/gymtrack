@@ -52,7 +52,7 @@ export function ExerciseCard({
   const asked = manual?.during === auto ? manual.open : auto;
   const hint = moreWeightHint(library, workout, entry, settings.unit);
   const target = entryTarget(library, workout, entry);
-  const claude = entry.goal && plannedByClaude(library, entry.exId, workout.startTime);
+  const claude = workout.normal || entry.isCustom ? null : plannedByClaude(library, entry.exId, workout.startTime);
   const canWarmUp = type === 'strength' && !entry.sets.some((s) => s.type === 'W') &&
     !isBodyweight(library, entry) && !isAssisted(library, entry);
 
@@ -146,7 +146,7 @@ export function ExerciseCard({
           {!!exercise?.notes && <Text variant="small" color="muted" numberOfLines={3}>{exercise.notes}</Text>}
           {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
           {last && <LastTimeLine text={lastTimeText(last)} />}
-          {(claude || (entry.eased && easedText(entry) !== '')) && (
+          {(claude ? !!(claude.note || entry.goal) : entry.eased && easedText(entry) !== '') && (
             <Text variant="small" color="accentText">
               {claude ? claude.note ?? t('byClaude') : easedText(entry)}
             </Text>
@@ -177,7 +177,7 @@ export function ExerciseCard({
               index={k}
               number={number}
               set={set}
-              ghost={ghostSet(entry.sets, k, last)}
+              ghost={ghostSet(entry, k, last)}
               type={type}
               fields={fields}
               effort={effort}
