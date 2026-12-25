@@ -50,10 +50,8 @@ const NATIVE = {
   SDWebImage: 'MIT', SDWebImageWebPCoder: 'MIT', libwebp: 'BSD-3-Clause',
 };
 for (const [name, license] of Object.entries(NATIVE)) entries.set(name, { name, license, text: read('scripts/native-licenses', `${name}.txt`) });
-entries.set('body-muscles', {
-  name: 'body-muscles', license: 'Apache-2.0',
-  text: `${read('../LICENSES/body-muscles-NOTICE.txt')}\n\n${read('../LICENSES/body-muscles-APACHE-2.0.txt')}`,
-});
+// Kein npm-Paket der App: Figuren für die Muskelkarte, siehe src/ui/body-figures.ts
+entries.set('@musclemap/assets', { name: '@musclemap/assets', license: 'MIT', text: read('../LICENSES/musclemap-MIT.txt') });
 
 // Gleiche Texte nur einmal.
 const texts = [];

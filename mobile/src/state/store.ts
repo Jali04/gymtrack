@@ -486,6 +486,9 @@ export function updatePrefs(patch: Partial<Prefs>) {
   if (patch.restTimer === false) workoutActions.skipRest();
 }
 
+/** Aus einer Sicherung kann dort alles stehen. */
+export const figureOf = (s: AppState) => (s.prefs.figure === 'female' ? 'female' : 'male');
+
 /** Nur ganz am Anfang, bis man ohne Konto loslegt oder sich anmeldet. */
 export const showsWelcome = (s: AppState): boolean => s.scope === GUEST && !s.prefs.welcomed;
 
@@ -995,8 +998,8 @@ export function forgetScope(scope: string) {
   if (scope === GUEST) return;
   switchScope(GUEST);
   storage.forget(scope);
-  // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
-  updatePrefs({ bars: undefined, plates: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+  // Die gewählten Stangen hängen an Übungen, auch an gelöschten. Die Figur war eine persönliche Wahl.
+  updatePrefs({ bars: undefined, plates: undefined, figure: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
