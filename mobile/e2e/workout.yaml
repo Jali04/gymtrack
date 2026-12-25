@@ -59,14 +59,16 @@ name: Training von Anfang bis Ende
 - tapOn: 'Obere Brust'
 - takeScreenshot: 01f2-einzelne-muskeln
 - tapOn: 'Speichern'
-- assertVisible: 'Schraegbank.*Brust.*'
+- scrollUntilVisible:
+    element: 'Schraegbank.*Brust.*'
 - takeScreenshot: 01g-uebungen
 # Nach Körperregion filtern. Noch ein Tipp nimmt den Filter zurück.
 - tapOn: 'Beine'
 - assertNotVisible: 'Schraegbank.*'
 - takeScreenshot: 01g2-beine
 - tapOn: 'Beine'
-- assertVisible: 'Schraegbank.*'
+- scrollUntilVisible:
+    element: 'Schraegbank.*'
 - tapOn: 'Schraegbank.*'
 - tapOn: 'Mehr.*Notizen.*'
 # Der Knopf liegt sonst unter der Leiste mit „Speichern“.
@@ -128,6 +130,9 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 01b-filter
 - tapOn: 'Alle'
 - tapOn: 'Bankdrücken'
+- scrollUntilVisible:
+    element: 'Laufen'
+    centerElement: true
 - tapOn: 'Laufen'
 - takeScreenshot: 02-auswahl
 - tapOn: '2 hinzufügen'
@@ -300,6 +305,7 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Bestwerte'
 - takeScreenshot: 09h-uebung
 - tapOn: 'Schwerstes Gewicht'
+- assertVisible: '90 kg'
 - takeScreenshot: 09h2-gewicht
 - tapOn:
     point: '8%,9%'
