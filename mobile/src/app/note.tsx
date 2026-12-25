@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { AppState, ScrollView, TextInput, View } from 'react-native';
 
 import { findExercise } from '../core/exercises';
 import { t } from '../lib/i18n';
@@ -30,8 +30,14 @@ export default function NoteScreen() {
     exerciseActions.setNotes(exercise.id, always.current);
     void syncNow();
   }, [exercise]);
-  // Gespeichert wird beim Verlassen des Feldes und beim Schließen, auch wenn man das Blatt herunterwischt.
-  useEffect(() => keep, [keep]);
+  // Gespeichert wird beim Verlassen des Feldes, der App und des Blattes, auch wenn man es herunterwischt.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => state !== 'active' && keep());
+    return () => {
+      sub.remove();
+      keep();
+    };
+  }, [keep]);
   return (
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: space.l, gap: space.l }}>
       <Field

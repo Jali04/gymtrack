@@ -16,6 +16,7 @@ export function SetScroll({ count, children }: PropsWithChildren<{ count: number
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const area = useRef<ComponentRef<typeof View>>(null);
   const offset = useRef(0);
+  const size = useRef({ content: 0, visible: 0 });
   const reduceMotion = useReducedMotion();
   const reveal = useCallback((view: Measurable) => {
     view.measureInWindow((_x, y, _w, height) =>
@@ -28,7 +29,8 @@ export function SetScroll({ count, children }: PropsWithChildren<{ count: number
   const scrollBy = useCallback((by: number) => {
     if (!by) return;
     // Gleich merken: Wer schnell zweimal tippt, ist sonst schneller als die Meldung vom Scrollen.
-    offset.current = Math.max(0, offset.current + by);
+    // Am Ende der Liste rollt nichts weiter, dann kommt auch keine Meldung.
+    offset.current = Math.max(0, Math.min(offset.current + by, size.current.content - size.current.visible));
     scroll.current?.scrollTo({ y: offset.current, animated: false });
   }, []);
   // Die Tastatur macht die Liste kürzer: das offene Feld soll sichtbar bleiben.
@@ -56,7 +58,13 @@ export function SetScroll({ count, children }: PropsWithChildren<{ count: number
             onScroll={(e) => {
               offset.current = e.nativeEvent.contentOffset.y;
             }}
-            scrollEventThrottle={32}
+            onContentSizeChange={(_w, content) => {
+            size.current.content = content;
+          }}
+          onLayout={(e) => {
+            size.current.visible = e.nativeEvent.layout.height;
+          }}
+          scrollEventThrottle={32}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>

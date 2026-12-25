@@ -1,8 +1,8 @@
 // Farbiger Rand um den Bildschirm, solange Krank, Urlaub oder Deload eingetragen ist.
 import { useIsFocused } from 'expo-router';
-import { useEffect } from 'react';
-import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
@@ -38,18 +38,28 @@ export function ModeFrame() {
   );
 }
 
+/** „Bewegung reduzieren“, auch wenn es erst umgestellt wird, während die App läuft. Reanimated merkt sich nur den Stand beim Start. */
+function useStill() {
+  const [still, setStill] = useState(useReducedMotion());
+  useEffect(() => {
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => sub.remove();
+  }, []);
+  return still;
+}
+
 /** Blendet den zweiten Verlauf langsam ein und aus. So wandern Blau und Lila am Rand entlang. */
 function Drift({ children }: { children: React.ReactNode }) {
   const shown = useSharedValue(0);
-  const still = useReducedMotion();
+  const still = useStill();
   // Unter dem Training oder einer anderen Seite sieht den Rand niemand.
   const focused = useIsFocused();
   useEffect(() => {
     if (still || !focused) return;
-    shown.value = withRepeat(withTiming(1, { duration: 6000, easing: Easing.inOut(Easing.quad) }), -1, true);
+    shown.value = withRepeat(withTiming(1, { duration: 6000, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never }), -1, true, undefined, ReduceMotion.Never);
     return () => {
       cancelAnimation(shown);
-      shown.value = 0;
+      shown.value = withTiming(0, { duration: 300 });
     };
   }, [still, focused, shown]);
   const animated = useAnimatedStyle(() => ({ opacity: shown.value }));
