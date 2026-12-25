@@ -522,4 +522,10 @@ it('die Figur der Muskelkarte bleibt gewählt, Unbekanntes zeigt den Mann', () =
   mockDisk.set('prefs', JSON.stringify({ figure: 'x' }));
   store = boot();
   expect(store.figureOf(store.getState())).toBe('male');
+
+  // Nach dem Löschen eines Kontos ist die Wahl weg.
+  store.switchScope('anna');
+  store.updatePrefs({ figure: 'female' });
+  store.forgetScope('anna');
+  expect(store.getState().prefs.figure).toBeUndefined();
 });
