@@ -13,7 +13,7 @@ it('jede Abhängigkeit steht mit vollem Text auf der Lizenzseite', () => {
   // Fehlt etwas: scripts/licenses.mjs neu laufen lassen.
   expect(missing).toEqual([]);
   expect(licenses.packages.filter((p) => !p.license || licenses.texts[p.text].length < 300)).toEqual([]);
-  expect(listed.has('body-muscles')).toBe(true);
+  expect(listed.has('@musclemap/assets')).toBe(true);
 });
 
 it('das Privacy Manifest nennt alle Gründe der eingebauten Pakete', () => {
