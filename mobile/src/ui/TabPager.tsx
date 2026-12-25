@@ -53,7 +53,7 @@ function Content({ state, descriptors, emitter, preload, show }: NavigatorConten
     // Bricht auch ein Ausrollen ab.
     swiping.value = false;
     mark.value = still ? page : withTiming(page, { duration: 200 });
-    if (Math.abs(offset.value - page * width) < 1) return;
+    if (goal.current === null && Math.abs(offset.value - page * width) < 1) return;
     goal.current = page;
     scroll.current?.scrollTo({ x: page * width, animated: false });
   }, [width, still, scroll, mark, swiping, offset]);

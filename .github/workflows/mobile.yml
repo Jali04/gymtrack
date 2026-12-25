@@ -178,6 +178,7 @@ jobs:
           fi
       - name: Startseite im hellen Design aufnehmen
         continue-on-error: true
+        timeout-minutes: 3
         run: |
           xcrun simctl terminate "$UDID" app.dscpln.dev || true
           xcrun simctl ui "$UDID" appearance light
