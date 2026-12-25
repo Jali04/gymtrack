@@ -81,7 +81,7 @@ export default function TrainingScreen() {
   };
 
   return (
-    <Screen title={t('tabTraining')} right={<DevBadge />}>
+    <Screen tab="index" title={t('tabTraining')} right={<DevBadge />}>
       {ready && <WeekLine library={library} today={date} />}
       {ready && <SyncProblem />}
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (

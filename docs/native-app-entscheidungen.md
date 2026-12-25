@@ -82,5 +82,6 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Zwei Notizen, klar benannt: „Immer bei dieser Übung“ (Stecknadel) und „Nur heute“ (Stift).
 - Beim Bearbeiten im Verlauf schließen die Felder bündig ab wie im Training.
 - Farbiger Rand auf den Tabs: Krank rot, Urlaub blau und lila mit ruhiger Bewegung, Deload türkis. Nicht im laufenden Training, abschaltbar, still bei „Bewegung reduzieren“. Welcher Modus gilt, steht immer auch als Text da.
+- Seitlich wischen wechselt den Tab, zusätzlich zur Leiste. An den Enden bleibt die Seite stehen. Kurven zum Entlangfahren behalten den Finger, im Kalender wechselt Wischen den Monat.
 - Bewegung nur als Antwort auf etwas Geschafftes: Satz, ganze Übung, Rekord, Training. Kein Konfetti, nichts Endloses im Training, nichts, was den nächsten Tipp aufhält.
 - Rekorde sind golden. Geschätzte Rekorde bleiben ruhig. Bei Krank, Deload und Wiedereinstieg wird nicht gefeiert.
