@@ -1,4 +1,4 @@
-import { existsSync } from 'fs';
+import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import { TABS, tabAfterSwipe } from '../src/core/tabs';
@@ -14,6 +14,7 @@ it.each([
   ['abgebrochen', 'history', 0, 0, null],
 ] as const)('%s', (_name, tab, moved, velocity, next) => expect(tabAfterSwipe(tab, moved, velocity, 390)).toBe(next));
 
-it('jeder Tab hat seine Seite', () => {
-  for (const tab of TABS) expect(existsSync(join(__dirname, '../src/app/(tabs)', `${tab}.tsx`))).toBe(true);
+it('gleiche Reihenfolge wie in der Tab-Leiste', () => {
+  const bar = readFileSync(join(__dirname, '../src/app/(tabs)/_layout.tsx'), 'utf8');
+  expect([...bar.matchAll(/Trigger name="(\w+)"/g)].map((m) => m[1])).toEqual([...TABS]);
 });

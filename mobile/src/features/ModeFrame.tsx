@@ -1,14 +1,15 @@
 // Farbiger Rand um den Bildschirm, solange Krank, Urlaub oder Deload eingetragen ist.
 import { useIsFocused } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useEffect } from 'react';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { absenceOn, dayKey } from '../core/ease';
 import { fullLibrary, showsModeFrame, useApp } from '../state/store';
 import { useColors } from '../ui/theme';
+import { useStill } from '../ui/useStill';
 import { useToday } from '../ui/useToday';
 import { ABSENCE_COLOR } from './absence';
 import { displayRadius } from './display';
@@ -36,17 +37,6 @@ export function ModeFrame() {
       {away && <Drift><Edge id="b" from={c.purple} to={color} /></Drift>}
     </Animated.View>
   );
-}
-
-/** „Bewegung reduzieren“, auch wenn es erst umgestellt wird, während die App läuft. Reanimated merkt sich nur den Stand beim Start. */
-function useStill() {
-  const [still, setStill] = useState(useReducedMotion());
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setStill, () => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
-    return () => sub.remove();
-  }, []);
-  return still;
 }
 
 /** Blendet den zweiten Verlauf langsam ein und aus. So wandern Blau und Lila am Rand entlang. */
