@@ -23,6 +23,8 @@ export interface Prefs {
   plates?: Partial<Record<Unit, number[]>>;
   /** Zuletzt selbst eingestellte Intervalle */
   intervals?: IntervalPlan;
+  /** Pause nach jedem Satz starten. Ohne Wahl hier gilt die Einstellung aus der Web-App. */
+  restTimer?: boolean;
   restSound?: boolean;
   /** Konten, in denen jemand genau die Startwerte der Web-App als Richtwerte gespeichert hat */
   startGoalsChosen?: string[];

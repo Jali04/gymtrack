@@ -7,7 +7,7 @@ import { same } from '../../core/edits';
 import { fixedDomain, formOf, isTrained, newForm, usesMuscles, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
 import { findExercise, fold, isArchived } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
-import { cycleMuscle, detectedMuscles, groupShares } from '../../core/muscles';
+import { cycleMuscle, detectedMuscles, groupShares, singleMuscles, toggleSingle } from '../../core/muscles';
 import { EX_TYPES } from '../../core/types';
 import { muscleName, musclesText, TYPE_TEXT } from '../../features/exercise-text';
 import { TYPE_ICON } from '../../features/icons';
@@ -36,6 +36,7 @@ export default function EditExercise() {
   const [form, setForm] = useState(before);
   const [openMuscles, setOpenMuscles] = useState(false);
   const [openMore, setOpenMore] = useState(false);
+  const [openSingles, setOpenSingles] = useState(false);
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
   const saved = useRef(false);
   // Zwischen zwei Dialogen ist das Formular kurz zu sehen, soll aber nichts annehmen.
@@ -54,6 +55,7 @@ export default function EditExercise() {
   const detected = detectedMuscles(library, { name: form.name, category: exercise?.category ?? '' });
   const muscles = form.muscles ?? detected;
   const shares = groupShares(library, muscles);
+  const chosenIn = (group: string) => singleMuscles(library, group).filter((m) => muscles[m.id]);
   const setMuscles = (next: ExerciseForm['muscles']) => edit({ muscles: next && Object.keys(next).length ? next : null });
 
   const leave = (action: () => void) => {
@@ -166,7 +168,7 @@ export default function EditExercise() {
         {usesMuscles(form.type) && (
           <Fold
             title={t('muscles')}
-            detail={[musclesText(shares) || t('musclesNone'), !form.muscles && Object.keys(shares).length ? t('musclesDetected') : ''].filter(Boolean).join('\n')}
+            detail={[musclesText(shares, (group) => chosenIn(group).map(muscleName)) || t('musclesNone'), !form.muscles && Object.keys(shares).length ? t('musclesDetected') : ''].filter(Boolean).join('\n')}
             open={openMuscles}
             onToggle={() => setOpenMuscles(!openMuscles)}>
             <Text variant="small" color="muted">{[t('musclesHint'), strength && t('musclesCount')].filter(Boolean).join(' ')}</Text>
@@ -186,6 +188,31 @@ export default function EditExercise() {
                 );
               })}
             </Chips>
+            {Object.keys(shares).length > 0 && (
+              <Tap onPress={() => setOpenSingles(!openSingles)} accessibilityState={{ expanded: openSingles }} style={styles.line}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text>{t('singleMuscles')}</Text>
+                  <Text variant="small" color="muted">{t('singleMusclesHint')}</Text>
+                </View>
+                <Icon name={openSingles ? 'chevron.up' : 'chevron.down'} size={14} color="muted" />
+              </Tap>
+            )}
+            {openSingles && MUSCLE_GROUPS.filter((g) => shares[g.id]).map((g) => (
+              <View key={g.id} style={{ gap: space.s }}>
+                <Text variant="label" color="muted" accessibilityRole="header">{muscleName(g)}</Text>
+                <Chips>
+                  {singleMuscles(library, g.id).map((m) => (
+                    <Chip
+                      key={m.id}
+                      label={muscleName(m)}
+                      on={!!muscles[m.id]}
+                      mark={muscles[m.id] >= 1 ? '✓' : '½'}
+                      onPress={() => setMuscles(toggleSingle(library, muscles, m.id))}
+                    />
+                  ))}
+                </Chips>
+              </View>
+            ))}
             {form.muscles && <Button label={t('musclesReset')} kind="plain" onPress={() => setMuscles(null)} />}
           </Fold>
         )}

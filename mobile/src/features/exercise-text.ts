@@ -15,10 +15,11 @@ export const TYPE_TEXT: Record<ExType, { name: TextKey; hint: TextKey }> = {
 
 export const muscleName = (group: { de: string; en: string }) => group[getLang()];
 
-/** „Brust, Trizeps (½)“, Hauptmuskeln zuerst */
-export function musclesText(shares: MuscleShares): string {
-  const main = MUSCLE_GROUPS.filter((g) => shares[g.id] >= 1).map(muscleName);
-  const minor = MUSCLE_GROUPS.filter((g) => shares[g.id] < 1).map((g) => `${muscleName(g)} (½)`);
+/** „Brust, Trizeps (½)“, Hauptmuskeln zuerst. Mit `singles` auch die Einzelmuskeln: „Brust: Obere Brust“ */
+export function musclesText(shares: MuscleShares, singles: (group: string) => string[] = () => []): string {
+  const name = (g: (typeof MUSCLE_GROUPS)[number]) => [muscleName(g), singles(g.id).join(' + ')].filter(Boolean).join(': ');
+  const main = MUSCLE_GROUPS.filter((g) => shares[g.id] >= 1).map(name);
+  const minor = MUSCLE_GROUPS.filter((g) => shares[g.id] < 1).map((g) => `${name(g)} (½)`);
   return [...main, ...minor].join(', ');
 }
 

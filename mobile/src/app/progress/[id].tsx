@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { findExercise, isAssisted } from '../../core/exercises';
-import { change, exerciseProgress, isWork, type Curve, type ExerciseBest } from '../../core/progress';
+import { change, exerciseProgress, isWork, weightCurve, type Curve, type ExerciseBest } from '../../core/progress';
 import { dayText, setText } from '../../features/history';
-import { BEST_NAME, chartPoints, METRIC_NAME, shortDate, valueText } from '../../features/progress';
+import { BEST_NAME, chartPoints, METRIC_NAME, METRIC_SHORT, shortDate, valueText } from '../../features/progress';
 import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, langOf, unitOf, useApp } from '../../state/store';
 import { Card, Empty, Group, Icon, Row, Text } from '../../ui/kit';
@@ -69,7 +69,10 @@ export default function ExerciseProgressPage() {
   );
 }
 
-function CurveCard({ curve }: { curve: Curve }) {
+function CurveCard({ curve: main }: { curve: Curve }) {
+  const heaviest = useMemo(() => weightCurve(main), [main]);
+  const [byWeight, setByWeight] = useState(false);
+  const curve = byWeight && heaviest ? heaviest : main;
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
   const now = useToday().getTime();
@@ -89,8 +92,20 @@ function CurveCard({ curve }: { curve: Curve }) {
   const longer = now - curve.points[0].time > RANGES['3m'] * DAY_MS;
   return (
     <Card>
+      {heaviest && (
+        <Segments
+          options={[['main', t(METRIC_SHORT[main.metric])], ['weight', t(METRIC_NAME.weight)]]}
+          value={curve === main ? 'main' : 'weight'}
+          onChange={(next) => {
+            setSelected(null);
+            setByWeight(next === 'weight');
+          }}
+          label={t('curveShows')}
+          hint={t('curveShows')}
+        />
+      )}
       <View style={{ gap: 2 }}>
-        <Text variant="label" color="muted">{name}</Text>
+        {!heaviest && <Text variant="label" color="muted">{name}</Text>}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.m }}>
           <Text variant="hero" style={{ fontVariant: ['tabular-nums'] }}>{shown ? text(shown.value) : '–'}</Text>
           {percent != null && Math.abs(percent) >= 0.5 && (

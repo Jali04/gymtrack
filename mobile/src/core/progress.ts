@@ -89,7 +89,7 @@ export function weekStreak(lib: Library, now: number): number {
  * Was die Kurve zeigt: geschätztes Maximum, bei langen Sätzen Gewicht × Wiederholungen,
  * sonst Wiederholungen, Zusatzgewicht, Sekunden, Kilometer oder Minuten.
  */
-export type Metric = 'e1rm' | 'load' | 'reps' | 'added' | 'secs' | 'km' | 'minutes';
+export type Metric = 'e1rm' | 'weight' | 'load' | 'reps' | 'added' | 'secs' | 'km' | 'minutes';
 
 export interface Point {
   time: number;
@@ -123,11 +123,14 @@ const num = (v: unknown) => Number(v) || 0;
 const top = (values: number[]) => Math.max(0, ...values);
 export const secondsOf = (s: WorkoutSet) => parseDuration(runTimeText(String(s.time ?? '')) ?? '') ?? 0;
 
+const heaviest = (sets: WorkoutSet[]) => top(sets.filter((s) => num(s.reps) > 0).map((s) => num(s.weight)));
+
 const VALUE: Record<Metric, (sets: WorkoutSet[]) => number> = {
   e1rm: (sets) => best(sets, true).e1rm,
   load: (sets) => top(sets.map((s) => num(s.weight) * num(s.reps))),
   reps: (sets) => top(sets.filter((s) => !num(s.weight)).map((s) => num(s.reps))),
-  added: (sets) => top(sets.filter((s) => num(s.reps) > 0).map((s) => num(s.weight))),
+  weight: heaviest,
+  added: heaviest,
   secs: (sets) => top(sets.map((s) => num(s.secs))),
   km: (sets) => sets.reduce((sum, s) => sum + num(s.km), 0),
   minutes: (sets) => sets.reduce((sum, s) => sum + secondsOf(s), 0) / 60,
@@ -183,6 +186,14 @@ function curveOf(lib: Library, exId: string, history: Done[]): Curve | null {
   }));
   const points = all.filter((p) => p.value > 0);
   return points.length ? { exId, metric, points, all } : null;
+}
+
+/** Dieselben Trainings mit dem schwersten Gewicht. null, wenn die Kurve es schon zeigt oder keins im Spiel ist. */
+export function weightCurve(curve: Curve): Curve | null {
+  if (curve.metric !== 'e1rm' && curve.metric !== 'load') return null;
+  const all = curve.all.map((p) => ({ ...p, value: VALUE.weight(p.sets) }));
+  const points = all.filter((p) => p.value > 0);
+  return points.length ? { ...curve, metric: 'weight', points, all } : null;
 }
 
 /** Steht die Übung zweimal im selben Training, zählt das als einmal. */
