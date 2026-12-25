@@ -3,7 +3,7 @@ import { router, useIsFocused, useNavigation } from 'expo-router';
 import { useEffect, type PropsWithChildren } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { TABS, tabAfterSwipe, type Tab } from '../core/tabs';
@@ -32,8 +32,11 @@ export function TabPage({ tab, children }: PropsWithChildren<{ tab: Tab }>) {
     };
   }, [tab, enter]);
   useEffect(() => {
-    // Beim Verlassen bleibt die Seite, wo der Finger sie losließ: iOS zeigt sie noch einen Moment.
-    if (!focused) return;
+    if (!focused) {
+      // iOS zeigt die alte Seite noch einen Moment. Erst danach geht sie unbemerkt an ihren Platz zurück.
+      moved.value = withDelay(400, withTiming(0, { duration: 0, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never);
+      return;
+    }
     moved.value = 0;
     arriving = null;
     enter.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
