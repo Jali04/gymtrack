@@ -5,11 +5,16 @@ import { isQuick, logsOn, MACROS, sumOf } from '../core/nutrition';
 import { t } from '../lib/i18n';
 import { chosenGoals, fullLibrary, useApp } from '../state/store';
 import { Button, Card, Icon, Tap, Text } from '../ui/kit';
-import { radius, space, useColors } from '../ui/theme';
+import { Fill } from '../ui/motion';
+import { radius, space, useColors, type Theme } from '../ui/theme';
 import { NUTRIENT_NAME, kcalText, whole } from './food';
+
+/** Eigene Farben zum Wiederfinden, keine Bewertung. Der Name steht immer dabei. */
+const MACRO_COLOR: Record<(typeof MACROS)[number], keyof Theme> = { protein: 'blue', carbs: 'gold', fat: 'purple' };
 
 /** Was an diesem Tag gegessen wurde und wie es zum Richtwert steht. Ohne Ampel: Ein Tag darüber ist kein Fehler. */
 export function GoalCard({ day }: { day: string }) {
+  const c = useColors();
   const library = useApp(fullLibrary);
   const logs = logsOn(library, day);
   const sum = sumOf(logs);
@@ -41,7 +46,7 @@ export function GoalCard({ day }: { day: string }) {
           <View key={key} style={{ flex: 1, gap: space.xs }}>
             <Text variant="label" color="muted" numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
             <Text variant="label" numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'] }}>{text}</Text>
-            {of > 0 && <Bar part={sum[key] / of} height={5} />}
+            {of > 0 && <Bar part={sum[key] / of} height={5} color={c[MACRO_COLOR[key]]} />}
           </View>
         ))}
       </View>
@@ -54,11 +59,11 @@ export function GoalCard({ day }: { day: string }) {
   return <Tap onPress={open} accessibilityLabel={spoken} accessibilityHint={t('changeGoals')}>{content}</Tap>;
 }
 
-function Bar({ part, height }: { part: number; height: number }) {
+function Bar({ part, height, color }: { part: number; height: number; color?: string }) {
   const c = useColors();
   return (
     <View style={[styles.bar, { height, backgroundColor: c.field }]}>
-      <View style={{ width: `${Math.min(1, Math.max(0, part)) * 100}%`, height, borderRadius: radius.field, backgroundColor: c.accentText }} />
+      <Fill part={part} color={color ?? c.accentText} duration={350} />
     </View>
   );
 }

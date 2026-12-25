@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { hasValue, linkSuperset, openSetsFor, swapEntry, unlinkSuperset } from '../core/arrange';
 import { addEdit, applyEdits, editFor, mergeItem, profileFields, same, settleEdit, withSaved, type Edit, type EditableTypes, type EditTable } from '../core/edits';
 import {
-  adoptExercises, adoptTemplate, adoptWorkout, editedExercise, isStarted, isTrained, swapExercise, type ExerciseForm,
+  adoptExercises, adoptTemplate, adoptWorkout, editedExercise, formOf, isStarted, isTrained, swapExercise, type ExerciseForm,
 } from '../core/exercise-edit';
 import { sizeOf, usedExercises, type Backup } from '../core/backup';
 import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, START_EXERCISES, templateDomain, usesBarbell } from '../core/exercises';
@@ -180,6 +180,7 @@ export const barKey = (s: AppState, entry: WorkoutEntry) => `${unitOf(s)}:${entr
 export const barOf = (s: AppState, entry: WorkoutEntry): number =>
   s.prefs.bars?.[barKey(s, entry)] ?? equipment(s.library.profile.settings, unitOf(s)).bar;
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
+export const showsModeFrame = (s: AppState) => s.prefs.modeFrame ?? true;
 export const restEnabledOf = (s: AppState) => s.library.profile.settings.restTimer?.enabled !== false;
 /** Im Konto erst loslegen, wenn dessen Übungen geladen sind; sonst passen die IDs nicht. */
 export const isReady = (s: AppState) => s.scope === GUEST || s.lastSync != null;
@@ -648,6 +649,14 @@ export const exerciseActions = {
     ]);
     if (newType) refreshCurrent(old.id, target);
     return target;
+  },
+  /** Die dauerhafte Notiz, geschrieben im laufenden Training. */
+  setNotes(id: string, notes: string) {
+    const library = fullLibrary(state);
+    const exercise = findExercise(library, id);
+    if (!exercise) return;
+    const form = formOf(library, exercise);
+    if (notes.trim() !== form.notes.trim()) exerciseActions.save(id, form, { ...form, notes });
   },
   setArchived(id: string, on: boolean) {
     const library = fullLibrary(state);

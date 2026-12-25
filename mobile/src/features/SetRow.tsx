@@ -12,6 +12,7 @@ import { haptic } from '../lib/haptics';
 import { workoutActions } from '../state/store';
 import { menu } from '../ui/dialogs';
 import { Icon, Tap, Text } from '../ui/kit';
+import { Pop, Tint } from '../ui/motion';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { useNow } from '../ui/useNow';
 import { inputRegistry, type Measurable } from './input-registry';
@@ -88,6 +89,9 @@ export function fieldsFor(type: ExType, { unit, lang }: RowSettings): FieldDef[]
 /** Wohin die Eingaben gehen: ins laufende Training oder in ein gespeichertes. */
 export const SetActions = createContext<Pick<typeof workoutActions, 'updateSet' | 'settleSet'>>(workoutActions);
 
+/** Rollt die Liste um so viele Punkte, ohne Bewegung. */
+export const ScrollContext = createContext<(by: number) => void>(() => {});
+
 export function SetRow({
   entry, index, number, set, ghost, type, fields, effort, asking, onEffort, onHold, onToggle, onRemove,
 }: {
@@ -127,7 +131,8 @@ export function SetRow({
           <Icon name="trash.fill" color="bg" />
         </Tap>
       )}>
-      <View style={[styles.row, { backgroundColor: set.done ? c.accentSoft : c.card }]}>
+      <View style={[styles.row, !onToggle && styles.flush, { backgroundColor: c.card }]}>
+        <Tint on={!!set.done} color={c.accentSoft} />
         <Tap onPress={openMenu} accessibilityLabel={kind === 'N' ? `${setName}, ${kindName}` : setName} style={styles.kind}>
           <Text variant="headline" color={kind === 'N' ? 'muted' : 'warn'}>
             {kind === 'N' ? number : t(kind === 'W' ? 'warmupShort' : 'dropShort')}
@@ -155,9 +160,9 @@ export function SetRow({
             accessibilityState={{ checked: !!set.done }}
             accessibilityLabel={`${setName} ${t('done')}`}
             style={styles.checkArea}>
-            <View style={[styles.check, set.done ? { backgroundColor: c.accent } : { borderWidth: 2, borderColor: c.muted }]}>
+            <Pop on={!!set.done} style={[styles.check, set.done ? { backgroundColor: c.accent } : { borderWidth: 2, borderColor: c.muted }]}>
               {set.done && <Icon name="checkmark" size={15} color="onAccent" />}
-            </View>
+            </Pop>
           </Tap>
         )}
       </View>
@@ -291,8 +296,11 @@ export const styles = StyleSheet.create({
   picker: { paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.m, gap: space.s },
   choice: { flex: 1, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 54, paddingHorizontal: space.s },
+  flush: { paddingRight: space.l },
   kind: { width: TOUCH, height: TOUCH, alignItems: 'center', justifyContent: 'center' },
   input: {
+    // Im Browser läge die Farbe der Zeile sonst über dem Text.
+    position: 'relative',
     minWidth: 0, height: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', textAlign: 'center',
     fontSize: 19, fontWeight: '600', fontVariant: ['tabular-nums'], padding: 0,
   },

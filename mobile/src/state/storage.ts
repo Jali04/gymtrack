@@ -30,6 +30,8 @@ export interface Prefs {
   effort?: boolean;
   /** Fotos nur nach Face ID oder Code zeigen, an, solange hier nichts steht */
   photoLock?: boolean;
+  /** Farbiger Rand bei Krank, Urlaub und Deload, an, solange hier nichts steht */
+  modeFrame?: boolean;
   /** Startseite gesehen */
   welcomed?: boolean;
 }

@@ -5,7 +5,7 @@ import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import type { Absence, AbsenceMode, WeekStatus, Workout } from '../src/core/types';
 import { editedWorkout } from '../src/core/past';
-import { easedAtEnd, easeInHint, finishWorkout, isForgotten, isOld, lastTime, ghostSet, prepareEntry, weightOpen, workoutFromUnit } from '../src/core/workout';
+import { celebrates, easedAtEnd, easeInHint, finishWorkout, isForgotten, isOld, lastTime, ghostSet, prepareEntry, weightOpen, workoutFromUnit } from '../src/core/workout';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 const day = (ago: number) => dayKey(NOW - ago * DAY);
@@ -178,6 +178,20 @@ describe('Befunde aus der Prüfung', () => {
     expect(lastTime(lib([run(9, 5), run(2, 8)], deload), today, entry)!.sets[0].km).toBe(8);
     expect(easeInHint(lib([run(20, 5)], [away('sick', 18, 2)]), { ...today, exercises: [entry] })).toBe('break');
     expect(easeInHint(lib([run(3, 5)]), { ...today, exercises: [entry] })).toBeNull();
+  });
+  it('Rekorde werden nur gefeiert, wenn heute normal trainiert wird', () => {
+    const record = (kind: 'weight' | 'e1rm') => ({ name: 'Bankdrücken', kind, value: 100 });
+    const usual = lib([done(3)]);
+    const training = (l: typeof usual, more = {}) => ({ ...today, exercises: [prepared(l)], ...more });
+    expect(celebrates(usual, training(usual), record('weight'))).toBe(true);
+    expect(celebrates(usual, training(usual), record('e1rm'))).toBe(false);
+    for (const l of [lib([done(3)], [away('sick', 1, null)]), lib([done(3)], deload), lib([done(25)])]) {
+      expect(celebrates(l, training(l), record('weight'))).toBe(false);
+    }
+    // Deload erst während des Trainings eingetragen, oder bewusst normal trainiert
+    const late = lib([done(3)], deload);
+    expect(celebrates(late, training(usual), record('weight'))).toBe(false);
+    expect(celebrates(late, training(usual, { normal: true }), record('weight'))).toBe(true);
   });
   it('nie leichter als die leere Stange, dafür weniger Wiederholungen', () => {
     const l = { ...lib([done(25, [strength(25, 10)])]), exercises: [{ id: 'e1', name: 'Bankdrücken', category: 'Brust' }] };

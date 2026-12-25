@@ -32,7 +32,15 @@ export function autoRestSec(name: string, type: ExType, kind: SetKind = 'N'): nu
   return BY_NAME.find(([pattern]) => pattern.test(text))?.[1] ?? SMALL_SEC;
 }
 
-export const clampRest = (sec: number) => Math.max(15, Math.min(600, Math.round(sec)));
+export const REST_MIN = 15;
+export const REST_MAX = 600;
+export const clampRest = (sec: number) => Math.max(REST_MIN, Math.min(REST_MAX, Math.round(sec)));
+
+/** Eingetippte Zeit in Sekunden, null außerhalb der Grenzen. 2:75 ist erlaubt und heißt 3:15. */
+export function typedRest(min: string, sec: string): number | null {
+  const total = Number(min) * 60 + Number(sec);
+  return total >= REST_MIN && total <= REST_MAX ? total : null;
+}
 
 export const startRest = (sec: number, now = Date.now()): RestTimer => ({ endAt: now + sec * 1000, totalSec: sec });
 

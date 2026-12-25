@@ -5,10 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { entryName, inArea, templateDomain, templateExercises, type Area } from '../../core/exercises';
 import { absenceOn, comebackPlan, dayKey, type ComebackPlan } from '../../core/ease';
 import { clock } from '../../core/format';
+import { weeklyGoal } from '../../core/progress';
 import { todaysPlan } from '../../core/program';
 import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '../../core/types';
 import { isForgotten, newWorkout, openItems, repeatWorkout, thisWeek, workoutFromTemplate, workoutFromUnit } from '../../core/workout';
-import { ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
+import { ABSENCE_COLOR, ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
 import { askDiscard, finishWorkout } from '../../features/finish';
 import { mobilityText } from '../../features/history';
 import { launch } from '../../features/launch';
@@ -138,13 +139,24 @@ export default function TrainingScreen() {
 }
 
 function WeekLine({ library, today }: { library: Library; today: Date }) {
+  const c = useColors();
   const { workouts, mobility } = thisWeek(library, today);
   const parts = [
     workouts && (workouts === 1 ? t('workoutCount') : t('workoutsCount', { n: workouts })),
     mobilityText(mobility),
   ].filter(Boolean);
   if (!parts.length) return null;
-  return <Text color="muted">{`${t('thisWeek')}: ${parts.join(' · ')}`}</Text>;
+  const goal = weeklyGoal(library);
+  return (
+    <View style={styles.line}>
+      <View accessible accessibilityLabel={t('goalOf', { n: workouts, goal })} style={styles.dots}>
+        {Array.from({ length: goal }, (_, i) => (
+          <View key={i} style={[styles.dot, i < workouts ? { backgroundColor: c.accentText } : { borderWidth: 1.5, borderColor: c.muted }]} />
+        ))}
+      </View>
+      <Text color="muted" style={{ flex: 1 }}>{`${t('thisWeek')}: ${parts.join(' · ')}`}</Text>
+    </View>
+  );
 }
 
 /** Antippen zeigt die Übungen, „Starten“ daneben legt sofort los. */
@@ -179,8 +191,9 @@ function TemplateRow({ library, template, first }: { library: Library; template:
 function TodayCard({ library, program, template, done, quiet }: { library: Library; program: Program; template: Template; done: boolean; quiet: boolean }) {
   // Der Reihe nach steht hier schon das nächste Training, an festen Tagen das von heute.
   const label = done && !program.inOrder ? 'doneToday' : program.inOrder ? 'upNext' : 'today';
+  const c = useColors();
   return (
-    <Card style={{ gap: space.l }}>
+    <Card style={[{ gap: space.l }, !(done || quiet) && { backgroundColor: c.accentSoft }]}>
       {done && program.inOrder && (
         <View style={styles.line}>
           <Icon name="checkmark" color="accentText" />
@@ -211,7 +224,7 @@ function AbsenceCard({ absence }: { absence: Absence }) {
   return (
     <Card style={{ gap: space.m }}>
       <Tap onPress={open} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-        <Badge icon={ABSENCE_ICON[mode]} />
+        <Badge icon={ABSENCE_ICON[mode]} color={ABSENCE_COLOR[mode]} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="headline">{t(ABSENCE_NAME[mode])}</Text>
           <Text variant="small" color="muted">{rangeText(absence)}</Text>
@@ -293,6 +306,8 @@ function RunningCard({ workout }: { workout: Workout }) {
 
 /** Direkt nach dem Anmelden, bis Übungen und Vorlagen aus dem Konto da sind. */
 const styles = StyleSheet.create({
+  dots: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: 90, gap: space.xs },
+  dot: { width: 9, height: 9, borderRadius: 5 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   template: { flexDirection: 'row', alignItems: 'stretch' },
   templateName: { flex: 1, minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingLeft: space.l, paddingVertical: space.m },
