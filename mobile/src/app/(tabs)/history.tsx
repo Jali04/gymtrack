@@ -18,6 +18,7 @@ import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
 import { Badge, Button, Empty, Icon, IconButton, Tap, Text } from '../../ui/kit';
+import { TabPage } from '../../ui/TabPage';
 import { space, useColors } from '../../ui/theme';
 
 export default function HistoryScreen() {
@@ -50,7 +51,7 @@ export default function HistoryScreen() {
   }
 
   return (
-    <View style={{ flex: 1 }}>
+    <TabPage tab="history">
       <SectionList
         sections={sections}
         keyExtractor={(w) => w.id}
@@ -90,7 +91,7 @@ export default function HistoryScreen() {
       />
       {/* Hinter der Liste im Code: iOS sucht für Kopf und Tab-Leiste nur in der ersten Ansicht nach der Liste. */}
       <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top, left: 0, right: 0 }}><PastUndo /></View>
-    </View>
+    </TabPage>
   );
 }
 

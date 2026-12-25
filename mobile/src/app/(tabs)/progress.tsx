@@ -47,10 +47,10 @@ export default function ProgressScreen() {
       neglected: neglectedMuscle(library, now, muscles),
     };
   }, [library, now]);
-  if (!ready) return <Screen title={t('tabProgress')} right={<DevBadge />}><LoadingCard /></Screen>;
+  if (!ready) return <Screen tab="progress" title={t('tabProgress')} right={<DevBadge />}><LoadingCard /></Screen>;
   if (!library.workouts.length) {
     return (
-      <Screen title={t('tabProgress')} right={<DevBadge />}>
+      <Screen tab="progress" title={t('tabProgress')} right={<DevBadge />}>
         <Empty icon="chart.line.uptrend.xyaxis" title={t('noProgress')} body={t('noProgressBody')} />
         <BodyWeight />
         <PhotosRow />
@@ -61,7 +61,7 @@ export default function ProgressScreen() {
   const hint = quiet ? undefined : hintsFor(library, lang, data).find((x) => (hidden[x.key] ?? 0) <= now);
   const levels = Object.fromEntries(muscles.groups.map((g) => [g.id, g.level]));
   return (
-    <Screen title={t('tabProgress')} right={<DevBadge />}>
+    <Screen tab="progress" title={t('tabProgress')} right={<DevBadge />}>
       <WeekCard library={library} now={now} />
       {hint && (
         <Hint key={hint.key} title={hint.title} body={hint.body}
