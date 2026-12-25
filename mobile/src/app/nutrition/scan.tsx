@@ -111,7 +111,8 @@ export default function Scan() {
 
   return (
     <FormPage title={t('scanBarcode')} action={t('lookUp')} disabled={!typed.trim() || state === 'missing'} busy={state === 'loading'} onCancel={() => router.back()} onSave={submit}>
-      {typing ? null : permission?.granted ? (
+      {/* Bis die Antwort da ist, hält eine leere Fläche den Platz frei. Sonst rutscht das Feld weg, sobald die Kamera kommt. */}
+      {typing ? null : !permission || permission.status === 'undetermined' ? <View style={[styles.camera, { backgroundColor: c.card }]} /> : permission.granted ? (
         <View
           onLayout={(e) => {
             box.current = e.nativeEvent.layout;
@@ -131,7 +132,7 @@ export default function Scan() {
           <View pointerEvents="none" style={[styles.frame, { borderColor: c.accent }]} />
           {state === 'loading' && <View style={styles.loading}><ActivityIndicator color="#fff" size="large" /></View>}
         </View>
-      ) : permission && permission.status !== 'undetermined' && (
+      ) : (
         <Card>
           <Text>{t('cameraOff')}</Text>
           <Button label={t(permission.canAskAgain ? 'allowCamera' : 'cameraSettings')} kind="secondary" onPress={() => void (permission.canAskAgain ? ask() : Linking.openSettings())} />
@@ -143,7 +144,7 @@ export default function Scan() {
           <Button label={t('createYourself')} kind={state === 'missing' ? 'primary' : 'secondary'} onPress={() => router.replace({ pathname: '/nutrition/food', params: { ...slot, code: asked.current } })} />
           {permission?.granted && <Button label={t('scanAgain')} kind="secondary" onPress={again} />}
         </Card>
-      ) : (state === 'loading' || (permission?.granted && !typing)) && <Text color="muted" style={{ textAlign: 'center' }}>{t(state === 'loading' ? 'lookingUp' : 'scanHint')}</Text>}
+      ) : (state === 'loading' || ((!permission || permission.granted || permission.status === 'undetermined') && !typing)) && <Text color="muted" style={{ textAlign: 'center' }}>{t(state === 'loading' ? 'lookingUp' : 'scanHint')}</Text>}
       <View style={{ gap: space.s }}>
         <TextInput
           value={typed}

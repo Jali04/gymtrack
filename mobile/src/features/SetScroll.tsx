@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { space } from '../ui/theme';
 import { useKeyboardHeight } from '../ui/useKeyboardHeight';
 import { inputRegistry, type Measurable } from './input-registry';
-import { RevealContext } from './SetRow';
+import { RevealContext, ScrollContext } from './SetRow';
 
 /** `count`: Anzahl der Übungen */
 export function SetScroll({ count, children }: PropsWithChildren<{ count: number }>) {
@@ -25,6 +25,12 @@ export function SetScroll({ count, children }: PropsWithChildren<{ count: number
       }),
     );
   }, [reduceMotion]);
+  const scrollBy = useCallback((by: number) => {
+    if (!by) return;
+    // Gleich merken: Wer schnell zweimal tippt, ist sonst schneller als die Meldung vom Scrollen.
+    offset.current = Math.max(0, offset.current + by);
+    scroll.current?.scrollTo({ y: offset.current, animated: false });
+  }, []);
   // Die Tastatur macht die Liste kürzer: das offene Feld soll sichtbar bleiben.
   const keyboard = useKeyboardHeight();
   useEffect(() => {
@@ -43,19 +49,21 @@ export function SetScroll({ count, children }: PropsWithChildren<{ count: number
 
   return (
     <RevealContext value={reveal}>
-      <View ref={area} collapsable={false} style={{ flex: 1 }}>
-        <ScrollView
-          ref={scroll}
-          onScroll={(e) => {
-            offset.current = e.nativeEvent.contentOffset.y;
-          }}
-          scrollEventThrottle={32}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>
-          {children}
-        </ScrollView>
-      </View>
+      <ScrollContext value={scrollBy}>
+        <View ref={area} collapsable={false} style={{ flex: 1 }}>
+          <ScrollView
+            ref={scroll}
+            onScroll={(e) => {
+              offset.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={32}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.xl * 2, gap: space.l, flexGrow: 1 }}>
+            {children}
+          </ScrollView>
+        </View>
+      </ScrollContext>
     </RevealContext>
   );
 }

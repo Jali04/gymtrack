@@ -15,6 +15,7 @@ import { fullLibrary, isReady, programActions, useApp } from '../../state/store'
 import { Chip, Chips } from '../../ui/Chip';
 import { confirm, menu } from '../../ui/dialogs';
 import { Button, Card, Group, IconButton, Row, Tap, Text } from '../../ui/kit';
+import { MoveButtons } from '../../ui/MoveButtons';
 import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 
@@ -91,8 +92,6 @@ export default function EditProgram() {
     AccessibilityInfo.announceForAccessibility(t('movedTo', { name: nameOf(units[i]), i: to + 1, n: units.length }));
   };
   const unitMenu = (i: number) => menu(nameOf(units[i]), [
-    ...(i > 0 ? [{ label: t('moveUp'), onPress: () => move(i, i - 1) }] : []),
-    ...(i < units.length - 1 ? [{ label: t('moveDown'), onPress: () => move(i, i + 1) }] : []),
     { label: t('remove'), danger: true, onPress: () => setUnits(units.filter((_, k) => k !== i)) },
   ]);
   const addUnit = () => menu(t('addTemplate'), templates.map((x) => ({ label: x.name, onPress: () => setUnits([...units, x.id]) })));
@@ -157,6 +156,7 @@ export default function EditProgram() {
                   <View style={[styles.number, { backgroundColor: c.field }]}><Text variant="label" color="accentText">{i + 1}</Text></View>
                   <Text style={{ flex: 1 }}>{nameOf(template)}</Text>
                 </View>
+                {units.length > 1 && <MoveButtons name={nameOf(template)} index={i} count={units.length} onMove={(by) => move(i, i + by)} />}
                 <IconButton icon="ellipsis" label={`${t('more')}: ${nameOf(template)}`} onPress={() => unitMenu(i)} />
               </View>
             ))}

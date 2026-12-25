@@ -21,6 +21,7 @@ import { exerciseName, t } from '../lib/i18n';
 import { fullLibrary, langOf, showsEffort, unitOf, useApp, workoutActions } from '../state/store';
 import { menu } from '../ui/dialogs';
 import { Button, Card, Empty, Icon, IconButton, Tap, Text } from '../ui/kit';
+import { Fill } from '../ui/motion';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { useKeyboardHeight } from '../ui/useKeyboardHeight';
 import { useNow } from '../ui/useNow';
@@ -41,7 +42,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const effort = useApp(showsEffort);
   const settings: RowSettings = { unit, lang, effort };
   const [message, setMessage] = useState<Message | null>(null);
-  const show = useCallback<ShowMessage>((text, action) => setMessage({ id: Date.now(), text, action }), []);
+  const show = useCallback<ShowMessage>((text, action, record) => setMessage({ id: Date.now(), text, action, record }), []);
   const hide = useCallback(() => setMessage(null), []);
   const swapped = useApp((s) => s.swapUndo);
   useEffect(() => {
@@ -93,7 +94,7 @@ function EaseCard({ kind, canSkip }: { kind: keyof typeof EASE_TEXT; canSkip: bo
   return (
     <Card style={{ gap: space.m }}>
       <View style={{ flexDirection: 'row', gap: space.m }}>
-        <Icon name={kind === 'sick' ? 'bed.double.fill' : 'leaf.fill'} color="accentText" />
+        <Icon name={kind === 'sick' ? 'bed.double.fill' : 'leaf.fill'} color={kind === 'sick' ? 'red' : kind === 'deload' ? 'teal' : 'accentText'} />
         <Text variant="small" style={{ flex: 1 }}>{t(EASE_TEXT[kind])}</Text>
       </View>
       {canSkip && kind !== 'sick' && <Button label={t('trainNormally')} kind="secondary" onPress={workoutActions.trainNormally} />}
@@ -104,20 +105,27 @@ function EaseCard({ kind, canSkip }: { kind: keyof typeof EASE_TEXT; canSkip: bo
 function Header({ workout }: { workout: Workout }) {
   const c = useColors();
   const now = useNow();
+  const sets = workout.exercises.flatMap((e) => e.sets);
+  const done = sets.filter((s) => s.done).length;
   return (
-    <View style={[styles.header, { borderBottomColor: c.line }]}>
-      <IconButton icon="chevron.down" label={t('close')} color="text" onPress={() => router.back()} />
-      <View style={styles.headerTitle}>
-        <Text variant="headline" numberOfLines={1} accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
-        <Text variant="small" color="muted" style={{ fontVariant: ['tabular-nums'] }}>
-          {clock((now - workout.startTime) / 1000)}
-        </Text>
+    <>
+      <View style={styles.header}>
+        <IconButton icon="chevron.down" label={t('close')} color="text" onPress={() => router.back()} />
+        <View style={styles.headerTitle}>
+          <Text variant="headline" numberOfLines={1} accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
+          <Text variant="small" color="muted" numberOfLines={1} adjustsFontSizeToFit style={{ fontVariant: ['tabular-nums'] }}>
+            {[clock((now - workout.startTime) / 1000), sets.length > 0 && t('setsDone', { n: done, of: sets.length })].filter(Boolean).join(' · ')}
+          </Text>
+        </View>
+        <IconButton icon="ellipsis" label={`${t('more')}: ${t('workout')}`} color="text" onPress={openMenu} />
+        <Tap onPress={() => finishWorkout('replace')} style={[styles.finish, { backgroundColor: c.accent }]}>
+          <Text variant="headline" color="onAccent">{t('finish')}</Text>
+        </Tap>
       </View>
-      <IconButton icon="ellipsis" label={`${t('more')}: ${t('workout')}`} color="text" onPress={openMenu} />
-      <Tap onPress={() => finishWorkout('replace')} style={[styles.finish, { backgroundColor: c.accent }]}>
-        <Text variant="headline" color="onAccent">{t('finish')}</Text>
-      </Tap>
-    </View>
+      <View style={[styles.progress, { backgroundColor: c.line }]}>
+        <Fill part={sets.length ? done / sets.length : 0} color={c.accentText} />
+      </View>
+    </>
   );
 }
 
@@ -139,8 +147,8 @@ function openMenu() {
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.s, paddingVertical: space.s, gap: space.s,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  progress: { height: 3 },
   headerTitle: { flex: 1, minHeight: TOUCH, alignItems: 'center', justifyContent: 'center' },
   finish: { minHeight: TOUCH, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, justifyContent: 'center' },
 });

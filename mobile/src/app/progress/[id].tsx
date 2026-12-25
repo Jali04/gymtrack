@@ -42,7 +42,7 @@ export default function ExerciseProgressPage() {
             <Row
               key={b.kind}
               first={i === 0}
-              icon="trophy.fill"
+              icon="trophy.fill" tint="gold"
               title={bestText(b)}
               detail={`${t(BEST_NAME[b.kind])} · ${shortDate(b.time)}`}
             />

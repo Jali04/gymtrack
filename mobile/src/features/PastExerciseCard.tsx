@@ -11,7 +11,7 @@ import { exerciseName, t } from '../lib/i18n';
 import { pastActions } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Card, IconButton, Text } from '../ui/kit';
-import { AddSet, Columns, IntervalRows, styles } from './ExerciseCard';
+import { AddSet, Columns, DayNote, IntervalRows, styles } from './ExerciseCard';
 import { inputRegistry } from './input-registry';
 import { EffortPicker, fieldsFor, SetRow, type RowSettings } from './SetRow';
 import type { ShowMessage } from './Toast';
@@ -35,7 +35,7 @@ export function PastExerciseCard({
   const openMenu = () => {
     inputRegistry.close();
     menu(name, [
-      { label: t('note'), onPress: () => router.push({ pathname: '/note', params: { index, for: 'past' } }) },
+      { label: t('noteMenu'), onPress: () => router.push({ pathname: '/note', params: { index, for: 'past' } }) },
       // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
       { label: t('removeExercise'), danger: true, onPress: () => setTimeout(remove, 350) },
     ]);
@@ -48,7 +48,7 @@ export function PastExerciseCard({
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{name}</Text>
         <IconButton icon="ellipsis" label={`${t('more')}: ${name}`} onPress={openMenu} />
       </View>
-      {!!entry.note && <Text variant="small" color="muted" style={styles.note}>{entry.note}</Text>}
+      {!!entry.note && <DayNote text={entry.note} onPress={() => router.push({ pathname: '/note', params: { index, for: 'past' } })} />}
       {entry.sets.length > 0 && <Columns fields={fields} effort={effort} />}
       {entry.sets.map((set, k) => {
         const number = ++counts[set.type ?? 'N'];
@@ -80,7 +80,7 @@ export function PastExerciseCard({
           </Fragment>
         );
       })}
-      {Number(entry.timerSec) > 0 && <Text style={styles.note}>{`${t('duration')}: ${clock(Number(entry.timerSec))}`}</Text>}
+      {Number(entry.timerSec) > 0 && <Text style={styles.duration}>{`${t('duration')}: ${clock(Number(entry.timerSec))}`}</Text>}
       <IntervalRows entry={entry} onRemove={(k) => pastActions.removeIntervals(index, k)} />
       <AddSet name={name} onPress={() => pastActions.addSet(index, type)} />
     </Card>

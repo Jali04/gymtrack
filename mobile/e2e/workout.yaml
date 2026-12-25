@@ -185,6 +185,42 @@ name: Training von Anfang bis Ende
     optional: true
 - launchApp:
     stopApp: false
+# Verschieben mit den Pfeilen: Danach steht Laufen oben, dann geht es zurück.
+- tapOn: 'Bankdrücken nach unten'
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible:
+    text: 'Bankdrücken nach unten'
+    enabled: false
+- takeScreenshot: 06g-verschoben
+- tapOn: 'Bankdrücken nach oben'
+- assertVisible:
+    text: 'Laufen nach unten'
+    enabled: false
+# Pausenlänge auf die Sekunde. Der Tipp daneben schließt die Tastatur.
+- tapOn: 'Mehr: Bankdrücken'
+- tapOn: 'Pausenlänge.*'
+- assertVisible: 'Automatisch \(2:30\)'
+- tapOn: 'Sekunden'
+- eraseText: 3
+- inputText: '37'
+- takeScreenshot: 06h-pausenlaenge
+- tapOn: 'Zwischen 0:15 und 10:00'
+- tapOn: 'Speichern'
+- assertNotVisible: 'Automatisch \(2:30\)'
+- tapOn: 'Mehr: Bankdrücken'
+- assertVisible: 'Pausenlänge: 2:37'
+# Zwei Notizen: für heute und für jedes Mal.
+- tapOn: 'Notizen'
+- assertVisible: 'Immer bei dieser Übung'
+- inputText: 'Schulter zwickt'
+- takeScreenshot: 06i-notizen
+- tapOn:
+    text: 'Nur heute'
+    index: 0
+- tapOn: 'Speichern'
+- assertVisible: 'Heute: Schulter zwickt'
+- takeScreenshot: 06j-notiz-im-training
 # Supersatz anlegen und die Auswahl zum Tauschen ansehen.
 - tapOn: 'Mehr: Bankdrücken'
 - takeScreenshot: 06d-uebung-menue

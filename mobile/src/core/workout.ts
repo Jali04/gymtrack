@@ -447,6 +447,10 @@ export interface PersonalRecord {
   value: number;
 }
 
+/** Gefeiert wird nur echt Gehobenes, und nie, wenn heute bewusst leichter trainiert wird oder jemand krank ist. */
+export const celebrates = (lib: Library, current: Workout, record: PersonalRecord): boolean =>
+  record.kind !== 'e1rm' && !easeInHint(lib, current);
+
 export interface Best {
   weight: number;
   /** Geschätztes Maximalgewicht */
