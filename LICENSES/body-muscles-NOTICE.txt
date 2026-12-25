@@ -12,12 +12,11 @@ body-muscles-APACHE-2.0.txt).
 
 Aus dem npm-Paket "body-muscles" (Version 1.0.0) wurden ausschliesslich die
 SVG-Pfaddaten der anatomischen Regionen übernommen (FRONT_MUSCLES und
-BACK_MUSCLES). Sie liegen in js/bodyPaths.js (Web-App) und in
-mobile/src/ui/body-paths.ts (native App).
+BACK_MUSCLES). Sie liegen in js/bodyPaths.js (Web-App).
 
 Nicht übernommen wurden die Render- und Interaktionskomponenten des Pakets;
 das Zeichnen, Einfärben und die Zuordnung der Regionen zu Muskelgruppen sind
-eigene Implementierungen in js/muscles.js und mobile/src/features/BodyMap.tsx.
+eigene Implementierungen in js/muscles.js.
 
 Die Pfaddaten selbst sind inhaltlich unverändert; sie wurden lediglich aus den
 ES-Modulen des Pakets in eine einzelne Datei ohne Build-Schritt überführt.
