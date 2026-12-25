@@ -19,16 +19,15 @@ export function useRegion(library: Library, area: Area, archived = false) {
     setRegion: setPicked,
     inRegion: (ex: Exercise) => !region || of.get(ex.id) === region,
     /** Eine Zeile zum Wischen, noch ein Tipp nimmt die Auswahl zurück */
-    filter: options.length > 1 && (
+    filter: (options.length > 1 || region) && (
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        accessibilityLabel={t('regionFilter')}
         style={{ flexGrow: 0, flexShrink: 0, marginBottom: space.s }}
         contentContainerStyle={{ gap: space.s, paddingHorizontal: space.l }}>
         {options.map((r) => (
-          <Chip key={r.id} label={muscleName(r)} mark="✓" on={r.id === region} onPress={() => setPicked(r.id === region ? null : r.id)} />
+          <Chip key={r.id} label={muscleName(r)} hint={t('regionFilter')} mark="✓" on={r.id === region} onPress={() => setPicked(r.id === region ? null : r.id)} />
         ))}
       </ScrollView>
     ),

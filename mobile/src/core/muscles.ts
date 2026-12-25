@@ -88,12 +88,15 @@ export function singleMuscles(lib: Library, group: string): { id: string; de: st
   ];
 }
 
-/** Einzelmuskel an oder aus. Er ersetzt die ganze Gruppe mit demselben Anteil; ohne den letzten gilt sie wieder als Ganzes. */
-export function toggleSingle(lib: Library, selection: MuscleShares, id: string): MuscleShares {
+/**
+ * Einzelmuskel wechseln wie eine Gruppe. Der erste ersetzt die ganze Gruppe mit demselben Anteil,
+ * nach dem letzten gilt sie wieder als Ganzes, mit dem Anteil `whole` von vorher.
+ */
+export function cycleSingle(lib: Library, selection: MuscleShares, id: string, whole = 1): MuscleShares {
   const group = groupOf(lib, id);
   if (!group) return selection;
-  const { [id]: had, ...rest } = selection;
-  if (had) return groupShares(lib, rest)[group] ? rest : { ...rest, [group]: had };
-  const { [group]: _whole, ...singles } = selection;
-  return { ...singles, [id]: groupShares(lib, selection)[group] ?? 1 };
+  const { [id]: had = 0, [group]: asGroup, ...rest } = selection;
+  const next = !had ? (asGroup ?? 1) : had >= 1 ? 0.5 : 0;
+  if (next) return { ...rest, [id]: next };
+  return groupShares(lib, rest)[group] ? rest : { ...rest, [group]: asGroup ?? whole };
 }

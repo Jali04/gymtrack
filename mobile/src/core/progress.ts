@@ -275,7 +275,7 @@ const CHANGE_FROM = 6;
  */
 export function change(metric: Metric, points: Point[]): number | null {
   const full = points.filter((p) => !p.eased).map((p) => p.value);
-  if (full.length < CHANGE_FROM || metric === 'added' || metric === 'load') return null;
+  if (full.length < CHANGE_FROM || metric === 'added' || metric === 'load' || metric === 'weight') return null;
   const before = median(full.slice(0, 3));
   return ((median(full.slice(-3)) - before) / before) * 100;
 }

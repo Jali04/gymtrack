@@ -2,7 +2,7 @@
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { editedExercise, formOf, newForm, withName, withType, type ExerciseForm } from '../src/core/exercise-edit';
 import { exerciseDomain, exerciseType, findExercise, findExercises } from '../src/core/exercises';
-import { cycleMuscle, detectedMuscles, singleMuscles, toggleSingle } from '../src/core/muscles';
+import { cycleMuscle, cycleSingle, detectedMuscles, singleMuscles } from '../src/core/muscles';
 import { regionsIn } from '../src/core/regions';
 import type { Workout } from '../src/core/types';
 import { fakeDb } from './fake-db';
@@ -380,13 +380,23 @@ describe('Muskeln', () => {
   });
   it('ein Einzelmuskel ersetzt seine Gruppe mit demselben Anteil und gibt sie am Ende zurück', () => {
     const l = library();
-    const upper = toggleSingle(l, { chest: 0.5, triceps: 1 }, 'm_pec_upper');
+    const upper = cycleSingle(l, { chest: 0.5, triceps: 1 }, 'm_pec_upper');
     expect(upper).toEqual({ m_pec_upper: 0.5, triceps: 1 });
-    const both = toggleSingle(l, upper, 'm_pec_lower');
-    expect(both).toEqual({ m_pec_upper: 0.5, m_pec_lower: 0.5, triceps: 1 });
-    expect(cycleMuscle(l, both, 'chest')).toEqual({ triceps: 1 });
-    expect(toggleSingle(l, toggleSingle(l, both, 'm_pec_upper'), 'm_pec_lower')).toEqual({ chest: 0.5, triceps: 1 });
-    expect(toggleSingle(l, both, 'weg')).toBe(both);
+    expect(cycleSingle(l, upper, 'm_pec_upper', 0.5)).toEqual({ chest: 0.5, triceps: 1 });
+    // Einmal durchgetippt: Der Hauptmuskel bleibt einer.
+    const tap = (m: Record<string, number>) => cycleSingle(l, m, 'm_pec_upper', 1);
+    expect(tap(tap(tap({ chest: 1 })))).toEqual({ chest: 1 });
+    expect(cycleSingle(l, upper, 'weg')).toBe(upper);
+  });
+  it('verschiedene Anteile in einer Gruppe lassen sich wieder herstellen', () => {
+    const l = library();
+    const mixed = { m_pec_upper: 1, m_pec_lower: 0.5 };
+    const off = cycleSingle(l, cycleSingle(l, mixed, 'm_pec_upper'), 'm_pec_upper');
+    expect(off).toEqual({ m_pec_lower: 0.5 });
+    expect(cycleSingle(l, off, 'm_pec_upper')).toEqual(mixed);
+    const both = cycleMuscle(l, mixed, 'chest');
+    expect(both).toEqual({ m_pec_upper: 0.5, m_pec_lower: 0.5 });
+    expect(cycleMuscle(l, both, 'chest')).toEqual({});
   });
   it('eigene Muskeln aus der Web-App stehen bei ihrer Gruppe, Kaputtes nicht', () => {
     const l = library();
@@ -394,7 +404,7 @@ describe('Muskeln', () => {
     const own = (group: string) => singleMuscles(l, group).filter((m) => m.id.startsWith('c_'));
     expect(own('upper_back')).toEqual([{ id: 'c_1', de: 'Hals', en: 'Hals' }]);
     expect(own('chest')).toEqual([]);
-    expect(toggleSingle(l, { upper_back: 1 }, 'c_1')).toEqual({ c_1: 1 });
+    expect(cycleSingle(l, { upper_back: 1 }, 'c_1')).toEqual({ c_1: 1 });
   });
   it('Regionen: nur was es im Bereich gibt, Archiviertes nur auf Wunsch', () => {
     const l = library();

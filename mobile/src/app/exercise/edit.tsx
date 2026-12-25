@@ -7,7 +7,7 @@ import { same } from '../../core/edits';
 import { fixedDomain, formOf, isTrained, newForm, usesMuscles, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
 import { findExercise, fold, isArchived } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
-import { cycleMuscle, detectedMuscles, groupShares, singleMuscles, toggleSingle } from '../../core/muscles';
+import { cycleMuscle, cycleSingle, detectedMuscles, groupShares, singleMuscles } from '../../core/muscles';
 import { EX_TYPES } from '../../core/types';
 import { muscleName, musclesText, TYPE_TEXT } from '../../features/exercise-text';
 import { TYPE_ICON } from '../../features/icons';
@@ -55,6 +55,7 @@ export default function EditExercise() {
   const detected = detectedMuscles(library, { name: form.name, category: exercise?.category ?? '' });
   const muscles = form.muscles ?? detected;
   const shares = groupShares(library, muscles);
+  const sharesBefore = groupShares(library, before.muscles ?? detected);
   const chosenIn = (group: string) => singleMuscles(library, group).filter((m) => muscles[m.id]);
   const setMuscles = (next: ExerciseForm['muscles']) => edit({ muscles: next && Object.keys(next).length ? next : null });
 
@@ -205,9 +206,10 @@ export default function EditExercise() {
                     <Chip
                       key={m.id}
                       label={muscleName(m)}
+                      spoken={muscles[m.id] ? `${muscleName(m)}, ${t(muscles[m.id] >= 1 ? 'muscleMain' : 'muscleMinor')}` : muscleName(m)}
                       on={!!muscles[m.id]}
                       mark={muscles[m.id] >= 1 ? '✓' : '½'}
-                      onPress={() => setMuscles(toggleSingle(library, muscles, m.id))}
+                      onPress={() => setMuscles(cycleSingle(library, muscles, m.id, sharesBefore[g.id]))}
                     />
                   ))}
                 </Chips>

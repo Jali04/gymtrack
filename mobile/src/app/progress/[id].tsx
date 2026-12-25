@@ -69,6 +69,8 @@ export default function ExerciseProgressPage() {
   );
 }
 
+const upper = (s: string) => s[0].toUpperCase() + s.slice(1);
+
 function CurveCard({ curve: main }: { curve: Curve }) {
   const heaviest = useMemo(() => weightCurve(main), [main]);
   const [byWeight, setByWeight] = useState(false);
@@ -94,7 +96,7 @@ function CurveCard({ curve: main }: { curve: Curve }) {
     <Card>
       {heaviest && (
         <Segments
-          options={[['main', t(METRIC_SHORT[main.metric])], ['weight', t(METRIC_NAME.weight)]]}
+          options={[['main', upper(t(METRIC_SHORT[main.metric]))], ['weight', t(METRIC_NAME.weight)]]}
           value={curve === main ? 'main' : 'weight'}
           onChange={(next) => {
             setSelected(null);

@@ -88,6 +88,7 @@ export default function ClaudePage() {
 
 /** So lang darf die eigene Frage sein: Sie muss noch in den Link passen. */
 const QUESTION_MAX = 1000;
+const CLIPBOARD_MS = 10 * 60_000;
 
 function Questions() {
   const c = useColors();
@@ -95,7 +96,8 @@ function Questions() {
   const ask = (text: string) => {
     const question = `${text}\n\n${t('useConnector')}`;
     // Übernimmt Claude die Frage nicht aus dem Link, lässt sie sich einfügen.
-    void Clipboard.setStringAsync(question).catch(() => {});
+    // Sie kann Privates enthalten: nur auf diesem Gerät und nur kurz.
+    void Clipboard.setStringAsync(question, { ios: { localOnly: true, expiresAt: new Date(Date.now() + CLIPBOARD_MS) }, android: { isSensitive: true } }).catch(() => {});
     Linking.openURL(`https://claude.ai/new?q=${encodeURIComponent(question)}`).catch(() => notice(t('askFailed')));
   };
   return (
@@ -113,6 +115,10 @@ function Questions() {
           accessibilityLabel={t('ownQuestion')}
           placeholderTextColor={c.muted}
           multiline
+          // Der Knopf liegt beim Tippen hinter der Tastatur, deshalb schickt auch sie ab.
+          returnKeyType="send"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={() => { if (own.trim()) ask(own.trim()); }}
           maxLength={QUESTION_MAX}
           maxFontSizeMultiplier={1.6}
           style={[styles.question, { backgroundColor: c.field, color: c.text }]}

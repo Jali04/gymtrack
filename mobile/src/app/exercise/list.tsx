@@ -26,11 +26,16 @@ export default function ExerciseList() {
 
   const active = findExercises(library, query, area, false, getLang()).filter(inRegion);
   const archived = findExercises(library, query, area, true, getLang()).filter(inRegion);
-  // Wer sucht, soll auch Archiviertes finden.
-  const open = archive || (!!query.trim() && !active.length);
+  // Wer sucht oder filtert, soll auch Archiviertes finden.
+  const open = archive || ((!!query.trim() || !!region) && !active.length);
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
-  const elsewhere = (area !== 'all' || region) && !active.length && !archived.length && findExercises(library, query).length > 0;
-  const create = () => router.push({ pathname: '/exercise/edit', params: { area, name: active.length ? '' : query.trim() } });
+  const elsewhere = (area !== 'all' || region) && !active.length && !archived.length 
+    && [false, true].some((old) => findExercises(library, query, 'all', old).length > 0);
+  const create = () => {
+    // Sonst fehlt die neue Übung danach in der gefilterten Liste.
+    setRegion(null);
+    router.push({ pathname: '/exercise/edit', params: { area, name: active.length ? '' : query.trim() } });
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>

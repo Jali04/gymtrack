@@ -103,6 +103,7 @@ describe('Kurven', () => {
     expect(change(metric, points)).toBeCloseTo(10);
     expect(change(metric, points.slice(1))).toBeNull();
     expect(change('added', points)).toBeNull();
+    expect(change('weight', points)).toBeNull();
   });
 
   it('zweimal dieselbe Übung im Training ergibt einen Punkt', () => {
