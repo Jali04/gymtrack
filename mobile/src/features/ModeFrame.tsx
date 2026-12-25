@@ -42,6 +42,7 @@ export function ModeFrame() {
 function useStill() {
   const [still, setStill] = useState(useReducedMotion());
   useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setStill, () => {});
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
     return () => sub.remove();
   }, []);
