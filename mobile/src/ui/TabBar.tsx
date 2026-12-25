@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { TABS, type Tab } from '../core/tabs';
+import { useTabMarks } from '../features/tab-marks';
 import { t } from '../lib/i18n';
 import { Icon, Tap, Text, type IconName } from './kit';
 import { space, useColors } from './theme';
@@ -32,8 +33,9 @@ const PAD = 4;
 const GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /** Schwebende Leiste. Die Markierung wandert beim Wischen mit. */
-export function TabBar({ mark, swiping, current, marks, onPress }: { mark: SharedValue<number>; swiping: SharedValue<boolean>; current: Tab; marks: Partial<Record<Tab, TabMark | null>>; onPress: (tab: Tab) => void }) {
+export function TabBar({ mark, swiping, current, onPress }: { mark: SharedValue<number>; swiping: SharedValue<boolean>; current: Tab; onPress: (tab: Tab) => void }) {
   const c = useColors();
+  const marks = useTabMarks();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const item = (width - 2 * space.l - 2 * PAD) / TABS.length;
