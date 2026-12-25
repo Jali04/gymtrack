@@ -512,3 +512,14 @@ it('Sperrbildschirm folgt der Pause, auch nach Neustart, Beenden, Verwerfen und 
   app = boot();
   expect(shown()).toHaveBeenLastCalledWith(rest);
 });
+
+it('die Figur der Muskelkarte bleibt gewählt, Unbekanntes zeigt den Mann', () => {
+  let store = boot();
+  expect(store.figureOf(store.getState())).toBe('male');
+  store.updatePrefs({ figure: 'female' });
+  store = boot();
+  expect(store.figureOf(store.getState())).toBe('female');
+  mockDisk.set('prefs', JSON.stringify({ figure: 'x' }));
+  store = boot();
+  expect(store.figureOf(store.getState())).toBe('male');
+});
