@@ -55,7 +55,8 @@ export default function EditExercise() {
   const detected = detectedMuscles(library, { name: form.name, category: exercise?.category ?? '' });
   const muscles = form.muscles ?? detected;
   const shares = groupShares(library, muscles);
-  const sharesBefore = groupShares(library, before.muscles ?? detected);
+  // Anteil der ganzen Gruppe, bevor ein Einzelmuskel sie ersetzt hat. Nach dem letzten gilt er wieder.
+  const wholeShare = useRef(groupShares(library, muscles));
   const chosenIn = (group: string) => singleMuscles(library, group).filter((m) => muscles[m.id]);
   const setMuscles = (next: ExerciseForm['muscles']) => edit({ muscles: next && Object.keys(next).length ? next : null });
 
@@ -184,7 +185,11 @@ export default function EditExercise() {
                     spoken={`${muscleName(g)}, ${role}`}
                     on={share > 0}
                     mark={share >= 1 ? '✓' : '½'}
-                    onPress={() => setMuscles(cycleMuscle(library, muscles, g.id))}
+                    onPress={() => {
+                      const next = cycleMuscle(library, muscles, g.id);
+                      wholeShare.current[g.id] = groupShares(library, next)[g.id];
+                      setMuscles(next);
+                    }}
                   />
                 );
               })}
@@ -209,7 +214,10 @@ export default function EditExercise() {
                       spoken={muscles[m.id] ? `${muscleName(m)}, ${t(muscles[m.id] >= 1 ? 'muscleMain' : 'muscleMinor')}` : muscleName(m)}
                       on={!!muscles[m.id]}
                       mark={muscles[m.id] >= 1 ? '✓' : '½'}
-                      onPress={() => setMuscles(cycleSingle(library, muscles, m.id, sharesBefore[g.id]))}
+                      onPress={() => {
+                        if (muscles[g.id]) wholeShare.current[g.id] = muscles[g.id];
+                        setMuscles(cycleSingle(library, muscles, m.id, wholeShare.current[g.id]));
+                      }}
                     />
                   ))}
                 </Chips>
