@@ -71,8 +71,10 @@ name: Training von Anfang bis Ende
 - tapOn:
     point: '8%,9%'
 # Programm, das der Reihe nach läuft. Ohne ein anderes ist es gleich aktiv.
+# In die Mitte, sonst trifft der Tipp die Leiste darüber.
 - scrollUntilVisible:
     element: 'Programme.*'
+    centerElement: true
 - tapOn: 'Programme.*'
 - assertVisible: 'Noch kein Programm'
 - takeScreenshot: 01i-programme
@@ -448,8 +450,10 @@ name: Training von Anfang bis Ende
     point: '8%,9%'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
+# In die Mitte, sonst trifft der Tipp die Leiste darüber.
 - scrollUntilVisible:
     element: 'Krank, Urlaub, Deload.*'
+    centerElement: true
 - tapOn: 'Krank, Urlaub, Deload.*'
 - assertVisible: 'Nichts eingetragen'
 - tapOn:
