@@ -994,8 +994,8 @@ export function forgetScope(scope: string) {
   if (scope === GUEST) return;
   switchScope(GUEST);
   storage.forget(scope);
-  // Die gewählten Stangen hängen an Übungen, auch an gelöschten.
-  updatePrefs({ bars: undefined, plates: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
+  // Die gewählten Stangen hängen an Übungen, auch an gelöschten. Die Figur war eine persönliche Wahl.
+  updatePrefs({ bars: undefined, plates: undefined, figure: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
 }
 
 /** Trainings, die ohne Konto entstanden sind. */
