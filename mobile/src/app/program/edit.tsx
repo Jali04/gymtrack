@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, Switch, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
@@ -15,6 +16,7 @@ import { fullLibrary, isReady, programActions, useApp } from '../../state/store'
 import { Chip, Chips } from '../../ui/Chip';
 import { confirm, menu } from '../../ui/dialogs';
 import { Button, Card, Group, IconButton, Row, Tap, Text } from '../../ui/kit';
+import { MoveButtons } from '../../ui/MoveButtons';
 import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 
@@ -91,8 +93,6 @@ export default function EditProgram() {
     AccessibilityInfo.announceForAccessibility(t('movedTo', { name: nameOf(units[i]), i: to + 1, n: units.length }));
   };
   const unitMenu = (i: number) => menu(nameOf(units[i]), [
-    ...(i > 0 ? [{ label: t('moveUp'), onPress: () => move(i, i - 1) }] : []),
-    ...(i < units.length - 1 ? [{ label: t('moveDown'), onPress: () => move(i, i + 1) }] : []),
     { label: t('remove'), danger: true, onPress: () => setUnits(units.filter((_, k) => k !== i)) },
   ]);
   const addUnit = () => menu(t('addTemplate'), templates.map((x) => ({ label: x.name, onPress: () => setUnits([...units, x.id]) })));
@@ -152,13 +152,14 @@ export default function EditProgram() {
         {form.inOrder && units.length > 0 && (
           <Card style={{ padding: 0, gap: 0 }}>
             {units.map((template, i) => (
-              <View key={i} style={[styles.unit, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+              <Animated.View layout={LinearTransition.duration(200)} key={`${template}-${units.slice(0, i).filter((x) => x === template).length}`} style={[styles.unit, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
                 <View accessible style={styles.unitName}>
                   <View style={[styles.number, { backgroundColor: c.field }]}><Text variant="label" color="accentText">{i + 1}</Text></View>
                   <Text style={{ flex: 1 }}>{nameOf(template)}</Text>
                 </View>
+                {units.length > 1 && <MoveButtons name={nameOf(template)} index={i} count={units.length} onMove={(by) => move(i, i + by)} />}
                 <IconButton icon="ellipsis" label={`${t('more')}: ${nameOf(template)}`} onPress={() => unitMenu(i)} />
-              </View>
+              </Animated.View>
             ))}
           </Card>
         )}

@@ -1,5 +1,5 @@
 import { clock, paceText, parseDuration, parseNum, runTimeText, toKg, weightText } from '../src/core/format';
-import { remainingSec, shiftRest, startRest } from '../src/core/rest';
+import { remainingSec, shiftRest, startRest, typedRest } from '../src/core/rest';
 
 it.each([['82,5', 82.5], ['82.5', 82.5], ['80', 80], ['82,', 82], ['8-10', null], ['80kg', null], ['-5', null], ['', null]])(
   'parseNum(%s)', (text, value) => expect(parseNum(text)).toBe(value));
@@ -34,3 +34,7 @@ it('Pausentimer rechnet mit dem Endzeitpunkt', () => {
   expect(remainingSec(shiftRest(timer, 15, 31_000), 31_000)).toBe(75);
   expect(remainingSec(shiftRest(timer, -15, 85_000), 85_000)).toBe(5);
 });
+
+it.each([['2', '37', 157], ['10', '00', 600], ['2', '75', 195], ['', '45', 45], ['10', '30', null], ['0', '10', null], ['', '', null]])(
+  'eingetippte Pause %s:%s', (min, sec, total) => expect(typedRest(min, sec)).toBe(total),
+);

@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { findExercise } from '../../core/exercises';
@@ -12,6 +13,7 @@ import { syncNow } from '../../state/account';
 import { draftActions, fullLibrary, useApp } from '../../state/store';
 import { confirm, menu } from '../../ui/dialogs';
 import { Button, Card, IconButton, Tap, Text } from '../../ui/kit';
+import { MoveButtons } from '../../ui/MoveButtons';
 import { useKeyboardHeight } from '../../ui/useKeyboardHeight';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 
@@ -48,8 +50,6 @@ export default function EditTemplate() {
   const openMenu = (i: number, name: string) =>
     menu(name, [
       ...(i > 1 ? [{ label: t('moveTop'), onPress: () => move(i, 0) }] : []),
-      ...(i > 0 ? [{ label: t('moveUp'), onPress: () => move(i, i - 1) }] : []),
-      ...(i < ids.length - 1 ? [{ label: t('moveDown'), onPress: () => move(i, i + 1) }] : []),
       ...(i < ids.length - 2 ? [{ label: t('moveBottom'), onPress: () => move(i, ids.length - 1) }] : []),
       { label: t('removeExercise'), danger: true, onPress: () => draftActions.edit({ exerciseIds: ids.filter((_, k) => k !== i) }) },
     ]);
@@ -100,7 +100,7 @@ export default function EditTemplate() {
               const name = saved && exerciseName(saved);
               const target = targetOf(draft, exId);
               return (
-                <View key={`${exId}-${ids.slice(0, i).filter((x) => x === exId).length}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                <Animated.View layout={LinearTransition.duration(200)} key={`${exId}-${ids.slice(0, i).filter((x) => x === exId).length}`} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
                   <Tap
                     disabled={!name}
                     onPress={() => router.push({ pathname: '/template/target', params: { exId } })}
@@ -112,8 +112,9 @@ export default function EditTemplate() {
                       </Text>
                     )}
                   </Tap>
+                  {ids.length > 1 && <MoveButtons name={name ?? t('exerciseGone')} index={i} count={ids.length} onMove={(by) => move(i, i + by)} />}
                   <IconButton icon="ellipsis" label={`${t('more')}: ${name ?? t('exerciseGone')}`} onPress={() => openMenu(i, name ?? t('exerciseGone'))} />
-                </View>
+                </Animated.View>
               );
             })}
           </Card>

@@ -2,9 +2,12 @@ import { daysBetween, dayKey, dayTime, lastDay } from '../core/ease';
 import type { Absence, AbsenceMode } from '../core/types';
 import { locale, t, type TextKey } from '../lib/i18n';
 import type { IconName } from '../ui/kit';
+import type { Theme } from '../ui/theme';
 
 export const ABSENCE_ICON: Record<AbsenceMode, IconName> = { sick: 'bed.double.fill', vacation: 'sun.max.fill', travel: 'sun.max.fill', deload: 'leaf.fill' };
 export const ABSENCE_NAME: Record<AbsenceMode, TextKey> = { sick: 'sick', vacation: 'vacation', travel: 'travel', deload: 'deload' };
+
+export const ABSENCE_COLOR: Record<AbsenceMode, keyof Theme> = { sick: 'red', vacation: 'blue', travel: 'blue', deload: 'teal' };
 
 export const dateText = (day: string) => new Date(dayTime(day)).toLocaleDateString(locale(), {
   day: 'numeric', month: 'short', ...(day.slice(0, 4) !== dayKey(Date.now()).slice(0, 4) && { year: 'numeric' }),

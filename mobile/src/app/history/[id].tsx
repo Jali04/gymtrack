@@ -93,7 +93,7 @@ export default function WorkoutDetail() {
                 <Text style={{ flex: 1, fontVariant: ['tabular-nums'] }}>{setText(library, e, s, unit, lang)}</Text>
                 {s.pr && (
                   <View accessible accessibilityLabel={t('record')}>
-                    <Icon name="trophy.fill" size={15} color="accentText" />
+                    <Icon name="trophy.fill" size={15} color="gold" />
                   </View>
                 )}
               </View>

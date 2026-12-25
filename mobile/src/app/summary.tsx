@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { templateFromWorkout } from '../core/arrange';
@@ -10,6 +11,7 @@ import { exerciseName, locale, t, type TextKey } from '../lib/i18n';
 import { GUEST } from '../state/storage';
 import { draftActions, fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
 import { Button, Card, Icon, Text } from '../ui/kit';
+import { Pop } from '../ui/motion';
 import { space, useColors } from '../ui/theme';
 
 /** Dann lädt nichts von selbst hoch, die Person muss etwas tun. */
@@ -18,7 +20,7 @@ const WAITING: Partial<Record<SyncStatus, TextKey>> = { expired: 'savedExpired',
 export default function SummaryScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ease } = useLocalSearchParams<{ id: string; ease?: string }>();
   const library = useApp(fullLibrary);
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
@@ -37,6 +39,10 @@ export default function SummaryScreen() {
   const sum = summarize(library, workout);
   const volume = sum.volumeKg == null ? null : Math.round(unit === 'lbs' ? sum.volumeKg * 2.2046226218 : sum.volumeKg);
 
+  // Wer krank ist oder bewusst leichter trainiert hat, wird nicht angefeuert.
+  const sick = ease === 'sick';
+  const light = ease === 'deload';
+
   const setsWord = t(sum.sets === 1 ? 'setsOne' : 'sets');
   const setsLabel = sum.warmups ? `${setsWord} + ${sum.warmups} ${t('warmups')}` : setsWord;
 
@@ -44,10 +50,11 @@ export default function SummaryScreen() {
     <View style={{ flex: 1, backgroundColor: c.bg, padding: space.l, paddingBottom: insets.bottom + space.l, paddingTop: insets.top + space.xl }}>
       <ScrollView contentContainerStyle={{ gap: space.l, flexGrow: 1, justifyContent: 'center' }}>
         <View style={{ alignItems: 'center', gap: space.s, marginBottom: space.l }}>
-          <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+          <Pop on atStart={!sick} style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="checkmark" size={34} color="onAccent" />
-          </View>
-          <Text variant="hero">{t('wellDone')}</Text>
+          </Pop>
+          <Text variant="hero">{t(sick ? 'savedSick' : 'wellDone')}</Text>
+          {(sick || light) && <Text style={{ textAlign: 'center' }}>{t(sick ? 'savedSickBody' : 'savedDeload')}</Text>}
           <Text color="muted">{workout.templateName ?? t('freeWorkout')}</Text>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
@@ -59,16 +66,16 @@ export default function SummaryScreen() {
         </View>
         {sum.records.length > 0 && (
           <Card>
-            <Text variant="label" color="accentText">{t('records')}</Text>
-            {sum.records.map((r) => (
-              <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-                <Icon name="trophy.fill" color="accentText" />
+            <Text variant="label" color={ease ? 'muted' : 'gold'}>{t('records')}</Text>
+            {sum.records.map((r, i) => (
+              <Animated.View key={r.name} entering={ease ? undefined : FadeInDown.delay(250 + i * 80).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+                <Icon name="trophy.fill" color={ease || r.kind === 'e1rm' ? 'muted' : 'gold'} />
                 <Text style={{ flex: 1 }}>{exerciseName(r.name)}</Text>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text variant="headline">{r.kind === 'reps' ? `${r.value} ${t('repsLong')}` : valueText(r.kind, r.value, unit, lang)}</Text>
                   {r.kind === 'e1rm' && <Text variant="small" color="muted">{t('estimated1rm')}</Text>}
                 </View>
-              </View>
+              </Animated.View>
             ))}
           </Card>
         )}

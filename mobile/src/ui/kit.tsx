@@ -28,6 +28,8 @@ export function Text({
 // Dieselben Zeichen für Android und die Browser-Vorschau; auf dem iPhone sind es SF Symbols.
 const MATERIAL = {
   'archivebox.fill': 'inventory_2',
+  'arrow.down': 'arrow_downward',
+  'arrow.up': 'arrow_upward',
   'arrow.counterclockwise': 'undo',
   'arrow.triangle.2.circlepath': 'sync',
   'barcode.viewfinder': 'barcode_scanner',
@@ -67,6 +69,8 @@ const MATERIAL = {
   'pause.fill': 'pause',
   'person.crop.circle.fill': 'account_circle',
   'photo.on.rectangle': 'photo_library',
+  pencil: 'edit',
+  'pin.fill': 'keep',
   'pills.fill': 'pill',
   'play.fill': 'play_arrow',
   plus: 'add',
@@ -187,17 +191,17 @@ export function Group({ title, right, children }: PropsWithChildren<{ title?: st
 }
 
 export function Row({
-  title, detail, icon, onPress, right, first, danger, selected, expanded, quiet,
+  title, detail, icon, tint, onPress, right, first, danger, selected, expanded, quiet,
 }: {
   title: string; detail?: string; icon?: IconName; onPress?: () => void; right?: ReactNode; first?: boolean;
-  danger?: boolean; selected?: boolean; expanded?: boolean;
+  danger?: boolean; tint?: Color; selected?: boolean; expanded?: boolean;
   /** Symbol in Grau, wo Limette schon etwas anderes heißt */
   quiet?: boolean;
 }) {
   const c = useColors();
   const content = (
     <>
-      {icon && <Badge icon={icon} color={danger ? 'danger' : quiet ? 'muted' : 'accentText'} />}
+      {icon && <Badge icon={icon} color={tint ?? (danger ? 'danger' : quiet ? 'muted' : 'accentText')} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text color={danger ? 'danger' : 'text'}>{title}</Text>
         {detail ? <Text variant="small" color="muted">{detail}</Text> : null}

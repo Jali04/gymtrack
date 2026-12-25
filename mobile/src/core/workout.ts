@@ -447,6 +447,14 @@ export interface PersonalRecord {
   value: number;
 }
 
+/** Krank oder heute bewusst leichter. Ein erst während des Trainings eingetragener Deload zählt auch. */
+export const isCalm = (lib: Library, current: Workout): boolean =>
+  !!easeInHint(lib, current) || (!current.normal && inDeload(lib, started(current)));
+
+/** Gefeiert wird nur echt Gehobenes, nichts Geschätztes. */
+export const celebrates = (lib: Library, current: Workout, record: PersonalRecord): boolean =>
+  record.kind !== 'e1rm' && !isCalm(lib, current);
+
 export interface Best {
   weight: number;
   /** Geschätztes Maximalgewicht */

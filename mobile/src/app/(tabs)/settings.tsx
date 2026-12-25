@@ -10,15 +10,13 @@ import { notificationsAllowed } from '../../lib/rest-notification';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import {
-  adoptGuest, langOf, ownRestSecOf, pendingEdits, restSoundOf, showsEffort, unitOf, updatePrefs, useApp,
+  adoptGuest, langOf, ownRestSecOf, pendingEdits, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
 } from '../../state/store';
 import { confirm, menu } from '../../ui/dialogs';
 import { DevBadge } from '../../ui/DevBadge';
 import { Group, Row, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { useColors } from '../../ui/theme';
-
-const REST_CHOICES = [60, 90, 120, 150, 180, 240];
 
 export default function SettingsScreen() {
   const c = useColors();
@@ -27,6 +25,7 @@ export default function SettingsScreen() {
   const rest = useApp(ownRestSecOf);
   const sound = useApp(restSoundOf);
   const effort = useApp(showsEffort);
+  const frame = useApp(showsModeFrame);
   const [allowed, setAllowed] = useState(true);
   useFocusEffect(useCallback(() => void notificationsAllowed().then(setAllowed), []));
 
@@ -48,10 +47,7 @@ export default function SettingsScreen() {
           quiet
           title={t('restLength')}
           right={value(rest ? clock(rest) : t('restAuto'))}
-          onPress={() => menu(t('restLength'), [
-            { label: t('restAuto'), onPress: () => updatePrefs({ restSec: null }) },
-            ...REST_CHOICES.map((sec) => ({ label: clock(sec), onPress: () => updatePrefs({ restSec: sec }) })),
-          ])}
+          onPress={() => router.push('/rest')}
         />
         <Row icon="speaker.wave.2.fill" quiet title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
         <Row
@@ -61,6 +57,7 @@ export default function SettingsScreen() {
           right={toggle(effort, t('effort'), (v) => updatePrefs({ effort: v }))}
         />
         <Row icon="scalemass.fill" quiet title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
+        <Row icon="leaf.fill" quiet title={t('modeFrame')} detail={t('modeFrameHint')} right={toggle(frame, t('modeFrame'), (modeFrame) => updatePrefs({ modeFrame }))} />
         {!allowed && (
           <Row
             icon="bell.slash.fill"

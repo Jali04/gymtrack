@@ -418,6 +418,12 @@ it('Pause: eigene Zeit geht vor und lässt sich zurücknehmen, im Supersatz zäh
   setRest(0, null);
   completeSet(1, 0, { type: 'N', weight: 10, reps: 8 });
   expect(pause()).toBe(150);
+  // Jede Zeit auf die Sekunde, nur in den Grenzen des Timers.
+  setRest(0, 217);
+  completeSet(1, 0, { type: 'N', weight: 10, reps: 8 });
+  expect(pause()).toBe(217);
+  setRest(0, 5);
+  expect(app.getState().current!.exercises[0].restSec).toBe(15);
 });
 
 it('Mobility startet keine Pause, außer im Supersatz mit einer Kraftübung', () => {

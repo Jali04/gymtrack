@@ -13,7 +13,7 @@ export function RecordRow({ record, first }: { record: RecordEvent; first: boole
   return (
     <Row
       first={first}
-      icon="trophy.fill"
+      icon="trophy.fill" tint="gold"
       title={exerciseName(record.name)}
       detail={[
         recordText(record, record.value, unit, lang),
