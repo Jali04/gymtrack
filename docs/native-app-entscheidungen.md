@@ -75,3 +75,12 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Der Kalender markiert Krank, Urlaub und Deload und nennt sie darunter in Worten.
 - Die Dauer eines gespeicherten Trainings lässt sich beim Bearbeiten ändern, der Beginn bleibt.
 - Die zehn Startübungen heißen auf Englisch anders. Gespeichert bleibt der deutsche Name, daran erkennen beide Apps die Übung.
+
+## Erstes Ausprobieren auf dem iPhone (2026-12-25)
+- Pausenlänge frei auf die Sekunde (0:15 bis 10:00). „Automatisch“ bleibt Standard, 1:00, 1:30, 2:00 und 3:00 sind nur Abkürzungen.
+- Verschieben mit Pfeilen direkt an der Übung, auch in Vorlagen und Programmen, statt über ein Menü. Im Training bleibt die Übung dabei unter dem Daumen.
+- Zwei Notizen, klar benannt: „Immer bei dieser Übung“ (Stecknadel) und „Nur heute“ (Stift).
+- Beim Bearbeiten im Verlauf schließen die Felder bündig ab wie im Training.
+- Farbiger Rand auf den Tabs: Krank rot, Urlaub blau und lila mit ruhiger Bewegung, Deload türkis. Nicht im laufenden Training, abschaltbar, still bei „Bewegung reduzieren“. Welcher Modus gilt, steht immer auch als Text da.
+- Bewegung nur als Antwort auf etwas Geschafftes: Satz, ganze Übung, Rekord, Training. Kein Konfetti, nichts Endloses im Training, nichts, was den nächsten Tipp aufhält.
+- Rekorde sind golden. Geschätzte Rekorde bleiben ruhig. Bei Krank, Deload und Wiedereinstieg wird nicht gefeiert.

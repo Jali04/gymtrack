@@ -106,6 +106,17 @@ describe('Abgleich', () => {
     expect(mockDb.calls).toEqual([{ table: 'exercises', op: 'update', values: { name: 'Bank', updated_at: expect.any(Number) } }]);
   });
 
+  it('dauerhafte Notiz aus dem Training ändert nur die Notiz der Übung', async () => {
+    const app = await signedIn();
+    app.exerciseActions.setNotes('x1', ' Sitzhöhe 4 ');
+    app.exerciseActions.setNotes('gibt es nicht', 'x');
+    expect(app.getState().edits.map((e) => e.table)).toEqual(['exercises']);
+    await app.syncNow();
+    expect(mockDb.calls).toEqual([{ table: 'exercises', op: 'update', values: { notes: 'Sitzhöhe 4', updated_at: expect.any(Number) } }]);
+    app.exerciseActions.setNotes('x1', 'Sitzhöhe 4');
+    expect(app.getState().edits).toEqual([]);
+  });
+
   it('Profil: Änderungen aus der Web-App bleiben, auch an derselben Übung', async () => {
     const app = await signedIn();
     app.exerciseActions.setArchived('x1', true);

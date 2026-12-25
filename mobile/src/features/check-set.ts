@@ -1,8 +1,9 @@
 // Satz abhaken, egal ob über den Kreis oder über die Leiste der Tastatur. Liest
 // den Satz immer frisch, damit gerade Getipptes zählt.
+import { celebrates } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { exerciseName, t } from '../lib/i18n';
-import { getState, workoutActions } from '../state/store';
+import { fullLibrary, getState, workoutActions } from '../state/store';
 import { inputRegistry } from './input-registry';
 import type { ShowMessage } from './Toast';
 
@@ -19,7 +20,10 @@ export function checkSet(entry: number, index: number, show: ShowMessage) {
     return;
   }
   haptic.success();
-  if (result.record) show(`${t('newRecord')}: ${exerciseName(result.record.name)}`);
+  if (result.record) {
+    const { current } = getState();
+    show(`${t('newRecord')}: ${exerciseName(result.record.name)}`, undefined, !!current && celebrates(fullLibrary(getState()), current, result.record));
+  }
   else if (result.next) show(`${t('nextUp')} ${exerciseName(result.next)}`);
 }
 

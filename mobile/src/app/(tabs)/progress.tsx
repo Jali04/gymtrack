@@ -19,6 +19,7 @@ import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
 import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
+import { Column } from '../../ui/motion';
 import { Screen } from '../../ui/Screen';
 import { radius, space, TOUCH, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
@@ -168,7 +169,7 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
               {w.workouts > 0 ? (
                 <>
                   <Text variant="label" maxFontSizeMultiplier={1.2} style={{ backgroundColor: c.card, paddingHorizontal: 4 }}>{w.workouts}</Text>
-                  <View style={[styles.bar, { height: (w.workouts / highest) * BAR_AREA, backgroundColor: w.workouts >= goal ? c.accent : c.line }]} />
+                  <Column height={(w.workouts / highest) * BAR_AREA} style={[styles.bar, { backgroundColor: w.workouts >= goal ? c.accent : c.line }]} />
                 </>
               ) : w.paused ? <Icon name="leaf.fill" size={14} color="muted" /> : <View style={[styles.none, { backgroundColor: c.line }]} />}
             </View>
