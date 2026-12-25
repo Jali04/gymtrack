@@ -1,5 +1,5 @@
 // Seitlich wischen wechselt den Tab. Die Tab-Leiste bleibt die echte von iOS, deshalb bewegt sich nur der Inhalt.
-import { router, useIsFocused } from 'expo-router';
+import { router, useIsFocused, useNavigation } from 'expo-router';
 import { useEffect, type PropsWithChildren } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -7,6 +7,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type Sh
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { TABS, tabAfterSwipe, type Tab } from '../core/tabs';
+import { useStill } from './useStill';
 
 const HREF = { index: '/', nutrition: '/nutrition', history: '/history', progress: '/progress', settings: '/settings' } as const;
 
@@ -17,6 +18,8 @@ let arriving: { tab: Tab; from: number } | null = null;
 export function TabPage({ tab, children }: PropsWithChildren<{ tab: Tab }>) {
   const { width } = useWindowDimensions();
   const focused = useIsFocused();
+  const navigation = useNavigation();
+  const still = useStill();
   const moved = useSharedValue(0);
   const enter = useSharedValue(arriving?.tab === tab ? arriving.from : 0);
   const index = TABS.indexOf(tab);
@@ -29,25 +32,27 @@ export function TabPage({ tab, children }: PropsWithChildren<{ tab: Tab }>) {
     };
   }, [tab, enter]);
   useEffect(() => {
-    if (!focused) {
-      // Unsichtbar zurück an ihren Platz, für den nächsten Besuch.
-      moved.value = 0;
-      return;
-    }
+    // Beim Verlassen bleibt die Seite, wo der Finger sie losließ: iOS zeigt sie noch einen Moment.
+    if (!focused) return;
+    moved.value = 0;
     arriving = null;
     enter.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
   }, [focused, enter, moved]);
 
   const release = (distance: number, velocity: number) => {
+    // Ein zweiter, schneller Wisch kann noch die alte Seite treffen. Der Wechsel läuft dann schon.
+    if (!navigation.isFocused()) return;
     const next = tabAfterSwipe(tab, distance, velocity, width);
     if (!next) {
       moved.value = withTiming(0, { duration: 180 });
       return;
     }
     const from = distance < 0 ? 1 : -1;
-    arriving = { tab: next, from };
-    const other = enters.get(next);
-    if (other) other.value = from;
+    if (!still) {
+      arriving = { tab: next, from };
+      const other = enters.get(next);
+      if (other) other.value = from;
+    }
     router.navigate(HREF[next]);
   };
   const pan = usePanGesture({
