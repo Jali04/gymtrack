@@ -64,13 +64,13 @@ export function TabBar({ mark, swiping, current, marks, onPress }: { mark: Share
             accessibilityValue={sign ? { text: sign.spoken } : undefined}
             accessibilityState={{ selected: tab === current }}
             accessibilityShowsLargeContentViewer
-            accessibilityLargeContentTitle={label}
+            accessibilityLargeContentTitle={sign ? `${label}, ${sign.spoken}` : label}
             style={styles.item}>
             <View>
               <Icon name={ITEMS[tab].icon} size={24} color={color} />
               {sign && (sign.count > 0 ? (
-                <View style={[styles.count, { backgroundColor: c.accent }]}>
-                  <Text maxFontSizeMultiplier={1} color="onAccent" style={styles.number}>{sign.count > 9 ? '9+' : sign.count}</Text>
+                <View style={[styles.count, { backgroundColor: c.accentText }]}>
+                  <Text maxFontSizeMultiplier={1} color="card" style={styles.number}>{sign.count > 9 ? '9+' : sign.count}</Text>
                 </View>
               ) : <View style={[styles.dot, { backgroundColor: c.warn }]} />)}
             </View>

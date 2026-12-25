@@ -150,14 +150,16 @@ describe('Rechnen', () => {
   });
   it('zählt für den Tab, was heute offen ist, und merkt knappen Vorrat', () => {
     const paused = { active: false, pauses: [] };
-    const empty = { dose: { amount: '5', unit: 'g' }, stock: { size: 5, takenThen: 0 } };
+    const stocked = (size: number) => ({ dose: { amount: '5', unit: 'g' }, stock: { size, takenThen: 0 } });
     const notice = (supplements: Supplement[], supplement_log: SupplementLog[] = []) => dayNotice(library({ supplements, supplement_log }), today);
     const three = [supplement(), supplement({ id: 'b', name: 'B' }), supplement({ id: 'c', name: 'C', state: paused })];
     expect(notice(three)).toEqual({ open: 2, low: false });
     expect(notice(three, [tick(0, 'b'), tick(0, 'c')])).toEqual({ open: 1, low: false });
-    expect(notice([supplement(empty)], [tick(0)])).toEqual({ open: 0, low: true });
-    // Pausiertes warnt nicht, auch wenn es heute schon genommen wurde.
-    expect(notice([supplement({ ...empty, state: paused })], [tick(0)])).toEqual({ open: 0, low: false });
+    expect(notice([supplement(stocked(15))])).toEqual({ open: 1, low: true });
+    expect(notice([supplement(stocked(15))], [tick(0)])).toEqual({ open: 0, low: true });
+    // Leer steht nur in der Zeile. Pausiertes und heute nicht Geplantes warnt nicht.
+    expect(notice([supplement(stocked(5))], [tick(0)])).toEqual({ open: 0, low: false });
+    expect(notice([supplement({ ...stocked(15), state: paused }), supplement({ ...stocked(15), id: 'b', plan: { frequency: 'weekdays', days: [], every: null } })], [tick(0)])).toEqual({ open: 0, low: false });
     expect(notice([])).toEqual({ open: 0, low: false });
   });
   it('zählt heute erst, wenn es genommen ist, und Pausen gar nicht', () => {
