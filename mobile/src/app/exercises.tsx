@@ -8,6 +8,7 @@ import { entryName, findExercise, findExercises, fold, type Area } from '../core
 import type { WorkoutEntry } from '../core/types';
 import { setHasData } from '../core/workout';
 import { exerciseIcon } from '../features/icons';
+import { useRegion } from '../features/RegionFilter';
 import { haptic } from '../lib/haptics';
 import { exerciseName, getLang, t } from '../lib/i18n';
 import { draftActions, fullLibrary, isReady, pastActions, pickCreated, useApp, workoutActions } from '../state/store';
@@ -30,6 +31,7 @@ export default function ExercisesScreen() {
   const ready = useApp(isReady);
   const [query, setQuery] = useState('');
   const [area, setArea] = useState<Area>('all');
+  const { region, setRegion, inRegion, filter } = useRegion(library, area);
   const [picked, setPicked] = useState<string[]>([]);
 
   const inWorkout = new Set(forTemplate ? draft?.exerciseIds : workout?.exercises.map((e) => e.exId));
@@ -41,6 +43,7 @@ export default function ExercisesScreen() {
     pickCreated(null);
     setQuery('');
     setArea('all');
+    setRegion(null);
     // Aus dem Archiv geholt kann sie schon dabei sein.
     if (inWorkout.has(created)) return;
     if (target === 'swap') add([{ exId: created, sets: [] }]);
@@ -50,11 +53,11 @@ export default function ExercisesScreen() {
   // Tauschen: Ein Tipp genügt, und Übungen für dieselben Muskeln stehen oben.
   const swapped = target === 'swap' ? workout?.exercises.find((e) => e.key === params.key) : undefined;
   const swappedExercise = findExercise(library, swapped?.exId);
-  const similar = swappedExercise && !query.trim() && area === 'all'
+  const similar = swappedExercise && !query.trim() && area === 'all' && !region
     ? similarExercises(library, swappedExercise).filter((e) => !inWorkout.has(e.id)) : [];
-  const list = [...similar, ...findExercises(library, query, area, false, getLang()).filter((e) => !similar.includes(e))];
+  const list = [...similar, ...findExercises(library, query, area, false, getLang()).filter((e) => inRegion(e) && !similar.includes(e))];
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
-  const elsewhere = area !== 'all' && !list.length && findExercises(library, query).length > 0;
+  const elsewhere = (area !== 'all' || region) && !list.length && findExercises(library, query).length > 0;
   const free = query.trim();
   const freeTaken = workout?.exercises.some((e) => e.isCustom && e.customName === free);
 
@@ -88,6 +91,7 @@ export default function ExercisesScreen() {
       {target === 'swap' && <Stack.Screen options={{ title: t('swapExercise') }} />}
       <SearchField value={query} onChange={setQuery} label={t('searchExercise')} />
       <AreaFilter value={area} onChange={setArea} style={{ marginHorizontal: space.l, marginBottom: space.s }} />
+      {filter}
       <FlatList
         data={list}
         keyExtractor={(e) => e.id}
@@ -122,7 +126,7 @@ export default function ExercisesScreen() {
         ListEmptyComponent={
           <View style={{ padding: space.l, gap: space.s }}>
             <Text color="muted">{t('noMatch')}</Text>
-            {elsewhere && <Button label={t('showAll')} kind="secondary" onPress={() => setArea('all')} />}
+            {elsewhere && <Button label={t('showAll')} kind="secondary" onPress={() => { setArea('all'); setRegion(null); }} />}
           </View>
         }
         ListFooterComponent={

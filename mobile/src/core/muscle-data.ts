@@ -93,22 +93,105 @@ export const CATEGORY_MUSCLES: Record<string, MuscleShares> = {
   Core: { abs: 1 },
 };
 
-/** Gruppe → Einzelmuskeln aus dem Katalog der Web-App */
-export const SPECIFIC_MUSCLES: Record<string, string[]> = {
-  chest: ['m_pec_major', 'm_pec_upper', 'm_pec_lower', 'm_pec_minor'],
-  delts_front: ['m_delt_front', 'm_subscapularis'],
-  delts_side: ['m_delt_side', 'm_supraspinatus'],
-  delts_rear: ['m_delt_rear', 'm_rotator_cuff', 'm_infraspinatus', 'm_teres_minor'],
-  biceps: ['m_biceps_long', 'm_biceps_short', 'm_brachialis'],
-  triceps: ['m_triceps_long', 'm_triceps_lat', 'm_triceps_med', 'm_anconeus'],
-  forearms: ['m_brachioradialis', 'm_wrist_flexors', 'm_wrist_extensors', 'm_finger_flexors', 'm_pronator', 'm_supinator'],
-  lats: ['m_lats', 'm_teres_major'],
-  upper_back: ['m_traps_upper', 'm_traps_mid', 'm_traps_lower', 'm_rhomboids', 'm_levator_scap', 'm_neck_ext', 'm_neck_flex'],
-  lower_back: ['m_erector', 'm_multifidus', 'm_ql'],
-  abs: ['m_rectus_abd', 'm_abs_upper', 'm_abs_lower', 'm_obliques', 'm_transversus', 'm_serratus'],
-  quads: ['m_rectus_fem', 'm_vastus_lat', 'm_vastus_med', 'm_vastus_int', 'm_hip_flexors', 'm_sartorius'],
-  hamstrings: ['m_biceps_fem', 'm_semitendinosus', 'm_semimembran'],
-  glutes: ['m_glute_max', 'm_glute_med', 'm_glute_min', 'm_tfl', 'm_hip_rotators'],
-  adductors: ['m_add_longus', 'm_add_brevis', 'm_add_magnus', 'm_gracilis', 'm_pectineus'],
-  calves: ['m_gastrocnemius', 'm_soleus', 'm_tibialis_ant', 'm_tibialis_post', 'm_peroneus'],
+/** Gruppe → Einzelmuskeln aus dem Katalog der Web-App. Was im Gym lateinisch heißt, heißt auch auf Deutsch so. */
+export const SPECIFIC_MUSCLES: Record<string, { id: string; de: string; en: string }[]> = {
+  chest: [
+    { id: 'm_pec_major', de: 'Großer Brustmuskel', en: 'Pectoralis major' },
+    { id: 'm_pec_upper', de: 'Obere Brust', en: 'Upper chest' },
+    { id: 'm_pec_lower', de: 'Untere Brust', en: 'Lower chest' },
+    { id: 'm_pec_minor', de: 'Kleiner Brustmuskel', en: 'Pectoralis minor' },
+  ],
+  delts_front: [
+    { id: 'm_delt_front', de: 'Vorderer Deltamuskel', en: 'Anterior deltoid' },
+    { id: 'm_subscapularis', de: 'Subscapularis', en: 'Subscapularis' },
+  ],
+  delts_side: [
+    { id: 'm_delt_side', de: 'Seitlicher Deltamuskel', en: 'Lateral deltoid' },
+    { id: 'm_supraspinatus', de: 'Supraspinatus', en: 'Supraspinatus' },
+  ],
+  delts_rear: [
+    { id: 'm_delt_rear', de: 'Hinterer Deltamuskel', en: 'Posterior deltoid' },
+    { id: 'm_rotator_cuff', de: 'Rotatorenmanschette', en: 'Rotator cuff' },
+    { id: 'm_infraspinatus', de: 'Infraspinatus', en: 'Infraspinatus' },
+    { id: 'm_teres_minor', de: 'Teres minor', en: 'Teres minor' },
+  ],
+  biceps: [
+    { id: 'm_biceps_long', de: 'Bizeps langer Kopf', en: 'Biceps long head' },
+    { id: 'm_biceps_short', de: 'Bizeps kurzer Kopf', en: 'Biceps short head' },
+    { id: 'm_brachialis', de: 'Brachialis', en: 'Brachialis' },
+  ],
+  triceps: [
+    { id: 'm_triceps_long', de: 'Trizeps langer Kopf', en: 'Triceps long head' },
+    { id: 'm_triceps_lat', de: 'Trizeps seitlicher Kopf', en: 'Triceps lateral head' },
+    { id: 'm_triceps_med', de: 'Trizeps mittlerer Kopf', en: 'Triceps medial head' },
+    { id: 'm_anconeus', de: 'Anconeus', en: 'Anconeus' },
+  ],
+  forearms: [
+    { id: 'm_brachioradialis', de: 'Brachioradialis', en: 'Brachioradialis' },
+    { id: 'm_wrist_flexors', de: 'Unterarmbeuger', en: 'Wrist flexors' },
+    { id: 'm_wrist_extensors', de: 'Unterarmstrecker', en: 'Wrist extensors' },
+    { id: 'm_finger_flexors', de: 'Fingerbeuger', en: 'Finger flexors' },
+    { id: 'm_pronator', de: 'Pronator teres', en: 'Pronator teres' },
+    { id: 'm_supinator', de: 'Supinator', en: 'Supinator' },
+  ],
+  lats: [
+    { id: 'm_lats', de: 'Breiter Rückenmuskel', en: 'Latissimus dorsi' },
+    { id: 'm_teres_major', de: 'Teres major', en: 'Teres major' },
+  ],
+  upper_back: [
+    { id: 'm_traps_upper', de: 'Oberer Trapez', en: 'Upper trapezius' },
+    { id: 'm_traps_mid', de: 'Mittlerer Trapez', en: 'Middle trapezius' },
+    { id: 'm_traps_lower', de: 'Unterer Trapez', en: 'Lower trapezius' },
+    { id: 'm_rhomboids', de: 'Rhomboiden', en: 'Rhomboids' },
+    { id: 'm_levator_scap', de: 'Levator scapulae', en: 'Levator scapulae' },
+    { id: 'm_neck_ext', de: 'Nackenstrecker', en: 'Neck extensors' },
+    { id: 'm_neck_flex', de: 'Halsbeuger', en: 'Neck flexors' },
+  ],
+  lower_back: [
+    { id: 'm_erector', de: 'Rückenstrecker', en: 'Erector spinae' },
+    { id: 'm_multifidus', de: 'Multifidus', en: 'Multifidus' },
+    { id: 'm_ql', de: 'Quadratus lumborum', en: 'Quadratus lumborum' },
+  ],
+  abs: [
+    { id: 'm_rectus_abd', de: 'Gerader Bauchmuskel', en: 'Rectus abdominis' },
+    { id: 'm_abs_upper', de: 'Oberer Bauch', en: 'Upper abs' },
+    { id: 'm_abs_lower', de: 'Unterer Bauch', en: 'Lower abs' },
+    { id: 'm_obliques', de: 'Schräge Bauchmuskeln', en: 'Obliques' },
+    { id: 'm_transversus', de: 'Querer Bauchmuskel', en: 'Transversus abdominis' },
+    { id: 'm_serratus', de: 'Serratus anterior', en: 'Serratus anterior' },
+  ],
+  quads: [
+    { id: 'm_rectus_fem', de: 'Rectus femoris', en: 'Rectus femoris' },
+    { id: 'm_vastus_lat', de: 'Vastus lateralis', en: 'Vastus lateralis' },
+    { id: 'm_vastus_med', de: 'Vastus medialis', en: 'Vastus medialis' },
+    { id: 'm_vastus_int', de: 'Vastus intermedius', en: 'Vastus intermedius' },
+    { id: 'm_hip_flexors', de: 'Hüftbeuger', en: 'Hip flexors' },
+    { id: 'm_sartorius', de: 'Sartorius', en: 'Sartorius' },
+  ],
+  hamstrings: [
+    { id: 'm_biceps_fem', de: 'Biceps femoris', en: 'Biceps femoris' },
+    { id: 'm_semitendinosus', de: 'Semitendinosus', en: 'Semitendinosus' },
+    { id: 'm_semimembran', de: 'Semimembranosus', en: 'Semimembranosus' },
+  ],
+  glutes: [
+    { id: 'm_glute_max', de: 'Gluteus maximus', en: 'Gluteus maximus' },
+    { id: 'm_glute_med', de: 'Gluteus medius', en: 'Gluteus medius' },
+    { id: 'm_glute_min', de: 'Gluteus minimus', en: 'Gluteus minimus' },
+    { id: 'm_tfl', de: 'Tensor fasciae latae', en: 'Tensor fasciae latae' },
+    { id: 'm_hip_rotators', de: 'Tiefe Hüftrotatoren', en: 'Deep hip rotators' },
+  ],
+  adductors: [
+    { id: 'm_add_longus', de: 'Adductor longus', en: 'Adductor longus' },
+    { id: 'm_add_brevis', de: 'Adductor brevis', en: 'Adductor brevis' },
+    { id: 'm_add_magnus', de: 'Adductor magnus', en: 'Adductor magnus' },
+    { id: 'm_gracilis', de: 'Gracilis', en: 'Gracilis' },
+    { id: 'm_pectineus', de: 'Pectineus', en: 'Pectineus' },
+  ],
+  calves: [
+    { id: 'm_gastrocnemius', de: 'Gastrocnemius', en: 'Gastrocnemius' },
+    { id: 'm_soleus', de: 'Soleus', en: 'Soleus' },
+    { id: 'm_tibialis_ant', de: 'Tibialis anterior', en: 'Tibialis anterior' },
+    { id: 'm_tibialis_post', de: 'Tibialis posterior', en: 'Tibialis posterior' },
+    { id: 'm_peroneus', de: 'Peroneus', en: 'Peroneals' },
+  ],
 };
