@@ -5,7 +5,7 @@ import type { Exercise, Library } from './types';
 const GROUP_IDS = MUSCLE_GROUPS.map((g) => g.id);
 const GROUP_OF = new Map([
   ...GROUP_IDS.map((id) => [id, id] as const),
-  ...Object.entries(SPECIFIC_MUSCLES).flatMap(([group, ids]) => ids.map((id) => [id, group] as const)),
+  ...Object.entries(SPECIFIC_MUSCLES).flatMap(([group, muscles]) => muscles.map(({ id }) => [id, group] as const)),
 ]);
 const DELTS = ['delts_front', 'delts_side', 'delts_rear'];
 
@@ -65,10 +65,38 @@ export function detectedMuscles(lib: Library, ex: Named): MuscleShares {
   return Object.keys(fromCategory).length ? fromCategory : guessed(ex);
 }
 
-/** Nicht, Hauptmuskel, Nebenmuskel und wieder von vorn. Ersetzt die Einzelmuskeln dieser Gruppe. */
+const without = (lib: Library, selection: MuscleShares, group: string): MuscleShares =>
+  Object.fromEntries(Object.entries(selection).filter(([id]) => groupOf(lib, id) !== group));
+
+/** Nicht, Hauptmuskel, Nebenmuskel und wieder von vorn. Gewählte Einzelmuskeln der Gruppe wechseln mit. */
 export function cycleMuscle(lib: Library, selection: MuscleShares, group: string): MuscleShares {
   const weight = groupShares(lib, selection)[group] ?? 0;
-  const others = Object.fromEntries(Object.entries(selection).filter(([id]) => groupOf(lib, id) !== group));
+  const others = without(lib, selection, group);
   const next = !weight ? 1 : weight >= 1 ? 0.5 : 0;
-  return next ? { ...others, [group]: next } : others;
+  if (!next) return others;
+  const chosen = weight ? Object.keys(selection).filter((id) => groupOf(lib, id) === group) : [group];
+  return { ...others, ...Object.fromEntries(chosen.map((id) => [id, next])) };
+}
+
+/** Einzelmuskeln einer Gruppe: der Katalog und eigene aus der Web-App */
+export function singleMuscles(lib: Library, group: string): { id: string; de: string; en: string }[] {
+  const own = lib.profile.settings.customMuscles;
+  return [
+    ...SPECIFIC_MUSCLES[group],
+    ...(Array.isArray(own) ? own : []).flatMap((m) =>
+      (typeof m?.id === 'string' && typeof m.name === 'string' && m.name && groupOf(lib, m.id) === group ? [{ id: m.id, de: m.name, en: m.name }] : [])),
+  ];
+}
+
+/**
+ * Einzelmuskel wechseln wie eine Gruppe. Der erste ersetzt die ganze Gruppe mit demselben Anteil,
+ * nach dem letzten gilt sie wieder als Ganzes, mit dem Anteil `whole` von vorher.
+ */
+export function cycleSingle(lib: Library, selection: MuscleShares, id: string, whole = 1): MuscleShares {
+  const group = groupOf(lib, id);
+  if (!group) return selection;
+  const { [id]: had = 0, [group]: asGroup, ...rest } = selection;
+  const next = !had ? (asGroup ?? 1) : had >= 1 ? 0.5 : 0;
+  if (next) return { ...rest, [id]: next };
+  return groupShares(lib, rest)[group] ? rest : { ...rest, [group]: asGroup ?? whole };
 }

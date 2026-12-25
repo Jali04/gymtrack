@@ -12,7 +12,7 @@ import { entryTarget } from '../core/targets';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { exerciseName, locale, t } from '../lib/i18n';
-import { hasRest, restSecFor, useApp, workoutActions } from '../state/store';
+import { hasRest, restEnabledOf, restSecFor, useApp, workoutActions } from '../state/store';
 import { targetText } from './history';
 import { confirm, menu } from '../ui/dialogs';
 import { Card, Icon, IconButton, Tap, Text, type IconName } from '../ui/kit';
@@ -43,6 +43,7 @@ export function ExerciseCard({
   const fields = fieldsFor(type, settings);
   const last = lastTime(library, workout, entry);
   const rest = useApp((s) => restSecFor(s, entry));
+  const timer = useApp(restEnabledOf);
   const effort = settings.effort && type === 'strength';
   const toRate = effort ? setToRate(workout) : null;
   // Gefragt wird automatisch nach dem letzten Satz. Von Hand geöffnet oder
@@ -140,7 +141,7 @@ export function ExerciseCard({
       ...(canWarmUp ? [{ label: t('addWarmup'), onPress: addWarmup }] : []),
       ...(type === 'strength' && usesPlates(library, entry) ? [{ label: t('plates'), onPress: () => router.push({ pathname: '/plates', params: { index } }) }] : []),
       ...(type === 'cardio' || type === 'time' ? [{ label: t('intervals'), onPress: () => router.push({ pathname: '/intervals', params: { index } }) }] : []),
-      ...(type === 'stretch' ? [] : [{ label: `${t('restLength')}: ${hasRest(library, workout, entry) ? clock(rest) : t('off')}`, onPress: () => router.push({ pathname: '/rest', params: { index } }) }]),
+      ...(type === 'stretch' || !timer ? [] : [{ label: `${t('restLength')}: ${hasRest(library, workout, entry) ? clock(rest) : t('off')}`, onPress: () => router.push({ pathname: '/rest', params: { index } }) }]),
       ...(exercise ? [{ label: t('editExercise'), onPress: () => router.push({ pathname: '/exercise/edit', params: { id: exercise.id } }) }] : []),
       { label: t('removeExercise'), onPress: remove, danger: true },
     ]);

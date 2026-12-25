@@ -426,6 +426,22 @@ it('Pause: eigene Zeit geht vor und lässt sich zurücknehmen, im Supersatz zäh
   expect(app.getState().current!.exercises[0].restSec).toBe(15);
 });
 
+it('Pausentimer aus: keine neue Pause, die laufende endet, und er lässt sich auch gegen die Web-Einstellung einschalten', () => {
+  const app = boot();
+  const { start, completeSet } = app.workoutActions;
+  start({ id: 'x', date: 1, startTime: Date.now(), exercises: [{ exId: 'e1', sets: [] }] });
+  completeSet(0, 0, { type: 'N', weight: 80, reps: 8 });
+  expect(app.getState().rest).not.toBeNull();
+  app.updatePrefs({ restTimer: false });
+  expect(app.getState().rest).toBeNull();
+  completeSet(0, 1, { type: 'N', weight: 80, reps: 8 });
+  expect(app.getState().rest).toBeNull();
+  const state = app.getState();
+  const web = { ...state, library: { ...state.library, profile: { ...state.library.profile, settings: { restTimer: { enabled: false } } } } };
+  expect(app.restEnabledOf({ ...web, prefs: {} })).toBe(false);
+  expect(app.restEnabledOf({ ...web, prefs: { restTimer: true } })).toBe(true);
+});
+
 it('Mobility startet keine Pause, außer im Supersatz mit einer Kraftübung', () => {
   const app = boot();
   const { start, completeSet, setRest, skipRest, discard } = app.workoutActions;
