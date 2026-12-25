@@ -18,11 +18,8 @@ const light: typeof dark = {
 /** Fläche hinter einem neuen Rekord, hell und dunkel gleich, mit `onAccent` als Schrift */
 export const RECORD = '#ffd24a';
 
-/** Muskelkarte, von wenig nach viel */
-export const ramps = {
-  dark: { low: '#4c5c22', solid: '#6f8f28', high: '#9cc72e', veryHigh: '#c8f135' },
-  light: { low: '#b3cf6b', solid: '#8ab434', high: '#5f8a10', veryHigh: '#365400' },
-};
+/** Muskelkarte, von keinem Satz bis sehr viel. Die Figur ist hell und dunkel dieselbe. */
+export const muscleRamp = { none: '#ffffff', low: '#ffcfc2', solid: '#ff9b84', high: '#f4513a', veryHigh: '#b3170b' };
 
 export type Theme = typeof dark;
 export const themes = { dark, light };
