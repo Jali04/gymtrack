@@ -2,7 +2,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
 import { t } from '../lib/i18n';
-import { unlockPhotos, useUnlocked } from '../state/photos';
+import { isUnlocked, unlockPhotos, useUnlocked } from '../state/photos';
 import { Button, Empty, Icon } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
 
@@ -10,13 +10,15 @@ import { space, useColors } from '../ui/theme';
 export function PhotoGate({ children }: PropsWithChildren) {
   const c = useColors();
   const unlocked = useUnlocked();
-  const [active, setActive] = useState(AppState.currentState !== 'background');
+  const [covered, setCovered] = useState(false);
   useEffect(() => {
     let left = false;
     void unlockPhotos();
     const listener = AppState.addEventListener('change', (now) => {
-      setActive(now === 'active');
-      // Zurück aus dem Hintergrund einmal von selbst fragen. Der Dialog von Face ID macht die App nur „inactive“.
+      // Auch der Dialog von Face ID macht die App „inactive“. Dann liegt schon die gesperrte Seite da, und nach dem
+      // Entsperren kommen gleich die Fotos, nicht erst noch die Fläche mit dem Schloss.
+      setCovered(now !== 'active' && isUnlocked());
+      // Zurück aus dem Hintergrund einmal von selbst fragen.
       if (now === 'background') left = true;
       if (now === 'active' && left) {
         left = false;
@@ -36,7 +38,7 @@ export function PhotoGate({ children }: PropsWithChildren) {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {children}
-      {!active && <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: c.bg }]}><Icon name="lock.fill" size={34} color="muted" /></View>}
+      {covered && <View style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: c.bg }]}><Icon name="lock.fill" size={34} color="muted" /></View>}
     </View>
   );
 }
