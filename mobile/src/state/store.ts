@@ -10,7 +10,7 @@ import { sizeOf, usedExercises, type Backup } from '../core/backup';
 import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, START_EXERCISES, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
-import { absencesOf, adoptAbsences, dropAbsence, endAbsence, putAbsence } from '../core/ease';
+import { absencesOf, adoptAbsences, dropAbsence, endAbsence, endComeback, putAbsence } from '../core/ease';
 import { editedWorkout, minutesOf, withKeys, withMinutes } from '../core/past';
 import { programOf, type ProgramForm } from '../core/program';
 import { foodNamed, goalsOf, hasPlanText, mealPlanOf, type Meal } from '../core/nutrition';
@@ -695,6 +695,7 @@ export const absenceActions = {
   /** Wieder da: Was heute gilt, endet gestern. */
   end: () => saveWeekStatus((ws) => endAbsence(ws)),
 };
+export const stopComeback = (startedAt: number) => saveWeekStatus((ws) => endComeback(ws, startedAt));
 
 /* ---- Wochenziel und Körpergewicht ---- */
 

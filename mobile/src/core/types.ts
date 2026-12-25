@@ -140,7 +140,9 @@ export interface WeekStatus {
   mode?: string;
   absences?: Absence[];
   comeback?: {
-    status?: string; startedAt?: number; sessions?: number; expiresAt?: number;
+    status?: string; startedAt?: number; sessions?: number; expiresAt?: number; endedAt?: number;
+    /** Noch krank oder im Urlaub beendet: Die Web-App bietet danach noch einmal einen leichten Start an. */
+    duringPause?: boolean;
     /** Einheiten und Ziele, die Claude über den Connector anlegt. Gelesen wird mit comebackUnit und plannedSets. */
     units?: unknown; plan?: unknown;
   };

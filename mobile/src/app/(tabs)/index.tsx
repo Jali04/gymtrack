@@ -22,7 +22,7 @@ import { haptic } from '../../lib/haptics';
 import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
-import { absenceActions, fullLibrary, getState, isReady, useApp, workoutActions } from '../../state/store';
+import { absenceActions, fullLibrary, getState, isReady, stopComeback, useApp, workoutActions } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
 import { confirm } from '../../ui/dialogs';
@@ -247,7 +247,7 @@ function AbsenceCard({ absence }: { absence: Absence }) {
 }
 
 /** Von Claude für den Wiedereinstieg geplant. Nach der letzten Einheit verschwindet die Karte von selbst. */
-function ComebackCard({ library, plan: { units, at, until, sickSince, doneToday } }: { library: Library; plan: ComebackPlan }) {
+function ComebackCard({ library, plan: { units, startedAt, at, until, sickSince, doneToday } }: { library: Library; plan: ComebackPlan }) {
   const c = useColors();
   const unit = units[at];
   const name = unit.name || t('comebackUnit', { n: at + 1 });
@@ -268,6 +268,7 @@ function ComebackCard({ library, plan: { units, at, until, sickSince, doneToday 
       <Text variant="small" color="muted">{[units.length > 1 && t('unitOf', { i: at + 1, n: units.length }), until && t('until', { date: dateText(dayKey(until)) })].filter(Boolean).join(' · ')}</Text>
       {(sickSince || doneToday) && <Text variant="small" color="warn">{t(sickSince ? 'comebackSick' : 'comebackRest')}</Text>}
       <Button label={t('start')} accessibilityLabel={t('startNamed', { name })} kind={sickSince || doneToday ? 'secondary' : 'primary'} icon="play.fill" onPress={() => begin(workoutFromUnit(unit))} />
+      <Button label={t('endComeback')} kind="plain" onPress={() => confirm(t('endComebackTitle'), t('endComebackBody'), t('endComebackConfirm'), () => stopComeback(startedAt), true)} />
     </Card>
   );
 }
