@@ -9,7 +9,6 @@ import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue, wit
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { TABS, type Tab } from '../core/tabs';
-import { useTabMarks } from '../features/tab-marks';
 import { TabBar, tabLabel } from './TabBar';
 import { useStill } from './useStill';
 
@@ -30,7 +29,6 @@ function Content({ state, descriptors, emitter, preload, show }: NavigatorConten
   const current = state.routes[state.index].name as Tab;
   const index = TABS.indexOf(current);
   const still = useStill();
-  const marks = useTabMarks();
   /** Hier steht die Scroll-Ansicht, oder hier wird sie nach dem Ausrollen stehen. */
   const at = useRef({ page: 0, width });
   /** Der Tab im Router, auch für Ereignisse, die noch aus dem Bild davor kommen. */
@@ -136,7 +134,6 @@ function Content({ state, descriptors, emitter, preload, show }: NavigatorConten
         mark={mark}
         swiping={swiping}
         current={current}
-        marks={marks}
         onPress={(tab) => {
           // Noch einmal auf denselben Tab geht an den Anfang der Seite.
           emitter.emit({ type: 'tabPress', canPreventDefault: true, target: state.routes.find((r) => r.name === tab)?.key });
