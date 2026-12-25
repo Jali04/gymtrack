@@ -350,6 +350,23 @@ name: Training von Anfang bis Ende
 - extendedWaitUntil:
     visible: 'Noch keine Fotos'
     timeout: 20000
+    optional: true
+# Auf langsamen Macs bricht iOS die erste Abfrage ab („UI activation timed out after 5 seconds“). Dann fragt der
+# Knopf noch einmal, so wie es ein Nutzer täte. Entsperrt sein muss es danach auf jeden Fall.
+- runFlow:
+    when:
+      visible: 'Fotos entsperren'
+    commands:
+      - tapOn: 'Fotos entsperren'
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn:
+          point: '50%,30%'
+      - inputText: '1234'
+      - pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Noch keine Fotos'
+    timeout: 20000
 - takeScreenshot: 09w-fotos-leer
 - tapOn: 'Foto hinzufügen'
 - tapOn: 'Aus der Mediathek wählen'

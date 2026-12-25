@@ -86,4 +86,4 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Bewegung nur als Antwort auf etwas Geschafftes: Satz, ganze Übung, Rekord, Training. Kein Konfetti, nichts Endloses im Training, nichts, was den nächsten Tipp aufhält.
 - Rekorde sind golden. Geschätzte Rekorde bleiben ruhig. Bei Krank, Deload und Wiedereinstieg wird nicht gefeiert.
 - Die Muskelkarte zeigt eine anatomische Figur in Grau, trainierte Muskeln sind rot: je kräftiger, desto mehr Sätze. Mann oder Frau ist wählbar und bleibt auf dem Gerät.
-- Übungsvideos werden nicht gekauft.
+- Keine Übungsvideos: weder gekauft noch selbst in 3D animiert.
