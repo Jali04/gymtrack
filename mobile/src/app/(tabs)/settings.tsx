@@ -10,7 +10,7 @@ import { notificationsAllowed } from '../../lib/rest-notification';
 import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import {
-  adoptGuest, langOf, ownRestSecOf, pendingEdits, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
+  adoptGuest, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
 } from '../../state/store';
 import { confirm, menu } from '../../ui/dialogs';
 import { DevBadge } from '../../ui/DevBadge';
@@ -23,6 +23,7 @@ export default function SettingsScreen() {
   const lang = useApp(langOf);
   const unit = useApp(unitOf);
   const rest = useApp(ownRestSecOf);
+  const timer = useApp(restEnabledOf);
   const sound = useApp(restSoundOf);
   const effort = useApp(showsEffort);
   const frame = useApp(showsModeFrame);
@@ -41,15 +42,9 @@ export default function SettingsScreen() {
         <Row first icon="text.bubble.fill" title={t('askClaude')} detail={t('claudeRow')} onPress={() => router.push('/claude')} />
       </Group>
       <Group title={t('workout')}>
-        <Row
-          first
-          icon="timer"
-          quiet
-          title={t('restLength')}
-          right={value(rest ? clock(rest) : t('restAuto'))}
-          onPress={() => router.push('/rest')}
-        />
-        <Row icon="speaker.wave.2.fill" quiet title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />
+        <Row first icon="timer" quiet title={t('restTimer')} detail={t('restTimerHint')} right={toggle(timer, t('restTimer'), (restTimer) => updatePrefs({ restTimer }))} />
+        {timer && <Row icon="pause.fill" quiet title={t('restLength')} right={value(rest ? clock(rest) : t('restAuto'))} onPress={() => router.push('/rest')} />}
+        {timer && <Row icon="speaker.wave.2.fill" quiet title={t('restSound')} right={toggle(sound, t('restSound'), (restSound) => updatePrefs({ restSound }))} />}
         <Row
           icon="flame.fill"
           quiet

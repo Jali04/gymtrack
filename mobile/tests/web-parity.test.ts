@@ -8,6 +8,7 @@ import { editedExercise, formOf, withType } from '../src/core/exercise-edit';
 import { DEFAULT_EXERCISES, exerciseDomain, exerciseType, START_EXERCISES } from '../src/core/exercises';
 import { CATEGORY_MUSCLES, LEGACY_GROUPS, MUSCLE_GROUPS, MUSCLE_KEYWORDS, SPECIFIC_MUSCLES } from '../src/core/muscle-data';
 import { detectedMuscles, groupShares, ownMuscles } from '../src/core/muscles';
+import { REGIONS, regionOf } from '../src/core/regions';
 import { fromWorkout, toWorkout } from '../src/core/rows';
 import { finishWorkout } from '../src/core/workout';
 import { EX_TYPES } from '../src/core/types';
@@ -66,8 +67,31 @@ describe('Muskeln', () => {
     expect(LEGACY_GROUPS).toEqual(data.legacy);
     expect(MUSCLE_KEYWORDS).toEqual(data.keywords);
     expect(CATEGORY_MUSCLES).toEqual(data.categoryDefaults);
-    const specific = Object.entries(SPECIFIC_MUSCLES).flatMap(([group, ids]) => ids.map((id) => [id, group]));
-    expect(specific.sort()).toEqual(data.catalog.map((m: string[]) => m.slice(0, 2)).sort());
+    const specific = Object.entries(SPECIFIC_MUSCLES).flatMap(([group, muscles]) => muscles.map((m) => [m.id, group, m.de, m.en]));
+    // Was im Gym lateinisch heißt, zeigt die Web-App auch auf Deutsch so.
+    const named = data.catalog.map(([id, group, de, en]: string[]) => [id, group, data.gymNameFirst.includes(id) ? en : de, en]);
+    expect(specific.sort()).toEqual(named.sort());
+  });
+
+  it('gleiche Regionen und dieselbe Region je Übung', () => {
+    const code = web('exerciseTypes.js');
+    const inWeb = new Function('getExType', 'getExerciseMuscles', 'getExerciseDomain', 'DOMAIN_MOBILITY',
+      `${code.slice(code.indexOf('const EX_GROUPS'), code.indexOf('// Übungen nach Region gruppiert'))}; return { EX_GROUPS, getExGroup }`);
+    const lib = library();
+    lib.exercises = [
+      ...lib.exercises,
+      ...['Dips', 'Kreuzheben', 'Klimmzug', 'Reverse-Butterfly', 'Upright Row', 'Laufband', 'Plank', 'Nichts'].map((name, i) => ({ id: `r${i}`, name, category: name === 'Laufband' ? 'Cardio' : '' })),
+      { id: 'gleich', name: 'Gleichstand', category: '' }, { id: 'summe', name: 'Summe', category: '' },
+    ] as any;
+    lib.profile.exerciseFlags = { ...lib.profile.exerciseFlags, gleich: { muscles: { abs: 1, chest: 1 } }, summe: { muscles: { chest: 1, biceps: 1, triceps: 0.5 } } };
+    const w = inWeb((x: any) => exerciseType(lib, x), (x: any) => groupShares(lib, ownMuscles(lib, x) ?? detectedMuscles(lib, x)), (x: any) => exerciseDomain(lib, x), 'mobility');
+    const regions = w.EX_GROUPS.filter((g: any) => g.muscles || g.key === 'cardio');
+    expect(REGIONS.map((r) => [r.id, r.de, r.en, r.groups])).toEqual(regions.map((g: any) => [g.key, g.de, g.en, g.muscles ?? []]));
+    for (const ex of lib.exercises) {
+      const key = w.getExGroup(ex);
+      expect([ex.name, regionOf(lib, ex)]).toEqual([ex.name, ['mobility', 'other'].includes(key) ? null : key]);
+    }
+    expect(['gleich', 'summe'].map((id) => regionOf(lib, lib.exercises.find((x) => x.id === id)!))).toEqual(['chest', 'arms']);
   });
 
   it('gleiche Zuordnung wie in der Web-App', () => {

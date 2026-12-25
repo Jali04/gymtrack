@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Linking, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Linking, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 
 import { env, isDev, legalUrls } from '../lib/env';
 import { haptic } from '../lib/haptics';
@@ -22,7 +22,7 @@ const QUESTIONS: [IconName, TextKey, TextKey][] = [
   ['fork.knife', 'askNutrition', 'askNutritionText'],
 ];
 
-/** Fragen, Verbinden und Trennen an einem Ort. Die App schickt keine Einträge an Claude, nur die angetippte Frage im Link. */
+/** Fragen, Verbinden und Trennen an einem Ort. Die App schickt keine Einträge an Claude, nur die angetippte oder selbst geschriebene Frage im Link. */
 export default function ClaudePage() {
   const guest = useApp((s) => s.scope === GUEST);
   const sync = useApp((s) => s.sync);
@@ -44,7 +44,7 @@ export default function ClaudePage() {
   }, [guest]));
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl }}>
+    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl }}>
       <View style={{ gap: space.s }}>
         <Text>{t('claudeIntro')}</Text>
         <Text variant="small" color="muted">{t('claudePrivacy')}</Text>
@@ -86,20 +86,45 @@ export default function ClaudePage() {
   );
 }
 
+/** So lang darf die eigene Frage sein: Sie muss noch in den Link passen. */
+const QUESTION_MAX = 1000;
+const CLIPBOARD_MS = 10 * 60_000;
+
 function Questions() {
-  const ask = (text: TextKey) => {
-    const question = `${t(text)}\n\n${t('useConnector')}`;
+  const c = useColors();
+  const [own, setOwn] = useState('');
+  const ask = (text: string) => {
+    const question = `${text}\n\n${t('useConnector')}`;
     // Übernimmt Claude die Frage nicht aus dem Link, lässt sie sich einfügen.
-    void Clipboard.setStringAsync(question).catch(() => {});
+    // Sie kann Privates enthalten: nur auf diesem Gerät und nur kurz.
+    void Clipboard.setStringAsync(question, { ios: { localOnly: true, expiresAt: new Date(Date.now() + CLIPBOARD_MS) }, android: { isSensitive: true } }).catch(() => {});
     Linking.openURL(`https://claude.ai/new?q=${encodeURIComponent(question)}`).catch(() => notice(t('askFailed')));
   };
   return (
     <View style={{ gap: space.s }}>
       <Group title={t('askClaude')}>
         {QUESTIONS.map(([icon, title, text], i) => (
-          <Row key={title} first={i === 0} icon={icon} title={t(title)} detail={t(text)} onPress={() => ask(text)} />
+          <Row key={title} first={i === 0} icon={icon} title={t(title)} detail={t(text)} onPress={() => ask(t(text))} />
         ))}
       </Group>
+      <Card>
+        <TextInput
+          value={own}
+          onChangeText={setOwn}
+          placeholder={t('ownQuestionExample')}
+          accessibilityLabel={t('ownQuestion')}
+          placeholderTextColor={c.muted}
+          multiline
+          // Der Knopf liegt beim Tippen hinter der Tastatur, deshalb schickt auch sie ab.
+          returnKeyType="send"
+          submitBehavior="blurAndSubmit"
+          onSubmitEditing={() => { if (own.trim()) ask(own.trim()); }}
+          maxLength={QUESTION_MAX}
+          maxFontSizeMultiplier={1.6}
+          style={[styles.question, { backgroundColor: c.field, color: c.text }]}
+        />
+        <Button label={t('askOwn')} icon="text.bubble.fill" disabled={!own.trim()} onPress={() => ask(own.trim())} />
+      </Card>
       <Text variant="small" color="muted" style={{ marginHorizontal: space.l }}>{t('askClaudeHint')}</Text>
     </View>
   );
@@ -164,6 +189,7 @@ function Connect() {
 }
 
 const styles = StyleSheet.create({
+  question: { minHeight: 88, borderRadius: radius.field, borderCurve: 'continuous', padding: space.m, fontSize: 17, textAlignVertical: 'top' },
   number: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   address: { padding: space.m, borderRadius: radius.field, overflow: 'hidden' },
 });

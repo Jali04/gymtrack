@@ -96,6 +96,18 @@ export function dayPlan(lib: Library, day: string): { items: DayItem[]; others: 
   return { items, others };
 }
 
+/**
+ * Für das Zeichen am Tab: was an diesem Tag noch offen ist und ob davon etwas knapp wird. Nur was an dem Tag dran
+ * ist, denn dort sieht man auch den Grund. Ist es leer, warnt die Zeile, sonst bliebe das Zeichen für immer stehen.
+ */
+export function dayNotice(lib: Library, day: string): { open: number; low: boolean } {
+  const due = dayPlan(lib, day).items.filter((x) => x.due);
+  return {
+    open: due.filter((x) => !x.taken).length,
+    low: due.some(({ supplement: s }) => ['low', 'last'].includes(stockOf(s, intakesOf(lib, s.id))?.level ?? '')),
+  };
+}
+
 /** An wie vielen der Tage, an denen es dran war. Heute zählt erst, wenn es genommen ist. */
 export function regularity(s: Supplement, taken: Intakes, today: string): { taken: number; of: number } | null {
   const days = Array.from({ length: WINDOW }, (_, i) => shiftDay(today, -i))

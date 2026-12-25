@@ -49,9 +49,26 @@ name: Training von Anfang bis Ende
 - tapOn: 'Brust, nicht ausgewählt'
 - assertVisible: 'Brust, Hauptmuskel'
 - takeScreenshot: 01f-uebung
+- scrollUntilVisible:
+    element: 'Einzelne Muskeln.*'
+    centerElement: true
+- tapOn: 'Einzelne Muskeln.*'
+- scrollUntilVisible:
+    element: 'Obere Brust'
+    centerElement: true
+- tapOn: 'Obere Brust'
+- takeScreenshot: 01f2-einzelne-muskeln
 - tapOn: 'Speichern'
-- assertVisible: 'Schraegbank.*Brust.*'
+- scrollUntilVisible:
+    element: 'Schraegbank.*Brust.*'
 - takeScreenshot: 01g-uebungen
+# Nach Körperregion filtern. Noch ein Tipp nimmt den Filter zurück.
+- tapOn: 'Beine'
+- assertNotVisible: 'Schraegbank.*'
+- takeScreenshot: 01g2-beine
+- tapOn: 'Beine'
+- scrollUntilVisible:
+    element: 'Schraegbank.*'
 - tapOn: 'Schraegbank.*'
 - tapOn: 'Mehr.*Notizen.*'
 # Der Knopf liegt sonst unter der Leiste mit „Speichern“.
@@ -115,6 +132,9 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 01b-filter
 - tapOn: 'Alle'
 - tapOn: 'Bankdrücken'
+- scrollUntilVisible:
+    element: 'Laufen'
+    centerElement: true
 - tapOn: 'Laufen'
 - takeScreenshot: 02-auswahl
 - tapOn: '2 hinzufügen'
@@ -298,6 +318,9 @@ name: Training von Anfang bis Ende
 - tapOn: 'Bankdrücken.*'
 - assertVisible: 'Bestwerte'
 - takeScreenshot: 09h-uebung
+- tapOn: 'Schwerstes Gewicht'
+- assertVisible: '90 kg'
+- takeScreenshot: 09h2-gewicht
 - tapOn:
     point: '8%,9%'
 - scrollUntilVisible:
@@ -423,6 +446,9 @@ name: Training von Anfang bis Ende
 - tapOn: 'Einheit: Gramm.*'
 - takeScreenshot: 09n-supplement
 - tapOn: 'Speichern'
+- assertVisible: 'Kreatin, 5 g'
+# Am Tab steht jetzt eine 1, nach dem Abhaken nicht mehr.
+- takeScreenshot: 09n2-offen-am-tab
 - tapOn: 'Kreatin, 5 g'
 - assertVisible: '1 von 1 genommen'
 - takeScreenshot: 09o-ernaehrung

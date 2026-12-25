@@ -181,7 +181,8 @@ export const barOf = (s: AppState, entry: WorkoutEntry): number =>
   s.prefs.bars?.[barKey(s, entry)] ?? equipment(s.library.profile.settings, unitOf(s)).bar;
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
 export const showsModeFrame = (s: AppState) => s.prefs.modeFrame ?? true;
-export const restEnabledOf = (s: AppState) => s.library.profile.settings.restTimer?.enabled !== false;
+export const restEnabledOf = (s: AppState) =>
+  s.prefs.restTimer ?? s.library.profile.settings.restTimer?.enabled !== false;
 /** Im Konto erst loslegen, wenn dessen Übungen geladen sind; sonst passen die IDs nicht. */
 export const isReady = (s: AppState) => s.scope === GUEST || s.lastSync != null;
 export const restSoundOf = (s: AppState) =>
@@ -481,6 +482,8 @@ export function updatePrefs(patch: Partial<Prefs>) {
   storage.savePrefs(prefs);
   setLang(prefs.lang ?? deviceLang());
   set({ prefs });
+  // Ausgeschaltet soll auch die laufende Pause nicht mehr klingeln.
+  if (patch.restTimer === false) workoutActions.skipRest();
 }
 
 /** Nur ganz am Anfang, bis man ohne Konto loslegt oder sich anmeldet. */

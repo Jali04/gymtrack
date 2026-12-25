@@ -159,7 +159,7 @@ export interface Profile {
     barWeight?: number;
     plates?: number[];
     categoryMuscles?: Record<string, Record<string, number>>;
-    customMuscles?: { id?: string; group?: string }[];
+    customMuscles?: { id?: string; name?: string; group?: string }[];
     /** Trainings je Woche */
     weeklyGoal?: number;
     restTimer?: { enabled?: boolean; sec?: number; sound?: boolean };
