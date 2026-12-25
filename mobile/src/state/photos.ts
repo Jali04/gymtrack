@@ -57,7 +57,9 @@ let asking: Promise<boolean> | null = null;
 
 /** Zeigt die Fotos, bis jemand sie verlässt oder die App in den Hintergrund geht. Fragt nie doppelt. */
 export function unlockPhotos(): Promise<boolean> {
-  asking ??= mayUsePhotos().then((ok) => {
+  asking ??= mayUsePhotos().then((allowed) => {
+    // Kommt die Antwort erst, wenn die App schon weg ist, bleibt es gesperrt.
+    const ok = allowed && AppState.currentState !== 'background';
     unlocked = ok;
     changed();
     return ok;

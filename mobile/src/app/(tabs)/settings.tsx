@@ -36,7 +36,7 @@ export default function SettingsScreen() {
   const value = (text: string) => <Text color="muted" style={{ flexShrink: 1, textAlign: 'right' }}>{text}</Text>;
 
   return (
-    <Screen tab="settings" title={t('tabSettings')} right={<DevBadge />}>
+    <Screen title={t('tabSettings')} right={<DevBadge />}>
       <Account />
       <Group>
         <Row first icon="text.bubble.fill" title={t('askClaude')} detail={t('claudeRow')} onPress={() => router.push('/claude')} />

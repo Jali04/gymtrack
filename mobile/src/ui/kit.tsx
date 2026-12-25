@@ -53,6 +53,7 @@ const MATERIAL = {
   'flame.fill': 'local_fire_department',
   'forward.end.fill': 'skip_next',
   'fork.knife': 'restaurant',
+  'gearshape.fill': 'settings',
   globe: 'language',
   'hand.raised.fill': 'back_hand',
   'icloud.slash': 'cloud_off',

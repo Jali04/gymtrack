@@ -1,20 +1,18 @@
-import { readFileSync } from 'fs';
+import { readdirSync } from 'fs';
 import { join } from 'path';
 
-import { TABS, tabAfterSwipe } from '../src/core/tabs';
+import { swipeStep, TABS } from '../src/core/tabs';
 
 it.each([
-  ['nach links zur nächsten Seite', 'index', -150, -100, 'nutrition'],
-  ['nach rechts zurück', 'progress', 150, 100, 'history'],
-  ['kurz, aber schnell', 'index', -40, -900, 'nutrition'],
-  ['kurz und langsam', 'index', -40, -100, null],
-  ['weit, am Ende aber zurückgezogen', 'index', -200, 700, null],
-  ['vor der ersten Seite', 'index', 200, 100, null],
-  ['nach der letzten Seite', 'settings', -200, -900, null],
-  ['abgebrochen', 'history', 0, 0, null],
-] as const)('%s', (_name, tab, moved, velocity, next) => expect(tabAfterSwipe(tab, moved, velocity, 390)).toBe(next));
+  ['nach links weiter', -150, -100, 1],
+  ['nach rechts zurück', 150, 100, -1],
+  ['kurz, aber schnell', -40, -900, 1],
+  ['kurz und langsam', -40, -100, 0],
+  ['weit, am Ende aber zurückgezogen', -200, 700, 0],
+  ['abgebrochen', 0, 0, 0],
+])('%s', (_name, moved, velocity, step) => expect(swipeStep(moved, velocity, 390)).toBe(step));
 
-it('gleiche Reihenfolge wie in der Tab-Leiste', () => {
-  const bar = readFileSync(join(__dirname, '../src/app/(tabs)/_layout.tsx'), 'utf8');
-  expect([...bar.matchAll(/Trigger name="(\w+)"/g)].map((m) => m[1])).toEqual([...TABS]);
+it('jeder Tab hat genau eine Seite', () => {
+  const pages = readdirSync(join(__dirname, '../src/app/(tabs)')).filter((f) => f !== '_layout.tsx');
+  expect(pages.sort()).toEqual(TABS.map((tab) => `${tab}.tsx`).sort());
 });
