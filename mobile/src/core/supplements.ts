@@ -96,13 +96,15 @@ export function dayPlan(lib: Library, day: string): { items: DayItem[]; others: 
   return { items, others };
 }
 
-/** Für das Zeichen am Tab: was an diesem Tag noch offen ist und ob ein aktives Supplement zur Neige geht. */
+/**
+ * Für das Zeichen am Tab: was an diesem Tag noch offen ist und ob davon etwas knapp wird. Nur was an dem Tag dran
+ * ist, denn dort sieht man auch den Grund. Ist es leer, warnt die Zeile, sonst bliebe das Zeichen für immer stehen.
+ */
 export function dayNotice(lib: Library, day: string): { open: number; low: boolean } {
-  const { items, others } = dayPlan(lib, day);
-  const running = [...items.map((x) => x.supplement), ...others].filter((s) => !isPausedOn(s, day));
+  const due = dayPlan(lib, day).items.filter((x) => x.due);
   return {
-    open: items.filter((x) => x.due && !x.taken).length,
-    low: running.some((s) => (stockOf(s, intakesOf(lib, s.id))?.level ?? 'ok') !== 'ok'),
+    open: due.filter((x) => !x.taken).length,
+    low: due.some(({ supplement: s }) => ['low', 'last'].includes(stockOf(s, intakesOf(lib, s.id))?.level ?? '')),
   };
 }
 
