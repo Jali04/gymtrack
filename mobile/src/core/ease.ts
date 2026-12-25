@@ -252,10 +252,10 @@ function unitsDone(lib: Library, units: ComebackUnit[], begin: number): number[]
   return done;
 }
 
-/** Erledigte Einheiten seit Beginn, auf Wunsch nur die vor einem Training. null, wenn kein Wiedereinstieg läuft. Den Status beenden die Web-App und endComeback: Abgeschlossene und abgelaufene zählen hier trotzdem nicht mehr. */
+/** Erledigte Einheiten seit Beginn, auf Wunsch nur die vor einem Training. null, wenn kein Wiedereinstieg läuft. Den Status beenden die Web-App und endComeback: Abgeschlossene und abgelaufene zählen hier trotzdem nicht mehr. Für Trainings von vor dem Beenden gilt der Plan weiter, auch wenn man sie später korrigiert. */
 function comebackDone(lib: Library, now: number, before = Infinity): { at: number; begin: number; last: number } | null {
   const { comeback } = lib.profile.weekStatus;
-  if (comeback?.status !== 'active') return null;
+  if (!comeback || (comeback.status !== 'active' && !(now < Number(comeback.endedAt)))) return null;
   const begin = Number(comeback.startedAt) || 0;
   if (now < begin) return null;
   const since = unitsDone(lib, unitsOf(lib), begin).filter((time) => time < before);
@@ -310,7 +310,7 @@ function unitsOf(lib: Library): ComebackUnit[] {
 
 /** Der Plan von Claude für den Wiedereinstieg */
 export function comebackPlan(lib: Library, now: number): ComebackPlan | null {
-  const run = comebackDone(lib, now);
+  const run = lib.profile.weekStatus.comeback?.status === 'active' ? comebackDone(lib, now) : null;
   const units = unitsOf(lib);
   if (!run || !units[run.at]?.exerciseIds.length) return null;
   return {

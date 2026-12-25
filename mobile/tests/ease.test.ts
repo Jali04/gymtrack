@@ -1,5 +1,5 @@
 // Krank, Urlaub, Deload und der leichtere Einstieg nach einer Pause.
-import { comebackPlan, currentBreak, dayKey, easePlan, endAbsence, endComeback, putAbsence, dropAbsence, adoptAbsences, absenceOn } from '../src/core/ease';
+import { comebackPlan, currentBreak, dayKey, easePlan, endAbsence, endComeback, plannedByClaude, putAbsence, dropAbsence, adoptAbsences, absenceOn } from '../src/core/ease';
 import { moreWeightHint } from '../src/core/effort';
 import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
@@ -315,6 +315,9 @@ describe('Wiedereinstieg mit Claude', () => {
     expect(ended).toEqual({ ...ws, comeback: { ...plan, status: 'done', endedAt: NOW, duringPause: false } });
     l.profile.weekStatus = ended;
     expect(comebackPlan(l, NOW)).toBeNull();
+    // Trainings von vor dem Beenden behalten die Werte von Claude, spätere nicht, auch wenn die Uhr der Seite nachgeht.
+    expect(comebackPlan(l, NOW - 1)).toBeNull();
+    expect([plannedByClaude(l, 'e1', NOW - 1)?.sets, plannedByClaude(l, 'e1', NOW)]).toEqual([expect.any(Number), null]);
     expect(endComeback(ws, startedAt - 1, NOW)).toBe(ws);
     expect(endComeback(ended, startedAt, NOW + 1)).toBe(ended);
     const during = (mode: string) => endComeback({ ...ws, absences: [{ id: 'a', mode, from: dayKey(NOW), to: null }] } as any, startedAt, NOW).comeback!.duringPause;
