@@ -5,6 +5,10 @@ import { haptic } from '../lib/haptics';
 import { Icon, Tap } from './kit';
 import { radius, space, TOUCH, useColors } from './theme';
 
+/** Danach liegt unter dem Daumen oft der Pfeil der Nachbarzeile. Ein schneller zweiter Tipp nähme den Zug zurück. */
+const GUARD_MS = 400;
+let last = { name: '', at: 0 };
+
 /** Pfeile zum Verschieben. Am Rand der Liste bleiben sie stehen, damit nichts springt. */
 export function MoveButtons({ name, index, count, filled, onMove }: {
   name: string; index: number; count: number; filled?: boolean; onMove: (by: -1 | 1) => void;
@@ -14,6 +18,8 @@ export function MoveButtons({ name, index, count, filled, onMove }: {
     <Tap
       disabled={disabled}
       onPress={() => {
+        if (last.name !== name && Date.now() - last.at < GUARD_MS) return;
+        last = { name, at: Date.now() };
         haptic.tap();
         onMove(by);
       }}

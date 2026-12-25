@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 
-import { openItems } from '../core/workout';
+import { easeInHint, isCalm, openItems } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { syncNow } from '../state/account';
-import { getState, workoutActions } from '../state/store';
+import { fullLibrary, getState, workoutActions } from '../state/store';
 import { confirm, menu, notice } from '../ui/dialogs';
 import { inputRegistry } from './input-registry';
 
@@ -20,10 +20,13 @@ export function finishWorkout(open: 'replace' | 'push') {
     return;
   }
   const save = (keepUnchecked: boolean) => {
+    // Vorher fragen: Im gespeicherten Training steht nicht mehr, warum es leichter war.
+    const library = fullLibrary(getState());
+    const ease = easeInHint(library, workout) ?? (isCalm(library, workout) ? 'calm' : null);
     const done = workoutActions.finish(keepUnchecked);
     haptic.success();
     void syncNow();
-    if (done) router[open]({ pathname: '/summary', params: { id: done.id } });
+    if (done) router[open]({ pathname: '/summary', params: { id: done.id, ...(ease && { ease }) } });
   };
   const lost = [
     items.incompleteSets === 1 ? t('finishIncompleteOne') : items.incompleteSets ? t('finishIncomplete', { n: items.incompleteSets }) : '',

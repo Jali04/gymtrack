@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { clock } from '../core/format';
-import { clampRest, REST_MAX, REST_MIN } from '../core/rest';
+import { clampRest, typedRest } from '../core/rest';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { fullLibrary, hasRest, ownRestSecOf, restSecFor, updatePrefs, useApp, workoutActions } from '../state/store';
@@ -32,8 +32,8 @@ export default function RestScreen() {
   // Beim Tippen zählt der eigene Text, auch wenn er noch keine gültige Zeit ist.
   const [typed, setTyped] = useState<{ min: string; sec: string } | null>(null);
   const text = typed ?? parts(shown);
-  const total = Number(text.min) * 60 + Number(text.sec);
-  const valid = total >= REST_MIN && total <= REST_MAX;
+  const total = typedRest(text.min, text.sec);
+  const valid = total != null;
 
   const save = (sec: number | null) => {
     if (index == null) updatePrefs({ restSec: sec });
@@ -43,15 +43,22 @@ export default function RestScreen() {
     setTyped(null);
     save(sec);
   };
-  const type = (patch: Partial<typeof text>) => {
-    const next = { ...text, ...patch };
-    setTyped(next);
-    const sec = Number(next.min) * 60 + Number(next.sec);
-    if (sec >= REST_MIN && sec <= REST_MAX) save(sec);
-  };
+  // Getipptes gilt erst beim Schließen: Auf dem Weg zu „10“ Minuten stünde sonst schon die „1“ fest.
+  const close = useRef(() => {});
+  useEffect(() => {
+    close.current = () => {
+      if (typed && total != null) save(total);
+    };
+  });
+  useEffect(() => () => close.current(), []);
+  useEffect(() => {
+    if (!valid) AccessibilityInfo.announceForAccessibility(t('restRange'));
+  }, [valid]);
   const step = (by: number) => {
     haptic.tap();
-    choose(clampRest((valid ? total : shown) + by));
+    const next = clampRest((total ?? shown) + by);
+    choose(next);
+    AccessibilityInfo.announceForAccessibility(clock(next));
   };
   if (index != null && !entry) return null;
 
@@ -59,8 +66,7 @@ export default function RestScreen() {
     <View style={styles.field}>
       <TextInput
         value={text[key]}
-        onChangeText={(value) => type({ [key]: value.replace(/\D/g, '') })}
-        onBlur={() => valid && setTyped(null)}
+        onChangeText={(value) => setTyped({ ...text, [key]: value.replace(/\D/g, '') })}
         keyboardType="number-pad"
         selectTextOnFocus
         maxLength={key === 'min' ? 2 : 3}
@@ -82,7 +88,9 @@ export default function RestScreen() {
       <View style={styles.time}>
         {stepper(-15)}
         {field('min', t('minutesShort'), t('minutes'))}
-        <Text variant="hero" style={styles.colon}>:</Text>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text variant="hero" maxFontSizeMultiplier={1} style={styles.colon}>:</Text>
+        </View>
         {field('sec', t('secondsShort'), t('seconds'))}
         {stepper(15)}
       </View>
@@ -91,17 +99,17 @@ export default function RestScreen() {
         <Chips>
           <Chip
             label={off ? t('off') : usual == null ? t('restAuto') : `${t('restAuto')} (${clock(usual)})`}
-            on={own == null}
+            on={own == null && !typed}
             onPress={() => choose(null)}
           />
         </Chips>
         <Chips>
-          {QUICK.map((sec) => <Chip key={sec} label={clock(sec)} on={own === sec} onPress={() => choose(sec)} />)}
+          {QUICK.map((sec) => <Chip key={sec} label={clock(sec)} on={(typed ? total : own) === sec} onPress={() => choose(sec)} />)}
         </Chips>
       </View>
       {index == null && <Text variant="small" color="muted">{t('restAutoHint')}</Text>}
       {index != null && running && <Text variant="small" color="muted">{t('restFromNext')}</Text>}
-      <Button label={t('save')} onPress={() => router.back()} />
+      <Button label={t('save')} disabled={!valid} onPress={() => router.back()} />
     </ScrollView>
   );
 }

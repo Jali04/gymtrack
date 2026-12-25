@@ -4,7 +4,6 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { templateFromWorkout } from '../core/arrange';
-import { absenceOn, dayKey } from '../core/ease';
 import { workoutDomain } from '../core/exercises';
 import { summarize } from '../core/workout';
 import { valueText } from '../features/progress';
@@ -21,7 +20,7 @@ const WAITING: Partial<Record<SyncStatus, TextKey>> = { expired: 'savedExpired',
 export default function SummaryScreen() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ease } = useLocalSearchParams<{ id: string; ease?: string }>();
   const library = useApp(fullLibrary);
   const unit = useApp(unitOf);
   const lang = useApp(langOf);
@@ -40,11 +39,9 @@ export default function SummaryScreen() {
   const sum = summarize(library, workout);
   const volume = sum.volumeKg == null ? null : Math.round(unit === 'lbs' ? sum.volumeKg * 2.2046226218 : sum.volumeKg);
 
-  // Krank oder im Deload gibt es nichts anzufeuern.
-  const mode = absenceOn(library, dayKey(workout.startTime))?.mode;
-  const sick = mode === 'sick';
-  const light = mode === 'deload' && !workout.normal;
-  const calm = sick || light;
+  // Wer krank ist oder bewusst leichter trainiert hat, wird nicht angefeuert.
+  const sick = ease === 'sick';
+  const light = ease === 'deload';
 
   const setsWord = t(sum.sets === 1 ? 'setsOne' : 'sets');
   const setsLabel = sum.warmups ? `${setsWord} + ${sum.warmups} ${t('warmups')}` : setsWord;
@@ -69,10 +66,10 @@ export default function SummaryScreen() {
         </View>
         {sum.records.length > 0 && (
           <Card>
-            <Text variant="label" color={calm ? 'muted' : 'gold'}>{t('records')}</Text>
+            <Text variant="label" color={ease ? 'muted' : 'gold'}>{t('records')}</Text>
             {sum.records.map((r, i) => (
-              <Animated.View key={r.name} entering={calm ? undefined : FadeInDown.delay(250 + i * 80).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-                <Icon name="trophy.fill" color={calm ? 'muted' : 'gold'} />
+              <Animated.View key={r.name} entering={ease ? undefined : FadeInDown.delay(250 + i * 80).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+                <Icon name="trophy.fill" color={ease || r.kind === 'e1rm' ? 'muted' : 'gold'} />
                 <Text style={{ flex: 1 }}>{exerciseName(r.name)}</Text>
                 <View style={{ alignItems: 'flex-end' }}>
                   <Text variant="headline">{r.kind === 'reps' ? `${r.value} ${t('repsLong')}` : valueText(r.kind, r.value, unit, lang)}</Text>
