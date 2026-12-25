@@ -18,8 +18,13 @@ export function MoveButtons({ name, index, count, filled, onMove }: {
     <Tap
       disabled={disabled}
       onPress={() => {
-        if (last.name !== name && Date.now() - last.at < GUARD_MS) return;
-        last = { name, at: Date.now() };
+        const at = Date.now();
+        if (last.name !== name && at - last.at < GUARD_MS) {
+          // Die Sperre hält, bis das Tippen aufhört.
+          last.at = at;
+          return;
+        }
+        last = { name, at };
         haptic.tap();
         onMove(by);
       }}

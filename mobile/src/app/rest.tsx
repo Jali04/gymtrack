@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, AppState, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { clock } from '../core/format';
 import { clampRest, typedRest } from '../core/rest';
@@ -43,14 +43,21 @@ export default function RestScreen() {
     setTyped(null);
     save(sec);
   };
-  // Getipptes gilt erst beim Schließen: Auf dem Weg zu „10“ Minuten stünde sonst schon die „1“ fest.
+  // Getipptes gilt erst beim Verlassen: Auf dem Weg zu „10“ Minuten stünde sonst schon die „1“ fest.
   const close = useRef(() => {});
   useEffect(() => {
     close.current = () => {
       if (typed && total != null) save(total);
     };
   });
-  useEffect(() => () => close.current(), []);
+  useEffect(() => {
+    // Auch beim Verlassen der App, iOS kann sie danach jederzeit beenden.
+    const sub = AppState.addEventListener('change', (state) => state !== 'active' && close.current());
+    return () => {
+      sub.remove();
+      close.current();
+    };
+  }, []);
   useEffect(() => {
     if (!valid) AccessibilityInfo.announceForAccessibility(t('restRange'));
   }, [valid]);
