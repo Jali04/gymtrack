@@ -18,6 +18,12 @@ const ITEMS = {
   settings: { icon: 'gearshape.fill', label: 'tabSettings' },
 } as const satisfies Record<Tab, { icon: IconName; label: string }>;
 
+/** Zeichen am Symbol: eine Zahl, oder nur ein Punkt, wenn nichts offen ist, aber ein Vorrat zur Neige geht. */
+export interface TabMark {
+  count: number;
+  spoken: string;
+}
+
 export const tabLabel = (tab: Tab) => t(ITEMS[tab].label);
 
 const HEIGHT = 62;
@@ -26,7 +32,7 @@ const PAD = 4;
 const GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /** Schwebende Leiste. Die Markierung wandert beim Wischen mit. */
-export function TabBar({ mark, swiping, current, onPress }: { mark: SharedValue<number>; swiping: SharedValue<boolean>; current: Tab; onPress: (tab: Tab) => void }) {
+export function TabBar({ mark, swiping, current, marks, onPress }: { mark: SharedValue<number>; swiping: SharedValue<boolean>; current: Tab; marks: Partial<Record<Tab, TabMark | null>>; onPress: (tab: Tab) => void }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -48,17 +54,26 @@ export function TabBar({ mark, swiping, current, onPress }: { mark: SharedValue<
       {TABS.map((tab, i) => {
         const color = lit === i ? 'accentText' : 'text';
         const label = tabLabel(tab);
+        const sign = marks[tab];
         return (
           <Tap
             key={tab}
             onPress={() => onPress(tab)}
             accessibilityRole="tab"
             accessibilityLabel={label}
+            accessibilityValue={sign ? { text: sign.spoken } : undefined}
             accessibilityState={{ selected: tab === current }}
             accessibilityShowsLargeContentViewer
             accessibilityLargeContentTitle={label}
             style={styles.item}>
-            <Icon name={ITEMS[tab].icon} size={24} color={color} />
+            <View>
+              <Icon name={ITEMS[tab].icon} size={24} color={color} />
+              {sign && (sign.count > 0 ? (
+                <View style={[styles.count, { backgroundColor: c.accent }]}>
+                  <Text maxFontSizeMultiplier={1} color="onAccent" style={styles.number}>{sign.count > 9 ? '9+' : sign.count}</Text>
+                </View>
+              ) : <View style={[styles.dot, { backgroundColor: c.warn }]} />)}
+            </View>
             <Text variant="small" color={color} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1} style={styles.label}>{label}</Text>
           </Tap>
         );
@@ -72,5 +87,8 @@ const styles = StyleSheet.create({
   round: { borderRadius: HEIGHT / 2, borderCurve: 'continuous' },
   mark: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: HEIGHT / 2, borderCurve: 'continuous' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  count: { position: 'absolute', top: -4, left: 20, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  number: { fontSize: 11, lineHeight: 14, fontWeight: '700' },
+  dot: { position: 'absolute', top: -1, left: 23, width: 8, height: 8, borderRadius: 4 },
   label: { fontSize: 10, lineHeight: 13, fontWeight: '600', paddingHorizontal: 2 },
 });

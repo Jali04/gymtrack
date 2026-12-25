@@ -96,6 +96,16 @@ export function dayPlan(lib: Library, day: string): { items: DayItem[]; others: 
   return { items, others };
 }
 
+/** Für das Zeichen am Tab: was an diesem Tag noch offen ist und ob ein aktives Supplement zur Neige geht. */
+export function dayNotice(lib: Library, day: string): { open: number; low: boolean } {
+  const { items, others } = dayPlan(lib, day);
+  const running = [...items.map((x) => x.supplement), ...others].filter((s) => !isPausedOn(s, day));
+  return {
+    open: items.filter((x) => x.due && !x.taken).length,
+    low: running.some((s) => (stockOf(s, intakesOf(lib, s.id))?.level ?? 'ok') !== 'ok'),
+  };
+}
+
 /** An wie vielen der Tage, an denen es dran war. Heute zählt erst, wenn es genommen ist. */
 export function regularity(s: Supplement, taken: Intakes, today: string): { taken: number; of: number } | null {
   const days = Array.from({ length: WINDOW }, (_, i) => shiftDay(today, -i))
