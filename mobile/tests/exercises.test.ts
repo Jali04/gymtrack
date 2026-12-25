@@ -118,6 +118,32 @@ describe('Abgleich', () => {
     expect(app.getState().edits).toEqual([]);
   });
 
+  it('Wiedereinstieg beenden schreibt nur week_status, ein inzwischen neuer Plan von Claude bleibt', async () => {
+    const plan = { status: 'active', startedAt: Date.now() - 60_000, sessions: 2, plan: { x1: {} }, neu: 1 };
+    const other = { mode: 'normal', lastPause: {}, fremd: { a: 1 } };
+    profile().week_status = { ...other, comeback: plan };
+    const app = await signedIn();
+    const before = structuredClone(profile());
+    app.stopComeback(plan.startedAt);
+    await app.syncNow();
+    expect(mockDb.calls.map((c) => [c.table, c.op, Object.keys(c.values).sort()])).toEqual([['profiles', 'update', ['updated_at', 'week_status']]]);
+    expect(profile()).toEqual({
+      ...before, updated_at: expect.any(Number),
+      week_status: { ...other, comeback: { ...plan, status: 'done', endedAt: expect.any(Number), duringPause: false } },
+    });
+    const fresh = { ...plan, startedAt: Date.now() + 1000 };
+    Object.assign(profile(), { week_status: { ...other, comeback: plan }, updated_at: Date.now() + 10_000 });
+    await app.syncNow();
+    app.stopComeback(plan.startedAt);
+    expect(app.getState().edits).toHaveLength(1);
+    mockDb.hooks.before = () => {
+      mockDb.hooks.before = undefined;
+      Object.assign(profile(), { week_status: { ...other, comeback: fresh }, updated_at: Date.now() + 20_000 });
+    };
+    await app.syncNow();
+    expect(profile().week_status).toEqual({ ...other, comeback: fresh });
+  });
+
   it('Profil: Änderungen aus der Web-App bleiben, auch an derselben Übung', async () => {
     const app = await signedIn();
     app.exerciseActions.setArchived('x1', true);

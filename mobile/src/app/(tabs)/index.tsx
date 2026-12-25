@@ -268,7 +268,16 @@ function ComebackCard({ library, plan: { units, startedAt, at, until, sickSince,
       <Text variant="small" color="muted">{[units.length > 1 && t('unitOf', { i: at + 1, n: units.length }), until && t('until', { date: dateText(dayKey(until)) })].filter(Boolean).join(' · ')}</Text>
       {(sickSince || doneToday) && <Text variant="small" color="warn">{t(sickSince ? 'comebackSick' : 'comebackRest')}</Text>}
       <Button label={t('start')} accessibilityLabel={t('startNamed', { name })} kind={sickSince || doneToday ? 'secondary' : 'primary'} icon="play.fill" onPress={() => begin(workoutFromUnit(unit))} />
-      <Button label={t('endComeback')} kind="plain" onPress={() => confirm(t('endComebackTitle'), t('endComebackBody'), t('endComebackConfirm'), () => stopComeback(startedAt), true)} />
+      <Button
+        label={t('endComeback')}
+        accessibilityLabel={t('endComebackSpoken')}
+        kind="quiet"
+        onPress={() => confirm(t('endComebackTitle'), t('endComebackBody'), t('endComebackConfirm'), () => {
+          haptic.success();
+          stopComeback(startedAt);
+          void syncNow();
+        }, true)}
+      />
     </Card>
   );
 }

@@ -138,12 +138,14 @@ export function Tap({
 export function Button({
   label, accessibilityLabel = label, onPress, kind = 'primary', icon, busy, disabled, style,
 }: {
-  label: string; accessibilityLabel?: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger';
+  label: string; accessibilityLabel?: string; onPress: () => void;
+  /** `quiet`: reiner Text in Grau, wo daneben etwas Wichtigeres steht */
+  kind?: 'primary' | 'secondary' | 'plain' | 'quiet' | 'danger';
   icon?: IconName; busy?: boolean; disabled?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
-  const background = { primary: c.accent, secondary: c.field, plain: 'transparent', danger: 'transparent' }[kind];
-  const color = ({ primary: 'onAccent', secondary: 'text', plain: 'accentText', danger: 'danger' } as const)[kind];
+  const background = { primary: c.accent, secondary: c.field, plain: 'transparent', quiet: 'transparent', danger: 'transparent' }[kind];
+  const color = ({ primary: 'onAccent', secondary: 'text', plain: 'accentText', quiet: 'muted', danger: 'danger' } as const)[kind];
   return (
     <Tap
       onPress={onPress}
