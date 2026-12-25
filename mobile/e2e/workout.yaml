@@ -475,6 +475,22 @@ name: Training von Anfang bis Ende
     text: 'Deload beenden'
     optional: true
 - assertNotVisible: 'Deload beenden'
+# Mit Wischen zum nächsten Tab und zurück. Der Finger beginnt auf Knöpfen, die dabei nicht auslösen dürfen.
+- swipe:
+    start: '85%,45%'
+    end: '15%,45%'
+    duration: 400
+- extendedWaitUntil:
+    visible: 'Supplements verwalten'
+    timeout: 10000
+- takeScreenshot: 09x-gewischt
+- swipe:
+    start: '15%,45%'
+    end: '85%,45%'
+    duration: 400
+- extendedWaitUntil:
+    visible: 'Freies Training'
+    timeout: 10000
 - tapOn: 'Einstellungen'
 - takeScreenshot: 10-einstellungen
 - tapOn: 'Claude fragen.*'
