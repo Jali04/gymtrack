@@ -272,10 +272,8 @@ export function endComeback(ws: WeekStatus, startedAt: number, now = Date.now())
   const { comeback } = ws;
   if (comeback?.status !== 'active' || (Number(comeback.startedAt) || 0) !== startedAt) return ws;
   const mode = onDay(ws, dayKey(now))?.mode;
-  const duringPause = !!mode && mode !== 'deload';
-  const { comebackPrompted: _shown, ...rest } = ws;
-  // Noch in der Pause beendet: Danach soll die Web-App wieder einen leichten Start anbieten.
-  return { ...(duringPause ? rest : ws), comeback: { ...comeback, status: 'done', endedAt: now, duringPause } };
+  // Mehr als den Plan selbst fasst die App nicht an, auch nicht den Merker comebackPrompted der Web-App.
+  return { ...ws, comeback: { ...comeback, status: 'done', endedAt: now, duringPause: !!mode && mode !== 'deload' } };
 }
 
 export const inComeback = (lib: Library, now: number): boolean => comebackDone(lib, now) != null;
