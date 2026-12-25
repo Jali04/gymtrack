@@ -125,7 +125,7 @@ const de = {
   adoptBody: 'Alles, was du ohne Konto eingetragen hast, kommt in dein Konto: Trainings, Vorlagen, Programme, Übungen, Messungen, Supplements, Mahlzeiten, Lebensmittel, Richtwerte, Ernährungsplan, Wochenziel sowie Krank- und Urlaubszeiten. Was es im Konto unter demselben Namen schon gibt, wird nicht doppelt angelegt.', adoptConfirm: 'Übernehmen',
   // Einstellungen
   language: 'Sprache', unit: 'Einheit', restSound: 'Ton am Ende der Pause', about: 'Über DSCPLN', version: 'Version',
-  notificationsOff: 'Mitteilungen sind aus', notificationsOffBody: 'Ohne sie meldet sich die Pause bei gesperrtem Handy nicht.',
+  notificationsOff: 'Mitteilungen sind aus', notificationsOffBody: 'Ohne sie melden sich Pause und Intervalle bei gesperrtem Handy nicht.',
   foodData: 'Lebensmitteldaten', openSettings: 'Öffnen', disclaimer: 'DSCPLN ist kein Medizinprodukt und ersetzt keinen ärztlichen Rat.',
   // Supplements
   tabNutrition: 'Ernährung', supplements: 'Supplements', takenOf: '{n} von {of}', takenOfSpoken: '{n} von {of} genommen', previousDay: 'Tag davor', nextDay: 'Tag danach', yesterday: 'Gestern', backToToday: 'Zurück zu heute',
