@@ -32,6 +32,7 @@ function save(scope: string, photos: Photo[]) {
 }
 
 export const usePhotos = (scope: string) => useSyncExternalStore(subscribe, () => photosOf(scope));
+export const isUnlocked = () => unlocked;
 export const useUnlocked = () => useSyncExternalStore(subscribe, () => unlocked);
 
 /* ---- Sperre ---- */

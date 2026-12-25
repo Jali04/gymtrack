@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useIsFocused, useScrollToTop } from 'expo-router';
+import { useRef, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,11 +18,14 @@ import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { DevBadge } from '../../ui/DevBadge';
 import { Badge, Button, Empty, Icon, IconButton, Tap, Text } from '../../ui/kit';
-import { TabPage } from '../../ui/TabPage';
 import { space, useColors } from '../../ui/theme';
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
+  const list = useRef<SectionList<Workout, { title: string; data: Workout[] }>>(null);
+  // Die Typen von expo-router kennen die Rückgabe der Liste noch nicht.
+  useScrollToTop(list as unknown as Parameters<typeof useScrollToTop>[0]);
+  const focused = useIsFocused();
   const library = useApp(fullLibrary);
   const [chosen, setArea] = useState<Area>('all');
   const local = useApp((s) => s.localWorkouts);
@@ -51,8 +54,10 @@ export default function HistoryScreen() {
   }
 
   return (
-    <TabPage tab="history">
+    <View style={{ flex: 1 }}>
       <SectionList
+        ref={list}
+        scrollsToTop={focused}
         sections={sections}
         keyExtractor={(w) => w.id}
         stickySectionHeadersEnabled={false}
@@ -91,7 +96,7 @@ export default function HistoryScreen() {
       />
       {/* Hinter der Liste im Code: iOS sucht für Kopf und Tab-Leiste nur in der ersten Ansicht nach der Liste. */}
       <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top, left: 0, right: 0 }}><PastUndo /></View>
-    </TabPage>
+    </View>
   );
 }
 

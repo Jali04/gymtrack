@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-nativ
 
 import { haptic } from '../lib/haptics';
 import { Text } from './kit';
+import { usePagerGesture } from './TabPager';
 import { space, useColors } from './theme';
 
 export interface ChartPoint {
@@ -52,7 +53,7 @@ export function LineChart({ points, selected, onSelect, height = 180, label, val
     onSelect(index);
   };
   // Entlangfahren geht nur seitlich. Wer nach oben oder unten wischt, bewegt die Seite.
-  const pan = usePanGesture({ runOnJS: true, activeOffsetX: [-8, 8], failOffsetY: [-10, 10], onUpdate: (e) => choose(nearest(e.x)) });
+  const pan = usePanGesture({ runOnJS: true, block: usePagerGesture(), activeOffsetX: [-8, 8], failOffsetY: [-10, 10], onUpdate: (e) => choose(nearest(e.x)) });
   // Noch einmal auf denselben Punkt zeigt wieder den letzten Stand.
   const tap = useTapGesture({ runOnJS: true, onActivate: (e) => choose(nearest(e.x) === selected ? null : nearest(e.x)) });
   const gesture = useExclusiveGestures(pan, tap);

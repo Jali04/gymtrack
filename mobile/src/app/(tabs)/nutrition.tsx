@@ -40,7 +40,7 @@ function Nutrition() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen tab="nutrition" title={t('tabNutrition')} right={<DevBadge />}>
+      <Screen title={t('tabNutrition')} right={<DevBadge />}>
         {foodReady || pillsReady ? (
           <>
             <DayBar
