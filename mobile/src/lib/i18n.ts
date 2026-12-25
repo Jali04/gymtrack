@@ -128,7 +128,7 @@ const de = {
   notificationsOff: 'Mitteilungen sind aus', notificationsOffBody: 'Ohne sie melden sich Pause und Intervalle bei gesperrtem Handy nicht.',
   foodData: 'Lebensmitteldaten', openSettings: 'Öffnen', disclaimer: 'DSCPLN ist kein Medizinprodukt und ersetzt keinen ärztlichen Rat.',
   // Supplements
-  tabNutrition: 'Ernährung', supplements: 'Supplements', takenOf: '{n} von {of}', takenOfSpoken: '{n} von {of} genommen', previousDay: 'Tag davor', nextDay: 'Tag danach', yesterday: 'Gestern', backToToday: 'Zurück zu heute',
+  tabNutrition: 'Ernährung', supplements: 'Supplements', takenOf: '{n} von {of}', takenOfSpoken: '{n} von {of} genommen', supplementsOpen: '{n} Supplements offen', supplementOpen: '1 Supplement offen', stockRunsLow: 'Ein Vorrat geht zur Neige', previousDay: 'Tag davor', nextDay: 'Tag danach', yesterday: 'Gestern', backToToday: 'Zurück zu heute',
   timeMorgens: 'Morgens', timeMittags: 'Mittags', timeAbends: 'Abends', timeVor: 'Vor dem Training', timeNach: 'Nach dem Training', timeEgal: 'Jederzeit',
   formCapsule: 'Kapsel', formTablet: 'Tablette', formPowder: 'Pulver', formLiquid: 'Flüssig', unitCapsules: 'Kapseln', unitCapsule: 'Kapsel', unitTablets: 'Tabletten', unitTablet: 'Tablette', unitDrops: 'Tropfen', unitDrop: 'Tropfen', unitIu: 'IE',
   daily: 'Täglich', certainDays: 'Bestimmte Tage', everyFewDays: 'Alle paar Tage', everyDays: 'Alle {n} Tage', everyDaysLabel: 'Alle … Tage',
@@ -355,7 +355,7 @@ const en: Record<TextKey, string> = {
   notificationsOff: 'Notifications are off', notificationsOffBody: 'Without them you get no alert when the phone is locked.',
   foodData: 'Food data', openSettings: 'Open', disclaimer: 'DSCPLN is not a medical device and does not replace medical advice.',
   // Supplements
-  tabNutrition: 'Nutrition', supplements: 'Supplements', takenOf: '{n} of {of}', takenOfSpoken: '{n} of {of} taken', previousDay: 'Previous day', nextDay: 'Next day', yesterday: 'Yesterday', backToToday: 'Back to today',
+  tabNutrition: 'Nutrition', supplements: 'Supplements', takenOf: '{n} of {of}', takenOfSpoken: '{n} of {of} taken', supplementsOpen: '{n} supplements left today', supplementOpen: '1 supplement left today', stockRunsLow: 'A supplement is running low', previousDay: 'Previous day', nextDay: 'Next day', yesterday: 'Yesterday', backToToday: 'Back to today',
   timeMorgens: 'Morning', timeMittags: 'Noon', timeAbends: 'Evening', timeVor: 'Before training', timeNach: 'After training', timeEgal: 'Any time',
   formCapsule: 'Capsule', formTablet: 'Tablet', formPowder: 'Powder', formLiquid: 'Liquid', unitCapsules: 'capsules', unitCapsule: 'capsule', unitTablets: 'tablets', unitTablet: 'tablet', unitDrops: 'drops', unitDrop: 'drop', unitIu: 'IU',
   daily: 'Daily', certainDays: 'Certain days', everyFewDays: 'Every few days', everyDays: 'Every {n} days', everyDaysLabel: 'Every … days',

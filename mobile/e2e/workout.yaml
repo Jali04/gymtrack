@@ -446,6 +446,9 @@ name: Training von Anfang bis Ende
 - tapOn: 'Einheit: Gramm.*'
 - takeScreenshot: 09n-supplement
 - tapOn: 'Speichern'
+- assertVisible: 'Kreatin, 5 g'
+# Am Tab steht jetzt eine 1, nach dem Abhaken nicht mehr.
+- takeScreenshot: 09n2-offen-am-tab
 - tapOn: 'Kreatin, 5 g'
 - assertVisible: '1 von 1 genommen'
 - takeScreenshot: 09o-ernaehrung
