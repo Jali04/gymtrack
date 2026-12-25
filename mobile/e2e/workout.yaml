@@ -71,8 +71,10 @@ name: Training von Anfang bis Ende
 - tapOn:
     point: '8%,9%'
 # Programm, das der Reihe nach läuft. Ohne ein anderes ist es gleich aktiv.
+# In die Mitte, sonst trifft der Tipp die Leiste darüber.
 - scrollUntilVisible:
     element: 'Programme.*'
+    centerElement: true
 - tapOn: 'Programme.*'
 - assertVisible: 'Noch kein Programm'
 - takeScreenshot: 01i-programme
@@ -270,6 +272,18 @@ name: Training von Anfang bis Ende
 - tapOn: 'Kalender anzeigen'
 - assertVisible: '.*trainiert'
 - takeScreenshot: 09e-kalender
+# Wischen im Kalender blättert den Monat um und nicht den Tab.
+- swipe:
+    start: '25%,33%'
+    end: '80%,33%'
+    duration: 400
+- assertVisible: 'Nächster Monat'
+- swipe:
+    start: '80%,33%'
+    end: '25%,33%'
+    duration: 400
+- assertNotVisible: 'Nächster Monat'
+- assertVisible: '.*trainiert'
 - tapOn: 'Kalender ausblenden'
 # Fortschritt: Übersicht, Muskeln und die Seite einer Übung.
 - tapOn: 'Fortschritt'
@@ -436,8 +450,10 @@ name: Training von Anfang bis Ende
     point: '8%,9%'
 # Deload eintragen und wieder beenden.
 - tapOn: 'Training'
+# In die Mitte, sonst trifft der Tipp die Leiste darüber.
 - scrollUntilVisible:
     element: 'Krank, Urlaub, Deload.*'
+    centerElement: true
 - tapOn: 'Krank, Urlaub, Deload.*'
 - assertVisible: 'Nichts eingetragen'
 - tapOn:
