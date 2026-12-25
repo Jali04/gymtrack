@@ -225,3 +225,12 @@ test('Erneut versuchen nach einem Kontowechsel legt nichts beim falschen Konto a
   expect(await photos.addPhotos([{ uri: 'a', date: NOW }], 'u1')).toEqual([]);
   expect([mockFiles.size, mockDiscarded]).toEqual([0, ['a']]);
 });
+
+test('Sperre: kommt die Antwort erst im Hintergrund, bleibt es zu', async () => {
+  const { AppState } = require('react-native') as typeof import('react-native');
+  const before = AppState.currentState;
+  AppState.currentState = 'background';
+  expect(await photos.unlockPhotos()).toBe(false);
+  AppState.currentState = before;
+  expect(await photos.unlockPhotos()).toBe(true);
+});

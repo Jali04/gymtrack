@@ -1,4 +1,5 @@
 // Kleine Bewegungen. Reanimated springt bei „Bewegung reduzieren“ von selbst gleich ans Ende.
+import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, type PropsWithChildren } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
@@ -57,9 +58,11 @@ export function Fill({ part, color, duration = 250, linear }: { part: number; co
 /** Säule, die beim ersten Zeigen von unten wächst. */
 export function Column({ height, style }: { height: number; style?: StyleProp<ViewStyle> }) {
   const shown = useSharedValue(0);
+  // Die Tabs stehen schon bereit, bevor man sie öffnet.
+  const focused = useIsFocused();
   useEffect(() => {
-    shown.value = withTiming(height, { duration: 350, easing: Easing.out(Easing.quad) });
-  }, [height, shown]);
+    if (focused) shown.value = withTiming(height, { duration: 350, easing: Easing.out(Easing.quad) });
+  }, [height, shown, focused]);
   const animated = useAnimatedStyle(() => ({ height: shown.value }));
   return <Animated.View style={[style, animated]} />;
 }
