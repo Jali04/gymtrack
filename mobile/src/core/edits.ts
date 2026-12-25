@@ -129,6 +129,10 @@ function mergeValue(base: unknown, local: unknown, remote: unknown, localIsNewer
   const spans = name === 'absences' && Array.isArray(local) && Array.isArray(remote);
   if (same(local, base) && !((maps || lists || spans) && sent.length)) return remote;
   if (same(remote, base) || same(local, remote)) return local;
+  // Zwei verschiedene Wiedereinstiege nie mischen: Sonst wäre ein neuer Plan von Claude gleich beendet.
+  if (name === 'comeback' && isMap(local) && isMap(remote) && local.startedAt !== remote.startedAt) {
+    return Number(local.startedAt) > Number(remote.startedAt) ? local : remote;
+  }
   if (lists) {
     const [from, mine, theirs] = [base, local, remote] as Row[][];
     const own = sent.filter((x) => sameExercises(base, x)) as Row[][];

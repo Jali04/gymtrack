@@ -252,7 +252,7 @@ function unitsDone(lib: Library, units: ComebackUnit[], begin: number): number[]
   return done;
 }
 
-/** Erledigte Einheiten seit Beginn, auf Wunsch nur die vor einem Training. null, wenn kein Wiedereinstieg läuft. Den Status beendet nur die Web-App: Abgeschlossene und abgelaufene zählen hier trotzdem nicht mehr. */
+/** Erledigte Einheiten seit Beginn, auf Wunsch nur die vor einem Training. null, wenn kein Wiedereinstieg läuft. Den Status beenden die Web-App und endComeback: Abgeschlossene und abgelaufene zählen hier trotzdem nicht mehr. */
 function comebackDone(lib: Library, now: number, before = Infinity): { at: number; begin: number; last: number } | null {
   const { comeback } = lib.profile.weekStatus;
   if (comeback?.status !== 'active') return null;
@@ -264,6 +264,17 @@ function comebackDone(lib: Library, now: number, before = Infinity): { at: numbe
   return runs ? { at: since.length, begin, last: since.at(-1) ?? 0 } : null;
 }
 
+/**
+ * Beendet den Wiedereinstieg, der gerade angezeigt wird, wie dismissComeback in js/comeback.js. Der Plan bleibt
+ * gespeichert, gilt aber nicht mehr. Hat Claude inzwischen einen neuen angelegt, passiert nichts.
+ */
+export function endComeback(ws: WeekStatus, startedAt: number, now = Date.now()): WeekStatus {
+  const { comeback } = ws;
+  if (comeback?.status !== 'active' || (Number(comeback.startedAt) || 0) !== startedAt) return ws;
+  const mode = onDay(ws, dayKey(now))?.mode;
+  return { ...ws, comeback: { ...comeback, status: 'done', endedAt: now, duringPause: !!mode && mode !== 'deload' } };
+}
+
 export const inComeback = (lib: Library, now: number): boolean => comebackDone(lib, now) != null;
 
 export interface ComebackUnit {
@@ -272,6 +283,8 @@ export interface ComebackUnit {
 }
 export interface ComebackPlan {
   units: ComebackUnit[];
+  /** Daran erkennt man den Plan wieder */
+  startedAt: number;
   /** Welche Einheit jetzt dran ist */
   at: number;
   /** Letzter Tag in ms */
@@ -300,7 +313,7 @@ export function comebackPlan(lib: Library, now: number): ComebackPlan | null {
   const units = unitsOf(lib);
   if (!run || !units[run.at]?.exerciseIds.length) return null;
   return {
-    units, at: run.at, until: Number(lib.profile.weekStatus.comeback?.expiresAt) || null,
+    units, startedAt: run.begin, at: run.at, until: Number(lib.profile.weekStatus.comeback?.expiresAt) || null,
     sickSince: absencesOf(lib).some((a) => a.mode === 'sick' && a.from > dayKey(run.begin) && a.from <= dayKey(now)),
     doneToday: dayKey(run.last) === dayKey(now),
   };
