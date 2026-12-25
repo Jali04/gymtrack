@@ -2,14 +2,15 @@
 // Das Blättern macht die Scroll-Ansicht von iOS selbst. Die eingebaute Tab-Leiste von iOS zeigt immer nur eine Seite.
 import { createStandardRouterNavigator, TabRouter, type NavigatorContentProps } from 'expo-router';
 import { CommonActions } from 'expo-router/react-navigation';
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, useNativeGesture, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { TABS, type Tab } from '../core/tabs';
-import { TabBar } from './TabBar';
+import { TabBar, tabLabel } from './TabBar';
+import { useStill } from './useStill';
 
 const Pager = createContext<NativeGesture | undefined>(undefined);
 /** Für seitliche Gesten auf einer Seite, zum Beispiel in Kurven: Mit `block` behalten sie den Finger. */
@@ -27,8 +28,14 @@ function Content({ state, descriptors, emitter, preload, show }: NavigatorConten
   const native = useNativeGesture({});
   const current = state.routes[state.index].name as Tab;
   const index = TABS.indexOf(current);
-  /** Hier steht die Scroll-Ansicht. */
+  const still = useStill();
+  /** Hier steht die Scroll-Ansicht, oder hier wird sie nach dem Ausrollen stehen. */
   const at = useRef({ page: 0, width });
+  /** Der Tab im Router, auch für Ereignisse, die noch aus dem Bild davor kommen. */
+  const shown = useRef(index);
+  /** Ziel eines Sprungs über die Leiste. Bis er angekommen ist, zählt kein älteres Ausrollen mehr. */
+  const goal = useRef<number | null>(null);
+  const offset = useSharedValue(index * width);
   const [start] = useState({ x: index * width, y: 0 });
   /** Stelle der Markierung in der Leiste, von 0 bis 4 */
   const mark = useSharedValue(index);
@@ -41,30 +48,50 @@ function Content({ state, descriptors, emitter, preload, show }: NavigatorConten
   }, [waiting, preload]);
 
   // Über die Leiste oder einen Link gewechselt: gleich dort sein, wie bei iOS üblich.
-  useLayoutEffect(() => {
-    if (at.current.page === index && at.current.width === width) return;
-    at.current = { page: index, width };
-    // Ein Tipp auf die Leiste kann das Ausrollen abbrechen. Dann kommt kein Ende mehr.
+  const jump = useCallback((page: number) => {
+    at.current = { page, width };
+    // Bricht auch ein Ausrollen ab.
     swiping.value = false;
-    scroll.current?.scrollTo({ x: index * width, animated: false });
-    mark.value = withTiming(index, { duration: 200 });
-  }, [index, width, scroll, mark, swiping]);
+    mark.value = still ? page : withTiming(page, { duration: 200 });
+    if (Math.abs(offset.value - page * width) < 1) return;
+    goal.current = page;
+    scroll.current?.scrollTo({ x: page * width, animated: false });
+  }, [width, still, scroll, mark, swiping, offset]);
+  useLayoutEffect(() => {
+    shown.current = index;
+    if (at.current.page !== index || at.current.width !== width) jump(index);
+  }, [index, width, jump]);
 
   const settle = (page: number) => {
+    if (goal.current !== null && goal.current !== page) return;
+    goal.current = null;
     at.current = { page, width };
-    if (page !== index) show(TABS[page]);
+    // Nach dem Wischen steht die Markierung schon dort. VoiceOver blättert aber ohne Finger auf der Seite.
+    mark.value = still ? page : withTiming(page, { duration: 200 });
+    if (page === shown.current) return;
+    shown.current = page;
+    show(TABS[page]);
+    AccessibilityInfo.announceForAccessibility(tabLabel(TABS[page]));
+  };
+  const release = () => {
+    goal.current = null;
   };
   const onScroll = useAnimatedScrollHandler({
     onBeginDrag: () => {
       swiping.value = true;
+      scheduleOnRN(release);
     },
     onScroll: (e) => {
+      offset.value = e.contentOffset.x;
       if (swiping.value) mark.value = Math.min(TABS.length - 1, Math.max(0, e.contentOffset.x / width));
     },
     onEndDrag: (e) => {
       // Genau auf einer Seite losgelassen: Dann folgt kein Ausrollen.
       const page = Math.round(e.contentOffset.x / width);
-      if (Math.abs(e.contentOffset.x - page * width) < 1) scheduleOnRN(settle, page);
+      if (Math.abs(e.contentOffset.x - page * width) < 1) {
+        swiping.value = false;
+        scheduleOnRN(settle, page);
+      }
     },
     onMomentumEnd: (e) => {
       swiping.value = false;
@@ -105,11 +132,14 @@ function Content({ state, descriptors, emitter, preload, show }: NavigatorConten
       </Pager>
       <TabBar
         mark={mark}
+        swiping={swiping}
         current={current}
         onPress={(tab) => {
           // Noch einmal auf denselben Tab geht an den Anfang der Seite.
           emitter.emit({ type: 'tabPress', canPreventDefault: true, target: state.routes.find((r) => r.name === tab)?.key });
           if (tab !== current) show(tab);
+          // Gerade weggewischt und noch nicht angekommen: zurück
+          else jump(index);
         }}
       />
     </View>

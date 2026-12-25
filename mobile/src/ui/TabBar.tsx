@@ -1,6 +1,6 @@
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -18,32 +18,36 @@ const ITEMS = {
   settings: { icon: 'gearshape.fill', label: 'tabSettings' },
 } as const satisfies Record<Tab, { icon: IconName; label: string }>;
 
+export const tabLabel = (tab: Tab) => t(ITEMS[tab].label);
+
 const HEIGHT = 62;
 const PAD = 4;
-// Glas gibt es ab iOS 26. Darunter ist die Leiste eine normale Fläche.
+// Glas gibt es ab iOS 26. Getönt, damit die Schrift auch über hellen Knöpfen lesbar bleibt. Darunter ist die Leiste eine normale Fläche.
 const GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /** Schwebende Leiste. Die Markierung wandert beim Wischen mit. */
-export function TabBar({ mark, current, onPress }: { mark: SharedValue<number>; current: Tab; onPress: (tab: Tab) => void }) {
+export function TabBar({ mark, swiping, current, onPress }: { mark: SharedValue<number>; swiping: SharedValue<boolean>; current: Tab; onPress: (tab: Tab) => void }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const item = (width - 2 * space.l - 2 * PAD) / TABS.length;
-  // Farbe schon ab der Hälfte des Weges, nicht erst wenn die Seite steht.
-  const [near, setNear] = useState(TABS.indexOf(current));
-  useAnimatedReaction(() => Math.round(mark.value), (now, before) => {
+  // Beim Wischen wechselt die Farbe schon ab der Hälfte des Weges, nicht erst wenn die Seite steht.
+  const [near, setNear] = useState(-1);
+  const lit = near < 0 ? TABS.indexOf(current) : near;
+  useAnimatedReaction(() => (swiping.value ? Math.round(mark.value) : -1), (now, before) => {
     if (now !== before) scheduleOnRN(setNear, now);
   });
   const moving = useAnimatedStyle(() => ({ transform: [{ translateX: mark.value * item }] }));
   return (
-    <View accessibilityRole="tablist" style={[styles.bar, { bottom: Math.max(insets.bottom - 12, space.m) }]}>
+    // „tabbar“ macht iOS zu „Tab, 1 von 5“, „tablist“ kennt nur Android.
+    <View accessibilityRole={Platform.OS === 'ios' ? 'tabbar' : 'tablist'} style={[styles.bar, { bottom: Math.max(insets.bottom - 12, space.m) }]}>
       {GLASS
-        ? <GlassView style={[StyleSheet.absoluteFill, styles.round]} />
+        ? <GlassView tintColor={`${c.card}99`} style={[StyleSheet.absoluteFill, styles.round]} />
         : <View style={[StyleSheet.absoluteFill, styles.round, { backgroundColor: c.card, borderWidth: 1, borderColor: c.line }]} />}
-      <Animated.View style={[styles.mark, { width: item, backgroundColor: c.text }, moving]} />
+      <Animated.View style={[styles.mark, { width: item, backgroundColor: c.accentSoft }, moving]} />
       {TABS.map((tab, i) => {
-        const color = near === i ? 'accentText' : 'text';
-        const label = t(ITEMS[tab].label);
+        const color = lit === i ? 'accentText' : 'text';
+        const label = tabLabel(tab);
         return (
           <Tap
             key={tab}
@@ -66,7 +70,7 @@ export function TabBar({ mark, current, onPress }: { mark: SharedValue<number>; 
 const styles = StyleSheet.create({
   bar: { position: 'absolute', left: space.l, right: space.l, height: HEIGHT, padding: PAD, flexDirection: 'row' },
   round: { borderRadius: HEIGHT / 2, borderCurve: 'continuous' },
-  mark: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: HEIGHT / 2, borderCurve: 'continuous', opacity: 0.12 },
+  mark: { position: 'absolute', left: PAD, top: PAD, bottom: PAD, borderRadius: HEIGHT / 2, borderCurve: 'continuous' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },
   label: { fontSize: 10, lineHeight: 13, fontWeight: '600', paddingHorizontal: 2 },
 });
