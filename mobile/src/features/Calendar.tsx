@@ -7,6 +7,7 @@ import type { Library } from '../core/types';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
 import { Card, Icon, IconButton, Tap, Text } from '../ui/kit';
+import { usePagerGesture } from '../ui/TabPager';
 import { radius, space, TOUCH, useColors } from '../ui/theme';
 import { ABSENCE_ICON, ABSENCE_NAME, rangeText } from './absence';
 import { shortDay } from './history';
@@ -47,9 +48,11 @@ export function Calendar({ library, shown, onChange, trained }: { library: Libra
   };
   const breaks = absencesOf(library).filter((a) => a.from.slice(0, 7) <= shown.month && lastDay(a).slice(0, 7) >= shown.month);
   const latest = shown.month >= today.slice(0, 7);
-  // Beginnt früher als das Wischen zwischen den Tabs und behält deshalb den Finger.
+  // Hier blättert Wischen den Monat um, nicht den Tab.
+  const pager = usePagerGesture();
   const pan = usePanGesture({
     runOnJS: true,
+    block: pager,
     activeOffsetX: [-10, 10],
     failOffsetY: [-14, 14],
     onDeactivate: (e) => {
