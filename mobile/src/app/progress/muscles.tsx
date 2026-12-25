@@ -7,8 +7,9 @@ import { BodyMap } from '../../features/BodyMap';
 import { muscleName } from '../../features/exercise-text';
 import { LEVEL_NAME, setsText } from '../../features/progress';
 import { t } from '../../lib/i18n';
-import { fullLibrary, langOf, useApp } from '../../state/store';
+import { fullLibrary, langOf, updatePrefs, useApp } from '../../state/store';
 import { Card, Group, Text } from '../../ui/kit';
+import { Segments } from '../../ui/Segments';
 import { space, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
 
@@ -19,12 +20,15 @@ export default function Muscles() {
   const c = useColors();
   const library = useApp(fullLibrary);
   const lang = useApp(langOf);
+  const figure = useApp((s) => s.prefs.figure ?? 'male');
   const now = useToday().getTime();
   const { groups, weeks } = useMemo(() => musclesPerWeek(library, now), [library, now]);
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.l }}>
       <Card>
-        <BodyMap height={260} levels={Object.fromEntries(groups.map((g) => [g.id, g.level]))} />
+        <BodyMap height={320} levels={Object.fromEntries(groups.map((g) => [g.id, g.level]))} />
+        <Segments label={t('figure')} value={figure} onChange={(next) => updatePrefs({ figure: next })}
+          options={[['male', t('figureMale')], ['female', t('figureFemale')]]} />
       </Card>
       <Group title={weeks ? t('musclesAverage', { n: weeks }) : t('musclesThisWeek')}>
         {groups.map((g, i) => {

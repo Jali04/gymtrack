@@ -305,6 +305,9 @@ name: Training von Anfang bis Ende
 - tapOn: 'Alle Muskeln'
 - assertVisible: 'Brust.*'
 - takeScreenshot: 09i-muskeln
+- tapOn: 'Frau'
+- takeScreenshot: 09i-muskeln-frau
+- tapOn: 'Mann'
 - tapOn:
     point: '8%,9%'
 # Körpergewicht eintragen und die Seite dazu ansehen.

@@ -32,6 +32,8 @@ export interface Prefs {
   photoLock?: boolean;
   /** Farbiger Rand bei Krank, Urlaub und Deload, an, solange hier nichts steht */
   modeFrame?: boolean;
+  /** Figur der Muskelkarte, sonst der Mann */
+  figure?: 'male' | 'female';
   /** Startseite gesehen */
   welcomed?: boolean;
 }
