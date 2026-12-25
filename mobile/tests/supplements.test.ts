@@ -7,7 +7,7 @@ import { dayKey, dayTime, shiftDay } from '../src/core/ease';
 import { mergeItem } from '../src/core/edits';
 import { fromSupplement, fromSupplementLog, supplementColumns, toSupplement } from '../src/core/rows';
 import {
-  dayPlan, doseOf, intakesOf, isDueOn, logId, parseAmount, refilled, regularity, stockOf, withActive, withDose,
+  dayNotice, dayPlan, doseOf, intakesOf, isDueOn, logId, parseAmount, refilled, regularity, stockOf, withActive, withDose,
 } from '../src/core/supplements';
 import type { Supplement, SupplementLog } from '../src/core/types';
 import { fakeDb } from './fake-db';
@@ -147,6 +147,20 @@ describe('Rechnen', () => {
     const { items, others } = dayPlan(lib, today);
     expect(items.map((x) => [x.supplement.id, x.due, x.taken])).toEqual([['d', false, true], ['s', true, false]]);
     expect(others.map((x) => x.id)).toEqual(['b']);
+  });
+  it('zählt für den Tab, was heute offen ist, und merkt knappen Vorrat', () => {
+    const paused = { active: false, pauses: [] };
+    const stocked = (size: number) => ({ dose: { amount: '5', unit: 'g' }, stock: { size, takenThen: 0 } });
+    const notice = (supplements: Supplement[], supplement_log: SupplementLog[] = []) => dayNotice(library({ supplements, supplement_log }), today);
+    const three = [supplement(), supplement({ id: 'b', name: 'B' }), supplement({ id: 'c', name: 'C', state: paused })];
+    expect(notice(three)).toEqual({ open: 2, low: false });
+    expect(notice(three, [tick(0, 'b'), tick(0, 'c')])).toEqual({ open: 1, low: false });
+    expect(notice([supplement(stocked(15))])).toEqual({ open: 1, low: true });
+    expect(notice([supplement(stocked(15))], [tick(0)])).toEqual({ open: 0, low: true });
+    // Leer steht nur in der Zeile. Pausiertes und heute nicht Geplantes warnt nicht.
+    expect(notice([supplement(stocked(5))], [tick(0)])).toEqual({ open: 0, low: false });
+    expect(notice([supplement({ ...stocked(15), state: paused }), supplement({ ...stocked(15), id: 'b', plan: { frequency: 'weekdays', days: [], every: null } })], [tick(0)])).toEqual({ open: 0, low: false });
+    expect(notice([])).toEqual({ open: 0, low: false });
   });
   it('zählt heute erst, wenn es genommen ist, und Pausen gar nicht', () => {
     expect(regularity(supplement(), ticks(1, 2, 3), today)).toEqual({ taken: 3, of: 29 });

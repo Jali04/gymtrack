@@ -2,7 +2,8 @@
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { editedExercise, formOf, newForm, withName, withType, type ExerciseForm } from '../src/core/exercise-edit';
 import { exerciseDomain, exerciseType, findExercise, findExercises } from '../src/core/exercises';
-import { cycleMuscle, detectedMuscles } from '../src/core/muscles';
+import { cycleMuscle, cycleSingle, detectedMuscles, singleMuscles } from '../src/core/muscles';
+import { regionsIn } from '../src/core/regions';
 import type { Workout } from '../src/core/types';
 import { fakeDb } from './fake-db';
 import { library, strength, workout } from './fixtures';
@@ -374,8 +375,45 @@ describe('Muskeln', () => {
     const one = cycleMuscle(l, { m_brachialis: 0.5, m_soleus: 1 }, 'chest');
     expect(one).toEqual({ m_brachialis: 0.5, m_soleus: 1, chest: 1 });
     expect(cycleMuscle(l, one, 'chest')).toMatchObject({ chest: 0.5 });
-    expect(cycleMuscle(l, one, 'calves')).toEqual({ m_brachialis: 0.5, chest: 1, calves: 0.5 });
+    expect(cycleMuscle(l, one, 'calves')).toEqual({ m_brachialis: 0.5, chest: 1, m_soleus: 0.5 });
     expect(cycleMuscle(l, one, 'biceps')).toEqual({ m_soleus: 1, chest: 1 });
+  });
+  it('ein Einzelmuskel ersetzt seine Gruppe mit demselben Anteil und gibt sie am Ende zurück', () => {
+    const l = library();
+    const upper = cycleSingle(l, { chest: 0.5, triceps: 1 }, 'm_pec_upper');
+    expect(upper).toEqual({ m_pec_upper: 0.5, triceps: 1 });
+    expect(cycleSingle(l, upper, 'm_pec_upper', 0.5)).toEqual({ chest: 0.5, triceps: 1 });
+    // Einmal durchgetippt: Der Hauptmuskel bleibt einer.
+    const tap = (m: Record<string, number>) => cycleSingle(l, m, 'm_pec_upper', 1);
+    expect(tap(tap(tap({ chest: 1 })))).toEqual({ chest: 1 });
+    expect(cycleSingle(l, upper, 'weg')).toBe(upper);
+  });
+  it('verschiedene Anteile in einer Gruppe lassen sich wieder herstellen', () => {
+    const l = library();
+    const mixed = { m_pec_upper: 1, m_pec_lower: 0.5 };
+    const off = cycleSingle(l, cycleSingle(l, mixed, 'm_pec_upper'), 'm_pec_upper');
+    expect(off).toEqual({ m_pec_lower: 0.5 });
+    expect(cycleSingle(l, off, 'm_pec_upper')).toEqual(mixed);
+    const both = cycleMuscle(l, mixed, 'chest');
+    expect(both).toEqual({ m_pec_upper: 0.5, m_pec_lower: 0.5 });
+    expect(cycleMuscle(l, both, 'chest')).toEqual({});
+  });
+  it('eigene Muskeln aus der Web-App stehen bei ihrer Gruppe, Kaputtes nicht', () => {
+    const l = library();
+    l.profile.settings = { ...l.profile.settings, customMuscles: [{ id: 'c_1', name: 'Hals', group: 'upper_back' }, { id: 'c_2', group: 'upper_back' }, null as any, { id: 'c_3', name: 'X', group: 'weg' }] };
+    const own = (group: string) => singleMuscles(l, group).filter((m) => m.id.startsWith('c_'));
+    expect(own('upper_back')).toEqual([{ id: 'c_1', de: 'Hals', en: 'Hals' }]);
+    expect(own('chest')).toEqual([]);
+    expect(cycleSingle(l, { upper_back: 1 }, 'c_1')).toEqual({ c_1: 1 });
+  });
+  it('Regionen: nur was es im Bereich gibt, Archiviertes nur auf Wunsch', () => {
+    const l = library();
+    l.exercises = [{ id: 'a', name: 'Bankdrücken', category: '' }, { id: 'b', name: 'Beinpresse', category: '' }, { id: 'c', name: 'Yoga', category: 'Mobility' }] as any;
+    l.profile.exerciseFlags = { b: { archived: true } };
+    const ids = (area: 'all' | 'gym' | 'mobility', archived: boolean) => regionsIn(l, area, archived).options.map((r) => r.id);
+    expect(ids('all', false)).toEqual(['chest']);
+    expect(ids('gym', true)).toEqual(['chest', 'legs']);
+    expect(ids('mobility', true)).toEqual([]);
   });
   it('erkannte Muskeln werden nicht gespeichert, gewählte schon', async () => {
     const app = await signedIn();

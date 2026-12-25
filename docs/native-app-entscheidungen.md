@@ -87,3 +87,15 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Rekorde sind golden. Geschätzte Rekorde bleiben ruhig. Bei Krank, Deload und Wiedereinstieg wird nicht gefeiert.
 - Die Muskelkarte zeigt eine anatomische Figur in Grau, trainierte Muskeln sind rot: je kräftiger, desto mehr Sätze. Mann oder Frau ist wählbar und bleibt auf dem Gerät.
 - Keine Übungsvideos: weder gekauft noch selbst in 3D animiert.
+
+## Vergleich mit der Web-App (2026-12-25)
+Nachgeholt wird, was beim Vergleich gefehlt hat und im Alltag nützt:
+- Der Pausentimer lässt sich ausschalten. Das merkt sich nur das Gerät.
+- Neben den fertigen Fragen an Claude gibt es ein Feld für die eigene.
+- Übungen lassen sich nach Körperregion filtern, auch beim Hinzufügen und Tauschen.
+- Wer es genauer will, wählt einzelne Muskeln statt der ganzen Gruppe. Eigene Muskeln aus der Web-App sind wählbar, neue legt die App nicht an.
+- Die Kurve einer Kraftübung zeigt auf Wunsch das schwerste Gewicht.
+- Heute noch offene Supplements stehen als Zahl am Tab „Ernährung“. Ist nichts mehr offen, aber eins davon wird knapp, steht dort ein Punkt.
+- Ein Wiedereinstieg von Claude lässt sich vorzeitig beenden.
+
+Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- und Seilspring-Timer, Rechner für das Maximum, Vorschläge für die nächste Übung, Eiweiß-Hinweis nach dem Training, Pause im Vollbild, Verlauf als Text, weitere Kurven, Löffelgröße bei Supplements, Krank und Urlaub über den Kalendertag, eigener Kalorien-Abstand.

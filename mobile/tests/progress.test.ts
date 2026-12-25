@@ -1,6 +1,6 @@
 import { isAssisted } from '../src/core/exercises';
 import {
-  change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weekStreak,
+  change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weekStreak, weightCurve,
 } from '../src/core/progress';
 import type { Absence, Library, Workout, WorkoutSet } from '../src/core/types';
 import { summarize } from '../src/core/workout';
@@ -68,6 +68,12 @@ describe('Kurven', () => {
     expect(curve(lib([log(1, 'e1', [strength(50, 15)]), log(8, 'e1', [strength(50, 12)])]), 'e1')).toMatchObject({ metric: 'load', points: [{ value: 600 }, { value: 750 }] });
   });
 
+  it('schwerstes Gewicht als zweite Kurve, aber nicht, wo die erste es schon zeigt', () => {
+    const l = lib([log(1, 'e1', [strength(200, 1, { type: 'W' }), strength(80, 3), strength(70, 10)]), log(8, 'e1', [strength(75, 8)]), log(1, 'k', [strength(10, 5)])]);
+    expect(weightCurve(curve(l, 'e1')!)).toMatchObject({ metric: 'weight', points: [{ value: 75 }, { value: 80 }] });
+    expect(weightCurve(curve(l, 'k')!)).toBeNull();
+  });
+
   it('Körpergewicht: Wiederholungen, mit Zusatzgewicht das Gewicht', () => {
     expect(curve(lib([log(1, 'k', [strength(0, 9), strength(0, 7)])]), 'k')).toMatchObject({ metric: 'reps', points: [{ value: 9 }] });
     expect(curve(lib([log(1, 'k', [strength(10, 5)]), log(3, 'k', [strength(5, 5)])]), 'k')).toMatchObject({ metric: 'added', points: [{ value: 5 }, { value: 10 }] });
@@ -97,6 +103,7 @@ describe('Kurven', () => {
     expect(change(metric, points)).toBeCloseTo(10);
     expect(change(metric, points.slice(1))).toBeNull();
     expect(change('added', points)).toBeNull();
+    expect(change('weight', points)).toBeNull();
   });
 
   it('zweimal dieselbe Übung im Training ergibt einen Punkt', () => {
