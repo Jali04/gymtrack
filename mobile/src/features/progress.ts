@@ -4,7 +4,7 @@ import type { ExerciseBest, Level, Metric, Point } from '../core/progress';
 import { locale, t, type TextKey } from '../lib/i18n';
 
 export const METRIC_NAME: Record<Metric, TextKey> = {
-  e1rm: 'metricE1rm', load: 'metricLoad', reps: 'metricReps', added: 'metricAdded', secs: 'metricSecs', km: 'metricKm', minutes: 'metricMinutes',
+  e1rm: 'metricE1rm', weight: 'bestWeight', load: 'metricLoad', reps: 'metricReps', added: 'metricAdded', secs: 'metricSecs', km: 'metricKm', minutes: 'metricMinutes',
 };
 
 export const BEST_NAME: Record<ExerciseBest['kind'], TextKey> = {
