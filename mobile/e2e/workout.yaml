@@ -302,12 +302,19 @@ name: Training von Anfang bis Ende
     point: '8%,9%'
 - scrollUntilVisible:
     element: 'Alle Muskeln'
+    centerElement: true
 - tapOn: 'Alle Muskeln'
 - assertVisible: 'Brust.*'
 - takeScreenshot: 09i-muskeln
 - tapOn: 'Frau'
+- assertVisible:
+    text: 'Frau'
+    selected: true
 - takeScreenshot: 09i-muskeln-frau
 - tapOn: 'Mann'
+- assertVisible:
+    text: 'Mann'
+    selected: true
 - tapOn:
     point: '8%,9%'
 # Körpergewicht eintragen und die Seite dazu ansehen.

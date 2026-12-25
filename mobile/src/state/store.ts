@@ -483,6 +483,9 @@ export function updatePrefs(patch: Partial<Prefs>) {
   set({ prefs });
 }
 
+/** Aus einer Sicherung kann dort alles stehen. */
+export const figureOf = (s: AppState) => (s.prefs.figure === 'female' ? 'female' : 'male');
+
 /** Nur ganz am Anfang, bis man ohne Konto loslegt oder sich anmeldet. */
 export const showsWelcome = (s: AppState): boolean => s.scope === GUEST && !s.prefs.welcomed;
 
