@@ -159,11 +159,12 @@ name: Training von Anfang bis Ende
 # Anstrengung zum gerade abgehakten Satz.
 - tapOn: '2 Wiederholungen übrig'
 - assertNotVisible: 'Wie viele saubere Wiederholungen wären noch gegangen?'
-# Pause um 2:30 verlängern: Auf langsamen Macs dauern der Mitteilungs-Dialog und
+# Pause um 5:00 verlängern: Auf langsamen Macs dauern der Mitteilungs-Dialog und
 # der Neustart zusammen länger als die Pause, dann wäre sie zu Recht vorbei.
+# Allein der Neustart hat schon 4:30 gebraucht.
 - tapOn:
     text: '15 Sekunden mehr'
-    repeat: 10
+    repeat: 20
     delay: 200
 # Neustart mitten im Training: nichts darf verloren gehen.
 - stopApp
@@ -189,7 +190,7 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 06b-sperrbildschirm
 - extendedWaitUntil:
     visible: '.*Pause beendet.*'
-    timeout: 330000
+    timeout: 480000
     optional: true
 # iOS schaltet den Countdown frühestens 2 Minuten nach der letzten Änderung um.
 # Der Text kommt nie, das ist nur Wartezeit.
