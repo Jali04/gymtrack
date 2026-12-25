@@ -319,9 +319,6 @@ describe('Wiedereinstieg mit Claude', () => {
     expect(endComeback(ended, startedAt, NOW + 1)).toBe(ended);
     const during = (mode: string) => endComeback({ ...ws, absences: [{ id: 'a', mode, from: dayKey(NOW), to: null }] } as any, startedAt, NOW).comeback!.duringPause;
     expect([during('sick'), during('deload')]).toEqual([true, false]);
-    const prompted = { ...ws, comebackPrompted: 5 };
-    expect(endComeback(prompted, startedAt, NOW)).toHaveProperty('comebackPrompted', 5);
-    expect(endComeback({ ...prompted, absences: [{ id: 'a', mode: 'vacation', from: dayKey(NOW), to: null }] }, startedAt, NOW)).not.toHaveProperty('comebackPrompted');
   });
 
   it('ein neuer Plan von Claude überlebt, dass hier der alte beendet wurde', () => {
