@@ -331,12 +331,7 @@ function coachAskClaude() {
   const prompt = en
     ? `My DSCPLN coach says today:\n${lines}\n\nLook at my data and tell me concretely what I should do this week.`
     : `Mein DSCPLN-Coach sagt heute:\n${lines}\n\nSchau dir meine Daten an und sag mir konkret, was ich diese Woche machen soll.`;
-  if (typeof openAiCoach === 'function') openAiCoach();
-  const input = document.getElementById('claudePromptInput');
-  if (input) {
-    input.value = prompt;
-    if (typeof updateClaudeSendState === 'function') updateClaudeSendState();
-  }
+  if (typeof openClaudeWith === 'function') openClaudeWith(prompt);
 }
 
 window.getCoachInsights = getCoachInsights;
