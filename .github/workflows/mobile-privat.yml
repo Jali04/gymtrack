@@ -1,7 +1,8 @@
 name: Private App
 
 # Die App mit der echten Datenbank, für das eigene iPhone (mobile/README.md).
-# Läuft nur auf Knopfdruck und wenn sich diese Datei ändert. Hier wird nur gebaut:
+# Eine installierbare App entsteht nur auf Knopfdruck von main. Ändert ein PR diese
+# Datei, wird nur geprüft, ob der Build noch klappt. Hier wird nur gebaut:
 # Anmeldung und Abgleich testet mobile.yml ausschließlich gegen die Test-Datenbank.
 on:
   workflow_dispatch:
@@ -24,6 +25,8 @@ env:
   APP_VARIANT: production
   # Vorläufig und nur zum Selbstinstallieren. Die endgültige App-ID legt Jali vor dem ersten Store-Upload fest.
   DSCPLN_APP_ID: app.dscpln.privat
+  # Steht in der App unter „Version“, damit klar ist, welcher Stand installiert ist.
+  DSCPLN_BUILD_NUMBER: ${{ github.run_number }}
   EXPO_NO_TELEMETRY: '1'
 
 jobs:
@@ -40,6 +43,8 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
       - run: npx expo prebuild -p ios
       - name: Bauen
         run: |
@@ -53,14 +58,17 @@ jobs:
           # Eigene ID, sonst würde sie die Dev-App ersetzen und deren Testdaten übernehmen.
           [ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$DSCPLN_APP_ID" ]
           [ "$(plutil -extract CFBundleIdentifier raw "$widget/Info.plist")" = "$DSCPLN_APP_ID.rest" ]
+          [ "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$DSCPLN_BUILD_NUMBER" ]
           [ "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = DSCPLN ]
           # Genau eine Datenbank: die echte, nicht die Test-Datenbank.
           grep -q delftllxvzpkbdarqdpd "$app/EXConstants.bundle/app.config"
+          grep -q "\"buildNumber\":\"$DSCPLN_BUILD_NUMBER\"" "$app/EXConstants.bundle/app.config"
           if grep -rq dbvmnxbwzvuqbptfjaeu "$app"; then echo 'Test-Datenbank in der App'; exit 1; fi
           mkdir -p ipa/Payload && cp -R "$app" ipa/Payload/
           (cd ipa && zip -qry DSCPLN-Privat.ipa Payload)
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
-          name: DSCPLN-Privat-iPhone
+          name: DSCPLN-Privat-iPhone-${{ github.run_number }}
           path: mobile/ipa/DSCPLN-Privat.ipa
           retention-days: 14
