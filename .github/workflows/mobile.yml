@@ -21,7 +21,7 @@ defaults:
     working-directory: mobile
 
 env:
-  # Immer die Entwicklungs-App mit der Test-Datenbank. Hier wird nie gegen Prod gebaut.
+  # Immer die Entwicklungs-App mit der Test-Datenbank. Hier wird nie gegen Prod gebaut, das macht nur mobile-privat.yml.
   APP_VARIANT: development
   EXPO_NO_TELEMETRY: '1'
 

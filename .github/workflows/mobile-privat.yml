@@ -1,0 +1,66 @@
+name: Private App
+
+# Die App mit der echten Datenbank, für das eigene iPhone (mobile/README.md).
+# Läuft nur auf Knopfdruck und wenn sich diese Datei ändert. Hier wird nur gebaut:
+# Anmeldung und Abgleich testet mobile.yml ausschließlich gegen die Test-Datenbank.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/mobile-privat.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-privat-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+env:
+  APP_VARIANT: production
+  # Vorläufig und nur zum Selbstinstallieren. Die endgültige App-ID legt Jali vor dem ersten Store-Upload fest.
+  DSCPLN_APP_ID: app.dscpln.privat
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  build:
+    name: Unsignierte App bauen
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: npm ci
+      - run: npx expo prebuild -p ios
+      - name: Bauen
+        run: |
+          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLN -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
+      - name: Prüfen und packen
+        run: |
+          app=build/Build/Products/Release-iphoneos/DSCPLN.app
+          widget="$app/PlugIns/RestWidget.appex"
+          # Eigene ID, sonst würde sie die Dev-App ersetzen und deren Testdaten übernehmen.
+          [ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$DSCPLN_APP_ID" ]
+          [ "$(plutil -extract CFBundleIdentifier raw "$widget/Info.plist")" = "$DSCPLN_APP_ID.rest" ]
+          [ "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = DSCPLN ]
+          # Genau eine Datenbank: die echte, nicht die Test-Datenbank.
+          grep -q delftllxvzpkbdarqdpd "$app/EXConstants.bundle/app.config"
+          if grep -rq dbvmnxbwzvuqbptfjaeu "$app"; then echo 'Test-Datenbank in der App'; exit 1; fi
+          mkdir -p ipa/Payload && cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry DSCPLN-Privat.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DSCPLN-Privat-iPhone
+          path: mobile/ipa/DSCPLN-Privat.ipa
+          retention-days: 14
