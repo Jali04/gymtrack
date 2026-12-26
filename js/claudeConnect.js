@@ -78,8 +78,8 @@ function renderClaudeConnect() {
   set('lblClaudeTitle', 'Claude fragen', 'Ask Claude');
   set('btnClaudeSend', 'An Claude senden ↗', 'Send to Claude ↗');
   set('lblClaudeNote',
-    'Claude öffnet sich mit deiner Frage und liest dafür deine DSCPLN-Daten. Die Frage wird auch kopiert, falls sie dort nicht schon drinsteht.',
-    'Claude opens with your question and reads your DSCPLN data for it. The question is also copied in case it is not filled in there.');
+    'Claude öffnet sich mit deiner Frage und liest dafür deine DSCPLN-Daten. Mit dem Senden oder Antippen einer Schnellfrage willigst du ausdrücklich ein, dass die Frage samt Gesundheitsangaben darin an Anthropic in den USA geht. Dort ist der Datenschutz möglicherweise schwächer als in der EU. Die Frage wird auch kopiert, falls sie dort nicht schon drinsteht.',
+    'Claude opens with your question and reads your DSCPLN data for it. By sending or tapping a quick question, you explicitly consent to the question, including any health details in it, going to Anthropic in the USA. Data protection there may be weaker than in the EU. The question is also copied in case it is not filled in there.');
   set('lblClaudeIdeas', 'Schnellfragen', 'Quick questions');
   set('lblClaudeSetupSummary', 'Noch nicht verbunden? Einmal einrichten (2 Minuten)', 'Not connected yet? One-time setup (2 minutes)');
   set('lblClaudeIntro',
@@ -230,14 +230,27 @@ function openAiCoach() {
   renderClaudeConnect();
 }
 
+// Opens the prompt window with a question filled in. Questions built from the
+// person's entries go this way: they can contain health data, so they are read
+// first and only leave the device with "Send to Claude".
+function openClaudeWith(prompt) {
+  openAiCoach();
+  const input = document.getElementById('claudePromptInput');
+  if (!input) return;
+  input.value = prompt;
+  input.scrollTop = 0;
+  updateClaudeSendState();
+}
+
 function askCoachAboutNutrition() {
-  askClaude(_ccEn()
+  openClaudeWith(_ccEn()
     ? 'Analyse my nutrition and meal plan against my goals and weight trend, and suggest a better plan.'
     : 'Analysier meine Ernährung und meinen Ernährungsplan im Vergleich zu meinen Zielen und meinem Gewichtsverlauf und schlag mir einen besseren Plan vor.');
 }
 
 window.openAiCoach = openAiCoach;
 window.askClaude = askClaude;
+window.openClaudeWith = openClaudeWith;
 window.askCoachAboutNutrition = askCoachAboutNutrition;
 window.copyClaudeConnectorUrl = copyClaudeConnectorUrl;
 window.openClaudeConnectorSettings = openClaudeConnectorSettings;
