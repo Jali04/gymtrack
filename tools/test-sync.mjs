@@ -629,7 +629,7 @@ async function comebackAfter(mine, theirs, forget) {
     delete a.storage.dscpln_sync_profile; delete a.storage.dscpln_sync_memory;
     a.storage.gym_profile_updated_at = String(now); // this device counts as the newer side
   }
-  a.db.weekStatus = { ...a.db.weekStatus, comeback: mine }; await a.save(); await a.sync();
+  a.db.weekStatus = { ...a.db.weekStatus, comeback: mine, lastPause: { at: 7 } }; await a.save(); await a.sync();
   const saved = cloud.get('profiles', 'u1').week_status;
   assert.deepEqual(copy(a.db.weekStatus.comeback), saved.comeback);
   return saved;
@@ -641,6 +641,7 @@ test('Wiedereinstieg: das Ende des alten Plans verdrängt den neuen von Claude n
   const saved = await comebackAfter(ended, fresh);
   assert.deepEqual(saved.comeback, fresh);
   assert.equal(saved.mode, 'deload');
+  assert.deepEqual(saved.lastPause, { at: 7 });
 });
 
 test('Wiedereinstieg: der neue Plan kommt an, während das Ende hochgeladen wird', async () => {
@@ -658,6 +659,13 @@ test('Wiedereinstieg: der neue Plan kommt an, während das Ende hochgeladen wird
 
 test('Wiedereinstieg: ein hier neu gestarteter gilt vor dem alten', async () => {
   assert.deepEqual((await comebackAfter(fresh, ended)).comeback, fresh);
+});
+
+test('Wiedereinstieg: nur eine Seite geändert, das gilt auch bei früherem Start', async () => {
+  const active = { status: 'active', startedAt: 100, plan: { x: 1 } };
+  const earlier = { ...fresh, startedAt: 50 };
+  assert.deepEqual((await comebackAfter(earlier, active)).comeback, earlier);
+  assert.deepEqual((await comebackAfter(active, earlier)).comeback, earlier);
 });
 
 test('Wiedereinstieg: derselbe Plan bleibt beendet', async () => {
