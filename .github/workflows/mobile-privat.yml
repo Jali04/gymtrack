@@ -30,11 +30,21 @@ env:
   EXPO_NO_TELEMETRY: '1'
 
 jobs:
-  build:
-    name: Unsignierte App bauen
+  # GitHub hat oft keinen Mac frei und bricht wartende Jobs nach etwa 15 Minuten ab.
+  # Dann stellt sich der nächste Versuch neu an. Ein echter Fehler wird nicht wiederholt.
+  build1:
+    name: Unsignierte App bauen, Versuch 1
     runs-on: macos-26
     timeout-minutes: 60
-    steps:
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: &outputs
+      started: ${{ steps.start.outputs.started }}
+      ok: ${{ steps.finish.outputs.ok }}
+    steps: &steps
+      - id: start
+        working-directory: .
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -72,3 +82,75 @@ jobs:
           name: DSCPLN-Privat-iPhone-${{ github.run_number }}
           path: mobile/ipa/DSCPLN-Privat.ipa
           retention-days: 14
+      - id: finish
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
+
+  build2:
+    name: Unsignierte App bauen, Versuch 2
+    needs: build1
+    if: ${{ !cancelled() && needs.build1.result != 'skipped' && needs.build1.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build3:
+    name: Unsignierte App bauen, Versuch 3
+    needs: build2
+    if: ${{ !cancelled() && needs.build2.result != 'skipped' && needs.build2.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build4:
+    name: Unsignierte App bauen, Versuch 4
+    needs: build3
+    if: ${{ !cancelled() && needs.build3.result != 'skipped' && needs.build3.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build5:
+    name: Unsignierte App bauen, Versuch 5
+    needs: build4
+    if: ${{ !cancelled() && needs.build4.result != 'skipped' && needs.build4.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build6:
+    name: Unsignierte App bauen, Versuch 6
+    needs: build5
+    if: ${{ !cancelled() && needs.build5.result != 'skipped' && needs.build5.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  result:
+    name: Ergebnis
+    needs: [build1, build2, build3, build4, build5, build6]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - working-directory: .
+        env:
+          OK: ${{ contains(needs.*.outputs.ok, 'true') }}
+          STARTED: ${{ contains(needs.*.outputs.started, 'true') }}
+        run: |
+          [ "$STARTED" = true ] || echo "::error::GitHub hatte keinen Mac frei."
+          [ "$OK" = true ]
