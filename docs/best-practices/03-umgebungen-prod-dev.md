@@ -51,7 +51,7 @@ Neue Migrationen laufen zuerst in Dev, dann mit OK in Prod. Für Web-App und MCP
 
 ## Native App
 
-Die Dev-App („DSCPLN Dev“) hat eine eigene App-ID und nutzt nur das Dev-Projekt; sie lehnt die Prod-Projekt-ID im Code ab. Nur Builds der Store-App (TestFlight und Store) kennen Prod. Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), Ablauf in [10](10-native-apps-app-stores.md).
+Die Dev-App („DSCPLN Dev“) hat eine eigene App-ID und nutzt nur das Dev-Projekt; sie lehnt die Prod-Projekt-ID im Code ab. Prod kennen nur die Store-App (TestFlight und Store) und bis dahin die private App zum Selbstinstallieren. Regeln in [`CLAUDE.md`](../../CLAUDE.md#native-app-mobile), Ablauf in [10](10-native-apps-app-stores.md).
 
 ## Eigene Domain
 
