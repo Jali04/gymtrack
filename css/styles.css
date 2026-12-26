@@ -4189,7 +4189,7 @@ body.modal-open .fab-add { display: none; }
 .claude-steps { margin: 0 0 4px 18px; padding: 0; font-size: 13.5px; line-height: 1.55; color: var(--text); }
 .claude-steps li { margin-bottom: 4px; }
 .claude-prompts { display: flex; flex-wrap: wrap; gap: 8px; }
-.claude-prompt-chip { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 8px 12px; font-size: 12.5px; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+.claude-prompt-chip { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; min-height: 44px; font-size: 12.5px; font-family: 'DM Sans', sans-serif; cursor: pointer; }
 .claude-prompt-chip:active { transform: scale(0.97); }
 .claude-grant-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .claude-inline-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
