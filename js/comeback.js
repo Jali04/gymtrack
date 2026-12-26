@@ -295,13 +295,13 @@ function hasClaudeComebackPlan() {
 function _cbClaudePrompt(st) {
   const en = _cbEn();
   const gap = st.kind === 'offer' ? st.gapDays : (st.cb && st.cb.gapDays);
-  const reason = st.kind === 'offer' ? st.reason : (st.cb && st.cb.reason);
+  // Not the reason (illness …): Claude reads it through the connector if it needs it.
   return en
-    ? `I'm coming back after ${gap} days without training (${_cbReasonLabel(reason)}). Set up my warm-up in DSCPLN:\n` +
+    ? `I'm coming back after ${gap} days without training. Set up my warm-up in DSCPLN:\n` +
       `1. Read get_overview (incl. absences) and get_comeback_basis: my active program and my most recent workouts, with my last sets before the break.\n` +
       `2. Decide whether one warm-up unit is enough or a short plan of several units is better, and for how many days it should stay. Give easier targets per exercise (sets × reps × weight). Only use exercises from my active program or my most recent workouts, no old exercises I haven't done in ages, and do not create new exercises or templates.\n` +
       `3. Show me the units briefly. After my OK, save them with set_comeback_plan (with valid_days). They are temporary and disappear automatically afterwards.`
-    : `Ich steige nach ${gap} Tagen ohne Training wieder ein (${_cbReasonLabel(reason)}). Leg mir den Wiedereinstieg in DSCPLN an:\n` +
+    : `Ich steige nach ${gap} Tagen ohne Training wieder ein. Leg mir den Wiedereinstieg in DSCPLN an:\n` +
       `1. Lies get_overview (inkl. Abwesenheiten) und get_comeback_basis: mein aktiver Plan und meine letzten Trainings, mit meinen letzten Sätzen vor der Pause.\n` +
       `2. Entscheide, ob eine Aufwärm-Einheit reicht oder ein kurzer Aufwärmplan mit mehreren Einheiten besser ist, und wie viele Tage er gelten soll. Gib pro Übung leichtere Ziele an (Sätze × Wdh × Gewicht). Nimm nur Übungen aus meinem aktiven Plan oder meinen letzten Trainings, keine alten Übungen, die ich ewig nicht gemacht habe, und leg keine neuen Übungen oder Vorlagen an.\n` +
       `3. Zeig mir die Einheiten kurz. Nach meinem OK speicherst du sie mit set_comeback_plan (mit valid_days). Sie sind vorübergehend und verschwinden danach automatisch.`;
@@ -309,8 +309,8 @@ function _cbClaudePrompt(st) {
 
 function askClaudeComeback() {
   const st = getComebackState();
-  if (!st || typeof askClaude !== 'function') return;
-  askClaude(_cbClaudePrompt(st));
+  if (!st || typeof openClaudeWith !== 'function') return;
+  openClaudeWith(_cbClaudePrompt(st));
 }
 
 /* ---- „Willkommen zurück“: einmal pro Pause von selbst anbieten ---- */
@@ -355,7 +355,7 @@ function renderComebackPrompt(st) {
     <div class="comeback-text" style="margin:0 0 14px;font-size:14px;">${en
       ? `${st.gapDays} days without training (${_cbReasonLabel(st.reason)}). Don't jump straight back into full sessions — warm up first.`
       : `${st.gapDays} Tage ohne Training (${_cbReasonLabel(st.reason)}). Steig nicht direkt voll ein, wärm dich erst auf.`}</div>
-    <button class="btn btn-primary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');askClaudeComeback()">✳️ ${en ? 'Warm-up with Claude ↗' : 'Wiedereinstieg mit Claude ↗'}</button>
+    <button class="btn btn-primary" style="width:100%;margin:0 0 8px;" onclick="askClaudeComeback();closeModal('comebackModal')">✳️ ${en ? 'Warm-up with Claude ↗' : 'Wiedereinstieg mit Claude ↗'}</button>
     <div class="comeback-text" style="margin:-2px 0 10px;font-size:12px;">${en
       ? 'Claude looks at your plan and decides: one warm-up unit or a short warm-up plan. It shows up here and disappears automatically afterwards.'
       : 'Claude schaut sich deinen Plan an und legt eine Aufwärm-Einheit oder einen kurzen Aufwärmplan an. Der erscheint hier und verschwindet danach automatisch.'}</div>

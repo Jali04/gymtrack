@@ -620,6 +620,68 @@ test('Profil: zwei Geräte tragen je eine Pause ein', async () => {
   assert.deepEqual(ids(a.db.weekStatus.absences), ['x', 'y']);
 });
 
+// The device ends its plan (startedAt 100) while the cloud gets another version of it.
+async function comebackAfter(mine, theirs, forget) {
+  const { cloud, a } = await twoDevices(d => { d.weekStatus = { ...d.weekStatus, comeback: { status: 'active', startedAt: 100, plan: { x: 1 } } }; });
+  const row = cloud.get('profiles', 'u1');
+  row.week_status = { ...row.week_status, comeback: theirs, mode: 'deload' }; row.updated_at = now; wait(1000);
+  if (forget) {
+    delete a.storage.dscpln_sync_profile; delete a.storage.dscpln_sync_memory;
+    a.storage.gym_profile_updated_at = String(now); // this device counts as the newer side
+  }
+  a.db.weekStatus = { ...a.db.weekStatus, comeback: mine, lastPause: { at: 7 } }; await a.save(); await a.sync();
+  const saved = cloud.get('profiles', 'u1').week_status;
+  assert.deepEqual(copy(a.db.weekStatus.comeback), saved.comeback);
+  return saved;
+}
+const ended = { status: 'done', startedAt: 100, endedAt: 900, hadClaudePlan: true };
+const fresh = { status: 'active', startedAt: 500, plan: { y: 2 }, units: [{ exercises: [] }] };
+
+test('Wiedereinstieg: das Ende des alten Plans verdrängt den neuen von Claude nicht', async () => {
+  const saved = await comebackAfter(ended, fresh);
+  assert.deepEqual(saved.comeback, fresh);
+  assert.equal(saved.mode, 'deload');
+  assert.deepEqual(saved.lastPause, { at: 7 });
+});
+
+test('Wiedereinstieg: der neue Plan kommt an, während das Ende hochgeladen wird', async () => {
+  const { cloud, a } = await twoDevices(d => { d.weekStatus = { ...d.weekStatus, comeback: { ...ended, status: 'active' } }; });
+  a.afterSelect = async table => {
+    if (table !== 'profiles') return;
+    a.afterSelect = null;
+    const row = cloud.get('profiles', 'u1');
+    row.week_status = { ...row.week_status, comeback: fresh }; row.updated_at = now; wait(10);
+  };
+  a.db.weekStatus = { ...a.db.weekStatus, comeback: ended }; await a.save(); await settle();
+  assert.deepEqual(cloud.get('profiles', 'u1').week_status.comeback, fresh);
+  assert.deepEqual(copy(a.db.weekStatus.comeback), fresh);
+});
+
+test('Wiedereinstieg: ein hier neu gestarteter gilt vor dem alten', async () => {
+  assert.deepEqual((await comebackAfter(fresh, ended)).comeback, fresh);
+});
+
+test('Wiedereinstieg: nur eine Seite geändert, das gilt auch bei früherem Start', async () => {
+  const active = { status: 'active', startedAt: 100, plan: { x: 1 } };
+  const earlier = { ...fresh, startedAt: 50 };
+  assert.deepEqual((await comebackAfter(earlier, active)).comeback, earlier);
+  assert.deepEqual((await comebackAfter(active, earlier)).comeback, earlier);
+});
+
+test('Wiedereinstieg: derselbe Plan bleibt beendet', async () => {
+  assert.deepEqual((await comebackAfter(ended, { ...fresh, startedAt: 100 })).comeback, ended);
+});
+
+test('Wiedereinstieg: erster Abgleich, eine Ablehnung hier beendet den Plan des Kontos nicht', async () => {
+  const dismissed = { status: 'dismissed', startedAt: 800 };
+  assert.deepEqual((await comebackAfter(dismissed, fresh, true)).comeback, fresh);
+  assert.deepEqual((await comebackAfter(dismissed, fresh)).comeback, dismissed);
+});
+
+test('Wiedereinstieg: auch ohne Gedächtnis gilt der neuere Plan', async () => {
+  assert.deepEqual((await comebackAfter(ended, fresh, true)).comeback, fresh);
+});
+
 test('Offline verworfenes Training läuft nicht wieder an', async () => {
   const { cloud, a } = await twoDevices();
   a.db.currentWorkout = { id: 'run', startTime: now, exercises: [] }; await a.save(); wait(1000);
