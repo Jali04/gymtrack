@@ -30,18 +30,21 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. U
 
 ## Test und Produktion
 
-| | DSCPLN Dev | DSCPLN |
-|---|---|---|
-| `APP_VARIANT` | nicht gesetzt oder `development` | `production` |
-| App-ID | `app.dscpln.dev` | `DSCPLN_APP_ID` (noch nicht entschieden) |
-| Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod |
-| Erkennbar an | gelbem DEV im Icon und in der App | |
+| | DSCPLN Dev | DSCPLN (privat) | DSCPLN (Store) |
+|---|---|---|---|
+| `APP_VARIANT` | nicht gesetzt oder `development` | `production` | `production` |
+| App-ID | `app.dscpln.dev` | `app.dscpln.privat`, vorläufig | noch nicht entschieden |
+| Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod | Prod |
+| Gebaut von | `mobile.yml` | `mobile-privat.yml` | noch nichts |
+| Erkennbar an | gelbem DEV im Icon und in der App | normalem Icon | normalem Icon |
+
+**Die private App arbeitet mit dem echten Konto.** Sie wird wie die Dev-App mit Sideloadly installiert (Artefakt `DSCPLN-Privat-iPhone` des Workflows „Private App“, dort „Run workflow“). Jede Ausgabe wird wie ein Prod-Release freigegeben. Vorher müssen alle Migrationen in Prod sein, die die App braucht. Fortschrittsfotos und noch nicht hochgeladene Trainings liegen nur auf dem Handy: die App nie löschen, ohne vorher unter „Deine Daten“ eine Sicherung zu speichern, sondern immer darüber installieren. Die spätere Store-App ist eine andere App; Fotos kommen über die Sicherung dorthin.
 
 Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt) oder in der App. Die Bestätigungsmail kommt im Test-Projekt nicht sicher an, das Dashboard ist der verlässliche Weg. Dort nur Testdaten verwenden, nie echte kopieren.
 
 „Passwort vergessen“ ist in der Entwicklungs-App ausgeblendet, weil es zur Testdatenbank keine Webseite gibt. „Konto löschen“ braucht die Edge Function `delete-account` im Test-Projekt.
 
-Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
+Alle lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
 
 ## Aufbau
 
