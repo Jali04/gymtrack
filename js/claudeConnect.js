@@ -93,6 +93,7 @@ function renderClaudeConnect() {
   set('lblClaudeGrants', 'Verbundene Apps', 'Connected apps');
 
   const promptInput = document.getElementById('claudePromptInput');
+  if (promptInput) promptInput.setAttribute('aria-label', en ? 'Your question to Claude' : 'Deine Frage an Claude');
   if (promptInput) promptInput.placeholder = en
     ? 'What do you want to know? For example: How was my training week?'
     : 'Was willst du wissen? Zum Beispiel: Wie war meine Trainingswoche?';
@@ -227,17 +228,28 @@ function openClaudeConnectorSettings() {
 // Kept under the old name: the header button, the guide and other modules call it.
 function openAiCoach() {
   if (typeof openModal === 'function') openModal('aiCoachModal');
+  const input = document.getElementById('claudePromptInput');
+  if (input) {
+    // A filled-in question must not come up again the next time; an own draft stays.
+    if (input.value === _ccPrefilled) input.value = '';
+    _ccPrefilled = null;
+    input.rows = 4;
+  }
   renderClaudeConnect();
+  const title = document.getElementById('lblClaudeTitle');
+  if (title) title.focus({ preventScroll: true }); // for screen readers; not the field, that opens the keyboard
 }
 
 // Opens the prompt window with a question filled in. Questions built from the
 // person's entries go this way: they can contain health data, so they are read
 // first and only leave the device with "Send to Claude".
+let _ccPrefilled = null;
 function openClaudeWith(prompt) {
   openAiCoach();
   const input = document.getElementById('claudePromptInput');
   if (!input) return;
-  input.value = prompt;
+  input.value = _ccPrefilled = prompt;
+  input.rows = 7;
   input.scrollTop = 0;
   updateClaudeSendState();
 }

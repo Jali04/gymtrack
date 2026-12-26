@@ -2055,18 +2055,18 @@
 
   <!-- Claude Modal: prompt window + connector setup (replaces the old in-app AI coach) -->
   <div class="modal-overlay" id="aiCoachModal">
-    <div class="modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="lblClaudeTitle">
       <div class="modal-handle"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <div class="modal-title" id="lblClaudeTitle">Claude fragen</div>
+        <div class="modal-title" id="lblClaudeTitle" tabindex="-1" style="outline:none;">Claude fragen</div>
         <div class="close-btn" onclick="closeModal('aiCoachModal')">✕</div>
       </div>
 
-      <textarea class="form-input claude-prompt-input" id="claudePromptInput" rows="4"
+      <textarea class="form-input claude-prompt-input" id="claudePromptInput" rows="4" aria-label="Deine Frage an Claude"
         placeholder="Was willst du wissen? Zum Beispiel: Wie war meine Trainingswoche?"
         oninput="updateClaudeSendState()"
         onkeydown="if((event.ctrlKey || event.metaKey) && event.key==='Enter') { event.preventDefault(); sendClaudePrompt(); }"></textarea>
-      <button class="btn btn-primary claude-send-btn" id="btnClaudeSend" onclick="sendClaudePrompt()" disabled>An Claude senden ↗</button>
+      <button class="btn btn-primary claude-send-btn" id="btnClaudeSend" aria-describedby="lblClaudeNote" onclick="sendClaudePrompt()" disabled>An Claude senden ↗</button>
       <p class="claude-note" id="lblClaudeNote">Claude öffnet sich mit deiner Frage und liest dafür deine DSCPLN-Daten. Mit dem Senden oder Antippen einer Schnellfrage willigst du ausdrücklich ein, dass die Frage samt Gesundheitsangaben darin an Anthropic in den USA geht. Dort ist der Datenschutz möglicherweise schwächer als in der EU. Die Frage wird auch kopiert, falls sie dort nicht schon drinsteht.</p>
 
       <div class="claude-section-label" id="lblClaudeIdeas">Schnellfragen</div>

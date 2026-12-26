@@ -355,7 +355,7 @@ function renderComebackPrompt(st) {
     <div class="comeback-text" style="margin:0 0 14px;font-size:14px;">${en
       ? `${st.gapDays} days without training (${_cbReasonLabel(st.reason)}). Don't jump straight back into full sessions — warm up first.`
       : `${st.gapDays} Tage ohne Training (${_cbReasonLabel(st.reason)}). Steig nicht direkt voll ein, wärm dich erst auf.`}</div>
-    <button class="btn btn-primary" style="width:100%;margin:0 0 8px;" onclick="closeModal('comebackModal');askClaudeComeback()">✳️ ${en ? 'Warm-up with Claude ↗' : 'Wiedereinstieg mit Claude ↗'}</button>
+    <button class="btn btn-primary" style="width:100%;margin:0 0 8px;" onclick="askClaudeComeback();closeModal('comebackModal')">✳️ ${en ? 'Warm-up with Claude ↗' : 'Wiedereinstieg mit Claude ↗'}</button>
     <div class="comeback-text" style="margin:-2px 0 10px;font-size:12px;">${en
       ? 'Claude looks at your plan and decides: one warm-up unit or a short warm-up plan. It shows up here and disappears automatically afterwards.'
       : 'Claude schaut sich deinen Plan an und legt eine Aufwärm-Einheit oder einen kurzen Aufwärmplan an. Der erscheint hier und verschwindet danach automatisch.'}</div>
