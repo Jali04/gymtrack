@@ -643,6 +643,19 @@ test('Wiedereinstieg: das Ende des alten Plans verdrängt den neuen von Claude n
   assert.equal(saved.mode, 'deload');
 });
 
+test('Wiedereinstieg: der neue Plan kommt an, während das Ende hochgeladen wird', async () => {
+  const { cloud, a } = await twoDevices(d => { d.weekStatus = { ...d.weekStatus, comeback: { ...ended, status: 'active' } }; });
+  a.afterSelect = async table => {
+    if (table !== 'profiles') return;
+    a.afterSelect = null;
+    const row = cloud.get('profiles', 'u1');
+    row.week_status = { ...row.week_status, comeback: fresh }; row.updated_at = now; wait(10);
+  };
+  a.db.weekStatus = { ...a.db.weekStatus, comeback: ended }; await a.save(); await settle();
+  assert.deepEqual(cloud.get('profiles', 'u1').week_status.comeback, fresh);
+  assert.deepEqual(copy(a.db.weekStatus.comeback), fresh);
+});
+
 test('Wiedereinstieg: ein hier neu gestarteter gilt vor dem alten', async () => {
   assert.deepEqual((await comebackAfter(fresh, ended)).comeback, fresh);
 });
