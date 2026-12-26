@@ -935,7 +935,9 @@ function _withLaterComeback(merged, base, local, remote) {
   if (!l || !r || (base && (_same(l, b) || _same(r, b)))) return merged;
   const [mine, theirs] = [l, r].map(c => Number(c.startedAt) || 0);
   if (mine === theirs) return merged;
-  return Object.assign({}, merged, { comeback: mine > theirs ? l : r });
+  // First sync here: a "no thanks" from before signing in must not end the account's plan.
+  const keepsPlan = !base && r.status === 'active' && l.status !== 'active';
+  return Object.assign({}, merged, { comeback: mine > theirs && !keepsPlan ? l : r });
 }
 
 const _absencesOf = ws => (ws && Array.isArray(ws.absences) ? ws.absences.filter(Boolean) : []);

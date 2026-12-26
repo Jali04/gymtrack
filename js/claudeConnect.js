@@ -231,7 +231,7 @@ function openAiCoach() {
   const input = document.getElementById('claudePromptInput');
   if (input) {
     // A filled-in question must not come up again the next time; an own draft stays.
-    if (input.value === _ccPrefilled) input.value = '';
+    if (input.value === _ccPrefilled) input.value = _ccDraft;
     _ccPrefilled = null;
     input.rows = 4;
   }
@@ -244,10 +244,12 @@ function openAiCoach() {
 // person's entries go this way: they can contain health data, so they are read
 // first and only leave the device with "Send to Claude".
 let _ccPrefilled = null;
+let _ccDraft = '';
 function openClaudeWith(prompt) {
   openAiCoach();
   const input = document.getElementById('claudePromptInput');
   if (!input) return;
+  _ccDraft = input.value; // comes back the next time the window is opened
   input.value = _ccPrefilled = prompt;
   input.rows = 7;
   input.scrollTop = 0;
