@@ -6,11 +6,14 @@ const environment = resolveEnvironment(process.env);
 const isProduction = environment.variant === 'production';
 
 // Die endgültige App-ID ist nach dem ersten Store-Upload nicht mehr änderbar
-// und noch nicht entschieden. Bis dahin lässt sich keine Store-App bauen.
+// und noch nicht entschieden. Die private App (mobile-privat.yml) nutzt eine vorläufige.
+const DEV_APP_ID = 'app.dscpln.dev';
 function appId(): string {
-  if (!isProduction) return 'app.dscpln.dev';
+  if (!isProduction) return DEV_APP_ID;
   const id = process.env.DSCPLN_APP_ID;
   if (!id) throw new Error('DSCPLN_APP_ID fehlt: Die endgültige App-ID ist noch nicht festgelegt.');
+  // Mit derselben ID würde sie die Dev-App ersetzen und deren Testdaten übernehmen.
+  if (id === DEV_APP_ID) throw new Error('Die App mit der echten Datenbank braucht eine andere App-ID als die Dev-App.');
   return id;
 }
 
@@ -28,6 +31,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: appId(),
+    buildNumber: process.env.DSCPLN_BUILD_NUMBER || '1',
     supportsTablet: false,
     config: { usesNonExemptEncryption: false },
     infoPlist: { CFBundleAllowMixedLocalizations: true },

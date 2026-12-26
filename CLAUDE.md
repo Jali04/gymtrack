@@ -91,8 +91,8 @@ Was Jali schon entschieden hat, steht in [`docs/native-app-entscheidungen.md`](d
 Weglassen heißt: nicht anzeigen. Gespeicherte Daten des Bereichs bleiben unangetastet.
 
 ### Dev und Prod getrennt
-- Es gibt zwei Apps: **„DSCPLN Dev“** (eigenes Icon, eigene App-ID, eigenes Supabase-Dev-Projekt mit Testdaten) und die **Store-App** (Prod). Beide lassen sich nebeneinander installieren.
-- **Dev-Builds sprechen nie mit Prod.** Der Code lehnt die Prod-Projekt-ID ab; anders konfiguriert zu sein reicht nicht. Fehlt die Konfiguration oder ist sie unbekannt, gibt es keinen Netzwerkzugriff. Prod bekommt nur ein ausdrücklich als Store-App gebauter Build.
+- Es gibt zwei Apps: **„DSCPLN Dev“** (eigenes Icon, eigene App-ID, eigenes Supabase-Dev-Projekt mit Testdaten) und die **Store-App** (Prod). Beide lassen sich nebeneinander installieren. Bis es die Store-App gibt, ersetzt sie die **private App** zum Selbstinstallieren.
+- **Dev-Builds sprechen nie mit Prod.** Der Code lehnt die Prod-Projekt-ID ab; anders konfiguriert zu sein reicht nicht. Fehlt die Konfiguration oder ist sie unbekannt, gibt es keinen Netzwerkzugriff. Prod bekommt nur ein ausdrücklich mit `APP_VARIANT=production` gebauter Build: die Store-App und bis dahin die private App (`mobile-privat.yml`, vorläufige App-ID). Jede Ausgabe der privaten App wird wie ein Prod-Release freigegeben.
 - Anmeldung und Abgleich gegen das Dev-Projekt oder mit Attrappen testen, nie ersatzweise gegen Prod. Dasselbe gilt für CI und Simulator. Nie echte Nutzerdaten in Dev, Testdaten, Screenshots, Logs oder CI-Artefakten (das Repo ist öffentlich), auch nicht Jalis eigene.
 - Weg jeder Änderung: Branch und automatische Tests → Jali probiert die Dev-App → TestFlight → Store (Updates gestaffelt, Stopp bei Problemen). Ein TestFlight-Build der Store-App nutzt **Prod mit echten Daten** und wird deshalb wie ein Prod-Release freigegeben.
 - Datenbankänderungen lokal gegen Postgres 16 testen, dann in Dev einspielen, dann mit OK in Prod.

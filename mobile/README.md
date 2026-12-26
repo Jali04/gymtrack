@@ -30,18 +30,27 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. U
 
 ## Test und Produktion
 
-| | DSCPLN Dev | DSCPLN |
-|---|---|---|
-| `APP_VARIANT` | nicht gesetzt oder `development` | `production` |
-| App-ID | `app.dscpln.dev` | `DSCPLN_APP_ID` (noch nicht entschieden) |
-| Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod |
-| Erkennbar an | gelbem DEV im Icon und in der App | |
+| | DSCPLN Dev | DSCPLN (privat) | DSCPLN (Store) |
+|---|---|---|---|
+| `APP_VARIANT` | nicht gesetzt oder `development` | `production` | `production` |
+| App-ID | `app.dscpln.dev` | `app.dscpln.privat`, vorläufig | noch nicht entschieden |
+| Datenbank | Supabase-Projekt „DSCPLN Dev“, fest eingetragen | Prod | Prod |
+| Gebaut von | `mobile.yml` | `mobile-privat.yml` | noch nichts |
+| Erkennbar an | gelbem DEV im Icon und in der App | normalem Icon | normalem Icon |
+
+**Die private App arbeitet mit dem echten Konto.** Installiert wird sie wie die Dev-App mit Sideloadly. Das Artefakt `DSCPLN-Privat-iPhone-<Nummer>` legt nur der Workflow „Private App“ ab, auf `main` mit „Run workflow“ gestartet. Jede Ausgabe wird wie ein Prod-Release freigegeben, und vorher müssen alle Migrationen in Prod sein, die die App braucht.
+
+Fortschrittsfotos und noch nicht hochgeladene Trainings liegen nur auf dem Handy. Deshalb:
+
+- **Nie löschen, immer darüber installieren**, mit derselben Apple-ID und unveränderter App-ID in Sideloadly. Das gilt auch, wenn die App nach 7 Tagen nicht mehr startet: Die Daten sind dann noch da.
+- Rechtzeitig erneuern und regelmäßig unter „Deine Daten“ eine Sicherung mit Fotos speichern. Aus einer abgelaufenen App geht das nicht mehr.
+- Vor einem Wechsel der Apple-ID, zu einem bezahlten Entwicklerkonto oder zur Store-App: abgleichen, bis nichts mehr aussteht, Sicherung mit Fotos speichern, in der neuen App einlesen und die Anzahl vergleichen. Erst dann die alte löschen. In eine Sicherung passen etwa 150 MB Fotos, die neuesten zuerst.
 
 Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt) oder in der App. Die Bestätigungsmail kommt im Test-Projekt nicht sicher an, das Dashboard ist der verlässliche Weg. Dort nur Testdaten verwenden, nie echte kopieren.
 
 „Passwort vergessen“ ist in der Entwicklungs-App ausgeblendet, weil es zur Testdatenbank keine Webseite gibt. „Konto löschen“ braucht die Edge Function `delete-account` im Test-Projekt.
 
-Beide lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
+Alle lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Produktiv-Datenbank oder einen geheimen Schlüssel, bricht der Build ab (`config/environments.js`).
 
 ## Aufbau
 

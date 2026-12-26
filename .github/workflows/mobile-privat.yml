@@ -1,0 +1,156 @@
+name: Private App
+
+# Die App mit der echten Datenbank, für das eigene iPhone (mobile/README.md).
+# Eine installierbare App entsteht nur auf Knopfdruck von main. Ändert ein PR diese
+# Datei, wird nur geprüft, ob der Build noch klappt. Hier wird nur gebaut:
+# Anmeldung und Abgleich testet mobile.yml ausschließlich gegen die Test-Datenbank.
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/mobile-privat.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-privat-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+env:
+  APP_VARIANT: production
+  # Vorläufig und nur zum Selbstinstallieren. Die endgültige App-ID legt Jali vor dem ersten Store-Upload fest.
+  DSCPLN_APP_ID: app.dscpln.privat
+  # Steht in der App unter „Version“, damit klar ist, welcher Stand installiert ist.
+  DSCPLN_BUILD_NUMBER: ${{ github.run_number }}
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  # GitHub hat oft keinen Mac frei und bricht wartende Jobs nach etwa 15 Minuten ab.
+  # Dann stellt sich der nächste Versuch neu an. Ein echter Fehler wird nicht wiederholt.
+  build1:
+    name: Unsignierte App bauen, Versuch 1
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: &outputs
+      started: ${{ steps.start.outputs.started }}
+      ok: ${{ steps.finish.outputs.ok }}
+    steps: &steps
+      - id: start
+        working-directory: .
+        run: echo "started=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+      - run: npx expo prebuild -p ios
+      - name: Bauen
+        run: |
+          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLN -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
+      - name: Prüfen und packen
+        run: |
+          app=build/Build/Products/Release-iphoneos/DSCPLN.app
+          widget="$app/PlugIns/RestWidget.appex"
+          # Eigene ID, sonst würde sie die Dev-App ersetzen und deren Testdaten übernehmen.
+          [ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "$DSCPLN_APP_ID" ]
+          [ "$(plutil -extract CFBundleIdentifier raw "$widget/Info.plist")" = "$DSCPLN_APP_ID.rest" ]
+          [ "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$DSCPLN_BUILD_NUMBER" ]
+          [ "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = DSCPLN ]
+          # Genau eine Datenbank: die echte, nicht die Test-Datenbank.
+          grep -q delftllxvzpkbdarqdpd "$app/EXConstants.bundle/app.config"
+          grep -q "\"buildNumber\":\"$DSCPLN_BUILD_NUMBER\"" "$app/EXConstants.bundle/app.config"
+          if grep -rq dbvmnxbwzvuqbptfjaeu "$app"; then echo 'Test-Datenbank in der App'; exit 1; fi
+          mkdir -p ipa/Payload && cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry DSCPLN-Privat.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        with:
+          name: DSCPLN-Privat-iPhone-${{ github.run_number }}
+          path: mobile/ipa/DSCPLN-Privat.ipa
+          retention-days: 14
+      - id: finish
+        run: echo "ok=true" >> "$GITHUB_OUTPUT"
+
+  build2:
+    name: Unsignierte App bauen, Versuch 2
+    needs: build1
+    if: ${{ !cancelled() && needs.build1.result != 'skipped' && needs.build1.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build3:
+    name: Unsignierte App bauen, Versuch 3
+    needs: build2
+    if: ${{ !cancelled() && needs.build2.result != 'skipped' && needs.build2.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build4:
+    name: Unsignierte App bauen, Versuch 4
+    needs: build3
+    if: ${{ !cancelled() && needs.build3.result != 'skipped' && needs.build3.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build5:
+    name: Unsignierte App bauen, Versuch 5
+    needs: build4
+    if: ${{ !cancelled() && needs.build4.result != 'skipped' && needs.build4.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  build6:
+    name: Unsignierte App bauen, Versuch 6
+    needs: build5
+    if: ${{ !cancelled() && needs.build5.result != 'skipped' && needs.build5.outputs.started != 'true' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    # Ob es geklappt hat, entscheidet „Ergebnis“.
+    continue-on-error: true
+    outputs: *outputs
+    steps: *steps
+
+  result:
+    name: Ergebnis
+    needs: [build1, build2, build3, build4, build5, build6]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - working-directory: .
+        env:
+          OK: ${{ contains(needs.*.outputs.ok, 'true') }}
+          STARTED: ${{ contains(needs.*.outputs.started, 'true') }}
+        run: |
+          [ "$STARTED" = true ] || echo "::error::GitHub hatte keinen Mac frei."
+          [ "$OK" = true ]
