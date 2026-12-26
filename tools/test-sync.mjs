@@ -620,6 +620,41 @@ test('Profil: zwei Geräte tragen je eine Pause ein', async () => {
   assert.deepEqual(ids(a.db.weekStatus.absences), ['x', 'y']);
 });
 
+// The device ends its plan (startedAt 100) while the cloud gets another version of it.
+async function comebackAfter(mine, theirs, forget) {
+  const { cloud, a } = await twoDevices(d => { d.weekStatus = { ...d.weekStatus, comeback: { status: 'active', startedAt: 100, plan: { x: 1 } } }; });
+  const row = cloud.get('profiles', 'u1');
+  row.week_status = { ...row.week_status, comeback: theirs, mode: 'deload' }; row.updated_at = now; wait(1000);
+  if (forget) {
+    delete a.storage.dscpln_sync_profile; delete a.storage.dscpln_sync_memory;
+    a.storage.gym_profile_updated_at = String(now); // this device counts as the newer side
+  }
+  a.db.weekStatus = { ...a.db.weekStatus, comeback: mine }; await a.save(); await a.sync();
+  const saved = cloud.get('profiles', 'u1').week_status;
+  assert.deepEqual(copy(a.db.weekStatus.comeback), saved.comeback);
+  return saved;
+}
+const ended = { status: 'done', startedAt: 100, endedAt: 900, hadClaudePlan: true };
+const fresh = { status: 'active', startedAt: 500, plan: { y: 2 }, units: [{ exercises: [] }] };
+
+test('Wiedereinstieg: das Ende des alten Plans verdrängt den neuen von Claude nicht', async () => {
+  const saved = await comebackAfter(ended, fresh);
+  assert.deepEqual(saved.comeback, fresh);
+  assert.equal(saved.mode, 'deload');
+});
+
+test('Wiedereinstieg: ein hier neu gestarteter gilt vor dem alten', async () => {
+  assert.deepEqual((await comebackAfter(fresh, ended)).comeback, fresh);
+});
+
+test('Wiedereinstieg: derselbe Plan bleibt beendet', async () => {
+  assert.deepEqual((await comebackAfter(ended, { ...fresh, startedAt: 100 })).comeback, ended);
+});
+
+test('Wiedereinstieg: auch ohne Gedächtnis gilt der neuere Plan', async () => {
+  assert.deepEqual((await comebackAfter(ended, fresh, true)).comeback, fresh);
+});
+
 test('Offline verworfenes Training läuft nicht wieder an', async () => {
   const { cloud, a } = await twoDevices();
   a.db.currentWorkout = { id: 'run', startTime: now, exercises: [] }; await a.save(); wait(1000);

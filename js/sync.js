@@ -878,6 +878,7 @@ async function syncUserProfile(userId, adoptWorkout, attempt = 1) {
       }
       merged.week_status = nativeOnly ? _withAddedAbsences(merged.week_status, local.week_status, remote.week_status)
         : _withMergedAbsences(merged.week_status, base.week_status, local.week_status, remote.week_status, localIsNewer);
+      merged.week_status = _withLaterComeback(merged.week_status, memory.profile && base.week_status, local.week_status, remote.week_status);
       changed = Object.keys(merged).filter(col => col === 'current_workout'
         ? !_same(local[col], memory.profile ? memory.profile[col] : remote[col])
         : !_same(merged[col], remote[col]));
@@ -924,6 +925,17 @@ function _rememberProfile(userId, row, updatedAt) {
   for (const col of ['active_program_id', ...PROFILE_MAPS, 'current_workout']) profile[col] = row[col];
   _updateMemory(userId, m => { m.profile = profile; });
   localStorage.setItem('gym_profile_updated_at', String(updatedAt));
+}
+
+// Ending an old comeback plan here must not discard a newer one, for example from
+// Claude: if both sides changed it, the plan started later wins as a whole. Same rule
+// in mobile/src/core/edits.ts. `base` is undefined if the last synced state is unknown.
+function _withLaterComeback(merged, base, local, remote) {
+  const [b, l, r] = [base, local, remote].map(ws => ws && ws.comeback);
+  if (!l || !r || (base && (_same(l, b) || _same(r, b)))) return merged;
+  const [mine, theirs] = [l, r].map(c => Number(c.startedAt) || 0);
+  if (mine === theirs) return merged;
+  return Object.assign({}, merged, { comeback: mine > theirs ? l : r });
 }
 
 const _absencesOf = ws => (ws && Array.isArray(ws.absences) ? ws.absences.filter(Boolean) : []);
