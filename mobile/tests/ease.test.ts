@@ -1,5 +1,5 @@
 // Krank, Urlaub, Deload und der leichtere Einstieg nach einer Pause.
-import { comebackPlan, currentBreak, dayKey, easePlan, endAbsence, putAbsence, dropAbsence, adoptAbsences, absenceOn } from '../src/core/ease';
+import { comebackPlan, currentBreak, dayKey, easePlan, endAbsence, endComeback, plannedByClaude, putAbsence, dropAbsence, adoptAbsences, absenceOn } from '../src/core/ease';
 import { moreWeightHint } from '../src/core/effort';
 import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
@@ -306,6 +306,32 @@ describe('Wiedereinstieg mit Claude', () => {
     const current = workoutFromUnit(p.units[p.at], now);
     return current.exercises.map((e) => prepareEntry(l, current, e));
   };
+
+  it('vorzeitig beenden: nur dieser Plan, und er bleibt gespeichert', () => {
+    const l = back([done(16)]);
+    const { startedAt } = comebackPlan(l, NOW)!;
+    const ws = l.profile.weekStatus;
+    const ended = endComeback(ws, startedAt, NOW);
+    expect(ended).toEqual({ ...ws, comeback: { ...plan, status: 'done', endedAt: NOW, duringPause: false } });
+    l.profile.weekStatus = ended;
+    expect(comebackPlan(l, NOW)).toBeNull();
+    // Trainings von vor dem Beenden behalten die Werte von Claude, spätere nicht, auch wenn die Uhr der Seite nachgeht.
+    expect(comebackPlan(l, NOW - 1)).toBeNull();
+    expect([plannedByClaude(l, 'e1', NOW - 1)?.sets, plannedByClaude(l, 'e1', NOW)]).toEqual([expect.any(Number), null]);
+    expect(endComeback(ws, startedAt - 1, NOW)).toBe(ws);
+    expect(endComeback(ended, startedAt, NOW + 1)).toBe(ended);
+    const during = (mode: string) => endComeback({ ...ws, absences: [{ id: 'a', mode, from: dayKey(NOW), to: null }] } as any, startedAt, NOW).comeback!.duringPause;
+    expect([during('sick'), during('deload')]).toEqual([true, false]);
+  });
+
+  it('ein neuer Plan von Claude überlebt, dass hier der alte beendet wurde', () => {
+    const fields = (comeback: object) => ({ id: 'profile', activeProgramId: null, exerciseFlags: {}, weekStatus: { mode: 'normal', comeback } }) as any;
+    const mine = endComeback({ comeback: plan }, plan.startedAt, NOW).comeback!;
+    const fresh = { ...plan, startedAt: NOW - 1000, sessions: 1 };
+    const merged = (remote: object) => (mergeItem(fields(plan), fields(mine), fields(remote)) as any).weekStatus.comeback;
+    expect(merged(fresh)).toEqual(fresh);
+    expect(merged({ ...plan, note: 'x' })).toEqual({ ...mine, note: 'x' });
+  });
 
   it('zeigt die Einheit, die dran ist, und trägt deren Werte zum Abhaken ein', () => {
     const l = back([done(16)]);
