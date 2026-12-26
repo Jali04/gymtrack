@@ -31,6 +31,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: appId(),
+    buildNumber: process.env.DSCPLN_BUILD_NUMBER || '1',
     supportsTablet: false,
     config: { usesNonExemptEncryption: false },
     infoPlist: { CFBundleAllowMixedLocalizations: true },

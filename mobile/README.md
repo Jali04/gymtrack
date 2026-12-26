@@ -38,7 +38,13 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. U
 | Gebaut von | `mobile.yml` | `mobile-privat.yml` | noch nichts |
 | Erkennbar an | gelbem DEV im Icon und in der App | normalem Icon | normalem Icon |
 
-**Die private App arbeitet mit dem echten Konto.** Sie wird wie die Dev-App mit Sideloadly installiert (Artefakt `DSCPLN-Privat-iPhone` des Workflows „Private App“, dort „Run workflow“). Jede Ausgabe wird wie ein Prod-Release freigegeben. Vorher müssen alle Migrationen in Prod sein, die die App braucht. Fortschrittsfotos und noch nicht hochgeladene Trainings liegen nur auf dem Handy: die App nie löschen, ohne vorher unter „Deine Daten“ eine Sicherung zu speichern, sondern immer darüber installieren. Die spätere Store-App ist eine andere App; Fotos kommen über die Sicherung dorthin.
+**Die private App arbeitet mit dem echten Konto.** Installiert wird sie wie die Dev-App mit Sideloadly. Das Artefakt `DSCPLN-Privat-iPhone-<Nummer>` legt nur der Workflow „Private App“ ab, auf `main` mit „Run workflow“ gestartet. Jede Ausgabe wird wie ein Prod-Release freigegeben, und vorher müssen alle Migrationen in Prod sein, die die App braucht.
+
+Fortschrittsfotos und noch nicht hochgeladene Trainings liegen nur auf dem Handy. Deshalb:
+
+- **Nie löschen, immer darüber installieren**, mit derselben Apple-ID und unveränderter App-ID in Sideloadly. Das gilt auch, wenn die App nach 7 Tagen nicht mehr startet: Die Daten sind dann noch da.
+- Rechtzeitig erneuern und regelmäßig unter „Deine Daten“ eine Sicherung mit Fotos speichern. Aus einer abgelaufenen App geht das nicht mehr.
+- Vor einem Wechsel der Apple-ID, zu einem bezahlten Entwicklerkonto oder zur Store-App: abgleichen, bis nichts mehr aussteht, Sicherung mit Fotos speichern, in der neuen App einlesen und die Anzahl vergleichen. Erst dann die alte löschen. In eine Sicherung passen etwa 150 MB Fotos, die neuesten zuerst.
 
 Test-Konten legt man im [Dashboard des Test-Projekts](https://supabase.com/dashboard/project/dbvmnxbwzvuqbptfjaeu/auth/users) an („Add user“, automatisch bestätigt) oder in der App. Die Bestätigungsmail kommt im Test-Projekt nicht sicher an, das Dashboard ist der verlässliche Weg. Dort nur Testdaten verwenden, nie echte kopieren.
 
