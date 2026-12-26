@@ -102,6 +102,7 @@ function Questions() {
   };
   return (
     <View style={{ gap: space.s }}>
+      <Text variant="small" color="muted" style={{ marginHorizontal: space.l }}>{t('askClaudeHint')}</Text>
       <Group title={t('askClaude')}>
         {QUESTIONS.map(([icon, title, text], i) => (
           <Row key={title} first={i === 0} icon={icon} title={t(title)} detail={t(text)} onPress={() => ask(t(text))} />
@@ -125,7 +126,6 @@ function Questions() {
         />
         <Button label={t('askOwn')} icon="text.bubble.fill" disabled={!own.trim()} onPress={() => ask(own.trim())} />
       </Card>
-      <Text variant="small" color="muted" style={{ marginHorizontal: space.l }}>{t('askClaudeHint')}</Text>
     </View>
   );
 }

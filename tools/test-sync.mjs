@@ -672,6 +672,12 @@ test('Wiedereinstieg: derselbe Plan bleibt beendet', async () => {
   assert.deepEqual((await comebackAfter(ended, { ...fresh, startedAt: 100 })).comeback, ended);
 });
 
+test('Wiedereinstieg: erster Abgleich, eine Ablehnung hier beendet den Plan des Kontos nicht', async () => {
+  const dismissed = { status: 'dismissed', startedAt: 800 };
+  assert.deepEqual((await comebackAfter(dismissed, fresh, true)).comeback, fresh);
+  assert.deepEqual((await comebackAfter(dismissed, fresh)).comeback, dismissed);
+});
+
 test('Wiedereinstieg: auch ohne Gedächtnis gilt der neuere Plan', async () => {
   assert.deepEqual((await comebackAfter(ended, fresh, true)).comeback, fresh);
 });
