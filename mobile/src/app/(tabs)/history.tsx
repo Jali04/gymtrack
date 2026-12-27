@@ -65,7 +65,7 @@ export default function HistoryScreen() {
         ListHeaderComponent={
           <View style={{ paddingHorizontal: space.l, gap: space.l }}>
             <View style={styles.header}>
-              <Text variant="hero" accessibilityRole="header" style={{ flexShrink: 1 }}>{t('tabHistory')}</Text>
+              <Text variant="hero" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{t('tabHistory')}</Text>
               <HeaderTools>
                 {(library.workouts.length > 0 || calendar) && (
                   <IconButton icon={calendar ? 'list.bullet' : 'calendar'} label={t(calendar ? 'hideCalendar' : 'showCalendar')} color="accentText" size={21} onPress={toggle} />
