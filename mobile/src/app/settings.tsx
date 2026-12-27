@@ -1,22 +1,20 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Switch } from 'react-native';
+import { Linking, ScrollView, Switch } from 'react-native';
 
-import { clock } from '../../core/format';
-import { env, legalUrls } from '../../lib/env';
-import { locale, t } from '../../lib/i18n';
-import { notificationsAllowed } from '../../lib/rest-notification';
-import { syncNow } from '../../state/account';
-import { GUEST } from '../../state/storage';
+import { clock } from '../core/format';
+import { env, legalUrls } from '../lib/env';
+import { locale, t } from '../lib/i18n';
+import { notificationsAllowed } from '../lib/rest-notification';
+import { syncNow } from '../state/account';
+import { GUEST } from '../state/storage';
 import {
   adoptGuest, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
-} from '../../state/store';
-import { confirm, menu } from '../../ui/dialogs';
-import { DevBadge } from '../../ui/DevBadge';
-import { Group, Row, Text } from '../../ui/kit';
-import { Screen } from '../../ui/Screen';
-import { useColors } from '../../ui/theme';
+} from '../state/store';
+import { confirm, menu } from '../ui/dialogs';
+import { Group, Row, Text } from '../ui/kit';
+import { space, useColors } from '../ui/theme';
 
 const build = Constants.expoConfig?.ios?.buildNumber;
 
@@ -38,11 +36,8 @@ export default function SettingsScreen() {
   const value = (text: string) => <Text color="muted" style={{ flexShrink: 1, textAlign: 'right' }}>{text}</Text>;
 
   return (
-    <Screen title={t('tabSettings')} right={<DevBadge />}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl }}>
       <Account />
-      <Group>
-        <Row first icon="text.bubble.fill" title={t('askClaude')} detail={t('claudeRow')} onPress={() => router.push('/claude')} />
-      </Group>
       <Group title={t('workout')}>
         <Row first icon="timer" quiet title={t('restTimer')} detail={t('restTimerHint')} right={toggle(timer, t('restTimer'), (restTimer) => updatePrefs({ restTimer }))} />
         {timer && <Row icon="pause.fill" quiet title={t('restLength')} right={value(rest ? clock(rest) : t('restAuto'))} onPress={() => router.push('/rest')} />}
@@ -86,7 +81,7 @@ export default function SettingsScreen() {
         <Row icon="info.circle.fill" quiet title={t('version')} right={value(`${Constants.expoConfig?.version}${env.variant === 'production' ? (build ? ` (${build})` : '') : ' Dev'}`)} />
       </Group>
       <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{`${t('disclaimer')}\n\n© ${new Date().getFullYear()} DSCPLN. ${t('allRights')}`}</Text>
-    </Screen>
+    </ScrollView>
   );
 }
 

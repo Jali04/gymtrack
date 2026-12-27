@@ -24,7 +24,6 @@ import { syncNow } from '../../state/account';
 import { GUEST } from '../../state/storage';
 import { absenceActions, fullLibrary, getState, isReady, stopComeback, useApp, workoutActions } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
-import { DevBadge } from '../../ui/DevBadge';
 import { confirm } from '../../ui/dialogs';
 import { Badge, Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
@@ -81,7 +80,7 @@ export default function TrainingScreen() {
   };
 
   return (
-    <Screen title={t('tabTraining')} right={<DevBadge />}>
+    <Screen title={t('tabTraining')}>
       {ready && <WeekLine library={library} today={date} />}
       {ready && <SyncProblem />}
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (

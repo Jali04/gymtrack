@@ -13,7 +13,6 @@ import { Toast, type Message, type ShowMessage } from '../../features/Toast';
 import { t } from '../../lib/i18n';
 import { fullLibrary, mealPlansReady, nutritionReady, supplementsReady, useApp } from '../../state/store';
 import { DayBar } from '../../ui/DayBar';
-import { DevBadge } from '../../ui/DevBadge';
 import { Group, Row } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
 import { useToday } from '../../ui/useToday';
@@ -40,7 +39,7 @@ function Nutrition() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen title={t('tabNutrition')} right={<DevBadge />}>
+      <Screen title={t('tabNutrition')}>
         {foodReady || pillsReady ? (
           <>
             <DayBar

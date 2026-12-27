@@ -1,32 +1,39 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Linking, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, Linking, Share, StyleSheet, TextInput, View } from 'react-native';
 
-import { env, isDev, legalUrls } from '../lib/env';
-import { haptic } from '../lib/haptics';
-import { locale, t, type TextKey } from '../lib/i18n';
-import { claudeAccess, disconnectApp, type ConnectedApp } from '../state/account';
-import { GUEST } from '../state/storage';
-import { langOf, useApp } from '../state/store';
-import { confirm, notice } from '../ui/dialogs';
-import { Button, Card, Group, Row, Text, type IconName } from '../ui/kit';
-import { radius, space, useColors } from '../ui/theme';
+import { env, isDev, legalUrls } from '../../lib/env';
+import { haptic } from '../../lib/haptics';
+import { locale, t, type TextKey } from '../../lib/i18n';
+import { claudeAccess, disconnectApp, syncNow, type ConnectedApp } from '../../state/account';
+import { GUEST, storage } from '../../state/storage';
+import { langOf, useApp } from '../../state/store';
+import { confirm, notice } from '../../ui/dialogs';
+import { Button, Card, Group, Row, Text, type IconName } from '../../ui/kit';
+import { Screen } from '../../ui/Screen';
+import { radius, space, useColors } from '../../ui/theme';
 
 const QUESTIONS: [IconName, TextKey, TextKey][] = [
   ['calendar', 'askWeek', 'askWeekText'],
   ['chart.line.uptrend.xyaxis', 'askProgress', 'askProgressText'],
   ['list.bullet', 'askPlan', 'askPlanText'],
+  ['dumbbell.fill', 'askMuscles', 'askMusclesText'],
   ['leaf.fill', 'askComeback', 'askComebackText'],
   ['pills.fill', 'askSupplements', 'askSupplementsText'],
   ['fork.knife', 'askNutrition', 'askNutritionText'],
 ];
 
+/** Eigener Zustand je Konto: Fragen und Verbindungen des einen erscheinen nie beim anderen. */
+export default function ClaudeScreen() {
+  const scope = useApp((s) => s.scope);
+  return <ClaudePage key={scope} scope={scope} />;
+}
+
 /** Fragen, Verbinden und Trennen an einem Ort. Die App schickt keine Einträge an Claude, nur die angetippte oder selbst geschriebene Frage im Link. */
-export default function ClaudePage() {
-  const guest = useApp((s) => s.scope === GUEST);
+function ClaudePage({ scope }: { scope: string }) {
+  const guest = scope === GUEST;
   const sync = useApp((s) => s.sync);
-  const lang = useApp(langOf);
   const [setup, setSetup] = useState(false);
   const [checking, setChecking] = useState(false);
   // undefined = lädt, null = nicht erreichbar
@@ -41,23 +48,25 @@ export default function ClaudePage() {
   // Bei jeder Rückkehr neu, etwa nach dem Anmelden oder Verbinden.
   useFocusEffect(useCallback(() => {
     if (!guest && !isDev) void claudeAccess().then(setApps);
+    // Beim Wischen zum nächsten Tab bliebe die Tastatur sonst stehen.
+    return () => Keyboard.dismiss();
   }, [guest]));
+  // Ohne Antwort gilt der letzte bekannte Stand, damit die Fragen auch ohne Netz da sind.
+  const connected = apps ? apps.length > 0 : !guest && !isDev && storage.claude(scope);
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl }}>
-      <View style={{ gap: space.s }}>
-        <Text>{t('claudeIntro')}</Text>
-        <Text variant="small" color="muted">{t('claudePrivacy')}</Text>
-        <Button kind="plain" label={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).claude)} />
-      </View>
-      {isDev ? <Card><Text color="muted">{t('claudeDev')}</Text></Card> : guest ? (
+    <Screen title={t('askClaude')} form>
+      {isDev && <Card><Text color="muted">{t('claudeDev')}</Text></Card>}
+      {!connected && <About />}
+      {isDev ? <Questions off /> : guest ? (
         <Card>
           <Text variant="headline">{t('claudeNeedsAccount')}</Text>
           <Text color="muted">{t('claudeNeedsAccountBody')}</Text>
           {env.supabase && <Button label={t('signInOrCreate')} onPress={() => router.push('/sign-in')} />}
         </Card>
-      ) : apps === undefined ? <ActivityIndicator /> : (
+      ) : (
         <>
+          {apps === undefined && !connected && <ActivityIndicator />}
           {apps === null && (sync === 'expired' ? (
             <Card>
               <Text color="muted">{t('sessionExpired')}</Text>
@@ -69,7 +78,8 @@ export default function ClaudePage() {
               <Button kind="secondary" label={t('tryAgain')} busy={checking} onPress={() => void load()} />
             </Card>
           ))}
-          {!!apps?.length && <Questions />}
+          {connected && sync !== 'consent' && <Waiting />}
+          {connected && <Questions off={apps === null} />}
           {!!apps?.length && <Connected apps={apps} onChange={(id) => setApps((now) => now?.filter((x) => x.id !== id) ?? now)} />}
           {!!apps && sync === 'consent' && (
             <Card>
@@ -82,7 +92,33 @@ export default function ClaudePage() {
           {!!apps && !apps.length && sync !== 'consent' && <Button kind="plain" label={t('claudeCheck')} busy={checking} onPress={() => void load()} />}
         </>
       )}
-    </ScrollView>
+      {connected && <About />}
+    </Screen>
+  );
+}
+
+/** Wer Claude ist und was er sieht. Vor dem Verbinden steht es oben, danach unter den Fragen. */
+function About() {
+  const lang = useApp(langOf);
+  return (
+    <View style={{ gap: space.s }}>
+      <Text>{t('claudeIntro')}</Text>
+      <Text variant="small" color="muted">{t('claudePrivacy')}</Text>
+      <Button kind="plain" label={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).claude)} />
+    </View>
+  );
+}
+
+/** Claude liest aus dem Konto. Was nur auf dem Handy liegt, fehlt in seiner Antwort. */
+function Waiting() {
+  const n = useApp((s) => new Set([...s.localWorkouts, ...s.edits.filter((e) => e.table === 'workouts')].map((x) => x.id)).size);
+  const busy = useApp((s) => s.sync === 'syncing');
+  if (!n) return null;
+  return (
+    <Card>
+      <Text color="muted">{n === 1 ? t('claudeOneWaiting') : t('claudeWaiting', { n })}</Text>
+      <Button kind="secondary" label={t('syncNow')} busy={busy} onPress={() => void syncNow()} />
+    </Card>
   );
 }
 
@@ -90,7 +126,8 @@ export default function ClaudePage() {
 const QUESTION_MAX = 1000;
 const CLIPBOARD_MS = 10 * 60_000;
 
-function Questions() {
+/** `off`: ansehen und schreiben geht, senden nicht */
+function Questions({ off }: { off: boolean }) {
   const c = useColors();
   const [own, setOwn] = useState('');
   const ask = (text: string) => {
@@ -101,13 +138,8 @@ function Questions() {
     Linking.openURL(`https://claude.ai/new?q=${encodeURIComponent(question)}`).catch(() => notice(t('askFailed')));
   };
   return (
-    <View style={{ gap: space.s }}>
-      <Text variant="small" color="muted" style={{ marginHorizontal: space.l }}>{t('askClaudeHint')}</Text>
-      <Group title={t('askClaude')}>
-        {QUESTIONS.map(([icon, title, text], i) => (
-          <Row key={title} first={i === 0} icon={icon} title={t(title)} detail={t(text)} onPress={() => ask(t(text))} />
-        ))}
-      </Group>
+    <View style={{ gap: space.l }}>
+      <Text variant="small" color="muted">{t('askClaudeHint')}</Text>
       <Card>
         <TextInput
           value={own}
@@ -119,13 +151,18 @@ function Questions() {
           // Der Knopf liegt beim Tippen hinter der Tastatur, deshalb schickt auch sie ab.
           returnKeyType="send"
           submitBehavior="blurAndSubmit"
-          onSubmitEditing={() => { if (own.trim()) ask(own.trim()); }}
+          onSubmitEditing={() => { if (own.trim() && !off) ask(own.trim()); }}
           maxLength={QUESTION_MAX}
           maxFontSizeMultiplier={1.6}
           style={[styles.question, { backgroundColor: c.field, color: c.text }]}
         />
-        <Button label={t('askOwn')} icon="text.bubble.fill" disabled={!own.trim()} onPress={() => ask(own.trim())} />
+        <Button label={t('askOwn')} icon="text.bubble.fill" disabled={off || !own.trim()} onPress={() => ask(own.trim())} />
       </Card>
+      <Group title={t('readyQuestions')}>
+        {QUESTIONS.map(([icon, title, text], i) => (
+          <Row key={title} first={i === 0} icon={icon} title={t(title)} detail={t(text)} onPress={off ? undefined : () => ask(t(text))} />
+        ))}
+      </Group>
     </View>
   );
 }

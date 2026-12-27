@@ -268,6 +268,7 @@ function dropAccountCopy(scope: string) {
   storage.saveBody(scope, null);
   storage.saveProducts(scope, null);
   storage.saveHints(scope, null);
+  storage.saveClaude(scope, false);
 }
 
 /**
@@ -290,10 +291,13 @@ export interface ConnectedApp {
 
 /** Apps, denen dieses Konto den Zugriff erlaubt hat. null = gerade nicht erreichbar */
 export async function claudeAccess(): Promise<ConnectedApp[] | null> {
-  if (!supabase || getState().scope === GUEST) return [];
+  const { scope } = getState();
+  if (!supabase || scope === GUEST) return [];
   try {
     const { data, error } = await supabase.auth.oauth.listGrants();
-    if (error) return null;
+    // Inzwischen abgemeldet oder ein anderes Konto: Die Antwort gehört nicht mehr hierher.
+    if (error || getState().scope !== scope) return null;
+    storage.saveClaude(scope, !!data?.length);
     return (data ?? []).map((x) => ({ id: x.client.id, name: x.client.name || 'App', since: x.granted_at || null }));
   } catch {
     return null;
@@ -303,7 +307,11 @@ export async function claudeAccess(): Promise<ConnectedApp[] | null> {
 /** Danach kann die App nichts mehr lesen, bis man sie neu verbindet. */
 export async function disconnectApp(clientId: string): Promise<boolean> {
   if (!supabase) return false;
-  return supabase.auth.oauth.revokeGrant({ clientId }).then(({ error }) => !error, () => false);
+  const { scope } = getState();
+  const ok = await supabase.auth.oauth.revokeGrant({ clientId }).then(({ error }) => !error, () => false);
+  // Bleibt noch eine App verbunden, merkt sich das der nächste Abruf.
+  if (ok) storage.saveClaude(scope, false);
+  return ok;
 }
 
 /** undefined = ohne Konto, null = gerade nicht erreichbar */
