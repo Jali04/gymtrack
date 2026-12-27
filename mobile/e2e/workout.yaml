@@ -12,9 +12,9 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 01-start
 # Vorlage mit Zielwerten anlegen, auch ohne Konto.
 - scrollUntilVisible:
-    element: 'Vorlagen.*Noch keine.*'
+    element: 'Vorlagen.*Trainings aus.*'
     centerElement: true
-- tapOn: 'Vorlagen.*Noch keine.*'
+- tapOn: 'Vorlagen.*Trainings aus.*'
 - assertVisible: 'Noch keine Vorlage'
 - tapOn:
     text: 'Neue Vorlage'
@@ -49,13 +49,13 @@ name: Training von Anfang bis Ende
 # Auf der Trainingsseite steht nur noch die Zeile, keine einzelne Vorlage.
 - assertVisible: 'Freies Training'
 - scrollUntilVisible:
-    element: 'Vorlagen.*Starten, anlegen.*'
+    element: 'Vorlagen.*Trainings aus.*'
 - assertNotVisible: 'Push.*1 Übung'
 - takeScreenshot: 01e3-startseite
 # Eigene Übung anlegen, ändern, archivieren und zurückholen.
 - scrollUntilVisible:
-    element: 'Übungen.*Ansehen.*'
-- tapOn: 'Übungen.*Ansehen.*'
+    element: 'Übungen.*Bausteine.*'
+- tapOn: 'Übungen.*Bausteine.*'
 - tapOn: 'Neue Übung'
 - tapOn: 'Name der Übung'
 - inputText: 'Schraegbank'
