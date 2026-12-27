@@ -595,10 +595,14 @@ name: Training von Anfang bis Ende
     element: 'Eigene Frage.*'
 - takeScreenshot: 10g-claude-fragen
 - tapOn: 'Training'
-# Das Zahnrad steht nur auf diesem Tab oben rechts und scrollt mit.
-- scrollUntilVisible:
-    element: 'Einstellungen'
-    direction: UP
+# Das Zahnrad steht nur auf diesem Tab oben rechts und scrollt mit. Halb hochgeschoben läge es
+# hinter der Statusleiste: Maestro hält es für sichtbar, der Tipp ginge aber an iOS. Also ganz nach oben.
+- swipe:
+    start: '50%,40%'
+    end: '50%,75%'
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: 'Einstellungen'
 - assertVisible: 'Deine Daten.*'
 - takeScreenshot: 10-einstellungen
