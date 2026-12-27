@@ -17,7 +17,6 @@ import { muscleName } from '../../features/exercise-text';
 import { setsText, shortDate } from '../../features/progress';
 import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
-import { DevBadge } from '../../ui/DevBadge';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Column } from '../../ui/motion';
 import { Screen } from '../../ui/Screen';
@@ -47,10 +46,10 @@ export default function ProgressScreen() {
       neglected: neglectedMuscle(library, now, muscles),
     };
   }, [library, now]);
-  if (!ready) return <Screen title={t('tabProgress')} right={<DevBadge />}><LoadingCard /></Screen>;
+  if (!ready) return <Screen title={t('tabProgress')}><LoadingCard /></Screen>;
   if (!library.workouts.length) {
     return (
-      <Screen title={t('tabProgress')} right={<DevBadge />}>
+      <Screen title={t('tabProgress')}>
         <Empty icon="chart.line.uptrend.xyaxis" title={t('noProgress')} body={t('noProgressBody')} />
         <BodyWeight />
         <PhotosRow />
@@ -61,7 +60,7 @@ export default function ProgressScreen() {
   const hint = quiet ? undefined : hintsFor(library, lang, data).find((x) => (hidden[x.key] ?? 0) <= now);
   const levels = Object.fromEntries(muscles.groups.map((g) => [g.id, g.level]));
   return (
-    <Screen title={t('tabProgress')} right={<DevBadge />}>
+    <Screen title={t('tabProgress')}>
       <WeekCard library={library} now={now} />
       {hint && (
         <Hint key={hint.key} title={hint.title} body={hint.body}

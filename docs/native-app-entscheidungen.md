@@ -61,7 +61,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Kein eigener Coach-Bereich: Hinweise stehen dort, wo man handelt, höchstens einer im Fortschritt, vier Wochen ausblendbar.
 - Eine Startseite mit „Ohne Konto starten“ und „Anmelden“, keine Tour.
 - Zwei Startvorlagen, Ganzkörper A und B. Gespeichert werden sie erst beim Übernehmen.
-- Claude hat eine Seite in den Einstellungen: verbinden, Fragen, trennen.
+- Claude hat eine Seite: verbinden, Fragen, trennen. (Seit 2026-12-27 ein eigener Tab, siehe unten.)
 - Das Konto ist vollständig in der App: anlegen, Passwort, Sicherung speichern und einlesen, löschen.
 - Keine Abzeichen, Ränge und kein Konfetti. Eine kurze Hilfe statt vieler Erklärungen.
 - Nachgeholt werden: Supersätze anlegen, Übung im Training tauschen, Änderungen in die Vorlage übernehmen, Essensplan bearbeiten, Vorlagen teilen, eigene Hantelscheiben.
@@ -99,3 +99,7 @@ Nachgeholt wird, was beim Vergleich gefehlt hat und im Alltag nützt:
 - Ein Wiedereinstieg von Claude lässt sich vorzeitig beenden, mit Rückfrage. Er gilt dann auch im Konto als beendet, der Plan bleibt gespeichert.
 
 Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- und Seilspring-Timer, Rechner für das Maximum, Vorschläge für die nächste Übung, Eiweiß-Hinweis nach dem Training, Pause im Vollbild, Verlauf als Text, weitere Kurven, Löffelgröße bei Supplements, Krank und Urlaub über den Kalendertag, eigener Kalorien-Abstand.
+
+## Claude als eigener Tab (2026-12-27)
+- Claude steht als letzter Tab in der Leiste. Die Einstellungen öffnen sich über ein Zahnrad oben rechts auf jedem Tab.
+- Einen Chat in der App gibt es weiterhin nicht: Die Frage öffnet Claude selbst.

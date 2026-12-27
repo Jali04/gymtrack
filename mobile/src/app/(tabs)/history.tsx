@@ -16,7 +16,7 @@ import { t } from '../../lib/i18n';
 import { GUEST } from '../../state/storage';
 import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
-import { DevBadge } from '../../ui/DevBadge';
+import { HeaderTools } from '../../ui/HeaderTools';
 import { Badge, Button, Empty, Icon, IconButton, Tap, Text } from '../../ui/kit';
 import { space, useColors } from '../../ui/theme';
 
@@ -65,13 +65,12 @@ export default function HistoryScreen() {
         ListHeaderComponent={
           <View style={{ paddingHorizontal: space.l, gap: space.l }}>
             <View style={styles.header}>
-              <Text variant="hero" accessibilityRole="header">{t('tabHistory')}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <DevBadge />
+              <Text variant="hero" accessibilityRole="header" style={{ flexShrink: 1 }}>{t('tabHistory')}</Text>
+              <HeaderTools>
                 {(library.workouts.length > 0 || calendar) && (
                   <IconButton icon={calendar ? 'list.bullet' : 'calendar'} label={t(calendar ? 'hideCalendar' : 'showCalendar')} color="accentText" size={21} onPress={toggle} />
                 )}
-              </View>
+              </HeaderTools>
             </View>
             {filters && <AreaFilter value={area} onChange={(next) => {
               setArea(next);

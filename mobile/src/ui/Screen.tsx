@@ -1,13 +1,14 @@
 import { useIsFocused, useScrollToTop } from 'expo-router';
-import { useRef, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { useRef, type ComponentRef, type PropsWithChildren } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeaderTools } from './HeaderTools';
 import { Text } from './kit';
 import { space, useColors } from './theme';
 
-/** Tab-Seite mit großer Überschrift. */
-export function Screen({ title, right, children }: PropsWithChildren<{ title: string; right?: ReactNode }>) {
+/** Tab-Seite mit großer Überschrift und dem Weg zu den Einstellungen. `form`: Auf der Seite wird getippt. */
+export function Screen({ title, form, children }: PropsWithChildren<{ title: string; form?: boolean }>) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -19,12 +20,15 @@ export function Screen({ title, right, children }: PropsWithChildren<{ title: st
         ref={list}
         scrollsToTop={focused}
         contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps={form ? 'handled' : 'never'}
+        keyboardDismissMode={form ? 'interactive' : 'none'}
+        automaticallyAdjustKeyboardInsets={form}
         contentContainerStyle={{
           paddingTop: insets.top + space.l, paddingBottom: insets.bottom + 100, paddingHorizontal: space.l, gap: space.xl,
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text variant="hero" accessibilityRole="header">{title}</Text>
-          {right}
+          <Text variant="hero" accessibilityRole="header" style={{ flexShrink: 1 }}>{title}</Text>
+          <HeaderTools />
         </View>
         {children}
       </ScrollView>
