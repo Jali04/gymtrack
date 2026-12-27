@@ -584,11 +584,11 @@ name: Training von Anfang bis Ende
 # Claude ist der letzte Tab. Die Testversion zeigt die Fragen, senden kann sie nichts.
 - tapOn: 'Claude'
 - assertVisible: 'Verbinden geht nur in der Store-App.*'
+- assertNotVisible: 'Einstellungen'
 - takeScreenshot: 10f-claude
 - scrollUntilVisible:
     element: 'Eigene Frage.*'
 - takeScreenshot: 10g-claude-fragen
-- assertNotVisible: 'Einstellungen'
 - tapOn: 'Training'
 # Das Zahnrad steht nur auf diesem Tab oben rechts und scrollt mit.
 - scrollUntilVisible:

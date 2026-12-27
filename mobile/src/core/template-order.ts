@@ -4,6 +4,8 @@ import type { Library, Template } from './types';
 
 /** So viele stehen mit „Starten“ auf der Trainingsseite. */
 export const QUICK = 4;
+/** So viele davon dürfen noch nie trainiert sein, solange es genug andere gibt. */
+const QUICK_NEW = 2;
 /** Danach gilt eine Vorlage als länger nicht benutzt. */
 const OLD_MS = 56 * 86_400_000;
 
@@ -28,7 +30,7 @@ export function lastTrained(lib: Library): Map<string, number> {
 function byUse(lib: Library, templates: Template[]) {
   const last = lastTrained(lib);
   return templates
-    .map((template) => ({ template, at: last.get(template.id) ?? template.updated_at ?? 0 }))
+    .map((template) => ({ template, isNew: !last.has(template.id), at: last.get(template.id) ?? template.updated_at ?? 0 }))
     .sort((a, b) => b.at - a.at);
 }
 
@@ -50,7 +52,10 @@ export function quickTemplates(lib: Library, shown?: string): Template[] {
   if (others.length <= QUICK) return others;
   const planned = inProgram(lib).filter((x) => x.id !== shown);
   if (planned.length) return planned.slice(0, QUICK);
-  const recent = new Set(byUse(lib, others).slice(0, QUICK).map((x) => x.template.id));
+  const used = byUse(lib, others);
+  // Eine eingelesene Sicherung oder eine getauschte Übung macht viele nie trainierte auf einmal „neu“. Die gewohnten bleiben trotzdem.
+  const tooMany = used.filter((x) => x.isNew).slice(QUICK_NEW);
+  const recent = new Set([...used.filter((x) => !tooMany.includes(x)), ...tooMany].slice(0, QUICK).map((x) => x.template.id));
   return others.filter((x) => recent.has(x.id));
 }
 
