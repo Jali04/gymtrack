@@ -16,7 +16,7 @@ const ITEMS = {
   nutrition: { icon: 'fork.knife', label: 'tabNutrition' },
   history: { icon: 'clock.arrow.circlepath', label: 'tabHistory' },
   progress: { icon: 'chart.line.uptrend.xyaxis', label: 'tabProgress' },
-  settings: { icon: 'gearshape.fill', label: 'tabSettings' },
+  claude: { icon: 'text.bubble.fill', label: 'tabClaude' },
 } as const satisfies Record<Tab, { icon: IconName; label: string }>;
 
 /** Zeichen am Symbol: eine Zahl, oder nur ein Punkt, wenn nichts offen ist, aber ein Vorrat zur Neige geht. */
