@@ -12,8 +12,13 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 01-start
 # Vorlage mit Zielwerten anlegen, auch ohne Konto.
 - scrollUntilVisible:
-    element: 'Neue Vorlage.*'
-- tapOn: 'Neue Vorlage.*'
+    element: 'Vorlagen.*Noch keine.*'
+    centerElement: true
+- tapOn: 'Vorlagen.*Noch keine.*'
+- assertVisible: 'Noch keine Vorlage'
+- tapOn:
+    text: 'Neue Vorlage'
+    index: 0
 - tapOn: 'Name der Vorlage'
 - inputText: 'Push'
 - pressKey: Enter
@@ -37,16 +42,16 @@ name: Training von Anfang bis Ende
 - assertVisible: '.*3 × 8–12.*'
 - takeScreenshot: 01e-vorschau
 - tapOn: 'Schließen'
-# Dieselbe Vorlage steht auch auf der Seite mit allen.
-- scrollUntilVisible:
-    element: 'Alle Vorlagen.*'
-    centerElement: true
-- tapOn: 'Alle Vorlagen.*'
-- assertVisible: 'Neue Vorlage'
 - assertVisible: 'Push.*1 Übung'
 - takeScreenshot: 01e2-alle-vorlagen
 - tapOn:
     point: '8%,9%'
+# Auf der Trainingsseite steht nur noch die Zeile, keine einzelne Vorlage.
+- assertVisible: 'Freies Training'
+- scrollUntilVisible:
+    element: 'Vorlagen.*Starten, anlegen.*'
+- assertNotVisible: 'Push.*1 Übung'
+- takeScreenshot: 01e3-startseite
 # Eigene Übung anlegen, ändern, archivieren und zurückholen.
 - scrollUntilVisible:
     element: 'Übungen.*Ansehen.*'
