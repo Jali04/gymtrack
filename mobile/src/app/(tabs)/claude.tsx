@@ -8,7 +8,7 @@ import { haptic } from '../../lib/haptics';
 import { locale, t, type TextKey } from '../../lib/i18n';
 import { claudeAccess, disconnectApp, syncNow, type ConnectedApp } from '../../state/account';
 import { GUEST, storage } from '../../state/storage';
-import { langOf, useApp } from '../../state/store';
+import { getState, langOf, useApp } from '../../state/store';
 import { confirm, notice } from '../../ui/dialogs';
 import { Button, Card, Group, Row, Text, type IconName } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
@@ -78,15 +78,16 @@ function ClaudePage({ scope }: { scope: string }) {
               <Button kind="secondary" label={t('tryAgain')} busy={checking} onPress={() => void load()} />
             </Card>
           ))}
-          {connected && sync !== 'consent' && <Waiting />}
-          {connected && <Questions off={apps === null} />}
-          {!!apps?.length && <Connected apps={apps} onChange={(id) => setApps((now) => now?.filter((x) => x.id !== id) ?? now)} />}
-          {!!apps && sync === 'consent' && (
+          {/* Ohne Einwilligung bekommt Claude keine Daten, jede Frage liefe ins Leere. */}
+          {(apps || connected) && sync === 'consent' && (
             <Card>
               <Text color="muted">{t('claudeConsent')}</Text>
               <Button label={t('consentTitle')} onPress={() => router.push('/consent')} />
             </Card>
           )}
+          {connected && sync !== 'consent' && <Waiting offline={apps === null} />}
+          {connected && <Questions off={apps === null || sync === 'consent'} />}
+          {!!apps?.length && <Connected apps={apps} onChange={(id) => setApps((now) => now?.filter((x) => x.id !== id) ?? now)} />}
           {!!apps && sync !== 'consent' && (!apps.length || setup) && <Connect />}
           {!!apps?.length && !setup && sync !== 'consent' && <Button kind="plain" label={t('connectClaude')} onPress={() => setSetup(true)} />}
           {!!apps && !apps.length && sync !== 'consent' && <Button kind="plain" label={t('claudeCheck')} busy={checking} onPress={() => void load()} />}
@@ -110,14 +111,18 @@ function About() {
 }
 
 /** Claude liest aus dem Konto. Was nur auf dem Handy liegt, fehlt in seiner Antwort. */
-function Waiting() {
+function Waiting({ offline }: { offline: boolean }) {
   const n = useApp((s) => new Set([...s.localWorkouts, ...s.edits.filter((e) => e.table === 'workouts')].map((x) => x.id)).size);
   const busy = useApp((s) => s.sync === 'syncing');
   if (!n) return null;
+  const upload = async () => {
+    await syncNow();
+    if (getState().sync === 'failed') notice(t('syncFailed'));
+  };
   return (
     <Card>
       <Text color="muted">{n === 1 ? t('claudeOneWaiting') : t('claudeWaiting', { n })}</Text>
-      <Button kind="secondary" label={t('syncNow')} busy={busy} onPress={() => void syncNow()} />
+      {!offline && <Button kind="secondary" label={t('syncNow')} busy={busy} onPress={() => void upload()} />}
     </Card>
   );
 }
@@ -160,7 +165,7 @@ function Questions({ off }: { off: boolean }) {
       </Card>
       <Group title={t('readyQuestions')}>
         {QUESTIONS.map(([icon, title, text], i) => (
-          <Row key={title} first={i === 0} icon={icon} title={t(title)} detail={t(text)} onPress={off ? undefined : () => ask(t(text))} />
+          <Row key={title} first={i === 0} icon={icon} title={t(title)} detail={t(text)} disabled={off} onPress={() => ask(t(text))} />
         ))}
       </Group>
     </View>

@@ -136,7 +136,16 @@ describe('Claude', () => {
     listGrants.mockRejectedValueOnce(new Error('offline'));
     await app.claudeAccess();
     expect(known()).toEqual([true, false, false]);
+    mockAuth.oauth.revokeGrant.mockRejectedValueOnce(new Error('offline'));
+    expect(await app.disconnectApp('c1')).toBe(false);
+    expect(known()).toEqual([true, false, false]);
+    // Eine Antwort von vor dem Trennen macht es nicht rückgängig.
+    let answer = (_: unknown) => {};
+    listGrants.mockImplementationOnce(() => new Promise((done) => { answer = done; })).mockResolvedValueOnce({ data: [], error: null });
+    const early = app.claudeAccess();
     await app.disconnectApp('c1');
+    answer({ data: [grant], error: null });
+    expect(await early).toEqual([]);
     expect(known()).toEqual([false, false, false]);
     await app.claudeAccess();
     mockAuth.signOut = jest.fn(async () => ({}));

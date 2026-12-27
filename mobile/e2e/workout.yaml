@@ -579,7 +579,10 @@ name: Training von Anfang bis Ende
     element: 'Eigene Frage.*'
 - takeScreenshot: 10g-claude-fragen
 - tapOn: 'Training'
-# Das Zahnrad steht auf jedem Tab oben rechts.
+# Das Zahnrad steht auf jedem Tab oben rechts und scrollt mit.
+- scrollUntilVisible:
+    element: 'Einstellungen'
+    direction: UP
 - tapOn: 'Einstellungen'
 - assertVisible: 'Deine Daten.*'
 - takeScreenshot: 10-einstellungen

@@ -27,7 +27,7 @@ export function Screen({ title, form, children }: PropsWithChildren<{ title: str
           paddingTop: insets.top + space.l, paddingBottom: insets.bottom + 100, paddingHorizontal: space.l, gap: space.xl,
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text variant="hero" accessibilityRole="header" style={{ flexShrink: 1 }}>{title}</Text>
+          <Text variant="hero" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{title}</Text>
           <HeaderTools />
         </View>
         {children}
