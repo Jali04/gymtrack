@@ -37,6 +37,16 @@ name: Training von Anfang bis Ende
 - assertVisible: '.*3 × 8–12.*'
 - takeScreenshot: 01e-vorschau
 - tapOn: 'Schließen'
+# Dieselbe Vorlage steht auch auf der Seite mit allen.
+- scrollUntilVisible:
+    element: 'Alle Vorlagen.*'
+    centerElement: true
+- tapOn: 'Alle Vorlagen.*'
+- assertVisible: 'Neue Vorlage'
+- assertVisible: 'Push.*1 Übung'
+- takeScreenshot: 01e2-alle-vorlagen
+- tapOn:
+    point: '8%,9%'
 # Eigene Übung anlegen, ändern, archivieren und zurückholen.
 - scrollUntilVisible:
     element: 'Übungen.*Ansehen.*'
@@ -578,8 +588,9 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Eigene Frage.*'
 - takeScreenshot: 10g-claude-fragen
+- assertNotVisible: 'Einstellungen'
 - tapOn: 'Training'
-# Das Zahnrad steht auf jedem Tab oben rechts und scrollt mit.
+# Das Zahnrad steht nur auf diesem Tab oben rechts und scrollt mit.
 - scrollUntilVisible:
     element: 'Einstellungen'
     direction: UP
