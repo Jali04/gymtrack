@@ -20,5 +20,5 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
 }
 
 const styles = StyleSheet.create({
-  search: { height: 46, margin: space.l, marginTop: space.s, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, fontSize: 17 },
+  search: { height: 46, flexShrink: 0, margin: space.l, marginTop: space.s, borderRadius: radius.field, borderCurve: 'continuous', paddingHorizontal: space.l, fontSize: 17 },
 });

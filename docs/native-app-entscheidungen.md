@@ -24,7 +24,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Pausen-Countdown auf dem Sperrbildschirm.
 
 ## Ein Trainingsbereich statt Gym und Mobility (2026-12-23)
-- Filter Alle/Kraft/Mobility bei Vorlagen, Übungsauswahl und Historie. Dehnübungen fügt man hinzu wie jede andere Übung.
+- Filter Alle/Kraft/Mobility bei Vorlagen (seit 2026-12-27 auf deren eigener Seite), Übungsauswahl und Historie. Dehnübungen fügt man hinzu wie jede andere Übung.
 - Tippen auf eine Vorlage zeigt die Vorschau, „Start“ daneben startet sofort.
 - Dehnen zählt nicht zu Sätzen und Rekorden. Mobility-Minuten pro Woche werden angezeigt.
 - Reine Mobility zählt nicht zum Wochenziel. Die tägliche Mobility-Serie entfällt.
@@ -101,5 +101,11 @@ Nachgeholt wird, was beim Vergleich gefehlt hat und im Alltag nützt:
 Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- und Seilspring-Timer, Rechner für das Maximum, Vorschläge für die nächste Übung, Eiweiß-Hinweis nach dem Training, Pause im Vollbild, Verlauf als Text, weitere Kurven, Löffelgröße bei Supplements, Krank und Urlaub über den Kalendertag, eigener Kalorien-Abstand.
 
 ## Claude als eigener Tab (2026-12-27)
-- Claude steht als letzter Tab in der Leiste. Die Einstellungen öffnen sich über ein Zahnrad oben rechts auf jedem Tab.
+- Claude steht als letzter Tab in der Leiste. Die Einstellungen öffnen sich über ein Zahnrad oben rechts, nur im Tab „Training“.
 - Einen Chat in der App gibt es weiterhin nicht: Die Frage öffnet Claude selbst.
+
+## Trainingsseite übersichtlicher (2026-12-27)
+- Vorlagen haben eine eigene Seite „Alle Vorlagen“. Auf der Trainingsseite bleiben höchstens vier mit „Starten“: die übrigen aus dem aktiven Programm, sonst die zuletzt benutzten. Gibt es nicht mehr als vier, stehen alle da.
+- Alte Vorlagen rutschen von selbst unter „Länger nicht benutzt“. Das ergibt sich aus dem Verlauf, gespeichert oder archiviert wird dafür nichts.
+- Der Name „Vorlage“ bleibt.
+- Verlauf und Fortschritt bleiben eigene Tabs.

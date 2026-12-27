@@ -87,7 +87,7 @@ jobs:
           path: |
             mobile/build/Build/Products/Release-iphonesimulator/*.app
             mobile/ipa/DSCPLN-Dev.ipa
-          key: ios-app-1-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js') }}
+          key: ios-app-2-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/scripts/xcode-build.sh', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js') }}
       - run: npm ci
         if: steps.built.outputs.cache-hit != 'true'
       - name: Xcode-Projekt erzeugen
@@ -110,14 +110,14 @@ jobs:
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
+          scripts/xcode-build.sh -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
       # Vor dem Testwerkzeug, damit fremder Code die App nicht verändern kann.
       - name: Unsignierte Test-App fürs iPhone
         if: steps.built.outputs.cache-hit != 'true'
         run: |
-          xcodebuild -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
+          scripts/xcode-build.sh -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -quiet
           # Ohne die Erweiterung fehlt der Countdown auf dem Sperrbildschirm.
