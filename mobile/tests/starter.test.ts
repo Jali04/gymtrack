@@ -125,4 +125,39 @@ describe('Claude', () => {
     expect(await app.claudeAccess()).toBeNull();
     expect(await app.disconnectApp('c1')).toBe(false);
   });
+
+  it('merkt sich je Konto, ob Claude zuletzt verbunden war, bis zum Trennen oder Abmelden', async () => {
+    const app = signedIn();
+    const listGrants = jest.fn(async (): Promise<unknown> => ({ data: [grant], error: null }));
+    mockAuth.oauth = { listGrants, revokeGrant: jest.fn(async () => ({ data: {}, error: null })) };
+    const known = () => ['u1', 'u2', 'guest'].map((scope) => mockDisk.get(`claude:${scope}`) === 'true');
+    await app.claudeAccess();
+    expect(known()).toEqual([true, false, false]);
+    listGrants.mockRejectedValueOnce(new Error('offline'));
+    await app.claudeAccess();
+    expect(known()).toEqual([true, false, false]);
+    mockAuth.oauth.revokeGrant.mockRejectedValueOnce(new Error('offline'));
+    expect(await app.disconnectApp('c1')).toBe(false);
+    expect(known()).toEqual([true, false, false]);
+    // Eine Antwort von vor dem Trennen macht es nicht rückgängig.
+    let answer = (_: unknown) => {};
+    listGrants.mockImplementationOnce(() => new Promise((done) => { answer = done; })).mockResolvedValueOnce({ data: [], error: null });
+    const early = app.claudeAccess();
+    await app.disconnectApp('c1');
+    answer({ data: [grant], error: null });
+    expect(await early).toEqual([]);
+    expect(known()).toEqual([false, false, false]);
+    await app.claudeAccess();
+    mockAuth.signOut = jest.fn(async () => ({}));
+    await app.signOut();
+    expect(known()).toEqual([false, false, false]);
+    expect(mockDisk.has('claude:u1')).toBe(false);
+  });
+
+  it('verwirft die Antwort, wenn inzwischen ein anderes Konto offen ist', async () => {
+    const app = signedIn();
+    mockAuth.oauth = { listGrants: jest.fn(async () => { app.switchScope('u2'); return { data: [grant], error: null }; }) };
+    expect(await app.claudeAccess()).toBeNull();
+    expect([...mockDisk.keys()].filter((k) => k.startsWith('claude:'))).toEqual([]);
+  });
 });

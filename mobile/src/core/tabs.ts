@@ -1,5 +1,5 @@
 /** Reihenfolge der Tabs, in der Leiste und beim Wischen */
-export const TABS = ['index', 'nutrition', 'history', 'progress', 'settings'] as const;
+export const TABS = ['index', 'nutrition', 'history', 'progress', 'claude'] as const;
 export type Tab = (typeof TABS)[number];
 
 /** Ab diesem Teil der Breite zählt ein Wisch, ein schneller auch kürzer. */

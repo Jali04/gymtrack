@@ -97,6 +97,10 @@ export const storage = {
   hints: (scope: string) => read<Record<string, number>>(`hints:${scope}`, {}),
   saveHints: (scope: string, hints: Record<string, number> | null) => write(`hints:${scope}`, hints),
 
+  /** War Claude zuletzt verbunden? Nur für die Anzeige, solange das Konto nicht erreichbar ist. */
+  claude: (scope: string) => read<boolean>(`claude:${scope}`, false),
+  saveClaude: (scope: string, connected: boolean) => write(`claude:${scope}`, connected || null),
+
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),
 
@@ -105,7 +109,7 @@ export const storage = {
 
   /** Entfernt alles, was zu diesem Konto auf dem Gerät liegt. Nur nach dem Löschen des Kontos. */
   forget: (scope: string) => {
-    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos']) {
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude']) {
       kv.remove(`${kind}:${scope}`);
       kv.remove(`broken:${kind}:${scope}`);
     }

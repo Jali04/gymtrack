@@ -571,13 +571,21 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: '1 von 1 genommen'
     direction: UP
-- tapOn: 'Einstellungen'
-- takeScreenshot: 10-einstellungen
-- tapOn: 'Claude fragen.*'
+# Claude ist der letzte Tab. Die Testversion zeigt die Fragen, senden kann sie nichts.
+- tapOn: 'Claude'
 - assertVisible: 'Verbinden geht nur in der Store-App.*'
 - takeScreenshot: 10f-claude
-- tapOn:
-    point: '8%,9%'
+- scrollUntilVisible:
+    element: 'Eigene Frage.*'
+- takeScreenshot: 10g-claude-fragen
+- tapOn: 'Training'
+# Das Zahnrad steht auf jedem Tab oben rechts und scrollt mit.
+- scrollUntilVisible:
+    element: 'Einstellungen'
+    direction: UP
+- tapOn: 'Einstellungen'
+- assertVisible: 'Deine Daten.*'
+- takeScreenshot: 10-einstellungen
 # Das Teilen-Menü und die Dateiauswahl gehören zu iOS: nur öffnen und ansehen.
 - tapOn: 'Deine Daten.*'
 - assertVisible: 'Sicherung einlesen.*'
