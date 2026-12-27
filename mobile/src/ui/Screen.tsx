@@ -1,5 +1,5 @@
 import { useIsFocused, useScrollToTop } from 'expo-router';
-import { useRef, type ComponentRef, type PropsWithChildren } from 'react';
+import { useRef, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,8 +7,8 @@ import { HeaderTools } from './HeaderTools';
 import { Text } from './kit';
 import { space, useColors } from './theme';
 
-/** Tab-Seite mit großer Überschrift und dem Weg zu den Einstellungen. `form`: Auf der Seite wird getippt. */
-export function Screen({ title, form, children }: PropsWithChildren<{ title: string; form?: boolean }>) {
+/** Tab-Seite mit großer Überschrift, `right` steht daneben. `form`: Auf der Seite wird getippt. */
+export function Screen({ title, right, form, children }: PropsWithChildren<{ title: string; right?: ReactNode; form?: boolean }>) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -28,7 +28,7 @@ export function Screen({ title, form, children }: PropsWithChildren<{ title: str
         }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text variant="hero" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{title}</Text>
-          <HeaderTools />
+          <HeaderTools>{right}</HeaderTools>
         </View>
         {children}
       </ScrollView>
