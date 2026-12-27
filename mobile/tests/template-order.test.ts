@@ -37,6 +37,15 @@ describe('Schnellstart auf der Trainingsseite', () => {
     expect(ids(quickTemplates(lib))).toEqual(['a', 'b', 'c', 'neu']);
   });
 
+  test('viele nie trainierte auf einmal verdrängen die gewohnten nicht', () => {
+    const fresh = ['n1', 'n2', 'n3', 'n4'].map((id, i) => template(id, { updated_at: NOW - i }));
+    const both = library({ templates: [...fresh, ...many('a', 'b', 'c')], workouts: ['a', 'b', 'c'].map((id, i) => trained(id, i + 1)) });
+    expect(ids(quickTemplates(both))).toEqual(['n1', 'n2', 'a', 'b']);
+    // Ohne andere füllen sie alle Plätze.
+    const only = library({ templates: [...fresh, template('n5', { updated_at: 1 }), template('a')], workouts: [trained('a', 1)] });
+    expect(ids(quickTemplates(only))).toEqual(['n1', 'n2', 'n3', 'a']);
+  });
+
   test('mit Programm dessen übrige Vorlagen, jede einmal und höchstens vier', () => {
     const templates = many('a', 'b', 'c', 'd', 'e', 'f', 'g');
     expect(ids(quickTemplates(withProgram({ 1: 'c', 3: 'a', 5: 'c', 6: 'weg' }, { templates, workouts: [trained('g', 1)] }), 'c'))).toEqual(['a']);
@@ -51,6 +60,14 @@ describe('Schnellstart auf der Trainingsseite', () => {
 });
 
 describe('Seite mit allen Vorlagen', () => {
+  test('Ruhetage im Programm, ein fehlendes Programm und keine Vorlagen stören nicht', () => {
+    const templates = [...many('a'), template('r', { type: 'rest' })];
+    expect(ids(groupTemplates(withProgram({ 1: 'a', 2: 'r' }, { templates }), NOW).program)).toEqual(['a']);
+    expect(groupTemplates({ ...withProgram({}, { templates }), programs: [] }, NOW)).toMatchObject({ program: [], old: [] });
+    expect(groupTemplates(library(), NOW)).toEqual({ program: [], recent: [], old: [] });
+    expect(quickTemplates(library())).toEqual([]);
+  });
+
   test('teilt in Programm, zuletzt benutzt und länger nicht benutzt', () => {
     const lib = withProgram({ 1: 'a' }, {
       templates: many('a', 'b', 'c', 'd', 'e', 'f', 'g'),
