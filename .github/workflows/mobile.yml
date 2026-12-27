@@ -87,7 +87,7 @@ jobs:
           path: |
             mobile/build/Build/Products/Release-iphonesimulator/*.app
             mobile/ipa/DSCPLN-Dev.ipa
-          key: ios-app-2-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js') }}
+          key: ios-app-2-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/scripts/xcode-build.sh', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js') }}
       - run: npm ci
         if: steps.built.outputs.cache-hit != 'true'
       - name: Xcode-Projekt erzeugen
