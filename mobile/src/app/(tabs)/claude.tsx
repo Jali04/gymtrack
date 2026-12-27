@@ -67,17 +67,17 @@ function ClaudePage({ scope }: { scope: string }) {
       ) : (
         <>
           {apps === undefined && !connected && <ActivityIndicator />}
-          {apps === null && (sync === 'expired' ? (
+          {sync === 'expired' ? (
             <Card>
               <Text color="muted">{t('sessionExpired')}</Text>
               <Button label={t('signIn')} onPress={() => router.push('/sign-in')} />
             </Card>
-          ) : (
+          ) : apps === null && (
             <Card>
               <Text color="muted">{t('claudeOffline')}</Text>
               <Button kind="secondary" label={t('tryAgain')} busy={checking} onPress={() => void load()} />
             </Card>
-          ))}
+          )}
           {/* Ohne Einwilligung bekommt Claude keine Daten, jede Frage liefe ins Leere. */}
           {(apps || connected) && sync === 'consent' && (
             <Card>
@@ -85,7 +85,7 @@ function ClaudePage({ scope }: { scope: string }) {
               <Button label={t('consentTitle')} onPress={() => router.push('/consent')} />
             </Card>
           )}
-          {connected && sync !== 'consent' && <Waiting offline={apps === null} />}
+          {connected && sync !== 'consent' && <Waiting offline={apps === null || sync === 'expired'} />}
           {connected && <Questions off={apps === null || sync === 'consent'} />}
           {!!apps?.length && <Connected apps={apps} onChange={(id) => setApps((now) => now?.filter((x) => x.id !== id) ?? now)} />}
           {!!apps && sync !== 'consent' && (!apps.length || setup) && <Connect />}
