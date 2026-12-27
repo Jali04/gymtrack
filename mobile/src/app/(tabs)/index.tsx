@@ -7,7 +7,6 @@ import { absenceOn, comebackPlan, dayKey, type ComebackPlan } from '../../core/e
 import { clock } from '../../core/format';
 import { weeklyGoal } from '../../core/progress';
 import { todaysPlan } from '../../core/program';
-import { trainingTemplates } from '../../core/template-order';
 import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '../../core/types';
 import { isForgotten, newWorkout, openItems, repeatWorkout, thisWeek, workoutFromTemplate, workoutFromUnit } from '../../core/workout';
 import { ABSENCE_COLOR, ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
@@ -96,7 +95,7 @@ export default function TrainingScreen() {
         <View style={{ gap: space.m }}>
           {!library.templates.length && !sick && library.workouts.length < STARTER_WORKOUTS && <StarterTemplates />}
           <Group>
-            <Row first icon="tablecells" title={t('templates')} detail={t(trainingTemplates(library).length ? 'templatesHint' : 'noTemplatesTitle')} onPress={() => router.push('/template/list')} />
+            <Row first icon="tablecells" title={t('templates')} detail={t('templatesHint')} onPress={() => router.push('/template/list')} />
             <Row icon="calendar" title={t('programs')} detail={active ? t('activeNamed', { name: active.name }) : t('programsHint')} onPress={() => router.push('/program/list')} />
             <Row icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
             <Row icon="leaf.fill" title={t('absences')} detail={t('absencesHint')} onPress={() => router.push('/absence/list')} />
