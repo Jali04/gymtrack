@@ -105,7 +105,8 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Einen Chat in der App gibt es weiterhin nicht: Die Frage öffnet Claude selbst.
 
 ## Trainingsseite übersichtlicher (2026-12-27)
-- Vorlagen haben eine eigene Seite „Alle Vorlagen“. Auf der Trainingsseite bleiben höchstens vier mit „Starten“: die übrigen aus dem aktiven Programm, sonst die zuletzt benutzten. Gibt es nicht mehr als vier, stehen alle da.
+- Alle Vorlagen stehen auf einer eigenen Seite. Auf der Trainingsseite bleibt dafür nur eine Zeile, wie bei Programmen und Übungen, ohne einzelne Vorlagen. Das heutige Training aus dem aktiven Programm steht dort weiterhin groß mit „Starten“.
+- Nach dem Übernehmen der zwei Startvorlagen öffnet sich die Vorlagenseite.
 - Alte Vorlagen rutschen von selbst unter „Länger nicht benutzt“. Das ergibt sich aus dem Verlauf, gespeichert oder archiviert wird dafür nichts.
 - Der Name „Vorlage“ bleibt.
 - Verlauf und Fortschritt bleiben eigene Tabs.
