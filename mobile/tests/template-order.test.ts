@@ -19,8 +19,13 @@ describe('Seite mit allen Vorlagen', () => {
   test('Ruhetage im Programm, ein fehlendes Programm und keine Vorlagen stören nicht', () => {
     const templates = [...many('a'), template('r', { type: 'rest' })];
     expect(ids(groupTemplates(withProgram({ 1: 'a', 2: 'r' }, { templates }), NOW).program)).toEqual(['a']);
+    expect(ids(groupTemplates(library({ templates }), NOW).recent)).toEqual(['a']);
     expect(groupTemplates({ ...withProgram({}, { templates }), programs: [] }, NOW)).toMatchObject({ program: [], old: [] });
     expect(groupTemplates(library(), NOW)).toEqual({ program: [], recent: [], old: [] });
+  });
+
+  test('eine Vorlage, die mehrmals im Programm steht, kommt nur einmal, in dessen Reihenfolge', () => {
+    expect(ids(groupTemplates(withProgram({ 1: 'c', 3: 'a', 5: 'c', 6: 'weg' }, { templates: many('a', 'b', 'c') }), NOW).program)).toEqual(['c', 'a']);
   });
 
   test('teilt in Programm, zuletzt benutzt und länger nicht benutzt', () => {
