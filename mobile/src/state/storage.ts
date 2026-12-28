@@ -5,6 +5,8 @@ import type { BodyData } from '../core/calorie-goal';
 import type { Edit } from '../core/edits';
 import type { IntervalPlan } from '../core/intervals';
 import type { Photo } from '../core/photos';
+import type { Route, Run } from '../core/run';
+import type { StepDays } from '../core/steps';
 import type { Library, Workout } from '../core/types';
 import type { RestTimer } from '../core/rest';
 import type { Lang, Unit } from '../core/format';
@@ -40,6 +42,9 @@ export interface Prefs {
   welcomed?: boolean;
 }
 
+/** Woher die Schritte kommen: Apple Health oder der Schrittzähler des iPhones */
+export type StepSource = 'health' | 'phone';
+
 function read<T>(key: string, fallback: T): T {
   const raw = kv.get(key);
   if (raw == null) return fallback;
@@ -48,7 +53,7 @@ function read<T>(key: string, fallback: T): T {
   } catch {
     // Nicht lesbar: beiseitelegen statt überschreiben, damit nichts verloren geht.
     // Die Kontokopie lässt sich neu laden, die Angaben im Rechner sind schnell wieder eingetippt.
-    if (!/^(library|body|products):/.test(key)) kv.set(`broken:${key}`, raw);
+    if (!/^(library|body|products|route):/.test(key)) kv.set(`broken:${key}`, raw);
     return fallback;
   }
 }
@@ -101,6 +106,43 @@ export const storage = {
   claude: (scope: string) => read<boolean>(`claude:${scope}`, false),
   saveClaude: (scope: string, connected: boolean) => write(`claude:${scope}`, connected || null),
 
+  /** Schritte: gewählte Quelle und die Tage vom Schrittzähler, iOS vergisst sie nach einer Woche. Nichts davon wird hochgeladen. */
+  stepSource: (scope: string) => read<StepSource | null>(`stepSource:${scope}`, null),
+  saveStepSource: (scope: string, source: StepSource | null) => write(`stepSource:${scope}`, source),
+  steps: (scope: string) => read<StepDays>(`steps:${scope}`, {}),
+  saveSteps: (scope: string, days: StepDays | null) => write(`steps:${scope}`, days),
+
+  /** Lauf, der gerade aufgezeichnet wird. Die Punkte dazu liegen in modules/movement. */
+  run: (scope: string) => read<Run | null>(`run:${scope}`, null),
+  saveRun: (scope: string, run: Run | null) => write(`run:${scope}`, run),
+
+  /** Gelaufene Strecken, je Training ein Eintrag. Sie verlassen das Gerät nie, auch nicht mit einer Sicherung. */
+  route: (scope: string, id: string) => read<Route | null>(`route:${scope}:${id}`, null),
+  saveRoute: (scope: string, id: string, route: Route | null) => {
+    if (!route) return;
+    // Erst ins Verzeichnis: So findet forget auch eine Strecke, bei der etwas dazwischenkam.
+    write(`routes:${scope}`, [...new Set([...read<string[]>(`routes:${scope}`, []), id])]);
+    write(`route:${scope}:${id}`, route);
+  },
+  /** Entfernt die Strecken aller Trainings, die es nicht mehr gibt. */
+  keepRoutes: (scope: string, ids: Set<string>) => {
+    const all = read<string[]>(`routes:${scope}`, []);
+    const kept = all.filter((id) => ids.has(id));
+    if (kept.length === all.length) return;
+    all.filter((id) => !ids.has(id)).forEach((id) => kv.remove(`route:${scope}:${id}`));
+    write(`routes:${scope}`, kept.length ? kept : null);
+  },
+  /** Beim Übernehmen ins Konto: Strecken, Schritte und Quelle ziehen mit um. */
+  moveMovement: (from: string, to: string) => {
+    for (const id of read<string[]>(`routes:${from}`, [])) storage.saveRoute(to, id, storage.route(from, id));
+    storage.keepRoutes(from, new Set());
+    const days = storage.steps(from);
+    if (Object.keys(days).length) storage.saveSteps(to, { ...days, ...storage.steps(to) });
+    storage.saveSteps(from, null);
+    if (!storage.stepSource(to)) storage.saveStepSource(to, storage.stepSource(from));
+    storage.saveStepSource(from, null);
+  },
+
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),
 
@@ -109,7 +151,8 @@ export const storage = {
 
   /** Entfernt alles, was zu diesem Konto auf dem Gerät liegt. Nur nach dem Löschen des Kontos. */
   forget: (scope: string) => {
-    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude']) {
+    storage.keepRoutes(scope, new Set());
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude', 'stepSource', 'steps', 'run', 'routes']) {
       kv.remove(`${kind}:${scope}`);
       kv.remove(`broken:${kind}:${scope}`);
     }
@@ -117,7 +160,7 @@ export const storage = {
 
   /** Für die Sicherung: was außer Bibliothek und Rechner noch auf dem Gerät liegt */
   others: (scope: string) => {
-    const keys = [`current:${scope}`, `products:${scope}`, `hints:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
+    const keys = [`current:${scope}`, `products:${scope}`, `hints:${scope}`, `steps:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
     // Ohne Konto Entstandenes, das noch niemand übernommen hat
     if (scope !== GUEST) keys.push(`local:${GUEST}`, `edits:${GUEST}`);
     return Object.fromEntries(keys.flatMap((key) => {

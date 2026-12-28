@@ -5,8 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { templateFromWorkout } from '../core/arrange';
 import { workoutDomain } from '../core/exercises';
+import { isRun } from '../core/run';
 import { summarize } from '../core/workout';
 import { valueText } from '../features/progress';
+import { RunStats } from '../features/RouteCard';
+import { Stat } from '../ui/Stat';
 import { exerciseName, locale, t, type TextKey } from '../lib/i18n';
 import { GUEST } from '../state/storage';
 import { draftActions, fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
@@ -57,13 +60,13 @@ export default function SummaryScreen() {
           {(sick || light) && <Text style={{ textAlign: 'center' }}>{t(sick ? 'savedSickBody' : 'savedDeload')}</Text>}
           <Text color="muted">{workout.templateName ?? t('freeWorkout')}</Text>
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
+        {isRun(library, workout) ? <RunStats workout={workout} /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
           <Stat value={`${sum.minutes}`} label={t('minutesShort')} />
           {(sum.sets > 0 || workoutDomain(library, workout) !== 'mobility') && <Stat value={`${sum.sets}`} label={setsLabel} />}
           {sum.mobility.minutes > 0 && <Stat value={`${sum.mobility.minutes}`} label={t('mobilityLabel')} />}
           {sum.mobility.sets > 0 && <Stat value={`${sum.mobility.sets}`} label={t(sum.mobility.sets === 1 ? 'mobilitySetLabel' : 'mobilitySetsLabel')} />}
           {volume != null && <Stat value={volume.toLocaleString(locale())} label={`${unit} ${t('volume')}`} />}
-        </View>
+        </View>}
         {sum.records.length > 0 && (
           <Card>
             <Text variant="label" color={ease ? 'muted' : 'gold'}>{t('records')}</Text>
@@ -100,14 +103,5 @@ export default function SummaryScreen() {
       </ScrollView>
       <Button label={t('close')} onPress={() => router.back()} />
     </View>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <Card style={{ flexGrow: 1, flexBasis: '26%', alignItems: 'center', gap: space.xs, paddingHorizontal: space.s }}>
-      <Text variant="title" numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-      <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{label}</Text>
-    </Card>
   );
 }

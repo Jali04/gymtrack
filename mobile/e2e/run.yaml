@@ -1,0 +1,93 @@
+# Schritte und Läufe im iPhone-Simulator (Maestro), nach workout.yaml. Den Weg gibt das Testwerkzeug vor.
+# Einen Schrittzähler hat der Simulator nicht, und Apple Health ist dort leer.
+appId: app.dscpln.dev
+name: Lauf aufzeichnen und Schritte verbinden
+---
+- setLocation:
+    latitude: 48.21000
+    longitude: 16.36000
+- launchApp:
+    stopApp: true
+- assertVisible: 'Freies Training'
+- scrollUntilVisible:
+    element: 'Lauf starten.*'
+    centerElement: true
+- takeScreenshot: 20-startseite
+- tapOn: 'Lauf starten.*'
+- tapOn:
+    text: 'Beim Verwenden der App erlauben|Allow While Using App'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Lauf läuft'
+    timeout: 20000
+- takeScreenshot: 20b-lauf-beginnt
+# Gut 300 Meter mit 5 Metern je Sekunde, einmal ums Eck
+- travel:
+    points:
+      - 48.21000,16.36000
+      - 48.21150,16.36000
+      - 48.21150,16.36200
+    speed: 5
+- extendedWaitUntil:
+    visible: '0,[23][0-9] km'
+    timeout: 20000
+- takeScreenshot: 21-lauf
+- pressKey: Home
+- swipe:
+    start: '25%,1%'
+    end: '25%,85%'
+    duration: 600
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 21b-lauf-sperrbildschirm
+- pressKey: Home
+# Beendet iOS die App mitten im Lauf, ist danach noch alles da.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: '0,[23][0-9] km'
+    timeout: 30000
+- takeScreenshot: 21c-lauf-nach-neustart
+- tapOn: 'Weiter, Laufen'
+- tapOn: 'Pause'
+- assertVisible: 'Lauf pausiert'
+- takeScreenshot: 21d-lauf-pausiert
+- tapOn: 'Lauf beenden'
+- tapOn: 'Beenden und speichern'
+- extendedWaitUntil:
+    visible: 'Stark!|Gut gemacht.*|Schließen'
+    timeout: 15000
+- takeScreenshot: 22-lauf-gespeichert
+- tapOn: 'Schließen'
+- tapOn: 'Verlauf.*'
+- assertVisible: 'Laufen.*0,[23][0-9]*.km.*'
+- takeScreenshot: 23-verlauf
+- tapOn: 'Laufen.*0,[23][0-9]*.km.*'
+- extendedWaitUntil:
+    visible: 'Deine Strecke'
+    timeout: 10000
+- takeScreenshot: 24-strecke
+- tapOn:
+    point: '8%,9%'
+- tapOn: 'Training'
+- scrollUntilVisible:
+    element: 'Schritte.*'
+    centerElement: true
+- tapOn: 'Schritte.*'
+- assertVisible: 'Deine Schritte an einem Ort'
+- takeScreenshot: 25-schritte
+- tapOn: 'Schritte anzeigen'
+# Die Seite gehört zu iOS. Sie zeigt, dass die Berechtigung für Apple Health in der App steckt.
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 26-apple-health
+- tapOn:
+    text: 'Alle aktivieren|Turn On All'
+    optional: true
+- tapOn:
+    text: 'Erlauben|Allow'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Quelle: Apple Health'
+    timeout: 20000
+- takeScreenshot: 27-schritte-verbunden

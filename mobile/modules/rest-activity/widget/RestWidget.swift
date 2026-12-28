@@ -6,13 +6,14 @@ import WidgetKit
 struct RestWidgetBundle: WidgetBundle {
   var body: some Widget {
     RestLiveActivity()
+    RunLiveActivity()
   }
 }
 
 // Farben wie im dunklen Design der App (src/ui/theme.ts).
-private let accent = Color(red: 200 / 255, green: 241 / 255, blue: 53 / 255)
-private let background = Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255)
-private let muted = Color(red: 161 / 255, green: 161 / 255, blue: 170 / 255)
+let accent = Color(red: 200 / 255, green: 241 / 255, blue: 53 / 255)
+let background = Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255)
+let muted = Color(red: 161 / 255, green: 161 / 255, blue: 170 / 255)
 
 struct RestLiveActivity: Widget {
   var body: some WidgetConfiguration {

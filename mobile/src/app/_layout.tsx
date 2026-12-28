@@ -11,6 +11,7 @@ import { clearIntervals } from '../lib/interval-notifications';
 import { clearExports } from '../lib/files';
 import { startAccount } from '../state/account';
 import { tidyPhotos } from '../state/photos';
+import { startRuns } from '../state/run';
 import { langOf, useApp } from '../state/store';
 import { CancelButton, CloseButton } from '../ui/CancelButton';
 import { useColors } from '../ui/theme';
@@ -30,6 +31,7 @@ export default function RootLayout() {
     clearExports();
     tidyPhotos();
     startAccount();
+    startRuns();
     // Wurde die App mitten in Intervallen beendet, sollen deren Töne nicht weiterlaufen.
     void clearIntervals();
     void SplashScreen.hideAsync();
@@ -61,6 +63,9 @@ function Screens() {
       <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: CancelButton }} />
       <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="run/index" options={{ presentation: 'modal', title: t('run'), headerLeft: CloseButton }} />
+      <Stack.Screen name="run/[id]" options={{ title: t('runFromHealth') }} />
+      <Stack.Screen name="steps" options={{ title: t('steps'), fullScreenGestureEnabled: false }} />
       <Stack.Screen name="template/list" options={{ title: t('templates') }} />
       <Stack.Screen name="template/[id]" options={{ presentation: 'modal', title: t('preview'), headerLeft: CloseButton }} />
       <Stack.Screen name="template/edit" options={{ presentation: 'modal', title: t('template'), headerBackVisible: false, gestureEnabled: false }} />
