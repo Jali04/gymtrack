@@ -966,6 +966,9 @@ export function setLocalWorkouts(localWorkouts: Workout[]) {
   set({ localWorkouts });
 }
 
+/** Ein fertiges Training, das nicht über `current` lief, zum Beispiel ein Lauf */
+export const addWorkout = (workout: Workout) => setLocalWorkouts([...state.localWorkouts.filter((w) => w.id !== workout.id), workout]);
+
 /** Erst in die Kontokopie übernehmen, dann aus der Warteschlange nehmen. */
 export function markUploaded(ids: Set<string>) {
   if (!ids.size) return;
@@ -985,8 +988,19 @@ export function setAccount(patch: Pick<Partial<AppState>, 'email' | 'sync'>) {
   set(patch);
 }
 
+/** Für Zustand außerhalb dieser Datei (run.ts, steps.ts), der auch am Konto hängt */
+export const scopeHooks = {
+  /** Kurz vor dem Wechsel, `scope` ist noch das alte */
+  left: [] as (() => void)[],
+  /** Kurz bevor alles zu diesem Konto vom Gerät verschwindet */
+  forgotten: [] as ((scope: string) => void)[],
+  /** Ohne Konto Entstandenes ist jetzt im Konto */
+  adopted: [] as (() => void)[],
+};
+
 export function switchScope(scope: string) {
   if (scope === state.scope) return;
+  scopeHooks.left.forEach((f) => f());
   workoutActions.skipRest();
   storage.saveScope(scope);
   set({ ...load(scope), ...NO_DRAFTS, sync: 'idle' });
@@ -997,6 +1011,7 @@ export function switchScope(scope: string) {
 export function forgetScope(scope: string) {
   if (scope === GUEST) return;
   switchScope(GUEST);
+  scopeHooks.forgotten.forEach((f) => f(scope));
   storage.forget(scope);
   // Die gewählten Stangen hängen an Übungen, auch an gelöschten. Die Figur war eine persönliche Wahl.
   updatePrefs({ bars: undefined, plates: undefined, figure: undefined, startGoalsChosen: state.prefs.startGoalsChosen?.filter((x) => x !== scope) });
@@ -1072,7 +1087,9 @@ export function adoptGuest() {
   storage.saveBody(GUEST, null);
   storage.saveProducts(state.scope, { ...storage.products(GUEST), ...storage.products(state.scope) });
   storage.saveProducts(GUEST, null);
+  storage.moveMovement(GUEST, state.scope);
   set({ guestWaiting: 0 });
+  scopeHooks.adopted.forEach((f) => f());
 }
 
 /** Fügt hinzu, was hier fehlt. Vorhandenes bleibt, Gleiches findet sich am Namen. */
