@@ -806,7 +806,7 @@ function parseTarget(item: Row, name: string, type: ExTypeName) {
   const whole = (key: string, max: number): number | null | undefined => {
     const v = item[key]
     if (v === undefined || v === null) return v
-    const n = num(v)
+    const n = typeof v === 'number' || typeof v === 'string' ? num(v) : null
     if (n === null || !Number.isInteger(n) || n < 1 || n > max) throw new Error(`${key} of "${name}" must be a whole number from 1 to ${max}`)
     return n
   }
@@ -814,11 +814,9 @@ function parseTarget(item: Row, name: string, type: ExTypeName) {
   const sets = whole('sets', MAX_TARGET_SETS)
   const min = whole('reps_min', MAX_TARGET_REPS)
   const max = whole('reps_max', MAX_TARGET_REPS)
-  if ((min || max) && type !== 'strength') throw new Error(`"${name}" is a ${type} exercise: it can have sets, but no reps`)
+  if ((min || max) && type !== 'strength') throw new Error(`"${name}" is a ${type} exercise: it can have sets, but no reps. Seconds, minutes and distances cannot be stored as a target.`)
   if (min && max && min > max) throw new Error(`reps_min of "${name}" is larger than reps_max`)
-  // Reps are one range: a single value stands for both ends.
-  const reps = min === undefined && max === undefined ? undefined : min ?? max ?? null
-  return { sets, repsMin: reps, repsMax: reps && (max ?? reps) }
+  return { sets, repsMin: min, repsMax: max }
 }
 type TargetInput = ReturnType<typeof parseTarget>
 
@@ -828,9 +826,18 @@ function mergeTargets(ids: string[], given: Record<string, TargetInput>, before:
   const out: Row = {}
   for (const id of ids) {
     const t: Row = Object.hasOwn(old, id) && old[id] && typeof old[id] === 'object' ? { ...old[id] } : {}
-    for (const [key, v] of Object.entries(given[id] ?? {})) {
-      if (v === null) delete t[key]
-      else if (v !== undefined) t[key] = v
+    const { sets, repsMin, repsMax } = given[id] ?? {}
+    if (sets === null) delete t.sets
+    else if (sets) t.sets = sets
+    if (repsMin || repsMax) {
+      // One end alone moves only that end. Without a fitting other end it is a fixed number.
+      const min = repsMin ?? (repsMin === null ? null : num(t.repsMin)) ?? repsMax!
+      const max = repsMax ?? (repsMax === null ? null : num(t.repsMax)) ?? repsMin!
+      t.repsMin = repsMin ?? Math.min(min, max)
+      t.repsMax = repsMax ?? Math.max(min, max)
+    } else if (repsMin === null || repsMax === null) {
+      delete t.repsMin
+      delete t.repsMax
     }
     if (Object.keys(t).length) out[id] = t
   }
@@ -997,8 +1004,8 @@ const TEMPLATE_ITEM = {
   type: 'object',
   properties: {
     name: { type: 'string', maxLength: MAX_NAME, description: 'Exact name or id from list_exercises, or the name of a new exercise' },
-    sets: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_SETS, description: 'Target: working sets, without warm-up sets' },
-    reps_min: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_REPS, description: 'Target reps per set, lower end. Strength exercises only.' },
+    sets: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_SETS, description: 'Target: working sets, without warm-up sets. One-sided exercises: one set = both sides done.' },
+    reps_min: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_REPS, description: 'Target reps per set, lower end; one-sided exercises: reps per side. Only for exercises of type strength.' },
     reps_max: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_REPS, description: 'Upper end; same as reps_min for a fixed number' },
     type: { type: 'string', enum: [...EX_TYPES], description: 'Only to create a missing exercise' },
     domain: { type: 'string', enum: ['gym', 'mobility'] },
@@ -1093,8 +1100,10 @@ const writeTools: Tool[] = [
     title: 'Vorlage anlegen',
     description:
       'Creates a new workout template (a single training day). exercises is a list of exercises from list_exercises, each with its target: ' +
-      '{ "name": "Bankdrücken", "sets": 3, "reps_min": 8, "reps_max": 12 }. Always include the sets and reps you planned, otherwise the user only sees a bare list. ' +
-      'The app takes the weight from the last workout, so weights are not stored. To create a missing exercise on the fly add "type" and "muscles" to it. Fails if a template with that name exists (use update_template).',
+      '{ "name": "Bankdrücken", "sets": 3, "reps_min": 8, "reps_max": 12 }. Always include the planned sets, and for strength exercises also the reps, otherwise the user only sees a bare list. ' +
+      'Other types (isometric, stretch, time, cardio) take sets only: never enter seconds or minutes as reps. ' +
+      'The app takes the weight from the last workout, so weights are not stored; tell the user in the chat about starting weights, hold times and durations. Targets are shown in the phone app, not in the web app. ' +
+      'To create a missing exercise on the fly add "type" and "muscles" to it. Fails if a template with that name exists (use update_template).',
     annotations: WRITE_CREATE,
     inputSchema: {
       type: 'object',
@@ -1133,7 +1142,7 @@ const writeTools: Tool[] = [
     description:
       'Changes an existing workout template, found by name or id. Only the fields you pass change. ' +
       'exercises replaces the whole exercise list of this template, so pass every exercise that should stay, in order; past workouts are not affected. ' +
-      'Set targets there with { "name": ..., "sets": 3, "reps_min": 8, "reps_max": 12 }. A target you do not mention stays, null removes it.',
+      'Set targets there with { "name": ..., "sets": 3, "reps_min": 8, "reps_max": 12 }. Targets you do not mention stay, null removes them.',
     annotations: WRITE_UPDATE,
     inputSchema: {
       type: 'object',
