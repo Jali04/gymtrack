@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { AccessibilityInfo, View } from 'react-native';
 
 import { STARTERS, starterNames } from '../core/starter';
@@ -17,6 +18,8 @@ export function StarterTemplates() {
     haptic.success();
     AccessibilityInfo.announceForAccessibility(t('startersAdded'));
     void syncNow();
+    // Dort stehen sie mit „Starten“, auf der Trainingsseite wären sie sonst einfach weg.
+    router.push('/template/list');
   };
   return (
     <Group title={t('starters')}>

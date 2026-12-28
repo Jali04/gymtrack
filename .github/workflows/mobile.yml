@@ -136,6 +136,11 @@ jobs:
       - name: Simulator starten (Deutsch)
         run: |
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          # Der Simulator übernimmt die Zeitzone des Macs. Bei ihm ist es immer etwa Mittag, sonst wechselt
+          # mitten im Ablauf der Tag oder die Woche, und „1 von 3 Trainings“ stimmt nicht mehr.
+          hour=$(date -u +%H)
+          zone="/var/db/timezone/zoneinfo/Etc/GMT$(printf '%+d' $((10#$hour - 12)))"
+          test -e "$zone" && sudo ln -sf "$zone" /etc/localtime
           UDID=$(xcrun simctl create DSCPLN 'iPhone 17')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
@@ -143,6 +148,7 @@ jobs:
           xcrun simctl spawn "$UDID" defaults write 'Apple Global Domain' AppleLocale de_DE
           xcrun simctl shutdown "$UDID"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
+          date
           xcrun simctl ui "$UDID" appearance dark
           xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/*.app
       - uses: actions/setup-java@v5
