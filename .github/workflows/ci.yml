@@ -39,3 +39,5 @@ jobs:
         run: for f in supabase/functions/*/index.ts; do deno check "$f" || exit 1; done
       - name: deno lint
         run: deno lint supabase/functions
+      - name: deno test
+        run: deno test --allow-env supabase/functions
