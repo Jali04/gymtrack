@@ -846,7 +846,8 @@ function mergeTargets(ids: string[], given: Record<string, TargetInput>, before:
 
 // Resolves exercise references for a template. Unknown names are created only
 // when given as an object with a type, so typos do not silently create exercises.
-async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
+// Of several exercises with the same name, the one already in the template (current) is meant.
+async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx, current: string[] = []) {
   if (!Array.isArray(list) || !list.length) throw new Error('exercises must be a non-empty list')
   if (list.length > 30) throw new Error('A template can have at most 30 exercises')
   const [rows, maps] = await Promise.all([loadRows(sb, 'exercises', 'id,name,category,domain'), loadProfileMaps(sb)])
@@ -880,8 +881,8 @@ async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
     const ref = typeof item === 'string' ? item : obj?.name ?? obj?.id
     const q = String(ref ?? '').trim().toLowerCase()
     if (!q) continue
-    const hit = known.find((r) => String(r.id).toLowerCase() === q) ??
-      known.find((r) => String(r.name).trim().toLowerCase() === q)
+    const named = known.filter((r) => String(r.name).trim().toLowerCase() === q)
+    const hit = known.find((r) => String(r.id).toLowerCase() === q) ?? named.find((r) => current.includes(r.id)) ?? named[0]
     if (hit) {
       want(hit.id, obj, hit.name, hit.type)
       plan.push({ id: hit.id })
@@ -1179,7 +1180,7 @@ const writeTools: Tool[] = [
       }
       if (args.type !== undefined) patch.type = args.type === 'rest' ? 'rest' : 'training'
       if (args.exercises !== undefined) {
-        const r = await resolveExercises(sb, args.exercises, ctx)
+        const r = await resolveExercises(sb, args.exercises, ctx, Array.isArray(tpl.exercise_ids) ? tpl.exercise_ids : [])
         patch.exercise_ids = r.ids
         patch.targets = mergeTargets(r.ids, r.targets, tpl.targets)
         patch.domain = r.domain
