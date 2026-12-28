@@ -48,7 +48,7 @@ name: Lauf aufzeichnen und Schritte verbinden
     visible: '0,[23][0-9] km'
     timeout: 30000
 - takeScreenshot: 21c-lauf-nach-neustart
-- tapOn: 'Weiter, Laufen'
+- tapOn: 'Lauf öffnen'
 - tapOn: 'Pause'
 - assertVisible: 'Lauf pausiert'
 - takeScreenshot: 21d-lauf-pausiert

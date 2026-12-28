@@ -46,6 +46,9 @@ public class MovementModule: Module {
     AsyncFunction("removeRun") { (id: String) -> Void in
       self.running().remove(id)
     }.runOnQueue(.main)
+    AsyncFunction("keepRuns") { (ids: [String]) -> Void in
+      self.running().keep(ids)
+    }.runOnQueue(.main)
 
     /* ---- Sperrbildschirm ---- */
 

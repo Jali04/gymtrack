@@ -57,7 +57,7 @@ export function RouteCard({ id }: { id: string }) {
               </Svg>
             )}
           </View>
-          <Text variant="small" color="muted">{t('runRouteBody')}</Text>
+          <Text variant="small" color="muted">{`${t('runRouteLegend')} ${t('runRouteBody')}`}</Text>
         </Card>
       )}
       {route.splits.length > 0 && (
@@ -65,7 +65,7 @@ export function RouteCard({ id }: { id: string }) {
           <Text variant="headline" accessibilityRole="header">{t('runSplits')}</Text>
           {route.splits.map((sec, i) => (
             <View key={i} accessible accessibilityLabel={t('runSplit', { n: i + 1, time: clock(sec) })} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-              <Text color="muted" style={{ width: 28 }}>{i + 1}</Text>
+              <Text color="muted" numberOfLines={1} style={{ minWidth: 28 }}>{i + 1}</Text>
               <View style={{ flex: 1 }}>
                 <View style={{ width: `${(sec / slowest) * 100}%`, height: 8, borderRadius: 4, backgroundColor: c.accentText, opacity: 0.5 }} />
               </View>

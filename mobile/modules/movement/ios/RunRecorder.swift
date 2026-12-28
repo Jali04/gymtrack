@@ -85,6 +85,15 @@ final class RunRecorder: NSObject, CLLocationManagerDelegate {
     if let url = try? Self.url(id) { try? FileManager.default.removeItem(at: url) }
   }
 
+  /// Löscht liegen gebliebene Punkte, zu denen es keinen Lauf mehr gibt.
+  func keep(_ ids: [String]) {
+    guard let folder = try? Self.folder(),
+      let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+    for file in files where !ids.contains(file.deletingPathExtension().lastPathComponent) {
+      try? FileManager.default.removeItem(at: file)
+    }
+  }
+
   // MARK: CLLocationManagerDelegate
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
@@ -121,9 +130,14 @@ final class RunRecorder: NSObject, CLLocationManagerDelegate {
     onDenied?()
   }
 
-  /// Ausgenommen von der iCloud-Sicherung. Die Kennung erzeugt die App selbst (uid).
+  /// Die Kennung erzeugt die App selbst (uid).
   private static func url(_ id: String) throws -> URL {
     guard !id.isEmpty, id.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { throw CocoaError(.fileNoSuchFile) }
+    return try folder().appendingPathComponent("\(id).csv")
+  }
+
+  /// Ausgenommen von der iCloud-Sicherung
+  private static func folder() throws -> URL {
     var folder = try FileManager.default
       .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
       .appendingPathComponent("Run", isDirectory: true)
@@ -131,6 +145,6 @@ final class RunRecorder: NSObject, CLLocationManagerDelegate {
     var values = URLResourceValues()
     values.isExcludedFromBackup = true
     try folder.setResourceValues(values)
-    return folder.appendingPathComponent("\(id).csv")
+    return folder
   }
 }

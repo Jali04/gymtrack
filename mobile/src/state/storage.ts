@@ -6,7 +6,7 @@ import type { Edit } from '../core/edits';
 import type { IntervalPlan } from '../core/intervals';
 import type { Photo } from '../core/photos';
 import type { Route, Run } from '../core/run';
-import type { StepDays } from '../core/steps';
+import { mergeSteps, type StepDays } from '../core/steps';
 import type { Library, Workout } from '../core/types';
 import type { RestTimer } from '../core/rest';
 import type { Lang, Unit } from '../core/format';
@@ -114,7 +114,14 @@ export const storage = {
 
   /** Lauf, der gerade aufgezeichnet wird. Die Punkte dazu liegen in modules/movement. */
   run: (scope: string) => read<Run | null>(`run:${scope}`, null),
-  saveRun: (scope: string, run: Run | null) => write(`run:${scope}`, run),
+  saveRun: (scope: string, run: Run | null) => {
+    const others = read<string[]>('runScopes', []).filter((x) => x !== scope);
+    const scopes = run ? [...others, scope] : others;
+    write('runScopes', scopes.length ? scopes : null);
+    write(`run:${scope}`, run);
+  },
+  /** Laufende und pausierte Läufe aller Konten auf diesem Gerät */
+  runIds: () => read<string[]>('runScopes', []).flatMap((scope) => storage.run(scope)?.id ?? []),
 
   /** Gelaufene Strecken, je Training ein Eintrag. Sie verlassen das Gerät nie, auch nicht mit einer Sicherung. */
   route: (scope: string, id: string) => read<Route | null>(`route:${scope}:${id}`, null),
@@ -133,11 +140,12 @@ export const storage = {
     write(`routes:${scope}`, kept.length ? kept : null);
   },
   /** Beim Übernehmen ins Konto: Strecken, Schritte und Quelle ziehen mit um. */
+  hasMovement: (scope: string) => read<string[]>(`routes:${scope}`, []).length > 0 || Object.keys(storage.steps(scope)).length > 0,
   moveMovement: (from: string, to: string) => {
     for (const id of read<string[]>(`routes:${from}`, [])) storage.saveRoute(to, id, storage.route(from, id));
     storage.keepRoutes(from, new Set());
     const days = storage.steps(from);
-    if (Object.keys(days).length) storage.saveSteps(to, { ...days, ...storage.steps(to) });
+    if (Object.keys(days).length) storage.saveSteps(to, mergeSteps(storage.steps(to), days));
     storage.saveSteps(from, null);
     if (!storage.stepSource(to)) storage.saveStepSource(to, storage.stepSource(from));
     storage.saveStepSource(from, null);
@@ -151,6 +159,7 @@ export const storage = {
 
   /** Entfernt alles, was zu diesem Konto auf dem Gerät liegt. Nur nach dem Löschen des Kontos. */
   forget: (scope: string) => {
+    storage.saveRun(scope, null);
     storage.keepRoutes(scope, new Set());
     for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude', 'stepSource', 'steps', 'run', 'routes']) {
       kv.remove(`${kind}:${scope}`);

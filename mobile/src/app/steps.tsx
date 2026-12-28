@@ -20,7 +20,7 @@ const RANGES = { '7': 7, '30': 30, '90': 90 };
 type Range = keyof typeof RANGES;
 
 export default function StepsPage() {
-  const { source, days, failed } = useSteps();
+  const { source, days, failed, read } = useSteps();
   const [busy, setBusy] = useState(false);
   const now = useToday().getTime();
   const connect = async () => {
@@ -46,7 +46,7 @@ export default function StepsPage() {
   const any = Object.keys(days).length > 0;
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.l }}>
-      {any ? <StepsCard now={now} /> : <Card><Text color="muted">{t(health ? 'stepsNone' : 'stepsNonePhone')}</Text></Card>}
+      {any ? <StepsCard now={now} /> : (read || !failed) && <Card><Text color="muted">{t(!read ? 'stepsLoading' : health ? 'stepsNone' : 'stepsNonePhone')}</Text></Card>}
       {failed && (
         <Card>
           <Text>{t('stepsFailed')}</Text>

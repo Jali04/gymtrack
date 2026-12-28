@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import { clock } from '../core/format';
 import {
-  activeMs, idleSince, isPaused, newRun, pauseRun, resumeRun, routeOf, runPace, runWorkout, trackOf, type FinishedRun, type Point, type Run, type Track,
+  activeMs, idleSince, isPaused, newHealthRuns, newRun, pauseRun, resumeRun, routeOf, runPace, runWorkout, trackOf, type FinishedRun, type HealthRun, type Point, type Run, type Track,
 } from '../core/run';
 import type { Workout } from '../core/types';
 import { uid } from '../core/workout';
@@ -26,6 +26,8 @@ export interface RunState {
   last: Point | null;
   /** Nach einem Neustart: Die Punkte von vorher werden noch gelesen. Bis dahin stimmt die Strecke nicht. */
   loading: boolean;
+  /** Warum die App selbst pausiert hat */
+  why: 'idle' | 'denied' | null;
 }
 
 let state: RunState | null = null;
@@ -41,7 +43,7 @@ function current(): RunState {
   const { scope } = getState();
   if (state?.scope !== scope) {
     const run = storage.run(scope);
-    state = { scope, run, track: run && trackOf(run, []), last: null, loading: !!run };
+    state = { scope, run, track: run && trackOf(run, []), last: null, loading: !!run, why: null };
     points = [];
     if (run) void restore(scope, run);
   }
@@ -51,16 +53,17 @@ export const getRun = current;
 export const useRun = () => useSyncExternalStore(subscribe, current, current);
 
 function set(run: Run | null, save = true, loading = current().loading) {
-  const { scope } = current();
+  const { scope, why } = current();
   if (save) storage.saveRun(scope, run);
-  state = { scope, run, track: run && trackOf(run, points), last: run ? points.at(-1) ?? null : null, loading: loading && !!run };
+  state = { scope, run, track: run && trackOf(run, points), last: run ? points.at(-1) ?? null : null, loading: loading && !!run, why: run && isPaused(run) ? why : null };
   listeners.forEach((f) => f());
 }
 
 // Nacheinander, sonst bleibt nach „Start, Beenden“ eine Anzeige stehen oder GPS an.
 let queue: Promise<unknown> = Promise.resolve();
 function enqueue<T>(job: () => Promise<T>): Promise<T | undefined> {
-  const next = queue.then(job).catch(() => undefined);
+  // Ohne das Ergebnis davor: Zu viele Argumente lehnt das native Modul ab.
+  const next = queue.then(() => job()).catch(() => undefined);
   queue = next;
   return next;
 }
@@ -81,9 +84,10 @@ function show(force = false) {
 }
 
 /** Hält an, auf Wunsch rückwirkend. GPS geht dabei aus. */
-function pause(at = Date.now()) {
+function pause(at = Date.now(), why: RunState['why'] = null) {
   const { run } = current();
   if (!run || isPaused(run)) return;
+  state = { ...current(), why };
   set(pauseRun(run, at));
   if (movement) void enqueue(movement.stopRun);
   show(true);
@@ -108,7 +112,7 @@ function checkIdle() {
   const { run, track, loading } = current();
   if (loading) return;
   const since = run && track && idleSince(run, track);
-  if (since != null) pause(since);
+  if (since != null) pause(since, 'idle');
 }
 
 movement?.addListener('onPoints', ({ points: fresh }) => {
@@ -120,7 +124,7 @@ movement?.addListener('onPoints', ({ points: fresh }) => {
   show();
 });
 // Standort während des Laufs entzogen
-movement?.addListener('onDenied', () => pause());
+movement?.addListener('onDenied', () => pause(Date.now(), 'denied'));
 AppState.addEventListener('change', (now) => {
   if (now !== 'active') return;
   checkIdle();
@@ -148,16 +152,22 @@ export const runActions = {
     return 'granted';
   },
   pause: () => pause(),
-  async resume(): Promise<boolean> {
+  async resume(): Promise<LocationAnswer | 'failed'> {
+    const { scope, run: paused } = current();
+    if (!movement || !paused) return 'failed';
+    // Die Erlaubnis kann seit dem Start weggefallen sein.
+    const answer = await movement.askLocation().catch(() => 'failed' as const);
+    if (answer !== 'granted') return answer;
     const { run } = current();
-    if (!movement || !run || !isPaused(run)) return false;
+    if (current().scope !== scope || run?.id !== paused.id) return 'failed';
+    if (!isPaused(run)) return 'granted';
     set(resumeRun(run));
     if (!(await enqueue(() => movement!.startRun(run.id).then(() => true)))) {
       pause();
-      return false;
+      return 'failed';
     }
     show(true);
-    return true;
+    return 'granted';
   },
   /** Speichert den Lauf als Training. Erst das Training, dann die Strecke, dann erst aufräumen. */
   finish(): Workout | null {
@@ -191,7 +201,8 @@ function saveRun(run: FinishedRun): Workout {
   return workout;
 }
 /** Ein Lauf aus Apple Health kommt nur auf Tippen ins Training und damit ins Konto. */
-export const adoptHealthRun = (run: FinishedRun): Workout => saveRun({ ...run, id: uid() });
+export const adoptHealthRun = (run: HealthRun): Workout | null =>
+  (newHealthRuns(fullLibrary(getState()), [run]).length ? saveRun({ ...run, id: uid() }) : null);
 
 // Vor dem Wechsel des Kontos anhalten. Der Lauf bleibt beim alten Konto und wartet dort.
 scopeHooks.left.push(() => {
@@ -207,6 +218,8 @@ scopeHooks.forgotten.push((scope) => {
 export function startRuns() {
   const s = getState();
   if (!current().run) show(true);
+  // Endete die App beim Aufräumen, liegen noch Punkte ohne Lauf da. Pausierte Läufe anderer Konten bleiben.
+  if (movement) void enqueue(() => movement!.keepRuns(storage.runIds()));
   // Wurde ein Lauf gelöscht, braucht auch seine Strecke niemand mehr. „Rückgängig“ gibt es nach dem Neustart nicht mehr.
   if (isReady(s)) storage.keepRoutes(s.scope, new Set(fullLibrary(s).workouts.map((w) => w.id)));
 }

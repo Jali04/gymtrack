@@ -81,7 +81,7 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 - [ ] Entwicklerkonto privat oder als Organisation: Store-Regeln für Health-Apps geklärt ([10](10-native-apps-app-stores.md))
 - [x] Entschieden: lokale Daten kommen nicht in Geräte-Backups; dafür vor dem Release ein Export für Nutzer ohne Konto
 - [ ] Notschalter geprüft (Mindestversion, Cloud-Schreiben aus), weil Store-Korrekturen erst durchs Review müssen
-- [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt (auch Fortschrittsfotos: nur auf dem Gerät, bleiben nach dem Abmelden, unverschlüsselt in der Sicherung nur auf Wahl), spätestens vor dem ersten TestFlight-Build für fremde Tester
+- [ ] Datenschutzerklärung und Store-Angaben (Privacy Label, Data Safety) um die native App ergänzt (auch Fortschrittsfotos: nur auf dem Gerät, bleiben nach dem Abmelden, unverschlüsselt in der Sicherung nur auf Wahl; Schritte, Läufe aus Apple Health, Standort während eines Laufs: nur auf dem Gerät, bleiben nach dem Abmelden), spätestens vor dem ersten TestFlight-Build für fremde Tester
 - [ ] Konto löschen und Datenexport auf dem iPhone prüfen (gebaut): falsches Passwort lässt das Konto stehen, richtiges löscht Konto und Gerätedaten
 - [ ] Einwilligung in der nativen App widerrufen können
 - [ ] Beim Löschen und Exportieren alles erfasst, auch für nur lokale Daten (auch wartende Änderungen, lokale Trainings, beiseitegelegte Kopien und die Angaben im Kalorienrechner)

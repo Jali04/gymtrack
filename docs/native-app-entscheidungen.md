@@ -116,7 +116,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Schritte kommen aus Apple Health, wenn das geht, sonst aus dem Schrittzähler des iPhones. Der kennt nur die letzten 7 Tage, deshalb merkt sich die App dann die Tageswerte.
 - Auf der Trainingsseite steht der Stand von heute, dahinter der Verlauf über 7, 30 und 90 Tage. Ohne Tagesziel und ohne Serie.
 - Einen Lauf zeichnet die App selbst auf: Zeit, Strecke und Tempo, auch auf dem Sperrbildschirm.
-- GPS läuft nur während eines Laufs, nicht in der Pause. Nach 20 Minuten ohne Bewegung pausiert die App von selbst.
-- Die genaue Strecke bleibt auf dem Handy, ohne Karte im Hintergrund. In die Cloud gehen höchstens Strecke in Kilometern, Zeit und Tempo.
+- GPS läuft nur während eines Laufs, nicht in der Pause. Nach 20 Minuten ohne messbare Bewegung pausiert die App von selbst. Zeit zieht sie dabei nur ab, wenn man nach dem Laufen wirklich stand.
+- Der genaue Weg bleibt auf dem Handy, ohne Karte im Hintergrund. In die Cloud gehen höchstens Kilometer, Zeit und Tempo.
 - Ein Lauf steht im Verlauf neben den anderen Trainings und zählt wie jedes Cardio-Training zum Wochenziel.
 - Läufe aus Apple Health (zum Beispiel von der Uhr) zeigt der Verlauf nur an. Gespeichert und mitgezählt werden sie erst mit „Ins Training übernehmen“. Einen Lauf, den Handy und Uhr gleichzeitig aufgezeichnet haben, zeigt die App nur einmal.
