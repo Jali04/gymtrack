@@ -125,3 +125,11 @@ Deno.test('update_template with one end of the reps keeps the other', async () =
   await call(sb, 'create_template', { name: 'Push', exercises: [{ name: 'Bankdrücken', reps_max: 12 }] })
   assertEquals(db.templates[0].targets, { e1: { repsMin: 12, repsMax: 12 } })
 })
+
+Deno.test('update_template keeps its own exercise when another one has the same name', async () => {
+  const { db, sb } = fakeDb([{ ...stored()[0], exercise_ids: ['r2'], targets: { r2: { sets: 3 } } }])
+  for (const id of ['r1', 'r2']) db.exercises.push({ id, name: 'Rudern', category: '', domain: 'gym', updated_at: 1 })
+  await call(sb, 'update_template', { template: 'Push', exercises: ['Rudern', 'Klimmzüge'] })
+  assertEquals(db.templates[0].exercise_ids, ['r2', 'e5'])
+  assertEquals(db.templates[0].targets, { r2: { sets: 3 } })
+})
