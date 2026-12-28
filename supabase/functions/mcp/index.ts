@@ -214,7 +214,7 @@ function stockFields(left: number, pack: number | null, dosage: number | null, t
   return { supply, lastRefillTakenCount: supply === left ? taken : taken - (supply - left) / dosage! }
 }
 
-// Optional targets of a template, e.g. { "Bankdrücken": "3 × 8-12" }
+// Optional targets of a template, e.g. { "Bankdrücken": "3 sets × 8-12 reps" }
 function targetsByName(t: Row, exMap: ExMap) {
   const out: Record<string, string> = {}
   for (const id of Array.isArray(t.exercise_ids) ? t.exercise_ids : []) {
@@ -797,6 +797,46 @@ async function createExerciseRow(
   return { row, type, domain, muscles }
 }
 
+// Limits of the target steppers in the app (mobile/src/core/targets.ts).
+const MAX_TARGET_SETS = 10
+const MAX_TARGET_REPS = 50
+
+// Target of one list entry. undefined = not mentioned, null = remove it.
+function parseTarget(item: Row, name: string, type: ExTypeName) {
+  const whole = (key: string, max: number): number | null | undefined => {
+    const v = item[key]
+    if (v === undefined || v === null) return v
+    const n = num(v)
+    if (n === null || !Number.isInteger(n) || n < 1 || n > max) throw new Error(`${key} of "${name}" must be a whole number from 1 to ${max}`)
+    return n
+  }
+  if (item.reps !== undefined) throw new Error(`Give the reps of "${name}" as reps_min and reps_max`)
+  const sets = whole('sets', MAX_TARGET_SETS)
+  const min = whole('reps_min', MAX_TARGET_REPS)
+  const max = whole('reps_max', MAX_TARGET_REPS)
+  if ((min || max) && type !== 'strength') throw new Error(`"${name}" is a ${type} exercise: it can have sets, but no reps`)
+  if (min && max && min > max) throw new Error(`reps_min of "${name}" is larger than reps_max`)
+  // Reps are one range: a single value stands for both ends.
+  const reps = min === undefined && max === undefined ? undefined : min ?? max ?? null
+  return { sets, repsMin: reps, repsMax: reps && (max ?? reps) }
+}
+type TargetInput = ReturnType<typeof parseTarget>
+
+// Targets for the new exercise list: what is not mentioned stays, exercises that left the list lose theirs.
+function mergeTargets(ids: string[], given: Record<string, TargetInput>, before: unknown): Row | null {
+  const old = before && typeof before === 'object' ? before as Row : {}
+  const out: Row = {}
+  for (const id of ids) {
+    const t: Row = Object.hasOwn(old, id) && old[id] && typeof old[id] === 'object' ? { ...old[id] } : {}
+    for (const [key, v] of Object.entries(given[id] ?? {})) {
+      if (v === null) delete t[key]
+      else if (v !== undefined) t[key] = v
+    }
+    if (Object.keys(t).length) out[id] = t
+  }
+  return Object.keys(out).length ? out : null
+}
+
 // Resolves exercise references for a template. Unknown names are created only
 // when given as an object with a type, so typos do not silently create exercises.
 async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
@@ -808,10 +848,26 @@ async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
       .filter(([id]) => !rows.some((r) => r.id === id))
       .map(([id, e]) => ({ id, name: e.name, category: e.category })),
     ...rows,
-  ].map((r) => ({ ...r, domain: exDomain(r as ExLikeRow, maps.flags, maps.customCategories) }))
+  ].map((r) => ({
+    ...r,
+    domain: exDomain(r as ExLikeRow, maps.flags, maps.customCategories),
+    type: exType(r as ExLikeRow, maps.flags, maps.customCategories),
+  }))
   // First pass: resolve and validate everything, so a bad entry creates nothing.
   const plan: ({ id: string } | { name: string; input: Row })[] = []
   const unknown: string[] = []
+  // By id, for new exercises by lower-case name until they have one.
+  const wanted = new Map<string, TargetInput>()
+  const want = (key: string, obj: Row | null, name: string, type: ExTypeName) => {
+    if (!obj) return
+    const target = parseTarget(obj, name, type)
+    if (Object.values(target).every((v) => v === undefined)) return
+    const other = wanted.get(key)
+    if (other && JSON.stringify(other) !== JSON.stringify(target)) {
+      throw new Error(`"${name}" is listed twice with different sets or reps. A template keeps one target per exercise.`)
+    }
+    wanted.set(key, target)
+  }
   for (const item of list as unknown[]) {
     const obj = typeof item === 'object' && item ? (item as Row) : null
     const ref = typeof item === 'string' ? item : obj?.name ?? obj?.id
@@ -819,10 +875,14 @@ async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
     if (!q) continue
     const hit = known.find((r) => String(r.id).toLowerCase() === q) ??
       known.find((r) => String(r.name).trim().toLowerCase() === q)
-    if (hit) { plan.push({ id: hit.id }); continue }
+    if (hit) {
+      want(hit.id, obj, hit.name, hit.type)
+      plan.push({ id: hit.id })
+      continue
+    }
     if (!obj || obj.type === undefined) { unknown.push(String(ref)); continue }
     const name = cleanName(ref, 'exercise name')
-    parseType(obj.type)
+    want(`new:${name.toLowerCase()}`, obj, name, parseType(obj.type))
     if (obj.muscles !== undefined) parseMuscleInput(obj.muscles, customMuscles(maps.settings))
     if (plan.some((p) => 'name' in p && p.name.toLowerCase() === name.toLowerCase())) continue
     plan.push({ name, input: obj })
@@ -835,16 +895,24 @@ async function resolveExercises(sb: SupabaseClient, list: unknown, ctx: Ctx) {
   }
   const ids: string[] = []
   const created: string[] = []
+  const targets: Record<string, TargetInput> = {}
   for (const p of plan) {
-    if ('id' in p) { ids.push(p.id); continue }
+    const target = wanted.get('id' in p ? p.id : `new:${p.name.toLowerCase()}`)
+    if ('id' in p) {
+      ids.push(p.id)
+      if (target) targets[p.id] = target
+      continue
+    }
     const { row } = await createExerciseRow(sb, ctx, p.name, p.input, maps.settings)
     known.push(row)
     ids.push(row.id)
+    if (target) targets[row.id] = target
     created.push(p.name)
   }
   const domains = new Set(ids.map((id) => known.find((r) => r.id === id)?.domain ?? 'gym'))
   const domain = domains.size > 1 ? 'mixed' : ([...domains][0] ?? 'gym')
-  return { ids, created, domain }
+  const names: ExMap = Object.fromEntries(known.map((r) => [r.id, { name: r.name, category: r.category }]))
+  return { ids, created, domain, targets, names }
 }
 
 async function resolveSchedule(sb: SupabaseClient, schedule: unknown, base: Row = {}) {
@@ -924,16 +992,20 @@ const MUSCLES_PARAM = {
   additionalProperties: { type: 'string', enum: ['primary', 'secondary'] },
 }
 
-// A missing exercise inside a template list: created with this type and muscles.
-const NEW_EXERCISE_ITEM = {
+// One exercise inside a template list: its target, and for a missing exercise the type and muscles to create it with.
+const TEMPLATE_ITEM = {
   type: 'object',
   properties: {
-    name: { type: 'string', maxLength: MAX_NAME },
-    type: { type: 'string', enum: [...EX_TYPES] },
+    name: { type: 'string', maxLength: MAX_NAME, description: 'Exact name or id from list_exercises, or the name of a new exercise' },
+    sets: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_SETS, description: 'Target: working sets, without warm-up sets' },
+    reps_min: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_REPS, description: 'Target reps per set, lower end. Strength exercises only.' },
+    reps_max: { type: ['integer', 'null'], minimum: 1, maximum: MAX_TARGET_REPS, description: 'Upper end; same as reps_min for a fixed number' },
+    type: { type: 'string', enum: [...EX_TYPES], description: 'Only to create a missing exercise' },
     domain: { type: 'string', enum: ['gym', 'mobility'] },
     muscles: MUSCLES_PARAM,
   },
   required: ['name'],
+  additionalProperties: false,
 }
 
 const writeTools: Tool[] = [
@@ -1020,8 +1092,9 @@ const writeTools: Tool[] = [
     name: 'create_template',
     title: 'Vorlage anlegen',
     description:
-      'Creates a new workout template (a single training day). exercises is a list of exercise names from list_exercises; ' +
-      'to create a missing exercise on the fly pass { "name": ..., "type": ..., "muscles": {...} }. Fails if a template with that name exists (use update_template).',
+      'Creates a new workout template (a single training day). exercises is a list of exercises from list_exercises, each with its target: ' +
+      '{ "name": "Bankdrücken", "sets": 3, "reps_min": 8, "reps_max": 12 }. Always include the sets and reps you planned, otherwise the user only sees a bare list. ' +
+      'The app takes the weight from the last workout, so weights are not stored. To create a missing exercise on the fly add "type" and "muscles" to it. Fails if a template with that name exists (use update_template).',
     annotations: WRITE_CREATE,
     inputSchema: {
       type: 'object',
@@ -1033,7 +1106,7 @@ const writeTools: Tool[] = [
           items: {
             anyOf: [
               { type: 'string' },
-              NEW_EXERCISE_ITEM,
+              TEMPLATE_ITEM,
             ],
           },
         },
@@ -1048,10 +1121,10 @@ const writeTools: Tool[] = [
       if (existing.some((t) => String(t.name).trim().toLowerCase() === name.toLowerCase())) {
         throw new Error(`A template "${name}" already exists. Use update_template to change it.`)
       }
-      const { ids, created, domain } = await resolveExercises(sb, args.exercises, ctx)
-      const row = { id: newId(), name, type: args.type === 'rest' ? 'rest' : 'training', exercise_ids: ids, domain, updated_at: Date.now() }
+      const { ids, created, domain, targets, names } = await resolveExercises(sb, args.exercises, ctx)
+      const row = { id: newId(), name, type: args.type === 'rest' ? 'rest' : 'training', exercise_ids: ids, targets: mergeTargets(ids, targets, null), domain, updated_at: Date.now() }
       await insertRow(sb, 'templates', row, ctx)
-      return { created: true, template: { id: row.id, name, exercises: ids.length }, new_exercises: created }
+      return { created: true, template: { id: row.id, name, exercises: ids.length, targets: targetsByName(row, names) }, new_exercises: created }
     },
   },
   {
@@ -1059,7 +1132,8 @@ const writeTools: Tool[] = [
     title: 'Vorlage ändern',
     description:
       'Changes an existing workout template, found by name or id. Only the fields you pass change. ' +
-      'exercises replaces the whole exercise list of this template; past workouts are not affected.',
+      'exercises replaces the whole exercise list of this template, so pass every exercise that should stay, in order; past workouts are not affected. ' +
+      'Set targets there with { "name": ..., "sets": 3, "reps_min": 8, "reps_max": 12 }. A target you do not mention stays, null removes it.',
     annotations: WRITE_UPDATE,
     inputSchema: {
       type: 'object',
@@ -1072,7 +1146,7 @@ const writeTools: Tool[] = [
           items: {
             anyOf: [
               { type: 'string' },
-              NEW_EXERCISE_ITEM,
+              TEMPLATE_ITEM,
             ],
           },
         },
@@ -1082,10 +1156,11 @@ const writeTools: Tool[] = [
       additionalProperties: false,
     },
     async run(sb, args, ctx) {
-      const rows = await loadRows(sb, 'templates', 'id,name,type,exercise_ids,domain,updated_at')
+      const rows = await loadRows(sb, 'templates', 'id,name,type,exercise_ids,targets,domain,updated_at')
       const tpl = findOne(rows, args.template, 'template')
       const patch: Row = {}
       let created: string[] = []
+      let targets: Record<string, string> | undefined
       if (args.new_name !== undefined) {
         const n = cleanName(args.new_name, 'new_name')
         if (rows.some((t) => t.id !== tpl.id && String(t.name).trim().toLowerCase() === n.toLowerCase())) {
@@ -1097,12 +1172,14 @@ const writeTools: Tool[] = [
       if (args.exercises !== undefined) {
         const r = await resolveExercises(sb, args.exercises, ctx)
         patch.exercise_ids = r.ids
+        patch.targets = mergeTargets(r.ids, r.targets, tpl.targets)
         patch.domain = r.domain
+        targets = targetsByName(patch, r.names)
         created = r.created
       }
       if (!Object.keys(patch).length) throw new Error('Nothing to change')
       await updateRow(sb, 'templates', tpl, patch)
-      return { updated: true, template: { id: tpl.id, name: patch.name ?? tpl.name }, changed: Object.keys(patch), new_exercises: created }
+      return { updated: true, template: { id: tpl.id, name: patch.name ?? tpl.name, targets }, changed: Object.keys(patch), new_exercises: created }
     },
   },
   {
