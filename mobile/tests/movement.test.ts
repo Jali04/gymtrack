@@ -4,7 +4,7 @@ import type { Point } from '../src/core/run';
 const mockDisk = new Map<string, string>();
 const mockFiles = new Map<string, Point[]>();
 const mockPhone = {
-  recording: null as string | null, answer: 'granted', health: true, healthFails: false, motionFails: false, startFails: false,
+  recording: null as string | null, answer: 'granted', health: true, healthFails: false, healthEmpty: false, motionFails: false, startFails: false,
   steps: {} as Record<string, number>, runs: [] as unknown[], shown: null as unknown[] | null, listeners: {} as Record<string, (e?: any) => void>,
 };
 /** Wie Expo auf dem iPhone: Ein Argument zu viel ist ein Fehler. */
@@ -16,7 +16,7 @@ jest.mock('expo', () => ({
   requireOptionalNativeModule: () => mockStrict({
     sources: () => ({ health: mockPhone.health, phone: true }),
     askHealth: async () => { if (mockPhone.healthFails) throw new Error('Missing entitlement'); },
-    healthSteps: async (_days: number) => mockPhone.steps,
+    healthSteps: async (_days: number) => (mockPhone.healthEmpty ? {} : mockPhone.steps),
     healthRuns: async (_since: number) => mockPhone.runs,
     phoneSteps: async (_days: number) => { if (mockPhone.motionFails) throw new Error('denied'); return mockPhone.steps; },
     askLocation: async () => mockPhone.answer,
@@ -61,7 +61,7 @@ beforeEach(() => {
   jest.resetModules();
   mockDisk.clear();
   mockFiles.clear();
-  Object.assign(mockPhone, { recording: null, answer: 'granted', health: true, healthFails: false, motionFails: false, startFails: false, steps: {}, runs: [], shown: null, listeners: {} });
+  Object.assign(mockPhone, { recording: null, answer: 'granted', health: true, healthFails: false, healthEmpty: false, motionFails: false, startFails: false, steps: {}, runs: [], shown: null, listeners: {} });
 });
 
 test('ein Lauf wird zum Training, ohne Ort, und GPS ist danach aus', async () => {
@@ -250,6 +250,29 @@ test('ohne Berechtigung für Apple Health zählt das iPhone, die Tage bleiben ge
   expect(JSON.parse(mockDisk.get('steps:guest')!)).toEqual({ '2026-12-28': 6000, '2026-12-27': 7000 });
   steps.disconnectSteps();
   expect([...mockDisk.keys()].filter((k) => k.startsWith('step'))).toEqual([]);
+});
+
+test('in Apple Health abgelehnt: Der Schrittzähler und seine Tage bleiben', async () => {
+  mockPhone.healthFails = true;
+  mockPhone.steps = { '2026-12-28': 5000 };
+  const { steps } = app();
+  await steps.connectSteps();
+  Object.assign(mockPhone, { healthFails: false, healthEmpty: true });
+  expect(await steps.connectSteps()).toBe('empty');
+  expect(steps.getSteps()).toMatchObject({ source: 'phone', days: { '2026-12-28': 5000 } });
+});
+
+test('nach dem Neustart ohne Standort steht der Lauf auf Pause', async () => {
+  await app().run.runActions.start();
+  await walk(60);
+  jest.resetModules();
+  mockPhone.recording = null;
+  mockPhone.answer = 'denied';
+  const { run } = app();
+  run.startRuns();
+  await settle();
+  expect(run.getRun()).toMatchObject({ why: 'denied', loading: false });
+  expect(mockPhone.recording).toBeNull();
 });
 
 test('beides abgelehnt', async () => {

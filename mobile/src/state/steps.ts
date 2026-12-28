@@ -77,17 +77,22 @@ function choose(scope: string, source: StepSource | null) {
 }
 
 /** Zuerst Apple Health, dort zählt auch die Uhr mit. Geht das nicht, zählt das iPhone allein. */
-export async function connectSteps(): Promise<StepSource | 'denied'> {
+export async function connectSteps(): Promise<StepSource | 'empty' | 'denied'> {
   const { scope } = current();
   if (!movement) return 'denied';
   const has = movement.sources();
+  let empty = false;
   if (has.health) {
     try {
       await movement.askHealth();
+      // Ob jemand abgelehnt hat, sagt iOS nicht. Ohne einen einzigen Tag ist der Schrittzähler besser.
+      empty = has.phone && !Object.keys(await movement.healthSteps(HEALTH_DAYS)).length;
       if (getState().scope !== scope) return 'denied';
-      choose(scope, 'health');
-      await refreshSteps();
-      return 'health';
+      if (!empty) {
+        choose(scope, 'health');
+        await refreshSteps();
+        return 'health';
+      }
     } catch {
       // Ohne die Berechtigung von Apple, zum Beispiel selbst installiert: weiter mit dem Schrittzähler.
     }
@@ -100,7 +105,7 @@ export async function connectSteps(): Promise<StepSource | 'denied'> {
     if (current().source === 'health') set({ days: storage.steps(scope), runs: [] });
     choose(scope, 'phone');
     await refreshSteps();
-    return 'phone';
+    return empty ? 'empty' : 'phone';
   } catch {
     return 'denied';
   }

@@ -1,6 +1,6 @@
 // Fortschritt: Woche, Kurven je Übung, Muskeln und Rekorde. Alles wird aus dem Verlauf berechnet, gespeichert wird nichts.
 import { absenceOn, absencesOf, currentBreak, dayKey, dayTime, daysBetween, inComeback, isGym, lastDay, shiftDay, started } from './ease';
-import { entryDomain, entryName, entryType, findExercise, isArchived, isAssisted, isBodyweight } from './exercises';
+import { entryDomain, entryName, entryType, findExercise, fold, isArchived, isAssisted, isBodyweight, RUN_NAMES } from './exercises';
 import { parseDuration, runTimeText } from './format';
 import { MUSCLE_GROUPS, type MuscleShares } from './muscle-data';
 import { detectedMuscles, groupShares, ownMuscles } from './muscles';
@@ -227,7 +227,7 @@ export interface ExerciseBest {
 
 /** Kürzere Läufe sagen über das Tempo nichts aus. */
 const PACE_FROM_KM = 1;
-/** Sekunden je Kilometer. Der Weltrekord liegt bei gut 2:10, darunter war es ein Auto oder ein Tippfehler. */
+/** Sekunden je Kilometer beim Laufen. Der Weltrekord liegt bei gut 2:10, darunter war es ein Auto oder ein Tippfehler. */
 const PACE_LIMIT = 130;
 
 export interface ExerciseProgress {
@@ -254,7 +254,8 @@ export function exerciseProgress(lib: Library, exId: string): ExerciseProgress {
     }
     return found ? [found] : [];
   };
-  const pace = () => highest('pace', (s) => (num(s.km) >= PACE_FROM_KM && secondsOf(s) >= num(s.km) * PACE_LIMIT ? num(s.km) / secondsOf(s) : 0))
+  const limit = RUN_NAMES.includes(fold(entryName(lib, entry))) ? PACE_LIMIT : 1;
+  const pace = () => highest('pace', (s) => (num(s.km) >= PACE_FROM_KM && secondsOf(s) >= num(s.km) * limit ? num(s.km) / secondsOf(s) : 0))
     .map((b) => ({ ...b, value: Math.round(1 / b.value) }));
   const bests = (): ExerciseBest[] => {
     if (type === 'stretch' || isAssisted(lib, entry)) return [];

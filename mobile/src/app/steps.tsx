@@ -30,6 +30,7 @@ export default function StepsPage() {
     const answer = await connectSteps();
     setBusy(false);
     if (answer === 'denied') confirm(t('stepsNoPermission'), t('stepsNoPermissionBody'), t('cameraSettings'), () => void Linking.openSettings());
+    else if (answer === 'empty') notice(t('stepsEmptyHealth'), t('stepsEmptyHealthBody'));
     else if (before && answer === 'phone') notice(t('stepsNoHealth'), t('stepsNoHealthBody'));
     else haptic.success();
   };
