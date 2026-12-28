@@ -7,7 +7,6 @@ import { absenceOn, comebackPlan, dayKey, type ComebackPlan } from '../../core/e
 import { clock } from '../../core/format';
 import { weeklyGoal } from '../../core/progress';
 import { todaysPlan } from '../../core/program';
-import { quickTemplates, trainingTemplates } from '../../core/template-order';
 import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '../../core/types';
 import { isForgotten, newWorkout, openItems, repeatWorkout, thisWeek, workoutFromTemplate, workoutFromUnit } from '../../core/workout';
 import { ABSENCE_COLOR, ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
@@ -16,13 +15,11 @@ import { mobilityText } from '../../features/history';
 import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
 import { StarterTemplates } from '../../features/StarterTemplates';
-import { editTemplate } from '../../features/template-menu';
-import { begin, exerciseCount, previewTemplate, TemplateRow } from '../../features/TemplateRow';
+import { begin, exerciseCount, previewTemplate } from '../../features/TemplateRow';
 import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
-import { GUEST } from '../../state/storage';
 import { absenceActions, fullLibrary, getState, isReady, stopComeback, useApp } from '../../state/store';
 import { confirm } from '../../ui/dialogs';
 import { SettingsButton } from '../../ui/HeaderTools';
@@ -39,7 +36,6 @@ export default function TrainingScreen() {
   const library = useApp(fullLibrary);
   const current = useApp((s) => s.current);
   const ready = useApp(isReady);
-  const guest = useApp((s) => s.scope === GUEST);
 
   // Beim App-Start direkt zurück ins laufende Training.
   useEffect(() => {
@@ -56,8 +52,6 @@ export default function TrainingScreen() {
   const sick = absence?.mode === 'sick';
   const comeback = comebackPlan(library, Date.now());
   const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
-  const total = trainingTemplates(library).length;
-  const quick = quickTemplates(library, today.kind === 'template' && !sick ? today.template.id : undefined);
   const last = library.workouts[0];
 
   return (
@@ -100,17 +94,10 @@ export default function TrainingScreen() {
       {!current && ready && (
         <View style={{ gap: space.m }}>
           {!library.templates.length && !sick && library.workouts.length < STARTER_WORKOUTS && <StarterTemplates />}
-          <Group title={t('templates')}>
-            {quick.map((x, i) => <TemplateRow key={x.id} library={library} template={x} first={i === 0} />)}
-            {total > 0 ? (
-              <Row first={!quick.length} icon="tablecells" title={t('allTemplates', { n: total })} detail={t('exercisesHint')} onPress={() => router.push('/template/list')} />
-            ) : (
-              <Row first icon="plus" title={t('newTemplate')} detail={library.templates.length ? undefined : t(guest ? 'noTemplates' : 'noTemplatesAccount')} onPress={() => editTemplate()} />
-            )}
-          </Group>
           <Group>
-            <Row first icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
+            <Row first icon="tablecells" title={t('templates')} detail={t('templatesHint')} onPress={() => router.push('/template/list')} />
             <Row icon="calendar" title={t('programs')} detail={active ? t('activeNamed', { name: active.name }) : t('programsHint')} onPress={() => router.push('/program/list')} />
+            <Row icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
             <Row icon="leaf.fill" title={t('absences')} detail={t('absencesHint')} onPress={() => router.push('/absence/list')} />
           </Group>
         </View>

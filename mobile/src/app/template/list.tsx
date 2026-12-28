@@ -10,6 +10,7 @@ import { shortDate } from '../../features/progress';
 import { editTemplate } from '../../features/template-menu';
 import { TemplateRow } from '../../features/TemplateRow';
 import { t } from '../../lib/i18n';
+import { GUEST } from '../../state/storage';
 import { fullLibrary, isReady, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { Button, Empty, Group, Icon, IconButton, Row, Text } from '../../ui/kit';
@@ -26,6 +27,7 @@ export default function TemplateList() {
   const insets = useSafeAreaInsets();
   const library = useApp(fullLibrary);
   const ready = useApp(isReady);
+  const guest = useApp((s) => s.scope === GUEST);
   const running = useApp((s) => s.current != null);
   const now = useToday().getTime();
   const [query, setQuery] = useState('');
@@ -92,7 +94,7 @@ export default function TemplateList() {
         )}
         {!all.length && (
           <>
-            <Empty icon="dumbbell.fill" title={t('noTemplatesTitle')} body={t('noTemplatesAccount')} />
+            <Empty icon="dumbbell.fill" title={t('noTemplatesTitle')} body={t(guest ? 'noTemplates' : 'noTemplatesAccount')} />
             {ready && <Button label={t('newTemplate')} icon="plus" onPress={create} />}
           </>
         )}
