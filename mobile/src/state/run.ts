@@ -13,7 +13,7 @@ import { distanceText, paceLabel } from '../features/run';
 import { t } from '../lib/i18n';
 import { movement, type LocationAnswer } from '../lib/movement';
 import { storage } from './storage';
-import { addWorkout, fullLibrary, getState, isReady, langOf, scopeHooks } from './store';
+import { addWorkout, fullLibrary, getState, isReady, langOf, scopeHooks, useApp } from './store';
 
 /** So oft bekommt der Sperrbildschirm neue Zahlen. Die Zeit zählt iOS dort selbst. */
 const SHOW_MS = 5000;
@@ -50,7 +50,11 @@ function current(): RunState {
   return state;
 }
 export const getRun = current;
-export const useRun = () => useSyncExternalStore(subscribe, current, current);
+export function useRun(): RunState {
+  // Beim Kontowechsel meldet sich nur der App-Zustand. Ohne ihn bliebe der Lauf des alten Kontos stehen.
+  useApp((s) => s.scope);
+  return useSyncExternalStore(subscribe, current, current);
+}
 
 function set(run: Run | null, save = true, loading = current().loading) {
   const { scope, why } = current();
@@ -102,16 +106,22 @@ async function restore(scope: string, run: Run) {
   const newest = saved.at(-1)?.[0] ?? 0;
   points = [...saved, ...points.filter((p) => p[0] > newest)];
   set(current().run, false, false);
-  checkIdle();
+  checkIdle(false);
+  if (current().run && !isPaused(current().run!)) {
+    // „Einmal erlauben“ gilt nach dem Neustart nicht mehr. Dann fragt iOS hier noch einmal.
+    const answer = await movement.askLocation().catch(() => 'failed' as const);
+    if (current().scope !== scope || current().run?.id !== run.id) return;
+    if (answer !== 'granted') pause(Date.now(), 'denied');
+  }
   const now = current().run;
   if (now && !isPaused(now) && !(await enqueue(() => movement!.startRun(now.id).then(() => true)))) pause();
   show(true);
 }
 
-function checkIdle() {
+function checkIdle(alive = true) {
   const { run, track, loading } = current();
   if (loading) return;
-  const since = run && track && idleSince(run, track);
+  const since = run && track && idleSince(run, track, Date.now(), alive);
   if (since != null) pause(since, 'idle');
 }
 
@@ -221,5 +231,6 @@ export function startRuns() {
   // Endete die App beim Aufräumen, liegen noch Punkte ohne Lauf da. Pausierte Läufe anderer Konten bleiben.
   if (movement) void enqueue(() => movement!.keepRuns(storage.runIds()));
   // Wurde ein Lauf gelöscht, braucht auch seine Strecke niemand mehr. „Rückgängig“ gibt es nach dem Neustart nicht mehr.
-  if (isReady(s)) storage.keepRoutes(s.scope, new Set(fullLibrary(s).workouts.map((w) => w.id)));
+  // Wartet das Löschen noch auf das Konto, kann das Training zurückkommen. So lange bleibt auch die Strecke.
+  if (isReady(s)) storage.keepRoutes(s.scope, new Set([...fullLibrary(s).workouts, ...s.edits.filter((e) => e.table === 'workouts')].map((w) => w.id)));
 }

@@ -88,7 +88,7 @@ describe('Strecke', () => {
 test('nach 20 Minuten ohne Bewegung gilt der Lauf ab der letzten Bewegung als pausiert', () => {
   const track = trackOf(run, straight(NOW, 300, 3));
   expect(idleSince(run, track, NOW + 10 * 60_000)).toBeNull();
-  const since = idleSince(run, track, NOW + 40 * 60_000)!;
+  const since = idleSince(run, trackOf(run, [...straight(NOW, 300, 3), ...straight(NOW + 301_000, 1500, 0, 900)]), NOW + 40 * 60_000)!;
   expect(since).toBe(track.movedAt);
   const paused = pauseRun(run, since);
   expect(isPaused(paused)).toBe(true);
@@ -104,8 +104,12 @@ test('auf dem Laufband und bei schlechtem Empfang geht keine Zeit verloren', () 
   expect(idleSince(run, trackOf(run, still), at)).toBe(at);
   const blurred = [...straight(NOW, 600, 3), ...straight(NOW + 601_000, 900, 3, 1803, 45)];
   expect(idleSince(run, trackOf(run, blurred), at)).toBeNull();
-  // Ganz ohne Punkte war die App weg: bis zum letzten Punkt.
-  expect(idleSince(run, trackOf(run, blurred), at + 3 * 3_600_000)).toBe(NOW + 1501_000);
+  // Ohne Punkte war die App weg: bis zum letzten Punkt.
+  expect(idleSince(run, trackOf(run, blurred), at + 3 * 3_600_000, false)).toBe(NOW + 1501_000);
+  // Im Keller kommt kein einziger Punkt: Eine Stunde lang läuft die Zeit weiter.
+  expect(idleSince(run, trackOf(run, []), at)).toBeNull();
+  expect(idleSince(run, trackOf(run, []), NOW + 8 * 3_600_000)).toBe(NOW + 3_600_000);
+  expect(idleSince(run, trackOf(run, []), at, false)).toBe(NOW);
 });
 
 const done = { id: 'r1', startTime: NOW, endTime: NOW + 1_800_000, seconds: 1690, meters: 5214 };

@@ -3,8 +3,9 @@ import ExpoModulesCore
 import HealthKit
 
 public class MovementModule: Module {
-  private lazy var health = HealthReader()
-  private lazy var phone = PhoneSteps()
+  // Nicht lazy: Mehrere Abfragen kommen gleichzeitig von verschiedenen Threads.
+  private let health = HealthReader()
+  private let phone = PhoneSteps()
   private var recorder: RunRecorder?
 
   public func definition() -> ModuleDefinition {

@@ -1,6 +1,6 @@
 // Läufe: aus GPS-Punkten werden Strecke, Tempo und Kilometerzeiten.
 // Gespeichert wird ein Lauf als gewöhnliches Training mit einer Cardio-Übung.
-import { entryName, entryType, fold, isArchived } from './exercises';
+import { entryName, entryType, fold, isArchived, RUN_NAMES } from './exercises';
 import { clock, paceText } from './format';
 import type { Library, Workout, WorkoutEntry } from './types';
 import { uid } from './workout';
@@ -37,6 +37,8 @@ export const MIN_METERS = 100;
 export const IDLE_MS = 20 * 60_000;
 /** Ist GPS die ganze Zeit zu ungenau, weiß die App nicht, ob noch jemand läuft. Dann wartet sie länger. */
 const BLIND_MS = 60 * 60_000;
+/** So lange muss man nachweislich stehen, damit die Zeit danach nicht mehr zählt. Eine Ampel oder ein Tunnel reicht nicht. */
+const STOOD_MS = 5 * 60_000;
 /** So viele zu schnelle Punkte hintereinander: neu ansetzen, der Weg dazwischen zählt nicht. */
 const RESTART = 5;
 /** Höchstens so viele Punkte einer Strecke bleiben auf dem Gerät. */
@@ -143,14 +145,15 @@ export function trackOf(run: Run, points: Point[]): Track {
 /**
  * Vergessen zu beenden oder App lange weg: ab wann der Lauf pausiert gilt. null = läuft weiter.
  * Zeit fällt nur weg, wenn man nach dem Laufen nachweislich stand. Auf dem Laufband oder
- * bei schlechtem Empfang bleibt alles bis zum letzten Punkt.
+ * bei schlechtem Empfang bleibt sie. `alive`: Die App hat durchgehend aufgezeichnet,
+ * fehlende Punkte liegen dann am Empfang und nicht an einem Neustart.
  */
-export function idleSince(run: Run, { meters, movedAt, seenAt, stillAt }: Track, now = Date.now()): number | null {
+export function idleSince(run: Run, { meters, movedAt, seenAt, stillAt }: Track, now = Date.now(), alive = true): number | null {
   const idle = now - movedAt;
   if (isPaused(run) || idle <= IDLE_MS) return null;
-  const stood = stillAt > movedAt;
-  if (!stood && now - seenAt <= IDLE_MS && idle <= BLIND_MS) return null;
-  return stood && meters ? movedAt : seenAt;
+  if (stillAt - movedAt >= STOOD_MS) return meters ? movedAt : seenAt;
+  if (!alive && now - seenAt > IDLE_MS) return seenAt;
+  return idle > BLIND_MS ? Math.min(now, Math.max(seenAt, movedAt + BLIND_MS)) : null;
 }
 
 /** Tempo in min/km als „5:30“, am Anfang leer */
@@ -170,7 +173,6 @@ export function routeOf({ lines, splits }: Track): Route | null {
 
 /* ---- Als Training speichern ---- */
 
-const RUN_NAMES = ['laufen', 'joggen', 'running', 'lauf', 'run', 'jogging'];
 const CUSTOM_NAME = 'Laufen';
 
 /** Die eigene Laufübung, damit Verlauf und Bestwerte zusammenbleiben. Ohne eine bleibt es ein freier Eintrag. */
