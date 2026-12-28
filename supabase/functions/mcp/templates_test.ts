@@ -17,14 +17,15 @@ function fakeDb(templates: Row[] = []) {
     const filters: ((r: Row) => boolean)[] = []
     let patch: Row | null = null
     let single = false
+    let cols = '*'
     const run = () => {
       const rows = db[table].filter((r) => filters.every((f) => f(r)))
       if (patch) rows.forEach((r) => Object.assign(r, structuredClone(patch)))
-      const data = structuredClone(rows)
+      const data = structuredClone(cols === '*' ? rows : rows.map((r) => Object.fromEntries(cols.split(',').map((c) => [c, r[c]]))))
       return { data: single ? data[0] ?? null : data, error: null }
     }
     const q: Row = {
-      select: () => q,
+      select: (c: string) => (cols = c, q),
       eq: (k: string, v: unknown) => (filters.push((r) => r[k] === v), q),
       is: (k: string, v: unknown) => (filters.push((r) => (r[k] ?? null) === v), q),
       maybeSingle: () => (single = true, q),
@@ -102,4 +103,25 @@ Deno.test('update_template removes targets with null and with the exercise', asy
   assertEquals(db.templates[0].targets, { e1: { sets: 3, later: 'x' } })
   await call(sb, 'update_template', { template: 'Push', exercises: ['Klimmzüge'] })
   assertEquals(db.templates[0].targets, null)
+})
+
+Deno.test('update_template with one end of the reps keeps the other', async () => {
+  const cases: [Row, Row][] = [
+    [{ reps_max: 10 }, { repsMin: 8, repsMax: 10 }],
+    [{ reps_min: 10 }, { repsMin: 10, repsMax: 12 }],
+    [{ reps_max: 6 }, { repsMin: 6, repsMax: 6 }],
+    [{ reps_min: 15 }, { repsMin: 15, repsMax: 15 }],
+    [{ reps_min: null, reps_max: 10 }, { repsMin: 10, repsMax: 10 }],
+    [{ reps_min: 9, reps_max: null }, { repsMin: 9, repsMax: 9 }],
+    [{ reps_max: null }, {}],
+  ]
+  for (const [input, reps] of cases) {
+    const { db, sb } = fakeDb(stored())
+    const res = await call(sb, 'update_template', { template: 'Push', exercises: [{ name: 'Bankdrücken', ...input }] })
+    assertEquals(res.failed, false, res.text)
+    assertEquals(db.templates[0].targets, { e1: { sets: 3, later: 'x', ...reps } }, JSON.stringify(input))
+  }
+  const { db, sb } = fakeDb()
+  await call(sb, 'create_template', { name: 'Push', exercises: [{ name: 'Bankdrücken', reps_max: 12 }] })
+  assertEquals(db.templates[0].targets, { e1: { repsMin: 12, repsMax: 12 } })
 })
