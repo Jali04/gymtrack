@@ -21,6 +21,9 @@ to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
   data is only translated on read (`exerciseTypes.ts`, mirrors `js/db.js` and
   `js/exerciseTypes.js`). The muscle list itself comes from `js/muscleData.js`,
   which the app and this function share (see `muscles.ts`).
+  Templates take a target per exercise (`sets`, `reps_min`, `reps_max`), stored in
+  `templates.targets` as `{ <id>: { sets, repsMin, repsMax } }` with the limits of
+  `mobile/src/core/targets.ts`. `update_template` keeps targets that are not mentioned.
   Unknown exercise names are only created when given as an object with a type, and
   duplicate names are refused.
 - Every request uses the user's own OAuth access token, so Row Level Security
