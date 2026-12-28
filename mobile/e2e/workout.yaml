@@ -154,6 +154,9 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 02-auswahl
 - tapOn: '2 hinzufügen'
 - tapOn: 'kg, Satz 1'
+# Das Feld markiert beim Öffnen seinen Inhalt. Tippt Maestro schon vorher, ersetzt die 2 die 8.
+- waitForAnimationToEnd:
+    timeout: 3000
 - inputText: '82,5'
 - takeScreenshot: 03-tastatur
 - assertVisible: '82,5'
