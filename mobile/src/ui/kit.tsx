@@ -176,9 +176,10 @@ export function IconButton({
   );
 }
 
-export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+/** Mit `accessibilityLabel` liest VoiceOver die Karte als ein Stück vor. */
+export function Card({ children, style, accessibilityLabel }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) {
   const c = useColors();
-  return <View style={[styles.card, { backgroundColor: c.card }, style]}>{children}</View>;
+  return <View accessible={!!accessibilityLabel || undefined} accessibilityLabel={accessibilityLabel} style={[styles.card, { backgroundColor: c.card }, style]}>{children}</View>;
 }
 
 /** Gruppe von Zeilen mit Trennlinien, wie in den iOS-Einstellungen. */

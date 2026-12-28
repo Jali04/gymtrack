@@ -12,13 +12,13 @@ npm test            # Logik, Speicher, Abgleich
 npm run web         # Vorschau im Browser (ohne Haptik und Mitteilungen)
 ```
 
-Ein iPhone-Build braucht einen Mac. Den übernimmt GitHub (`.github/workflows/mobile.yml`): Er baut die App, spielt den Kernablauf im Simulator durch (`e2e/workout.yaml`, `e2e/run.yaml`) und legt Bilder und eine unsignierte Test-App als Artefakt ab. Die Ordner `ios/` und `android/` werden erzeugt und nicht eingecheckt.
+Ein iPhone-Build braucht einen Mac. Den übernimmt GitHub (`.github/workflows/mobile.yml`): Er baut die App, spielt den Kernablauf im Simulator durch (`e2e/workout.yaml`, `e2e/run.yaml`) und legt Bilder und die Test-App als Artefakt ab, ohne Zertifikat. Die Ordner `ios/` und `android/` werden erzeugt und nicht eingecheckt.
 
 ## Auf dem eigenen iPhone testen (Windows, ohne Kosten)
 
 **Die Testversion ist mit der Test-Datenbank verbunden, nicht mit deinem echten Konto.** Ohne Test-Konto speichert sie nur auf dem Handy. Echte Trainings weiter in der Web-App führen.
 
-1. Auf GitHub unter „Actions“ den letzten grünen Lauf von „Mobile App“ öffnen, das Artefakt `DSCPLN-Dev-iPhone` laden und entpacken. Darin liegt `DSCPLN-Dev.ipa`. Artefakte bleiben 14 Tage; neu bauen geht dort mit „Run workflow“.
+1. Auf GitHub unter „Actions“ den letzten grünen Lauf von „Mobile App“ öffnen, das Artefakt `DSCPLN-Dev-iPhone` laden und entpacken. Darin liegen `DSCPLN-Dev.ipa` und eine Variante ohne Apple Health. Artefakte bleiben 14 Tage; neu bauen geht dort mit „Run workflow“.
 2. [Sideloadly](https://sideloadly.io) installieren. Findet es das iPhone nicht, iTunes von der Apple-Seite statt aus dem Microsoft Store nehmen.
 3. iPhone per USB anschließen und „Vertrauen“ tippen.
 4. Die `.ipa` in Sideloadly ziehen und mit einer Apple-ID signieren. Sideloadly ist kein Programm von Apple und fragt nach dem Passwort, darum am besten eine eigene Apple-ID nur dafür anlegen.
@@ -26,7 +26,9 @@ Ein iPhone-Build braucht einen Mac. Den übernimmt GitHub (`.github/workflows/mo
 
 Fragt Sideloadly nach App-Erweiterungen („App Extensions“), diese **behalten**: Darin steckt der Pausen-Countdown für den Sperrbildschirm (`modules/rest-activity`). Ohne sie läuft die App trotzdem, nur der Countdown fehlt.
 
-**Apple Health:** Im Artefakt liegen zwei Dateien. `DSCPLN-Dev.ipa` trägt die Berechtigung für Apple Health. Ob sie eine kostenlose Apple-ID übersteht, ist nicht dokumentiert und muss auf dem Gerät geprüft werden. Lässt sich die Datei nicht installieren, `DSCPLN-Dev-ohne-Health.ipa` nehmen: Dort zählt der Schrittzähler des iPhones, Läufe gehen genauso. Die private App ist noch nicht dafür signiert und nimmt den Schrittzähler.
+**Eigene Läufe in der Dev-App nur ohne Konto aufzeichnen.** Mit einem Test-Konto gingen Kilometer, Zeit und Tempo in die Test-Datenbank, und dort gehören keine echten Daten hin.
+
+**Apple Health:** `DSCPLN-Dev.ipa` trägt die Berechtigung für Apple Health. Ob sie eine kostenlose Apple-ID übersteht, ist nicht dokumentiert und muss auf dem Gerät geprüft werden. Lässt sich die Datei nicht installieren, `DSCPLN-Dev-ohne-Health.ipa` nehmen: Dort zählt der Schrittzähler des iPhones, Läufe gehen genauso. Die private App ist noch nicht dafür signiert und nimmt den Schrittzähler.
 
 Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. Updates immer mit **derselben Apple-ID** darüber installieren, dann bleiben die Trainings erhalten.
 
@@ -83,5 +85,5 @@ Alle lassen sich nebeneinander installieren. Bekommt die Entwicklungs-App die Pr
 - Die Datenbank und die Fotos auf dem Gerät sind von der iCloud- und Google-Sicherung ausgenommen (`modules/no-backup`, `allowBackup: false`). Ohne Konto kommen Trainings nur mit einer Sicherung auf ein neues Handy.
 - „Deine Daten“ (`src/app/data.tsx`, `src/core/backup.ts`) speichert alles als JSON-Datei und liest sie wieder ein, auch Dateien der Web-App (`.gymdata`). Eingelesenes läuft durch dieselben Übersetzer wie Zeilen aus der Datenbank. Es kommt nur dazu, was hier fehlt; Vorhandenes bleibt. Fotos kommen nur auf ausdrückliche Wahl hinein, höchstens etwa 150 MB. Android braucht zum Teilen einer Datei noch `expo-sharing`.
 - Nach einer Pause und im Deload stehen kleinere Werte im Training (`src/core/ease.ts`, `easedEntry` in `src/core/workout.ts`). Gespeichert wird dazu nur der Vermerk `eased` an der Übung, damit solche Einheiten nicht als letzter Stand gelten.
-- Schritte und Läufe (`modules/movement`, `src/state/steps.ts`, `src/state/run.ts`): Werte aus Apple Health speichert die App nicht. Tageswerte vom Schrittzähler und die Strecke eines Laufs liegen je Konto getrennt auf dem Gerät und nicht in der Sicherungsdatei. Während eines Laufs schreibt das native Modul die Punkte selbst in `Application Support/Run` (ohne iCloud), damit ein Absturz nichts kostet. Der fertige Lauf ist ein normales Training mit der Übung „Laufen“.
+- Schritte und Läufe (`modules/movement`, `src/state/steps.ts`, `src/state/run.ts`): Werte aus Apple Health speichert die App nicht. Tageswerte vom Schrittzähler und die Strecke eines Laufs liegen je Konto getrennt auf dem Gerät. In die Sicherungsdatei kommen nur die Tageswerte (zum Nachlesen, eingelesen werden sie nicht), die Strecke nicht. Während eines Laufs schreibt das native Modul die Punkte selbst in `Application Support/Run` (ohne iCloud), damit ein Absturz nichts kostet. Der fertige Lauf ist ein normales Training mit der Übung „Laufen“.
 - Gewichte immer in kg, Anstrengung immer als RPE, Übungstyp an jedem Eintrag.

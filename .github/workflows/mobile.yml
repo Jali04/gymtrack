@@ -132,7 +132,8 @@ jobs:
           mkdir -p ipa/Payload && cp -R build/Build/Products/Release-iphoneos/*.app ipa/Payload/
           # Zur Sicherheit auch ohne die Berechtigung für Apple Health, falls sich die andere nicht installieren lässt.
           (cd ipa && zip -qry DSCPLN-Dev-ohne-Health.ipa Payload)
-          # Sideloadly liest die Berechtigungen aus der Signatur. Eine ohne Zertifikat genügt dafür, sie wird
+          # Ohne Berechtigung in der Signatur kann Sideloadly keine übernehmen. Ob es sie mit kostenloser Apple-ID behält, ist offen.
+          # Eine Signatur ohne Zertifikat genügt dafür, sie wird
           # beim Installieren ersetzt. Von innen nach außen, sonst passt die äußere nicht mehr.
           app=$(echo ipa/Payload/*.app)
           /usr/libexec/PlistBuddy -c 'Add :com.apple.developer.healthkit bool true' health.entitlements
@@ -215,13 +216,13 @@ jobs:
           xcrun simctl launch "$UDID" app.dscpln.dev
           sleep 15
           xcrun simctl io "$UDID" screenshot shots/12-hell.png
-      - name: Datenbank und Fotos sind von der iCloud-Sicherung ausgenommen
+      - name: Datenbank, Fotos und Laufstrecken sind von der iCloud-Sicherung ausgenommen
         if: ${{ !cancelled() && env.UDID != '' }}
         run: |
           DATA=$(xcrun simctl get_app_container "$UDID" app.dscpln.dev data)
-          for folder in SQLite Photos; do
-            ls -l "$DATA/Documents/$folder"
-            xattr -l "$DATA/Documents/$folder" | tee /dev/stderr | grep -qi backup
+          for folder in Documents/SQLite Documents/Photos 'Library/Application Support/Run'; do
+            ls -l "$DATA/$folder"
+            xattr -l "$DATA/$folder" | tee /dev/stderr | grep -qi backup
           done
       - uses: actions/upload-artifact@v4
         if: always()

@@ -64,8 +64,8 @@ final class HealthReader {
       let isWatch = run.sourceRevision.productType?.hasPrefix("Watch") ?? false
       return [
         "id": run.uuid.uuidString,
-        "startTime": run.startDate.timeIntervalSince1970 * 1000,
-        "endTime": run.endDate.timeIntervalSince1970 * 1000,
+        "startTime": (run.startDate.timeIntervalSince1970 * 1000).rounded(),
+        "endTime": (run.endDate.timeIntervalSince1970 * 1000).rounded(),
         // Ohne Pausen
         "seconds": run.duration,
         "meters": meters ?? 0,

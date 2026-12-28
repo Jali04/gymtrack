@@ -4,8 +4,9 @@ import { ScrollView, View } from 'react-native';
 
 import { entryDomain, entryName, findExercise } from '../../core/exercises';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../../core/types';
+import { isRun } from '../../core/run';
 import { isWork } from '../../core/progress';
-import { dayText, intervalText, minutesOf, setText } from '../../features/history';
+import { dayText, intervalText, minutesOf, setText, timeText } from '../../features/history';
 import { PastUndo } from '../../features/PastUndo';
 import { RouteCard } from '../../features/RouteCard';
 import { haptic } from '../../lib/haptics';
@@ -70,7 +71,7 @@ export default function WorkoutDetail() {
         <View style={{ gap: space.xs }}>
           <Text variant="hero" accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
           <Text color="muted">
-            {[dayText(workout), minutes && `${minutes} ${t('minutesShort')}`].filter(Boolean).join(' · ')}
+            {[dayText(workout), isRun(library, workout) ? timeText(workout.startTime) : minutes && `${minutes} ${t('minutesShort')}`].filter(Boolean).join(' · ')}
           </Text>
           {!!workout.notes && <Text>{workout.notes}</Text>}
         </View>

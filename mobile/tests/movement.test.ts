@@ -7,13 +7,18 @@ const mockPhone = {
   recording: null as string | null, answer: 'granted', health: true, healthFails: false, motionFails: false, startFails: false,
   steps: {} as Record<string, number>, runs: [] as unknown[], shown: null as unknown[] | null, listeners: {} as Record<string, (e?: any) => void>,
 };
+/** Wie Expo auf dem iPhone: Ein Argument zu viel ist ein Fehler. */
+const mockStrict = (module: Record<string, (...args: any[]) => unknown>) => Object.fromEntries(Object.entries(module).map(([name, f]) => [name, (...args: unknown[]) => {
+  if (name !== 'showRun' && args.length !== f.length) throw new Error(`${name}: ${args.length} Argumente`);
+  return f(...args);
+}]));
 jest.mock('expo', () => ({
-  requireOptionalNativeModule: () => ({
+  requireOptionalNativeModule: () => mockStrict({
     sources: () => ({ health: mockPhone.health, phone: true }),
     askHealth: async () => { if (mockPhone.healthFails) throw new Error('Missing entitlement'); },
-    healthSteps: async () => mockPhone.steps,
-    healthRuns: async () => mockPhone.runs,
-    phoneSteps: async () => { if (mockPhone.motionFails) throw new Error('denied'); return mockPhone.steps; },
+    healthSteps: async (_days: number) => mockPhone.steps,
+    healthRuns: async (_since: number) => mockPhone.runs,
+    phoneSteps: async (_days: number) => { if (mockPhone.motionFails) throw new Error('denied'); return mockPhone.steps; },
     askLocation: async () => mockPhone.answer,
     startRun: async (id: string) => { if (mockPhone.startFails) throw new Error('no'); mockPhone.recording = id; if (!mockFiles.has(id)) mockFiles.set(id, []); },
     stopRun: async () => { mockPhone.recording = null; },
@@ -22,6 +27,7 @@ jest.mock('expo', () => ({
     showRun: async (...args: unknown[]) => { mockPhone.shown = args; },
     hideRun: async () => { mockPhone.shown = null; },
     addListener: (event: string, f: (e?: any) => void) => { mockPhone.listeners[event] = f; },
+    keepRuns: async (ids: string[]) => { for (const id of mockFiles.keys()) if (!ids.includes(id)) mockFiles.delete(id); },
   }),
 }));
 jest.mock('../src/lib/kv', () => ({
@@ -70,7 +76,8 @@ test('ein Lauf wird zum Training, ohne Ort, und GPS ist danach aus', async () =>
   expect(mockPhone.recording).toBeNull();
   expect(mockPhone.shown![1]).toBeNull();
   await jest.advanceTimersByTimeAsync(60_000);
-  await run.runActions.resume();
+  expect(await run.runActions.resume()).toBe('granted');
+  expect(await run.runActions.resume()).toBe('granted');
   await walk(100, 3, 48.1);
   const done = run.runActions.finish()!;
   await settle();
@@ -125,8 +132,55 @@ test('ohne Bewegung pausiert der Lauf von selbst', async () => {
   await walk(60);
   await walk(21 * 60, 0);
   await settle();
-  expect(run.getRun().run!.segments[0].to).toBeDefined();
+  const [{ from, to }] = run.getRun().run!.segments;
+  expect(to! - from).toBeLessThan(61_000);
+  expect(run.getRun().why).toBe('idle');
   expect(mockPhone.recording).toBeNull();
+});
+
+test('Standort entzogen: Pause mit Grund, Weiterlaufen fragt wieder nach', async () => {
+  const { run } = app();
+  await run.runActions.start();
+  await walk(30);
+  mockPhone.listeners.onDenied();
+  expect(run.getRun().why).toBe('denied');
+  mockPhone.answer = 'denied';
+  expect(await run.runActions.resume()).toBe('denied');
+  expect(run.getRun().run!.segments).toHaveLength(1);
+  mockPhone.answer = 'granted';
+  expect(await run.runActions.resume()).toBe('granted');
+  expect(run.getRun().why).toBeNull();
+});
+
+test('beim Start verschwinden Punkte ohne Lauf, pausierte Läufe anderer Konten bleiben', async () => {
+  const { store, run } = app();
+  await run.runActions.start();
+  await walk(30);
+  const { id } = run.getRun().run!;
+  store.switchScope('konto-b');
+  mockFiles.set('rest', []);
+  run.startRuns();
+  await settle();
+  expect([...mockFiles.keys()]).toEqual([id]);
+});
+
+test('einen Lauf aus Apple Health gibt es nur einmal', async () => {
+  const { store, run } = app();
+  const health = { id: 'h', startTime: Date.now() + 0.4, endTime: Date.now() + 1_800_000.6, seconds: 1700.2, meters: 5000, source: 'Apple Watch' };
+  expect(Number.isInteger(run.adoptHealthRun(health)!.startTime)).toBe(true);
+  expect(run.adoptHealthRun(health)).toBeNull();
+  expect(store.getState().localWorkouts).toHaveLength(1);
+});
+
+test('nach dem Trennen kommt keine späte Antwort mehr an', async () => {
+  mockPhone.healthFails = true;
+  mockPhone.steps = { '2026-12-28': 5000 };
+  const { steps } = app();
+  await steps.connectSteps();
+  const late = steps.refreshSteps();
+  steps.disconnectSteps();
+  await late;
+  expect(mockDisk.has('steps:guest')).toBe(false);
 });
 
 test('ohne Standort startet nichts', async () => {

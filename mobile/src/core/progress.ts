@@ -227,6 +227,8 @@ export interface ExerciseBest {
 
 /** Kürzere Läufe sagen über das Tempo nichts aus. */
 const PACE_FROM_KM = 1;
+/** Sekunden je Kilometer. Der Weltrekord liegt bei gut 2:10, darunter war es ein Auto oder ein Tippfehler. */
+const PACE_LIMIT = 130;
 
 export interface ExerciseProgress {
   curve: Curve | null;
@@ -252,7 +254,7 @@ export function exerciseProgress(lib: Library, exId: string): ExerciseProgress {
     }
     return found ? [found] : [];
   };
-  const pace = () => highest('pace', (s) => (num(s.km) >= PACE_FROM_KM && secondsOf(s) ? num(s.km) / secondsOf(s) : 0))
+  const pace = () => highest('pace', (s) => (num(s.km) >= PACE_FROM_KM && secondsOf(s) >= num(s.km) * PACE_LIMIT ? num(s.km) / secondsOf(s) : 0))
     .map((b) => ({ ...b, value: Math.round(1 / b.value) }));
   const bests = (): ExerciseBest[] => {
     if (type === 'stretch' || isAssisted(lib, entry)) return [];

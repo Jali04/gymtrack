@@ -224,6 +224,13 @@ it('ohne Einwilligung wird weder gelesen noch geschrieben', async () => {
   expect(app.getState()).toMatchObject({ sync: 'idle', lastSync: expect.any(Number) });
 });
 
+it('ein offener Lauf ohne Konto verhindert das Anmelden, sonst wäre er danach unsichtbar', async () => {
+  const app = boot();
+  mockDisk.set('run:guest', JSON.stringify({ id: 'r', startedAt: 1, segments: [{ from: 1, to: 2 }] }));
+  expect(await app.signIn('a', 'b')).toEqual({ ok: false, message: 'finishFirst' });
+  expect(mockCalls).toEqual([]);
+});
+
 it('vor dem ersten Abgleich lässt sich im Konto nichts starten', async () => {
   mockFail.select = { message: 'offline' };
   const app = boot();

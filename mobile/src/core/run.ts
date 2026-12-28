@@ -1,6 +1,6 @@
 // Läufe: aus GPS-Punkten werden Strecke, Tempo und Kilometerzeiten.
 // Gespeichert wird ein Lauf als gewöhnliches Training mit einer Cardio-Übung.
-import { entryType, fold, isArchived } from './exercises';
+import { entryName, entryType, fold, isArchived } from './exercises';
 import { clock, paceText } from './format';
 import type { Library, Workout, WorkoutEntry } from './types';
 import { uid } from './workout';
@@ -35,6 +35,10 @@ const MAX_SPEED = 10;
 export const MIN_METERS = 100;
 /** So lange ohne Bewegung oder ohne Punkte: Der Lauf ist wohl vorbei. */
 export const IDLE_MS = 20 * 60_000;
+/** Ist GPS die ganze Zeit zu ungenau, weiß die App nicht, ob noch jemand läuft. Dann wartet sie länger. */
+const BLIND_MS = 60 * 60_000;
+/** So viele zu schnelle Punkte hintereinander: neu ansetzen, der Weg dazwischen zählt nicht. */
+const RESTART = 5;
 /** Höchstens so viele Punkte einer Strecke bleiben auf dem Gerät. */
 const MAX_POINTS = 800;
 
@@ -69,12 +73,17 @@ export interface Track {
   splits: number[];
   /** Letzte echte Bewegung, sonst der Beginn des letzten Abschnitts */
   movedAt: number;
+  /** Letzter Punkt, auch ein ungenauer. Ohne Punkt der Beginn des letzten Abschnitts. */
+  seenAt: number;
+  /** Letzter guter Punkt ohne Laufbewegung: Dann steht man wirklich oder fährt. */
+  stillAt: number;
   lines: Point[][];
 }
 
 /** Rechnet immer alles neu: Bei einem Punkt je Sekunde dauert das auch nach Stunden nur Millisekunden. */
 export function trackOf(run: Run, points: Point[]): Track {
-  const track: Track = { meters: 0, splits: [], movedAt: run.segments.at(-1)?.from ?? run.startedAt, lines: [] };
+  const since = run.segments.at(-1)?.from ?? run.startedAt;
+  const track: Track = { meters: 0, splits: [], movedAt: since, seenAt: since, stillAt: since, lines: [] };
   let next = 0;
   let before = 0;
   let splitAt = 0;
@@ -82,9 +91,11 @@ export function trackOf(run: Run, points: Point[]): Track {
     // Punkte aus einer Pause und alte aus dem Zwischenspeicher von iOS zählen nicht.
     while (next < points.length && points[next][0] < from) next++;
     let last: Point | null = null;
-    const line: Point[] = [];
+    let tooFast = 0;
+    let line: Point[] = [];
     for (; next < points.length && points[next][0] <= to; next++) {
       const point = points[next];
+      track.seenAt = Math.max(track.seenAt, point[0]);
       if (point[3] > MAX_ACCURACY) continue;
       if (!last) {
         last = point;
@@ -93,7 +104,23 @@ export function trackOf(run: Run, points: Point[]): Track {
       }
       const seconds = (point[0] - last[0]) / 1000;
       const moved = metersBetween(last, point);
-      if (moved < STEP || seconds <= 0 || moved / seconds > MAX_SPEED) continue;
+      if (seconds <= 0) continue;
+      if (moved / seconds > MAX_SPEED) {
+        // Einer allein ist ein Ausreißer. Mehrere sind eine Fahrt, oder der Punkt davor war falsch.
+        if (++tooFast < RESTART) continue;
+        if (line.length > 1) track.lines.push(line);
+        tooFast = 0;
+        last = point;
+        line = [point];
+        track.stillAt = Math.max(track.stillAt, point[0]);
+        continue;
+      }
+      tooFast = 0;
+      // Je ungenauer die Punkte, desto weiter wandern sie auch im Stehen.
+      if (moved < Math.max(STEP, point[3], last[3])) {
+        track.stillAt = Math.max(track.stillAt, point[0]);
+        continue;
+      }
       const total = track.meters + moved;
       while (total >= (track.splits.length + 1) * 1000) {
         // Der Kilometer endet irgendwo zwischen diesen beiden Punkten.
@@ -113,9 +140,17 @@ export function trackOf(run: Run, points: Point[]): Track {
   return track;
 }
 
-/** Vergessen zu beenden oder App lange weg: ab wann der Lauf pausiert gilt. null = läuft weiter */
-export function idleSince(run: Run, track: Track, now = Date.now()): number | null {
-  return !isPaused(run) && now - track.movedAt > IDLE_MS ? track.movedAt : null;
+/**
+ * Vergessen zu beenden oder App lange weg: ab wann der Lauf pausiert gilt. null = läuft weiter.
+ * Zeit fällt nur weg, wenn man nach dem Laufen nachweislich stand. Auf dem Laufband oder
+ * bei schlechtem Empfang bleibt alles bis zum letzten Punkt.
+ */
+export function idleSince(run: Run, { meters, movedAt, seenAt, stillAt }: Track, now = Date.now()): number | null {
+  const idle = now - movedAt;
+  if (isPaused(run) || idle <= IDLE_MS) return null;
+  const stood = stillAt > movedAt;
+  if (!stood && now - seenAt <= IDLE_MS && idle <= BLIND_MS) return null;
+  return stood && meters ? movedAt : seenAt;
 }
 
 /** Tempo in min/km als „5:30“, am Anfang leer */
@@ -159,13 +194,15 @@ export interface FinishedRun {
 
 /** Wie ein von Hand eingetragener Lauf: nur Strecke, Zeit und Tempo, kein Ort. */
 export function runWorkout(lib: Library, run: FinishedRun, name: string, now = Date.now()): Workout {
+  // Apple Health liefert Bruchteile von Millisekunden, die Datenbank nimmt nur ganze Zahlen.
+  const [startTime, endTime] = [Math.round(run.startTime), Math.round(run.endTime)];
   const km = run.meters < MIN_METERS ? null : Math.round(run.meters / 10) / 100;
   const time = clock(run.seconds);
   return {
     id: run.id,
-    date: run.startTime,
-    startTime: run.startTime,
-    endTime: run.endTime,
+    date: startTime,
+    startTime,
+    endTime,
     exercises: [{ ...runEntry(lib), sets: [{ km, time, pace: paceText(km, time), done: true }] }],
     templateId: null,
     templateName: name,
@@ -174,23 +211,36 @@ export function runWorkout(lib: Library, run: FinishedRun, name: string, now = D
   };
 }
 
-/** Nur Cardio und keine Vorlage: Im Verlauf zählen dann Strecke und Tempo statt der Sätze. */
-export const isRun = (lib: Library, w: Workout) =>
-  !w.templateId && w.exercises.length > 0 && w.exercises.every((e) => entryType(lib, e) === 'cardio' && e.sets.length > 0);
+/** Ein einzelner Lauf ohne Vorlage: Im Verlauf zählen dann Strecke und Tempo statt der Sätze. */
+export const isRun = (lib: Library, { templateId, exercises: [e, ...more] }: Workout) =>
+  !templateId && !!e && !more.length && e.sets.length === 1 && !!(e.sets[0].km || e.sets[0].time)
+  && entryType(lib, e) === 'cardio' && RUN_NAMES.includes(fold(entryName(lib, e)));
 
 /* ---- Läufe aus Apple Health ---- */
 
+/** So nennt modules/movement jede Uhr. */
+const WATCH = 'Apple Watch';
+
 export interface HealthRun extends FinishedRun {
-  /** „Apple Watch“ oder der Name der App, die ihn aufgezeichnet hat */
+  /** WATCH oder der Name der App, die ihn aufgezeichnet hat */
   source: string;
 }
 
-/** Dieselbe Runde mit Handy und Uhr aufgezeichnet oder schon übernommen: einmal reicht. */
+type Span = { startTime: number; endTime: number };
+const sameTime = (a: Span, b: Span) => {
+  const shared = Math.min(a.endTime, b.endTime) - Math.max(a.startTime, b.startTime);
+  return shared > 0 && shared >= Math.min(a.endTime - a.startTime, b.endTime - b.startTime) / 2;
+};
+
+/** Dieselbe Runde mit Handy, Uhr oder einer anderen App aufgezeichnet oder schon übernommen: einmal reicht. */
 export function newHealthRuns(lib: Library, runs: HealthRun[]): HealthRun[] {
-  const own = lib.workouts.filter((w) => w.exercises.some((e) => entryType(lib, e) === 'cardio'));
-  return runs.filter((run) => !own.some((w) => {
-    const end = w.endTime ?? w.startTime;
-    const shared = Math.min(end, run.endTime) - Math.max(w.startTime, run.startTime);
-    return shared > 0 && shared >= Math.min(end - w.startTime, run.endTime - run.startTime) / 2;
-  }));
+  const own = lib.workouts
+    .filter((w) => w.exercises.some((e) => entryType(lib, e) === 'cardio'))
+    .map((w) => ({ startTime: w.startTime, endTime: w.endTime ?? w.startTime }));
+  const found: HealthRun[] = [];
+  // Die Uhr misst am genauesten, sie geht vor.
+  for (const run of [...runs].sort((a, b) => Number(b.source === WATCH) - Number(a.source === WATCH))) {
+    if (![...own, ...found].some((x) => sameTime(x, run))) found.push(run);
+  }
+  return found;
 }

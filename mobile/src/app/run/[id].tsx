@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { runWorkout } from '../../core/run';
-import { dayText } from '../../features/history';
+import { dayText, timeText } from '../../features/history';
 import { RunStats } from '../../features/RouteCard';
 import { haptic } from '../../lib/haptics';
-import { locale, t } from '../../lib/i18n';
+import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { adoptHealthRun } from '../../state/run';
 import { useSteps } from '../../state/steps';
@@ -28,6 +28,7 @@ export default function HealthRunPage() {
     if (adopted) return;
     setAdopted(true);
     const saved = adoptHealthRun(run);
+    if (!saved) return router.back();
     haptic.success();
     void syncNow();
     router.replace({ pathname: '/history/[id]', params: { id: saved.id } });
@@ -36,7 +37,7 @@ export default function HealthRunPage() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.xl }}>
       <View style={{ gap: space.xs }}>
         <Text variant="hero" accessibilityRole="header">{t('run')}</Text>
-        <Text color="muted">{`${dayText(workout)} · ${new Date(run.startTime).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`}</Text>
+        <Text color="muted">{`${dayText(workout)} · ${timeText(run.startTime)}`}</Text>
         <Text color="muted">{t('runSource', { name: run.source })}</Text>
       </View>
       <RunStats workout={workout} />

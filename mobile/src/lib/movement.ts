@@ -20,6 +20,8 @@ interface MovementModule {
   stopRun(): Promise<void>;
   runPoints(id: string): Promise<Point[]>;
   removeRun(id: string): Promise<void>;
+  /** Löscht die Punkte aller anderen Läufe. */
+  keepRuns(ids: string[]): Promise<void>;
 
   showRun(title: string, countsFrom: number | null, time: string, distance: string, pace: string): Promise<void>;
   hideRun(): Promise<void>;
