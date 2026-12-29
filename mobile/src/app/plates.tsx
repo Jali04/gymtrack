@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { machineOf } from '../core/exercises';
 import { numberText, weightIn } from '../core/format';
 import { ALL_PLATES, BARS, equipment, platesPerSide } from '../core/loading';
 import { parseAmount } from '../core/supplements';
@@ -57,8 +58,9 @@ export default function PlatesScreen() {
     setBar(weight);
     setOwnBar('');
   };
-  const used = Object.entries(prefs.bars ?? {}).flatMap(([key, value]) => (key.startsWith(`${unit}:`) ? [value] : []));
-  const bars = [...new Set([...BARS[unit], own.bar, bar, ...used])].sort((a, b) => b - a);
+  const used = Object.entries(prefs.bars ?? {}).flatMap(([key, value]) => (key.startsWith(`${unit}:`) && !machineOf(library, key.slice(unit.length + 1)) ? [value] : []));
+  const machine = !!machineOf(library, entry.exId);
+  const bars = [...new Set(machine ? [0, bar] : [...BARS[unit], own.bar, bar, ...used])].sort((a, b) => b - a);
   const last = lastTime(library, workout, entry);
   const weights = [...new Set(entry.sets.map((s, k) => Number(s.weight ?? ghostSet(entry, k, last)?.weight) || 0))]
     .filter((kg) => kg > 0)
@@ -68,9 +70,9 @@ export default function PlatesScreen() {
 
   const side = (weight: number) => {
     const result = platesPerSide(weight, bar, plates);
-    if (!result) return t('belowBar');
+    if (!result) return t(machine ? 'belowMachine' : 'belowBar');
     const missing = result.missing ? ` (${t('platesMissing', { weight: `${text(result.missing)} ${unit}` })})` : '';
-    return (result.plates.map(text).join(' + ') || t('barOnly')) + missing;
+    return (result.plates.map(text).join(' + ') || t(machine ? 'machineOnly' : 'barOnly')) + missing;
   };
 
   return (
@@ -80,7 +82,7 @@ export default function PlatesScreen() {
       keyboardDismissMode="on-drag"
       contentContainerStyle={{ padding: space.l, paddingBottom: insets.bottom + space.l, gap: space.l }}>
       <View style={styles.bars}>
-        <Text variant="headline" style={{ flexGrow: 1 }}>{t('bar')}</Text>
+        <Text variant="headline" style={{ flexGrow: 1 }}>{t(machine ? 'machineWeight' : 'bar')}</Text>
         {bars.map((value) => (
           <Tap
             key={value}
@@ -89,7 +91,7 @@ export default function PlatesScreen() {
               setOwnBar('');
               setBar(value);
             }}
-            accessibilityLabel={`${t('bar')} ${text(value)} ${unit}`}
+            accessibilityLabel={`${t(machine ? 'machineWeight' : 'bar')} ${text(value)} ${unit}`}
             accessibilityState={{ selected: value === bar }}
             style={[styles.bar, { backgroundColor: value === bar ? c.accent : c.field }]}>
             <Text variant="headline" color={value === bar ? 'onAccent' : 'text'}>{text(value)}</Text>
@@ -98,8 +100,8 @@ export default function PlatesScreen() {
       </View>
       {changing && (
         <View style={{ gap: space.s }}>
-          <Group><NumberRow first title={t('ownBar')} unit={unit} value={ownBar} onChange={setOwnBar} onBlur={() => commit.current()} /></Group>
-          <Text variant="small" color={wrong ? 'danger' : 'muted'}>{t(wrong ? 'ownBarInvalid' : 'ownBarHint')}</Text>
+          <Group><NumberRow first title={t(machine ? 'machineWeight' : 'ownBar')} unit={unit} value={ownBar} onChange={setOwnBar} onBlur={() => commit.current()} /></Group>
+          <Text variant="small" color={wrong ? 'danger' : 'muted'}>{t(wrong ? 'ownBarInvalid' : machine ? 'machineWeightHint' : 'ownBarHint')}</Text>
         </View>
       )}
       {weights.length > 0 ? (
@@ -122,7 +124,7 @@ export default function PlatesScreen() {
               ))}
             </Chips>
           </View>
-      ) : <Button label={t('changePlates')} kind="plain" onPress={() => setChanging(true)} />}
+      ) : <Button label={t(machine ? 'changePlatesMachine' : 'changePlates')} kind="plain" onPress={() => setChanging(true)} />}
     </ScrollView>
   );
 }

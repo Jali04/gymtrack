@@ -4,12 +4,12 @@ import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
-import { fixedDomain, formOf, isTrained, newForm, usesMuscles, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
+import { fixedDomain, formOf, isTrained, newForm, usesMachine, usesMuscles, usesSides, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
 import { findExercise, fold, isArchived } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, cycleSingle, detectedMuscles, groupShares, singleMuscles } from '../../core/muscles';
-import { EX_TYPES } from '../../core/types';
-import { muscleName, musclesText, TYPE_TEXT } from '../../features/exercise-text';
+import { EX_TYPES, MACHINES } from '../../core/types';
+import { MACHINE_TEXT, muscleName, musclesText, TYPE_TEXT } from '../../features/exercise-text';
 import { TYPE_ICON } from '../../features/icons';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t } from '../../lib/i18n';
@@ -35,6 +35,7 @@ export default function EditExercise() {
   const [before] = useState(() => (exercise ? formOf(library, exercise) : newForm(params.name, params.area === 'mobility' ? 'mobility' : 'gym')));
   const [form, setForm] = useState(before);
   const [openMuscles, setOpenMuscles] = useState(false);
+  const [openHow, setOpenHow] = useState(false);
   const [openMore, setOpenMore] = useState(false);
   const [openSingles, setOpenSingles] = useState(false);
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -120,6 +121,9 @@ export default function EditExercise() {
   const remove = () =>
     confirm(t('deleteTemplateTitle', { name: exerciseName(before.name) }), t('deleteExerciseBody'), t('deleteIt'), () => leave(() => exerciseActions.remove(exercise!.id)), true);
   const strength = form.type === 'strength';
+  // Was nicht zum Typ passt, wird auch nicht gespeichert.
+  const machine = usesMachine(form) ? form.machine : null;
+  const how = [form.unilateral && t('unilateral'), machine && t(MACHINE_TEXT[machine].full)].filter(Boolean).join(', ');
   const more = [
     t('notes'), strength && t('bodyweight'), !fixedDomain(form.type) && t('area'), exercise && !archived && t('archive'),
   ].filter(Boolean).join(', ');
@@ -224,6 +228,38 @@ export default function EditExercise() {
               </View>
             ))}
             {form.muscles && <Button label={t('musclesReset')} kind="plain" onPress={() => setMuscles(null)} />}
+          </Fold>
+        )}
+
+        {usesSides(form.type) && (
+          <Fold
+            title={t(usesMachine(form) ? 'howMachine' : 'how')}
+            detail={how || t(usesMachine(form) ? 'howMachineHint' : 'howHint')}
+            open={openHow}
+            onToggle={() => setOpenHow(!openHow)}>
+            <View style={styles.line}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text>{t('unilateral')}</Text>
+                <Text variant="small" color="muted">{t('unilateralHint')}</Text>
+              </View>
+              <Switch
+                value={form.unilateral}
+                onValueChange={(unilateral) => edit({ unilateral })}
+                accessibilityLabel={t('unilateral')}
+                trackColor={{ true: c.accentText }}
+              />
+            </View>
+            {usesMachine(form) && (
+              <View style={{ gap: space.s }}>
+                <Text>{t('machine')}</Text>
+                <Chips>
+                  {MACHINES.map((x) => (
+                    <Chip key={x} label={t(MACHINE_TEXT[x].name)} on={machine === x} mark="✓" onPress={() => edit({ machine: machine === x ? null : x })} />
+                  ))}
+                </Chips>
+                <Text variant="small" color="muted">{t(machine ? MACHINE_TEXT[machine].hint : 'machineHint')}</Text>
+              </View>
+            )}
           </Fold>
         )}
 

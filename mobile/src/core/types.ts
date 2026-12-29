@@ -117,11 +117,18 @@ export interface Program {
   updated_at?: number;
 }
 
+export const MACHINES = ['stack', 'plates'] as const;
+export type Machine = (typeof MACHINES)[number];
+
 export interface ExerciseFlags {
   type?: ExType;
   domain?: Domain;
   archived?: boolean;
   bodyweight?: boolean;
+  /** Arme oder Beine einzeln: Eingetragen wird je Seite, ein Satz gilt für beide. */
+  unilateral?: boolean;
+  /** Maschine mit Gewichtsblock oder mit Scheiben. Gelesen wird mit machineOf. */
+  machine?: Machine;
   /** Selbst gewählte Muskeln. Gelesen wird mit ownMuscles. */
   muscles?: Record<string, number>;
 }

@@ -7,7 +7,7 @@ import {
   adoptExercises, adoptTemplate, adoptWorkout, editedExercise, formOf, isStarted, isTrained, swapExercise, type ExerciseForm,
 } from '../core/exercise-edit';
 import { sizeOf, usedExercises, type Backup } from '../core/backup';
-import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, START_EXERCISES, templateDomain, usesBarbell } from '../core/exercises';
+import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, machineOf, START_EXERCISES, templateDomain, usesBarbell } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, endComeback, putAbsence } from '../core/ease';
@@ -175,10 +175,10 @@ export function restSecFor(s: AppState, entry: WorkoutEntry, kind: SetKind = 'N'
 /** Mobility läuft ohne Pause weiter, außer man hat für die Übung selbst eine eingestellt. */
 export const hasRest = (library: Library, workout: Workout, entry: WorkoutEntry): boolean =>
   entryType(library, entry) !== 'stretch' && (entryDomain(library, entry, workout) === 'gym' || !!entry.restSec);
-/** Gewicht der Stange für diese Übung, in der angezeigten Einheit. */
+/** Gewicht der Stange für diese Übung, in der angezeigten Einheit. An einer Maschine ihr Eigengewicht, das meist niemand mitzählt. */
 export const barKey = (s: AppState, entry: WorkoutEntry) => `${unitOf(s)}:${entry.isCustom ? 'frei' : entry.exId}`;
 export const barOf = (s: AppState, entry: WorkoutEntry): number =>
-  s.prefs.bars?.[barKey(s, entry)] ?? equipment(s.library.profile.settings, unitOf(s)).bar;
+  s.prefs.bars?.[barKey(s, entry)] ?? (machineOf(fullLibrary(s), entry.exId) ? 0 : equipment(s.library.profile.settings, unitOf(s)).bar);
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
 export const showsModeFrame = (s: AppState) => s.prefs.modeFrame ?? true;
 export const restEnabledOf = (s: AppState) =>
