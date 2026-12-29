@@ -43,7 +43,7 @@ const de = {
   deleteExercise: 'Übung löschen', deleteExerciseBody: 'Du hast sie noch nie trainiert. Sie verschwindet auch aus deinen Vorlagen.',
   nameTaken: '„{name}“ gibt es schon', nameArchived: '„{name}“ liegt im Archiv', saveAnyway: 'Trotzdem speichern',
   newTypeTitle: 'Als neue Übung speichern?', newTypeBody: 'Schon eingetragene Werte passen nicht zum neuen Typ. Deshalb kommt die alte „{name}“ mit ihrem Verlauf ins Archiv, und in deinen Vorlagen steht die neue.', newTypeConfirm: 'Neu anlegen',
-  createNamed: '„{name}“ als Übung anlegen',
+  createNamed: '„{name}“ als Übung anlegen', createExercise: 'Neue Übung anlegen', createHint: 'Nicht in der Liste? Leg deine eigene an.', createNoMatch: 'Noch nicht in deiner Liste',
   reached: 'Ziel erreicht. War die Technik sauber, probier heute {weight}.', reachedOpen: 'Ziel erreicht. War die Technik sauber, probier heute etwas mehr Gewicht.',
   signOutEdits: 'Einige Änderungen sind noch nicht hochgeladen. Sie bleiben auf diesem Gerät und werden hochgeladen, wenn du dich hier wieder anmeldest.',
   // Krank, Urlaub, Deload
@@ -278,7 +278,7 @@ const en: Record<TextKey, string> = {
   deleteExercise: 'Delete exercise', deleteExerciseBody: 'You have never logged it. It also disappears from your templates.',
   nameTaken: '“{name}” already exists', nameArchived: '“{name}” is in the archive', saveAnyway: 'Save anyway',
   newTypeTitle: 'Save as a new exercise?', newTypeBody: 'Values already logged do not fit the new type. So the old “{name}” moves to the archive with its history, and your templates use the new one.', newTypeConfirm: 'Create new',
-  createNamed: 'Create exercise “{name}”',
+  createNamed: 'Create exercise “{name}”', createExercise: 'Create new exercise', createHint: 'Not in the list? Create your own.', createNoMatch: 'Not in your list yet',
   reached: 'Target reached. If your form was solid, try {weight} today.', reachedOpen: 'Target reached. If your form was solid, try a little more weight today.',
   signOutEdits: 'Some changes are not uploaded yet. They stay on this device and upload when you sign in here again.',
   absences: 'Sick, vacation, deload', absencesHint: 'Log them so the app can adapt', addAbsence: 'Add entry', editEntry: 'Entry', noAbsences: 'Nothing logged',

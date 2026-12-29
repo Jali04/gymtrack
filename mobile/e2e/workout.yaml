@@ -23,6 +23,12 @@ name: Training von Anfang bis Ende
 - inputText: 'Push'
 - pressKey: Enter
 - tapOn: 'Übung hinzufügen'
+# Eine eigene Übung anlegen geht hier auch, ohne erst etwas zu suchen.
+- assertVisible: 'Neue Übung anlegen.*'
+- takeScreenshot: 01b-auswahl
+- tapOn: 'Neue Übung anlegen.*'
+- assertVisible: 'Name der Übung'
+- tapOn: 'Abbrechen'
 - tapOn: 'Bankdrücken'
 - tapOn: '1 hinzufügen'
 - tapOn: 'Bankdrücken.*Ziel festlegen.*'
