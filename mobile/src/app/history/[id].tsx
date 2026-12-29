@@ -8,7 +8,7 @@ import { isRun } from '../../core/run';
 import { isWork } from '../../core/progress';
 import { dayText, intervalText, minutesOf, setText, timeText } from '../../features/history';
 import { PastUndo } from '../../features/PastUndo';
-import { RouteCard } from '../../features/RouteCard';
+import { RouteCards } from '../../features/RouteCard';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -103,7 +103,7 @@ export default function WorkoutDetail() {
             {e.hiitSets?.map((done, k) => <Text key={k}>{intervalText(done)}</Text>)}
           </Card>
         ))}
-        <RouteCard id={id} />
+        <RouteCards id={id} />
         {ready && <Button label={t('deleteWorkout')} kind="danger" onPress={remove} />}
       </ScrollView>
     </View>

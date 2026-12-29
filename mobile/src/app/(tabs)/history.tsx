@@ -38,7 +38,8 @@ export default function HistoryScreen() {
 
   // Läufe aus Apple Health stehen dabei, gehören aber nicht zu den gespeicherten Trainings.
   const { runs } = useSteps();
-  const all = useMemo(() => [...library.workouts, ...healthRows(library, runs)].sort((a, b) => b.startTime - a.startTime), [library, runs]);
+  const current = useApp((s) => s.current);
+  const all = useMemo(() => [...library.workouts, ...healthRows(library, runs, current)].sort((a, b) => b.startTime - a.startTime), [library, runs, current]);
   const domains = new Map(all.map((w) => [w.id, workoutDomain(library, w)]));
   // Wer nur Kraft trainiert, braucht keinen Filter.
   const filters = [...domains.values()].some((d) => d !== 'gym');

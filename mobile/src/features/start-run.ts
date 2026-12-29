@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
+import type { RunTarget } from '../core/run';
 import type { LocationAnswer } from '../lib/movement';
 import { runActions } from '../state/run';
 import { confirm, notice } from '../ui/dialogs';
@@ -20,11 +21,11 @@ export function explain(answer: LocationAnswer | 'failed'): boolean {
 
 let starting = false;
 
-export async function startRun() {
+export async function startRun(into?: RunTarget) {
   if (starting) return;
   starting = true;
   try {
-    if (explain(await runActions.start())) {
+    if (explain(await runActions.start(into))) {
       haptic.success();
       router.push('/run');
     }
