@@ -110,8 +110,8 @@ export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {
   if (machineOf(lib, entry.exId)) return false;
   const name = nameOf(lib, entry);
   // Einbeiniges Kreuzheben geht meist mit Kurzhantel, da zählt nur, was im Namen steht.
-  if (isUnilateral(lib, entry.exId)) return /langhantel|barbell/.test(name);
-  return /bankdrück|bench press|kniebeuge|squat|kreuzheben|deadlift|langhantel|barbell/.test(name) &&
+  const barbell = isUnilateral(lib, entry.exId) ? /langhantel|barbell/ : /bankdrück|bench press|kniebeuge|squat|kreuzheben|deadlift|langhantel|barbell/;
+  return barbell.test(name) &&
     !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|maschine|machine|multipresse|smith|goblet|hack|bulgar|split|kabel|cable/.test(name);
 };
 

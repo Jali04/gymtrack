@@ -42,8 +42,15 @@ export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
 export function withName(form: ExerciseForm, name: string, before: ExerciseForm): ExerciseForm {
   const byName = isBodyweightName(name);
   // An einer Maschine ist es kein Körpergewicht, auch wenn der Name danach klingt.
-  if (form.machine || byName === isBodyweightName(form.name)) return { ...form, name };
+  if ((form.machine && usesMachine(form)) || byName === isBodyweightName(form.name)) return { ...form, name };
   return { ...form, name, bodyweight: byName === isBodyweightName(before.name) ? before.bodyweight : byName };
+}
+
+/** Ohne Maschine gilt für das Körpergewicht wieder der Name, falls er sich inzwischen geändert hat. */
+export function withMachine(form: ExerciseForm, machine: Machine | null, before: ExerciseForm): ExerciseForm {
+  if (machine) return { ...form, machine };
+  const byName = isBodyweightName(form.name);
+  return { ...form, machine, bodyweight: byName === isBodyweightName(before.name) ? before.bodyweight : byName };
 }
 
 /** Bei diesen Typen steht der Bereich fest. */
