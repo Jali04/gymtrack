@@ -111,3 +111,6 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Alte Vorlagen rutschen von selbst unter „Länger nicht benutzt“. Das ergibt sich aus dem Verlauf, gespeichert oder archiviert wird dafür nichts.
 - Der Name „Vorlage“ bleibt.
 - Verlauf und Fortschritt bleiben eigene Tabs.
+
+## Übungen anlegen (2026-12-29)
+- Beim Hinzufügen einer Übung, auch zu einer Vorlage, steht „Neue Übung anlegen“ immer oben in der Liste, nicht erst nach einer Suche.
