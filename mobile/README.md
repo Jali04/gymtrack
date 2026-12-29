@@ -28,7 +28,7 @@ Fragt Sideloadly nach App-Erweiterungen („App Extensions“), diese **behalten
 
 **Eigene Läufe in der Dev-App nur ohne Konto aufzeichnen.** Mit einem Test-Konto gingen Kilometer, Zeit und Tempo in die Test-Datenbank, und dort gehören keine echten Daten hin.
 
-**Apple Health:** `DSCPLN-Dev.ipa` trägt die Berechtigung für Apple Health. Ob sie eine kostenlose Apple-ID übersteht, ist nicht dokumentiert und muss auf dem Gerät geprüft werden. Lässt sich die Datei nicht installieren, `DSCPLN-Dev-ohne-Health.ipa` nehmen: Dort zählt der Schrittzähler des iPhones, Läufe gehen genauso. Die private App ist noch nicht dafür signiert und nimmt den Schrittzähler.
+**Apple Health:** `DSCPLN-Dev.ipa` trägt die Berechtigung für Apple Health. Mit Sideloadly und einer kostenlosen Apple-ID kam sie auf dem iPhone nicht an (geprüft am 2026-12-29). Die App nimmt dann den Schrittzähler. Mit einem Entwicklerkonto erneut prüfen. Lässt sich die Datei nicht installieren, `DSCPLN-Dev-ohne-Health.ipa` nehmen: Dort zählt der Schrittzähler des iPhones, Läufe gehen genauso. Die private App ist noch nicht dafür signiert und nimmt den Schrittzähler.
 
 Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach neu installieren. Updates immer mit **derselben Apple-ID** darüber installieren, dann bleiben die Trainings erhalten.
 

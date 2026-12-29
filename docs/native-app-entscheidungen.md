@@ -114,6 +114,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 
 ## Schritte und Läufe (2026-12-28)
 - Schritte kommen aus Apple Health, wenn das geht, sonst aus dem Schrittzähler des iPhones. Der kennt nur die letzten 7 Tage, deshalb merkt sich die App dann die Tageswerte.
+- Mit kostenloser Apple-ID bleibt es beim Schrittzähler. Apple Health und damit die Uhr kommen mit dem Entwicklerkonto (Jali, 2026-12-29).
 - Auf der Trainingsseite steht der Stand von heute, dahinter der Verlauf über 7, 30 und 90 Tage. Ohne Tagesziel und ohne Serie.
 - Einen Lauf zeichnet die App selbst auf: Zeit, Strecke und Tempo, auch auf dem Sperrbildschirm.
 - GPS läuft nur während eines Laufs, nicht in der Pause. Nach 20 Minuten ohne messbare Bewegung pausiert die App von selbst. Zeit zieht sie dabei nur ab, wenn man nach dem Laufen wirklich stand.
