@@ -18,7 +18,7 @@ export function finishWorkout(open: 'replace' | 'push') {
   if (runInWorkout()) {
     confirm(t('runStillOpen'), t('runStillOpenBody'), t('runPlace'), () => {
       // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
-      if (runActions.finish()) setTimeout(() => finishWorkout(open), 350);
+      setTimeout(runActions.finish(false) ? () => finishWorkout(open) : () => notice(t('runLoading')), 350);
     });
     return;
   }

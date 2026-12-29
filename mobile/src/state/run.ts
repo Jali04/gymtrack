@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import { clock } from '../core/format';
 import {
-  activeMs, idleSince, isPaused, newHealthRuns, newRun, pauseRun, resumeRun, routeOf, runPace, runWorkout, trackOf, type FinishedRun, type HealthRun, type Point, type Run, type RunTarget, type Track,
+  activeMs, hasSetFor, idleSince, isPaused, newHealthRuns, newRun, pauseRun, resumeRun, routeOf, runPace, runWorkout, trackOf, type FinishedRun, type HealthRun, type Point, type Run, type RunTarget, type Track,
 } from '../core/run';
 import type { Workout } from '../core/types';
 import { uid } from '../core/workout';
@@ -183,9 +183,9 @@ export const runActions = {
   },
   /**
    * Speichert den Lauf als Training oder trägt ihn ins laufende ein („placed“).
-   * Erst das Training, dann die Strecke, dann erst aufräumen.
+   * Erst das Training, dann die Strecke, dann erst aufräumen. `rest`: danach darf eine Satzpause starten.
    */
-  finish(): Workout | 'placed' | null {
+  finish(rest = true): Workout | 'placed' | null {
     if (current().loading) return null;
     pause();
     const { scope, run, track } = current();
@@ -194,7 +194,7 @@ export const runActions = {
       id: run.id, startTime: run.startedAt, endTime: run.segments.at(-1)?.to ?? Date.now(), seconds: Math.round(activeMs(run) / 1000), meters: track.meters,
     };
     // Gibt es das Training nicht mehr, wird der Lauf ein eigenes. Verloren geht er nie.
-    const placed = !!run.into && workoutActions.placeRun(done, run.into);
+    const placed = !!run.into && workoutActions.placeRun(done, run.into, rest);
     const workout = placed ? 'placed' : saveRun(done);
     storage.saveRoute(scope, placed ? `${run.into!.workoutId}/${run.id}` : run.id, routeOf(track));
     clear(run.id);
@@ -246,5 +246,9 @@ export function startRuns() {
   if (movement) void enqueue(() => movement!.keepRuns(storage.runIds()));
   // Wurde ein Lauf gelöscht, braucht auch seine Strecke niemand mehr. „Rückgängig“ gibt es nach dem Neustart nicht mehr.
   // Wartet das Löschen noch auf das Konto, kann das Training zurückkommen. So lange bleibt auch die Strecke.
-  if (isReady(s)) storage.keepRoutes(s.scope, new Set([...fullLibrary(s).workouts, ...(s.current ? [s.current] : []), ...s.edits.filter((e) => e.table === 'workouts')].map((w) => w.id)));
+  // Dasselbe gilt für einen Satz, der im Verlauf gelöscht wurde. Strecken im laufenden Training bleiben.
+  if (!isReady(s)) return;
+  const open = new Set([s.current?.id, ...s.edits.filter((e) => e.table === 'workouts').map((e) => e.id)]);
+  const saved = new Map(fullLibrary(s).workouts.map((w) => [w.id, w]));
+  storage.keepRoutes(s.scope, (id, route) => open.has(id) || (saved.has(id) && hasSetFor(route, saved.get(id)!)));
 }

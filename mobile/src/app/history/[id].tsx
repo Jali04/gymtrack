@@ -103,7 +103,7 @@ export default function WorkoutDetail() {
             {e.hiitSets?.map((done, k) => <Text key={k}>{intervalText(done)}</Text>)}
           </Card>
         ))}
-        <RouteCards id={id} />
+        <RouteCards workout={workout} />
         {ready && <Button label={t('deleteWorkout')} kind="danger" onPress={remove} />}
       </ScrollView>
     </View>

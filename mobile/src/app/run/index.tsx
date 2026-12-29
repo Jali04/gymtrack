@@ -45,7 +45,8 @@ function ActiveRun({ run, track, last, loading, why }: RunState & { run: NonNull
     if (!done) return;
     if (done === 'placed') {
       haptic.success();
-      AccessibilityInfo.announceForAccessibility(t('runPlaced'));
+      // Erst wenn die Seite zu ist, sonst geht die Ansage im Wechsel unter.
+      setTimeout(() => AccessibilityInfo.announceForAccessibility(t('runPlaced')), 800);
       router.dismissTo('/workout');
       return;
     }

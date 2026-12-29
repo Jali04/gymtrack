@@ -3,7 +3,7 @@
 import { entryName, entryType, fold, isArchived, RUN_NAMES } from './exercises';
 import { clock, paceText } from './format';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
-import { entryHasData, setHasData, uid } from './workout';
+import { endTimeOf, entryHasData, setHasData, uid } from './workout';
 
 /** Zeit in Millisekunden, Breite, Länge, Genauigkeit in Metern */
 export type Point = [time: number, lat: number, lon: number, accuracy: number];
@@ -31,7 +31,13 @@ export interface Route {
   lines: [number, number][][];
   /** Sekunden für jeden vollen Kilometer */
   splits: number[];
+  /** Lauf innerhalb eines Trainings: wann sein Satz abgehakt wurde. Daran erkennt man ihn nach dem Beenden wieder. */
+  doneAt?: number;
 }
+
+/** false = der Satz zu dieser Strecke wurde später im Verlauf gelöscht */
+export const hasSetFor = ({ doneAt }: Route, { exercises }: Workout) =>
+  doneAt == null || exercises.some((e) => e.sets.some((s) => s.doneAt === doneAt));
 
 /** Ungenauer als das: Zwischen Häusern springt der Punkt sonst über die Straße. */
 const MAX_ACCURACY = 30;
@@ -270,7 +276,7 @@ const sameTime = (a: Span, b: Span) => {
 
 /** Dieselbe Runde mit Handy, Uhr oder einer anderen App aufgezeichnet oder schon übernommen: einmal reicht. */
 export function newHealthRuns(lib: Library, runs: HealthRun[], current: Workout | null = null, now = Date.now()): HealthRun[] {
-  const own = [...lib.workouts, ...(current ? [{ ...current, endTime: now }] : [])]
+  const own = [...lib.workouts, ...(current ? [{ ...current, endTime: endTimeOf(current, now) }] : [])]
     .filter((w) => w.exercises.some((e) => entryType(lib, e) === 'cardio' && entryHasData(e)))
     .map((w) => ({ startTime: w.startTime, endTime: w.endTime ?? w.startTime }));
   const found: HealthRun[] = [];

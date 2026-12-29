@@ -2,6 +2,7 @@
 import type { Point } from '../src/core/run';
 import type { Workout } from '../src/core/types';
 
+const DAY = 86_400_000;
 const mockDisk = new Map<string, string>();
 const mockFiles = new Map<string, Point[]>();
 const mockPhone = {
@@ -458,5 +459,58 @@ describe('Lauf im laufenden Training', () => {
     await walk(200);
     a.run.runActions.finish();
     expect(a.run.adoptHealthRun(watch)).toBeNull();
+  });
+
+  test('im Verlauf gelöscht: Die Strecke verschwindet nach dem Neustart, die des anderen Laufs bleibt', async () => {
+    const a = app();
+    const now = training(a);
+    for (const from of [48, 48.2]) {
+      await a.run.runActions.start(target(now()));
+      await walk(200, 3, from);
+      a.run.runActions.finish();
+    }
+    const done = a.store.workoutActions.finish(true)!;
+    const { hasSetFor } = require('../src/core/run') as typeof import('../src/core/run');
+    a.store.pastActions.open(done.id);
+    a.store.pastActions.removeSet(0, 0);
+    a.store.pastActions.save();
+    const [edited] = a.store.fullLibrary(a.store.getState()).workouts;
+    expect(a.storage.routesOf('guest', done.id).map((r) => hasSetFor(r, edited))).toEqual([false, true]);
+    a.run.startRuns();
+    const left = a.storage.routesOf('guest', done.id);
+    expect(left).toHaveLength(1);
+    expect(left[0].lines[0][0][0]).toBeGreaterThan(48.1);
+  });
+
+  test('ein vergessenes Training verdeckt keine späteren Läufe der Uhr', async () => {
+    const a = app();
+    const now = training(a, 1);
+    await a.run.runActions.start(target(now()));
+    await walk(200);
+    a.run.runActions.finish();
+    jest.setSystemTime(Date.now() + DAY);
+    const watch = { id: 'h', startTime: Date.now() - 3_600_000, endTime: Date.now() - 1_800_000, seconds: 1800, meters: 5000, source: 'Apple Watch' };
+    expect(a.run.adoptHealthRun(watch)).not.toBeNull();
+  });
+
+  test('Satzpause zählt ab dem Ende des Laufs, im Supersatz und beim Beenden des Trainings kommt keine', async () => {
+    const a = app();
+    const now = training(a);
+    const record = async (rest?: boolean, wait = 0) => {
+      a.store.workoutActions.addSet(0, 'cardio');
+      await a.run.runActions.start(target(now()));
+      await walk(100);
+      a.run.runActions.pause();
+      jest.setSystemTime(Date.now() + wait);
+      a.run.runActions.finish(rest);
+      const { rest: timer } = a.store.getState();
+      a.store.workoutActions.skipRest();
+      return timer;
+    };
+    expect(await record()).not.toBeNull();
+    expect(await record(true, 2 * 3_600_000)).toBeNull();
+    expect(await record(false)).toBeNull();
+    a.store.workoutActions.linkSuperset(0, 1);
+    expect(await record()).toBeNull();
   });
 });
