@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Prüft Änderungen an Auth, RLS, Escaping/XSS, Secrets, Token-Speicher und Deep Links der nativen App, Edge Functions und dem MCP/OAuth-Connector von DSCPLN auf Sicherheitslücken. Proaktiv einsetzen vor jedem PR, der diese Bereiche berührt, und vor Releases.
+description: Prüft Änderungen an Auth, RLS, Escaping/XSS, Secrets, Token-Speicher und Deep Links der nativen App, Edge Functions und dem MCP/OAuth-Connector von DSCPLN auf Sicherheitslücken. Einsetzen bei großen Änderungen in diesen Bereichen (Stufen in CLAUDE.md) und vor Releases; bei kleineren übernimmt /security-review.
 tools: Read, Grep, Glob, Bash
 ---
 

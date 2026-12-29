@@ -64,7 +64,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] localStorage → IndexedDB, Fotos als Blob / privater Storage-Bucket
 - [ ] `db.schemaVersion` + lokale Migrationskette
 - [ ] Soft Delete für Workouts
-- [ ] RLS-Policies auf `(select auth.uid())` umstellen
+- [x] RLS-Policies auf `(select auth.uid())` umstellen
 - [ ] MCP: Eingabevalidierung verschärfen, Rate Limit pro Nutzer
 - [ ] ES-Module, `// @ts-check`, ESLint/Prettier, `workout.js` aufteilen ([12](12-code-qualitaet-architektur.md))
 - [ ] Marke „DSCPLN" prüfen/anmelden
@@ -101,7 +101,7 @@ Reihenfolge und Hintergrund: [10](10-native-apps-app-stores.md). Kosten und Uplo
 
 ## Kurz vor jedem Release (wiederkehrend)
 - [ ] CI grün, Version an allen Stellen gleich, Changelog
-- [ ] Diff vollständig gelesen: keine unbeabsichtigt gelöschten Zeilen (besonders `js/sync.js`, `js/db.js`, Migrationen), Agent-Reviews laut `CLAUDE.md` gelaufen
+- [ ] Diff vollständig gelesen: keine unbeabsichtigt gelöschten Zeilen (besonders `js/sync.js`, `js/db.js`, Migrationen), Prüfungen nach Größe laut `CLAUDE.md` gelaufen
 - [ ] Prod-Schritte (Migration, Function-Deploy, Dashboard-Einstellung) zuerst in Dev getestet
 - [ ] Nach dem Merge: Prod öffnen, harter Reload, Login → Workout → Sync prüfen
 - [ ] 30 Minuten Fehler-Monitoring beobachten
