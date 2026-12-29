@@ -1,10 +1,12 @@
 // Übungen vom Formular bis ins Konto, mit echtem Speicher-Code.
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { editedExercise, formOf, newForm, withName, withType, type ExerciseForm } from '../src/core/exercise-edit';
-import { exerciseDomain, exerciseType, findExercise, findExercises } from '../src/core/exercises';
+import { exerciseDomain, exerciseType, findExercise, findExercises, usesBarbell, usesPlates } from '../src/core/exercises';
 import { cycleMuscle, cycleSingle, detectedMuscles, singleMuscles } from '../src/core/muscles';
 import { regionsIn } from '../src/core/regions';
+import { readShared, sharedItems, templateCode } from '../src/core/share';
 import type { Workout } from '../src/core/types';
+import { summarize } from '../src/core/workout';
 import { fakeDb } from './fake-db';
 import { library, strength, workout } from './fixtures';
 
@@ -570,5 +572,75 @@ describe('ohne Konto', () => {
     expect(lib(again).workouts[0].exercises[0]).toMatchObject({ isCustom: true, customName: 'Alt', exType: 'time' });
     expect(lib(again).workouts[0].exercises[0]).not.toHaveProperty('exId');
     expect(app).toBeTruthy();
+  });
+});
+
+describe('Einseitig und Art der Maschine', () => {
+  const base = (flags: object) => {
+    const l = library({ exercises: [{ id: 'a', name: 'Beinpresse', category: 'Beine' }] });
+    l.profile = { ...l.profile, exerciseFlags: { a: flags as never } };
+    return l;
+  };
+  const edit = (flags: object, patch: Partial<ExerciseForm>) => {
+    const l = base(flags);
+    const old = findExercise(l, 'a')!;
+    const before = formOf(l, old);
+    return editedExercise(l, old, 'a', before, { ...before, ...patch }).flags;
+  };
+  const press = { exId: 'a', sets: [] };
+
+  it('steht nur da, wo es angegeben ist, und lässt sich zurücknehmen', () => {
+    expect(edit({}, { notes: 'x' })).toEqual({});
+    expect(edit({ neu: 1 }, { unilateral: true, machine: 'stack' })).toEqual({ neu: 1, unilateral: true, machine: 'stack' });
+    expect(edit({ neu: 1, unilateral: true, machine: 'stack' }, { unilateral: false, machine: null })).toEqual({ neu: 1 });
+    expect(edit({ unilateral: true, machine: 'plates' }, { notes: 'x' })).toEqual({ unilateral: true, machine: 'plates' });
+  });
+  it('fällt weg, wenn es nicht mehr passt', () => {
+    expect(edit({ unilateral: true, machine: 'stack' }, { type: 'isometric' })).toEqual({ unilateral: true, type: 'isometric', domain: 'gym' });
+    expect(edit({ unilateral: true, machine: 'stack' }, { type: 'cardio' })).not.toHaveProperty('unilateral');
+    expect(edit({ machine: 'stack' }, { bodyweight: true })).toEqual({ bodyweight: true });
+  });
+  it('Unbekanntes bleibt gespeichert, gilt aber als nicht angegeben', () => {
+    const odd = { machine: 'neu', unilateral: 'ja' };
+    expect(formOf(base(odd), findExercise(base(odd), 'a')!)).toMatchObject({ machine: null, unilateral: false });
+    expect(edit(odd, { notes: 'x' })).toEqual(odd);
+  });
+  it('bestimmt, ob es den Scheibenrechner gibt', () => {
+    expect(usesPlates(base({}), press)).toBe(true);
+    expect(usesPlates(base({ machine: 'stack' }), press)).toBe(false);
+    expect(usesPlates(base({ machine: 'plates' }), press)).toBe(true);
+    expect(usesPlates(base({ machine: 'plates', unilateral: true }), press)).toBe(false);
+    const bench = library();
+    expect(usesBarbell(bench, { exId: 'e1', sets: [] })).toBe(true);
+    bench.profile = { ...bench.profile, exerciseFlags: { e1: { machine: 'plates' } } };
+    expect(usesBarbell(bench, { exId: 'e1', sets: [] })).toBe(false);
+  });
+  it('an der Maschine zählt keine Stange mit', () => {
+    const app = boot();
+    expect(app.barOf(app.getState(), { exId: 'e8', sets: [] })).toBe(20);
+    change(app, 'e8', { machine: 'plates' });
+    expect(app.barOf(app.getState(), { exId: 'e8', sets: [] })).toBe(0);
+  });
+  it('das Volumen zählt beide Seiten', () => {
+    const done = { id: 'w', date: 1, startTime: 1, exercises: [{ exId: 'a', sets: [strength(20, 10), strength(10, 10, { type: 'W' })] }] } as Workout;
+    expect(summarize(base({}), done).volumeKg).toBe(200);
+    expect(summarize(base({ unilateral: true }), done).volumeKg).toBe(400);
+  });
+  it('kommt ins Konto, auch von einer Startübung ohne Konto', async () => {
+    const app = boot();
+    change(app, 'e1', { unilateral: true, machine: 'plates' });
+    await app.signIn('a', 'b');
+    await app.syncNow();
+    app.adoptGuest();
+    await app.syncNow();
+    expect(profile().exercise_flags.x1).toEqual({ bodyweight: true, neu: 1, unilateral: true, machine: 'plates' });
+  });
+  it('geht beim Teilen mit, Unsinn nicht', () => {
+    const t = { id: 't', name: 'T', type: 'training', exerciseIds: ['a'] };
+    const read = (flags: object) => sharedItems(library({ exercises: [] }), readShared(templateCode(base(flags), t))!, () => 'n').exercises[0].flags;
+    expect(read({ unilateral: true, machine: 'stack' })).toMatchObject({ unilateral: true, machine: 'stack' });
+    expect(read({})).not.toHaveProperty('machine');
+    const raw = btoa(JSON.stringify({ v: 't', t, e: [{ id: 'a', name: 'A', type: 'strength', unilateral: 'x', machine: { a: 1 } }] }));
+    expect(readShared(raw)!.exercises[0]).toMatchObject({ unilateral: false, machine: null });
   });
 });

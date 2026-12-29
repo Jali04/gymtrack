@@ -1,7 +1,7 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, usesBarbell, workoutDomain } from './exercises';
+import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, isUnilateral, templateExercises, usesBarbell, workoutDomain } from './exercises';
 import { currentBreak, dayKey, daysBetween, DELOAD, easePlan, inComeback, inDeload, isGym, isSick, lighter, pausedSince, plannedByClaude, started, type ComebackUnit, type Ease } from './ease';
 import { paceText, parseDuration, runTimeText, toKg, weightIn, type Unit } from './format';
 import { equipment } from './loading';
@@ -647,7 +647,8 @@ export function summarize(lib: Library, workout: Workout): Summary {
   const bodyweight = workout.exercises.some((e) => entryType(lib, e) === 'strength' && isBodyweight(lib, e));
   const all = gymSets(lib, workout);
   const sets = all.filter((s) => s.type !== 'W');
-  const volume = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
+  const volume = entriesIn(lib, workout, 'gym').reduce((sum, e) => sum + e.sets.filter((s) => s.type !== 'W')
+    .reduce((kg, s) => kg + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0) * (isUnilateral(lib, e.exId) ? 2 : 1), 0);
   return {
     minutes: Math.max(1, Math.round(((workout.endTime ?? started(workout)) - started(workout)) / 60000)),
     exercises: workout.exercises.length,

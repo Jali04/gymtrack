@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 
-import { entryName, entryType } from '../core/exercises';
+import { entryName, entryType, isUnilateral } from '../core/exercises';
 import { clock } from '../core/format';
 import type { Library, Workout } from '../core/types';
 import { entryHasData, setHasData } from '../core/workout';
@@ -45,7 +45,10 @@ export function PastExerciseCard({
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{name}</Text>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="title" accessibilityRole="header">{name}</Text>
+          {!entry.isCustom && isUnilateral(library, entry.exId) && <Text variant="small" color="muted">{t('perSide')}</Text>}
+        </View>
         <IconButton icon="ellipsis" label={`${t('more')}: ${name}`} onPress={openMenu} />
       </View>
       {!!entry.note && <DayNote text={entry.note} onPress={() => router.push({ pathname: '/note', params: { index, for: 'past' } })} />}
