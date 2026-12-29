@@ -14,7 +14,7 @@ create table public.profiles (
   week_status jsonb not null default '{"weekKey": 0, "mode": "normal"}'::jsonb,
   -- User-scoped maps that used to live only in localStorage. Kept on the
   -- profile row so they survive device changes / cache clears. Protected by the
-  -- same row-level security as the rest of the profile (auth.uid() = id).
+  -- same row-level security as the rest of the profile ((select auth.uid()) = id).
   custom_categories jsonb not null default '{}'::jsonb, -- Altbestand (bis v5.46): { "Kategorie": "isometric" | … }; seit v5.47 nur gelesen
   exercise_flags jsonb not null default '{}'::jsonb,     -- { exId: { type, domain, muscles, bodyweight, archived } }
   settings jsonb not null default '{}'::jsonb,            -- unit, rir, barWeight, plates, weeklyGoal, …
@@ -32,8 +32,8 @@ alter table public.profiles enable row level security;
 
 create policy "Users can manage their own profile" on public.profiles
   for all to authenticated
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- 2. EXERCISES Table
 create table public.exercises (
@@ -52,8 +52,8 @@ alter table public.exercises enable row level security;
 
 create policy "Users can manage their own exercises" on public.exercises
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 3. WORKOUTS Table
 create table public.workouts (
@@ -77,8 +77,8 @@ alter table public.workouts enable row level security;
 
 create policy "Users can manage their own workouts" on public.workouts
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 4. TEMPLATES Table
 create table public.templates (
@@ -99,8 +99,8 @@ alter table public.templates enable row level security;
 
 create policy "Users can manage their own templates" on public.templates
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 5. PROGRAMS Table
 create table public.programs (
@@ -117,8 +117,8 @@ alter table public.programs enable row level security;
 
 create policy "Users can manage their own programs" on public.programs
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 6. MEASUREMENTS Table
 create table public.measurements (
@@ -136,8 +136,8 @@ alter table public.measurements enable row level security;
 
 create policy "Users can manage their own measurements" on public.measurements
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 7. PROGRESS_PICS Table
 create table public.progress_pics (
@@ -154,8 +154,8 @@ alter table public.progress_pics enable row level security;
 
 create policy "Users can manage their own progress pics" on public.progress_pics
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 8. SUPPLEMENTS Table
 create table public.supplements (
@@ -178,8 +178,8 @@ alter table public.supplements enable row level security;
 
 create policy "Users can manage their own supplements" on public.supplements
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 9. SUPPLEMENT_LOG Table
 create table public.supplement_log (
@@ -196,8 +196,8 @@ alter table public.supplement_log enable row level security;
 
 create policy "Users can manage their own supplement logs" on public.supplement_log
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 10. ACHIEVEMENTS Table
 create table public.achievements (
@@ -212,8 +212,8 @@ alter table public.achievements enable row level security;
 
 create policy "Users can manage their own achievements" on public.achievements
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 11. AI_CHATS Table
 create table public.ai_chats (
@@ -230,8 +230,8 @@ alter table public.ai_chats enable row level security;
 
 create policy "Users can manage their own ai chats" on public.ai_chats
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 
 
@@ -253,8 +253,8 @@ alter table public.meal_plans enable row level security;
 
 create policy "Users can manage their own meal plans" on public.meal_plans
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 
 -- =============================================
@@ -263,6 +263,16 @@ create policy "Users can manage their own meal plans" on public.meal_plans
 create index if not exists exercises_user_domain_idx on public.exercises (user_id, domain);
 create index if not exists templates_user_domain_idx on public.templates (user_id, domain);
 create index if not exists workouts_user_domain_idx  on public.workouts  (user_id, domain);
+
+-- Primärschlüssel (id, user_id) deckt die Suche nach einem Nutzer nicht ab
+create index if not exists achievements_user_id_idx on public.achievements (user_id);
+create index if not exists ai_chats_user_id_idx on public.ai_chats (user_id);
+create index if not exists measurements_user_id_idx on public.measurements (user_id);
+create index if not exists meal_plans_user_id_idx on public.meal_plans (user_id);
+create index if not exists programs_user_id_idx on public.programs (user_id);
+create index if not exists progress_pics_user_id_idx on public.progress_pics (user_id);
+create index if not exists supplement_log_user_id_idx on public.supplement_log (user_id);
+create index if not exists supplements_user_id_idx on public.supplements (user_id);
 
 -- =============================================
 -- AUTOMATIC PROFILE CREATION TRIGGER
@@ -336,8 +346,8 @@ alter table public.nutrition_goals enable row level security;
 
 create policy "Users can manage their own nutrition goals" on public.nutrition_goals
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 2. NUTRITION_LOGS Table
 create table if not exists public.nutrition_logs (
@@ -361,8 +371,10 @@ alter table public.nutrition_logs enable row level security;
 
 create policy "Users can manage their own nutrition logs" on public.nutrition_logs
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create index if not exists nutrition_logs_user_id_idx on public.nutrition_logs (user_id);
 
 -- 3. FOOD_LIBRARY Table
 create table if not exists public.food_library (
@@ -383,8 +395,10 @@ alter table public.food_library enable row level security;
 
 create policy "Users can manage their own food library items" on public.food_library
   for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create index if not exists food_library_user_id_idx on public.food_library (user_id);
 
 -- =============================================
 -- LÖSCHUNGEN MERKEN (siehe migrations/20261223150000_deleted_records.sql)
@@ -406,10 +420,10 @@ alter table public.deleted_records enable row level security;
 -- Löschen darf der Nutzer seine Merker, das braucht skip_deleted_copy().
 drop policy if exists "Users can read their own deleted records" on public.deleted_records;
 create policy "Users can read their own deleted records" on public.deleted_records
-  for select to authenticated using (auth.uid() = user_id);
+  for select to authenticated using ((select auth.uid()) = user_id);
 drop policy if exists "Users can clear their own deleted records" on public.deleted_records;
 create policy "Users can clear their own deleted records" on public.deleted_records
-  for delete to authenticated using (auth.uid() = user_id);
+  for delete to authenticated using ((select auth.uid()) = user_id);
 
 revoke all on public.deleted_records from anon, authenticated;
 grant select, delete on public.deleted_records to authenticated;

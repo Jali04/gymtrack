@@ -64,7 +64,7 @@ Stand: 12. Dezember 2026 (v5.53). Abhaken per PR, wenn erledigt.
 - [ ] localStorage → IndexedDB, Fotos als Blob / privater Storage-Bucket
 - [ ] `db.schemaVersion` + lokale Migrationskette
 - [ ] Soft Delete für Workouts
-- [ ] RLS-Policies auf `(select auth.uid())` umstellen
+- [x] RLS-Policies auf `(select auth.uid())` umstellen
 - [ ] MCP: Eingabevalidierung verschärfen, Rate Limit pro Nutzer
 - [ ] ES-Module, `// @ts-check`, ESLint/Prettier, `workout.js` aufteilen ([12](12-code-qualitaet-architektur.md))
 - [ ] Marke „DSCPLN" prüfen/anmelden
