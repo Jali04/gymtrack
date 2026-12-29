@@ -116,4 +116,5 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Beim Hinzufügen einer Übung, auch zu einer Vorlage, steht „Neue Übung anlegen“ immer oben in der Liste, nicht erst nach einer Suche.
 - Je Übung lässt sich freiwillig angeben, ob sie einseitig ist und ob es eine Maschine mit festen Gewichten (Gewichtsblock) oder freien Gewichten (Hantelscheiben) ist. Ohne Angabe bleibt alles wie bisher.
 - Einseitig: Man trägt die Werte einer Seite ein, ein Satz gilt für beide. Links und rechts werden nicht getrennt erfasst.
-- Bei festen Gewichten entfällt der Scheibenrechner. Bei freien Gewichten rechnet er ohne Stange, das Eigengewicht der Maschine ist einstellbar.
+- Bei festen Gewichten entfällt der Scheibenrechner. Bei freien Gewichten rechnet er ohne Stange, das Eigengewicht der Maschine ist einstellbar. Ist die Übung zusätzlich einseitig, entfällt er, weil je nach Bauart anders aufgelegt wird.
+- Beim Beenden merkt sich das Training, ob die Werte je Seite gelten. Wird eine Übung später umgestellt, bleiben alte Trainings, wie sie waren.

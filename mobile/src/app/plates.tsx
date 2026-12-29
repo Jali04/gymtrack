@@ -11,7 +11,7 @@ import { parseAmount } from '../core/supplements';
 import { ghostSet, lastTime } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
-import { barKey, barOf, fullLibrary, getState, langOf, unitOf, updatePrefs, useApp } from '../state/store';
+import { barKey, barOf, fullLibrary, getState, langOf, MACHINE_KEY, unitOf, updatePrefs, useApp } from '../state/store';
 import { Chip, Chips } from '../ui/Chip';
 import { Button, Group, Tap, Text } from '../ui/kit';
 import { NumberRow } from '../ui/NumberRow';
@@ -20,6 +20,8 @@ import { radius, space, TOUCH, useColors } from '../ui/theme';
 /** So schwer ist keine Stange, in kg und in lbs. */
 const MAX_BAR = 100;
 const MIN_BAR = 2;
+/** Der Schlitten einer Beinpresse kann schwerer sein. */
+const MAX_MACHINE = { kg: 300, lbs: 600 };
 
 export default function PlatesScreen() {
   const c = useColors();
@@ -43,6 +45,8 @@ export default function PlatesScreen() {
   const own = equipment(library.profile.settings, unit);
   const plates = prefs.plates?.[unit] ?? own.plates;
 
+  const machine = !!machineOf(library, entry.exId);
+  const max = machine ? MAX_MACHINE[unit] : MAX_BAR;
   const setBar = (value: number) => {
     const state = getState();
     updatePrefs({ bars: { ...state.prefs.bars, [barKey(state, entry)]: value } });
@@ -51,15 +55,14 @@ export default function PlatesScreen() {
     updatePrefs({ plates: { ...getState().prefs.plates, [unit]: plates.includes(value) ? plates.filter((x) => x !== value) : [...plates, value].sort((a, b) => b - a) } });
   commit.current = () => {
     if (!ownBar.trim()) return setWrong(false);
-    const weight = parseAmount(ownBar, lang, MAX_BAR);
+    const weight = parseAmount(ownBar, lang, max);
     const valid = !!weight && weight >= MIN_BAR;
     setWrong(!valid);
-    if (!valid) return AccessibilityInfo.announceForAccessibility(t('ownBarInvalid'));
+    if (!valid) return AccessibilityInfo.announceForAccessibility(t('ownBarInvalid', { max }));
     setBar(weight);
     setOwnBar('');
   };
-  const used = Object.entries(prefs.bars ?? {}).flatMap(([key, value]) => (key.startsWith(`${unit}:`) && !machineOf(library, key.slice(unit.length + 1)) ? [value] : []));
-  const machine = !!machineOf(library, entry.exId);
+  const used = Object.entries(prefs.bars ?? {}).flatMap(([key, value]) => (key.startsWith(`${unit}:`) && !key.startsWith(`${unit}:${MACHINE_KEY}`) ? [value] : []));
   const bars = [...new Set(machine ? [0, bar] : [...BARS[unit], own.bar, bar, ...used])].sort((a, b) => b - a);
   const last = lastTime(library, workout, entry);
   const weights = [...new Set(entry.sets.map((s, k) => Number(s.weight ?? ghostSet(entry, k, last)?.weight) || 0))]
@@ -100,8 +103,8 @@ export default function PlatesScreen() {
       </View>
       {changing && (
         <View style={{ gap: space.s }}>
-          <Group><NumberRow first title={t(machine ? 'machineWeight' : 'ownBar')} unit={unit} value={ownBar} onChange={setOwnBar} onBlur={() => commit.current()} /></Group>
-          <Text variant="small" color={wrong ? 'danger' : 'muted'}>{t(wrong ? 'ownBarInvalid' : machine ? 'machineWeightHint' : 'ownBarHint')}</Text>
+          <Group><NumberRow first title={t(machine ? 'machineOther' : 'ownBar')} spoken={t(machine ? 'machineWeight' : 'ownBar')} unit={unit} value={ownBar} onChange={setOwnBar} onBlur={() => commit.current()} /></Group>
+          <Text variant="small" color={wrong ? 'danger' : 'muted'}>{wrong ? t('ownBarInvalid', { max }) : t( machine ? 'machineWeightHint' : 'ownBarHint')}</Text>
         </View>
       )}
       {weights.length > 0 ? (
@@ -113,6 +116,7 @@ export default function PlatesScreen() {
               <Text style={{ flex: 1, textAlign: 'right' }}>{side(weight)}</Text>
             </View>
           ))}
+          {machine && <Text variant="small" color="muted" style={{ marginTop: space.s }}>{t('platesBothSides')}</Text>}
         </View>
       ) : <Text color="muted">{t('platesNone')}</Text>}
       {changing ? (

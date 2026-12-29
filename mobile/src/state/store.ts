@@ -7,7 +7,7 @@ import {
   adoptExercises, adoptTemplate, adoptWorkout, editedExercise, formOf, isStarted, isTrained, swapExercise, type ExerciseForm,
 } from '../core/exercise-edit';
 import { sizeOf, usedExercises, type Backup } from '../core/backup';
-import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, machineOf, START_EXERCISES, templateDomain, usesBarbell } from '../core/exercises';
+import { emptyLibrary, entryDomain, entryName, entryType, exerciseType, findExercise, fold, isUnilateral, machineOf, START_EXERCISES, templateDomain, usesBarbell, usesPlates } from '../core/exercises';
 import type { Lang, Unit } from '../core/format';
 import { autoRestSec, clampRest, shiftRest, startRest, WEB_DEFAULT_REST_SEC, type RestTimer } from '../core/rest';
 import { absencesOf, adoptAbsences, dropAbsence, endAbsence, endComeback, putAbsence } from '../core/ease';
@@ -175,8 +175,11 @@ export function restSecFor(s: AppState, entry: WorkoutEntry, kind: SetKind = 'N'
 /** Mobility läuft ohne Pause weiter, außer man hat für die Übung selbst eine eingestellt. */
 export const hasRest = (library: Library, workout: Workout, entry: WorkoutEntry): boolean =>
   entryType(library, entry) !== 'stretch' && (entryDomain(library, entry, workout) === 'gym' || !!entry.restSec);
+export const MACHINE_KEY = 'maschine:';
 /** Gewicht der Stange für diese Übung, in der angezeigten Einheit. An einer Maschine ihr Eigengewicht, das meist niemand mitzählt. */
-export const barKey = (s: AppState, entry: WorkoutEntry) => `${unitOf(s)}:${entry.isCustom ? 'frei' : entry.exId}`;
+export const barKey = (s: AppState, entry: WorkoutEntry) => 
+  // Eine Stange von früher ist nicht das Eigengewicht der Maschine.
+  `${unitOf(s)}:${machineOf(fullLibrary(s), entry.exId) ? MACHINE_KEY : ''}${entry.isCustom ? 'frei' : entry.exId}`;
 export const barOf = (s: AppState, entry: WorkoutEntry): number =>
   s.prefs.bars?.[barKey(s, entry)] ?? (machineOf(fullLibrary(s), entry.exId) ? 0 : equipment(s.library.profile.settings, unitOf(s)).bar);
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
@@ -324,7 +327,7 @@ export const workoutActions = {
       Math.max(0, ...sets.filter((s) => (s.type ?? 'N') === 'N').map((s) => Number(s.weight) || 0));
     const target = top(entry.sets) || (entry.goal ? top(entry.goal) : last && !isOld(library, current, entry, last) ? top(last.sets) : 0);
     if (!target) return 'noWeight';
-    const warmups = warmupSets(target, unitOf(state), usesBarbell(library, entry) ? barOf(state, entry) : 0);
+    const warmups = warmupSets(target, unitOf(state), usesBarbell(library, entry) || (machineOf(library, entry.exId) && usesPlates(library, entry)) ? barOf(state, entry) : 0);
     if (!warmups.length) return 'tooLight';
     editEntry(index, (e) => ({ ...e, sets: [...warmups.map(keyedSet), ...e.sets] }));
     return 'added';
@@ -556,7 +559,9 @@ export const pastActions = {
   },
   addExercises: (entries: WorkoutEntry[]) =>
     editPast((exercises) => [
-      ...exercises, ...entries.map((e) => keyed({ ...e, sets: [blankSet(entryType(fullLibrary(state), e))] })),
+      ...exercises, ...entries.map((e) => keyed({
+        ...e, ...(isUnilateral(fullLibrary(state), e.exId) && { unilateral: true as const }), sets: [blankSet(entryType(fullLibrary(state), e))],
+      })),
     ]),
   removeExercise: (index: number) => editPast((exercises) => dropLoneSupersets(exercises.filter((_, i) => i !== index))),
   setNote: (index: number, note: string) => editPastEntry(index, (e) => ({ ...e, note })),

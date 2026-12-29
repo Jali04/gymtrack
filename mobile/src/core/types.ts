@@ -47,6 +47,8 @@ export interface WorkoutEntry {
   exName?: string;
   customCategory?: string;
   exType?: ExType;
+  /** Beim Beenden festgehalten: Die Werte gelten je Seite. Wird die Übung später umgestellt, bleibt Altes, wie es war. */
+  unilateral?: true;
   restSec?: number;
   supersetGroup?: string;
   timerSec?: number;

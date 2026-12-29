@@ -162,7 +162,7 @@ export function sharedItems(lib: Library, shared: Shared, newId: () => string): 
     const id = found?.id ?? newId();
     ids.set(x.id, id);
     if (!found) {
-      const form = { ...newForm(x.name, x.domain), type: x.type, muscles: x.muscles, unilateral: x.unilateral, machine: x.machine };
+      const form = { ...newForm(x.name, x.domain), type: x.type, muscles: x.muscles, unilateral: x.unilateral, machine: x.machine, ...(x.machine && { bodyweight: false }) };
       const made = editedExercise(lib, undefined, id, form, form);
       known.set(key, made.exercise);
       exercises.push({ ...made, flags: { ...made.flags, type: x.type, domain: x.domain } });

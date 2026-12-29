@@ -89,14 +89,14 @@ name: Training von Anfang bis Ende
     centerElement: true
 - tapOn: 'Ausführung und Gerät.*'
 - scrollUntilVisible:
-    element: 'Freie Gewichte'
+    element: 'Maschine mit freien Gewichten'
     centerElement: true
-- tapOn: 'Freie Gewichte'
+- tapOn: 'Maschine mit freien Gewichten'
 - assertVisible: 'Du legst selbst Hantelscheiben auf.'
 - tapOn:
     text: 'Einseitig'
-    index: 0
-    enabled: true
+    index: 1
+- assertVisible: '.*Einseitig, Maschine mit freien Gewichten.*'
 - takeScreenshot: 01f3-ausfuehrung
 - tapOn: 'Speichern'
 - scrollUntilVisible:
