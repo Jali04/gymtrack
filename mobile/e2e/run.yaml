@@ -105,9 +105,14 @@ name: Lauf aufzeichnen und Schritte verbinden
 - assertVisible: 'Mit GPS aufzeichnen'
 - takeScreenshot: 24c-lauf-eingetragen
 - tapOn: 'Fertig'
+# Wie in workout.yaml: „Fertig“ steht oben und in der Rückfrage.
 - tapOn:
-    text: 'Beenden'
-    index: 0
+    text: 'Fertig'
+    index: 1
+    optional: true
+- tapOn:
+    text: 'Fertig'
+    optional: true
 - extendedWaitUntil:
     visible: 'Schließen'
     timeout: 15000
