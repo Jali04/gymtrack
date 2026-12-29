@@ -1,6 +1,6 @@
 // Übungen vom Formular bis ins Konto, mit echtem Speicher-Code.
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
-import { editedExercise, formOf, newForm, withName, withType, type ExerciseForm } from '../src/core/exercise-edit';
+import { editedExercise, formOf, newForm, withMachine, withName, withType, type ExerciseForm } from '../src/core/exercise-edit';
 import { exerciseDomain, exerciseType, findExercise, findExercises, isUnilateral, usesBarbell, usesPlates } from '../src/core/exercises';
 import { cycleMuscle, cycleSingle, detectedMuscles, singleMuscles } from '../src/core/muscles';
 import { regionsIn } from '../src/core/regions';
@@ -645,6 +645,20 @@ describe('Einseitig und Art der Maschine', () => {
     l.profile = { ...l.profile, exerciseFlags: { a: { unilateral: true } } };
     const done = finishWorkout(l, { id: 'w', date: 1, startTime: 1, exercises: [{ exId: 'a', sets: [{ minutes: 2 }, { minutes: 2 }] }] } as Workout);
     expect(summarize(l, done).mobility.minutes).toBe(8);
+  });
+  it('ohne Maschine richtet sich das Körpergewicht wieder nach dem Namen', () => {
+    const before = newForm();
+    const typed = withName(withMachine(before, 'stack', before), 'Klimmzüge', before);
+    expect(typed.bodyweight).toBe(false);
+    expect(withMachine(typed, null, before)).toMatchObject({ bodyweight: true, machine: null });
+  });
+  it('einbeinig zählt nur mit Langhantel im Namen als freie Stange', () => {
+    const bar = (name: string) => {
+      const l = base({ unilateral: true });
+      l.exercises[0].name = name;
+      return usesBarbell(l, press);
+    };
+    expect([bar('Kreuzheben einbeinig'), bar('Langhantel Ausfallschritte'), bar('Ausfallschritte (Kurzhantel oder Langhantel)')]).toEqual([false, true, false]);
   });
   it('zu Cardio geworden gilt einseitig nicht mehr', () => {
     expect(isUnilateral(base({ unilateral: true, type: 'cardio' }), 'a')).toBe(false);

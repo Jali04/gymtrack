@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
-import { fixedDomain, formOf, isTrained, newForm, usesMachine, usesMuscles, usesSides, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
+import { fixedDomain, formOf, isTrained, newForm, usesMachine, usesMuscles, usesSides, withMachine, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
 import { findExercise, fold, isArchived } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, cycleSingle, detectedMuscles, groupShares, singleMuscles } from '../../core/muscles';
@@ -254,7 +254,7 @@ export default function EditExercise() {
                 <Text>{t('machine')}</Text>
                 <Chips>
                   {MACHINES.map((x) => (
-                    <Chip key={x} label={t(MACHINE_TEXT[x].name)} spoken={t(MACHINE_TEXT[x].full)} on={machine === x} mark="✓" onPress={() => edit({ machine: machine === x ? null : x })} />
+                    <Chip key={x} label={t(MACHINE_TEXT[x].name)} spoken={t(MACHINE_TEXT[x].full)} on={machine === x} mark="✓" onPress={() => setForm((f) => withMachine(f, f.machine === x ? null : x, before))} />
                   ))}
                 </Chips>
                 <Text variant="small" color="muted">{t(machine ? MACHINE_TEXT[machine].hint : 'machineHint')}</Text>
