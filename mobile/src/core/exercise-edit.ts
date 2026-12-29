@@ -41,7 +41,8 @@ export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
  */
 export function withName(form: ExerciseForm, name: string, before: ExerciseForm): ExerciseForm {
   const byName = isBodyweightName(name);
-  if (byName === isBodyweightName(form.name)) return { ...form, name };
+  // An einer Maschine ist es kein Körpergewicht, auch wenn der Name danach klingt.
+  if (form.machine || byName === isBodyweightName(form.name)) return { ...form, name };
   return { ...form, name, bodyweight: byName === isBodyweightName(before.name) ? before.bodyweight : byName };
 }
 

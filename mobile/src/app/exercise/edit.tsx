@@ -254,7 +254,7 @@ export default function EditExercise() {
                 <Text>{t('machine')}</Text>
                 <Chips>
                   {MACHINES.map((x) => (
-                    <Chip key={x} label={t(MACHINE_TEXT[x].name)} on={machine === x} mark="✓" onPress={() => edit({ machine: machine === x ? null : x })} />
+                    <Chip key={x} label={t(MACHINE_TEXT[x].name)} spoken={t(MACHINE_TEXT[x].full)} on={machine === x} mark="✓" onPress={() => edit({ machine: machine === x ? null : x })} />
                   ))}
                 </Chips>
                 <Text variant="small" color="muted">{t(machine ? MACHINE_TEXT[machine].hint : 'machineHint')}</Text>

@@ -1,12 +1,13 @@
 // Übungen vom Formular bis ins Konto, mit echtem Speicher-Code.
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
 import { editedExercise, formOf, newForm, withName, withType, type ExerciseForm } from '../src/core/exercise-edit';
-import { exerciseDomain, exerciseType, findExercise, findExercises, usesBarbell, usesPlates } from '../src/core/exercises';
+import { exerciseDomain, exerciseType, findExercise, findExercises, isUnilateral, usesBarbell, usesPlates } from '../src/core/exercises';
 import { cycleMuscle, cycleSingle, detectedMuscles, singleMuscles } from '../src/core/muscles';
 import { regionsIn } from '../src/core/regions';
 import { readShared, sharedItems, templateCode } from '../src/core/share';
 import type { Workout } from '../src/core/types';
-import { summarize } from '../src/core/workout';
+import { moreWeightHint } from '../src/core/effort';
+import { finishWorkout, summarize } from '../src/core/workout';
 import { fakeDb } from './fake-db';
 import { library, strength, workout } from './fixtures';
 
@@ -619,12 +620,40 @@ describe('Einseitig und Art der Maschine', () => {
     const app = boot();
     expect(app.barOf(app.getState(), { exId: 'e8', sets: [] })).toBe(20);
     change(app, 'e8', { machine: 'plates' });
-    expect(app.barOf(app.getState(), { exId: 'e8', sets: [] })).toBe(0);
+    const bar = () => app.barOf(app.getState(), { exId: 'e8', sets: [] });
+    expect(bar()).toBe(0);
+    // Jede Angabe hat ihren eigenen Platz, auch auf dem Rückweg.
+    app.updatePrefs({ bars: { 'kg:e8': 15, [app.barKey(app.getState(), { exId: 'e8', sets: [] })]: 45 } });
+    expect(bar()).toBe(45);
+    app.workoutActions.start({ id: 'w', date: 1, startTime: Date.now(), exercises: [{ exId: 'e8', sets: [] }] } as Workout);
+    app.workoutActions.updateSet(0, 0, { weight: 100, reps: 8 });
+    app.workoutActions.addWarmup(0);
+    expect(app.getState().current!.exercises[0].sets.map((s) => s.weight)).toEqual([45, 60, 80, 100]);
+    change(app, 'e8', { machine: null });
+    expect(bar()).toBe(15);
   });
   it('das Volumen zählt beide Seiten', () => {
     const done = { id: 'w', date: 1, startTime: 1, exercises: [{ exId: 'a', sets: [strength(20, 10), strength(10, 10, { type: 'W' })] }] } as Workout;
-    expect(summarize(base({}), done).volumeKg).toBe(200);
-    expect(summarize(base({ unilateral: true }), done).volumeKg).toBe(400);
+    const finished = finishWorkout(base({ unilateral: true }), done);
+    expect(finished.exercises[0].unilateral).toBe(true);
+    expect(summarize(base({}), finished).volumeKg).toBe(400);
+    // Vor der Umstellung Gespeichertes bleibt, wie es war.
+    expect(summarize(base({ unilateral: true }), finishWorkout(base({}), done)).volumeKg).toBe(200);
+  });
+  it('Dehnen je Seite zählt doppelte Minuten', () => {
+    const l = library({ exercises: [{ id: 'a', name: 'Hüftbeuger', category: 'Dehnen' }] });
+    l.profile = { ...l.profile, exerciseFlags: { a: { unilateral: true } } };
+    const done = finishWorkout(l, { id: 'w', date: 1, startTime: 1, exercises: [{ exId: 'a', sets: [{ minutes: 2 }, { minutes: 2 }] }] } as Workout);
+    expect(summarize(l, done).mobility.minutes).toBe(8);
+  });
+  it('zu Cardio geworden gilt einseitig nicht mehr', () => {
+    expect(isUnilateral(base({ unilateral: true, type: 'cardio' }), 'a')).toBe(false);
+  });
+  it('am Gewichtsblock nennt der Hinweis kein festes Gewicht', () => {
+    const l = (flags: object) => ({ ...base(flags), workouts: [workout({ daysAgo: 3, exercises: [{ exId: 'a', sets: [strength(80, 8, { rpe: 6 })] }] })] });
+    const hint = (flags: object) => moreWeightHint(l(flags), workout(), press, 'kg');
+    expect(hint({})?.weightKg).toBeGreaterThan(80);
+    expect(hint({ machine: 'stack' })).toEqual({ weightKg: null });
   });
   it('kommt ins Konto, auch von einer Startübung ohne Konto', async () => {
     const app = boot();
@@ -640,6 +669,9 @@ describe('Einseitig und Art der Maschine', () => {
     const read = (flags: object) => sharedItems(library({ exercises: [] }), readShared(templateCode(base(flags), t))!, () => 'n').exercises[0].flags;
     expect(read({ unilateral: true, machine: 'stack' })).toMatchObject({ unilateral: true, machine: 'stack' });
     expect(read({})).not.toHaveProperty('machine');
+    const dips = base({ bodyweight: false, machine: 'stack' });
+    dips.exercises[0].name = 'Dip-Maschine';
+    expect(sharedItems(library({ exercises: [] }), readShared(templateCode(dips, t))!, () => 'n').exercises[0].flags).toMatchObject({ bodyweight: false, machine: 'stack' });
     const raw = btoa(JSON.stringify({ v: 't', t, e: [{ id: 'a', name: 'A', type: 'strength', unilateral: 'x', machine: { a: 1 } }] }));
     expect(readShared(raw)!.exercises[0]).toMatchObject({ unilateral: false, machine: null });
   });

@@ -102,12 +102,15 @@ export const machineOf = (lib: Library, id: string | undefined): Machine | null 
   return MACHINES.find((x) => x === machine) ?? null;
 };
 export const isUnilateral = (lib: Library, id: string | undefined): boolean =>
-  id != null && lib.profile.exerciseFlags[id]?.unilateral === true;
+  // Die Web-App lässt die Angabe stehen, wenn eine Übung zu Cardio wird.
+  id != null && lib.profile.exerciseFlags[id]?.unilateral === true && exerciseType(lib, findExercise(lib, id)) !== 'cardio';
 
 /** Mit freier Stange: Leichter als die Stange geht nicht. */
 export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {
   if (machineOf(lib, entry.exId)) return false;
   const name = nameOf(lib, entry);
+  // Einbeiniges Kreuzheben geht meist mit Kurzhantel, da zählt nur, was im Namen steht.
+  if (isUnilateral(lib, entry.exId)) return /langhantel|barbell/.test(name);
   return /bankdrück|bench press|kniebeuge|squat|kreuzheben|deadlift|langhantel|barbell/.test(name) &&
     !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|maschine|machine|multipresse|smith|goblet|hack|bulgar|split|kabel|cable/.test(name);
 };
