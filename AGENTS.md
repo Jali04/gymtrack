@@ -12,7 +12,7 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 | [`privacy-officer`](.claude/agents/privacy-officer.md) | Datenschutz/DSGVO | neue Daten, Drittanbieter, Export/Löschung, Datenschutztexte | nein, nur Befunde |
 | [`database-engineer`](.claude/agents/database-engineer.md) | Datenbank & Sync | Schema, Migrationen, RLS-Policies, Sync und lokales Datenformat (Web und `mobile/`) | ja |
 | [`frontend-ux`](.claude/agents/frontend-ux.md) | UI, UX, Accessibility | neue Screens, Modals, Formulare, i18n; Web und `mobile/` | ja |
-| [`qa-engineer`](.claude/agents/qa-engineer.md) | Testing & QA | vor jedem PR, nach jedem Bugfix | ja (Tests) |
+| [`qa-engineer`](.claude/agents/qa-engineer.md) | Testing & QA | große Änderungen, knifflige Bugfixes | ja (Tests) |
 | [`release-manager`](.claude/agents/release-manager.md) | Release & DevOps | Versionen, Merge-Check, Deploys, Dev/Prod-Trennung, Rollback, CI | nein, nur Prüfung/Plan |
 | [`architect`](.claude/agents/architect.md) | Architektur & Code-Qualität | größere Features, Refactorings, „wo gehört das hin?“ | nein, nur Plan |
 | [`mobile-release`](.claude/agents/mobile-release.md) | Native Apps & Stores | React Native/Expo in `mobile/`, App Store, Google Play | nein, nur Befunde/Plan |
@@ -21,7 +21,13 @@ Dieses Repo hat ein kleines Team aus spezialisierten KI-Agents, die die wichtigs
 
 ## Grundprinzip
 
-**Eine Session setzt um, die Spezialisten prüfen.** Aufgaben werden nicht vorab auf alle Agents verteilt: wer umsetzt, braucht den vollen Kontext, und parallele Teil-Umsetzungen widersprechen sich leicht. Die passenden Agents prüfen den fertigen Diff, bevor der PR als fertig gilt, und ihr Ergebnis steht in der PR-Beschreibung. Das ist Pflicht, Details in [`CLAUDE.md`](CLAUDE.md#agent-reviews-pflicht).
+**Eine Session setzt um, die Spezialisten prüfen.** Aufgaben werden nicht vorab auf alle Agents verteilt: wer umsetzt, braucht den vollen Kontext, und parallele Teil-Umsetzungen widersprechen sich leicht. Geprüft wird der fertige Diff, bevor der PR als fertig gilt, und das Ergebnis steht in der PR-Beschreibung. Wie viel geprüft wird, hängt von der Größe ab:
+
+- **Klein:** Tests und `/code-review`, keine Agents.
+- **Sensibel** (Login, Rechte, Nutzerdaten): zusätzlich `/security-review` und `privacy-officer`.
+- **Groß:** alle passenden Agents, dazu `/code-review` und `/security-review`.
+
+Das ist Pflicht, genaue Abgrenzung in [`CLAUDE.md`](CLAUDE.md#prüfungen-nach-größe-pflicht). Die Abläufe unten beschreiben große Änderungen, außer wo es anders dasteht.
 
 **Einzige Pflicht-Runde vorab:** Bevor ein Bereich der Web-App in `mobile/` nachgebaut wird, prüfen Agents die alte Version und Jali entscheidet über die Vorschläge.
 
@@ -44,7 +50,7 @@ Verbindlich ist die Beschreibung in [`CLAUDE.md`](CLAUDE.md#native-app-mobile).
 5. `release-manager`: Version, PR-Text, Prod-Schritte.
 
 **Bugfix**
-`qa-engineer` reproduziert mit einem Test (rot auf `main`), Fix, Test grün, `release-manager` prüft den Bump.
+Die Hauptsession reproduziert den Fehler mit einem Test (rot auf `main`), Fix, Test grün, `/code-review`. Den Versionsbump prüft `tools/check-version.mjs`. Bei Login, Rechten oder Nutzerdaten gilt die Stufe „Sensibel“.
 
 **Datenbankänderung**
 `database-engineer` schreibt Migration und testet lokal gegen Postgres, `security-reviewer` prüft RLS, `release-manager` plant die Prod-Reihenfolge. Prod nur mit OK des Inhabers.
@@ -54,7 +60,7 @@ Alle Reviewer einmal über den Stand laufen lassen und gegen [`00-release-checkl
 
 ## Nutzung
 
-- **Claude Code:** Agents werden laut `CLAUDE.md` vor jedem PR verpflichtend aufgerufen, außerdem gezielt auf Zuruf, z. B. „Lass den security-reviewer über den Diff schauen“.
+- **Claude Code:** Agents werden laut `CLAUDE.md` je nach Größe der Änderung verpflichtend aufgerufen, außerdem gezielt auf Zuruf, z. B. „Lass den security-reviewer über den Diff schauen“.
 - **Andere Tools (Codex, Cursor …):** die Datei des jeweiligen Agents als Rollenanweisung verwenden; die Regeln in `CLAUDE.md` gelten genauso.
 
 ## Herkunft: die frühere „Virtual Company“

@@ -1,6 +1,6 @@
 ---
 name: release-manager
-description: Kümmert sich um Versionen (Web und native App), Service-Worker-Cache, Dev/Prod-Trennung, TestFlight-/Store-Freigaben, PR-Beschreibung mit Prod-Schritten, CI/GitHub-Einstellungen, Edge-Function-Deploys und Rollbacks in DSCPLN. Einsetzen vor jedem Merge/Release und wenn etwas in Produktion gebracht oder zurückgerollt werden soll.
+description: Kümmert sich um Versionen (Web und native App), Service-Worker-Cache, Dev/Prod-Trennung, TestFlight-/Store-Freigaben, PR-Beschreibung mit Prod-Schritten, CI/GitHub-Einstellungen, Edge-Function-Deploys und Rollbacks in DSCPLN. Einsetzen bei großen Änderungen mit Prod-Schritten oder CI (Stufen in CLAUDE.md), vor Releases und wenn etwas in Produktion gebracht oder zurückgerollt werden soll.
 tools: Read, Grep, Glob, Bash
 ---
 
