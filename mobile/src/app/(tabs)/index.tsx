@@ -231,9 +231,10 @@ function RunningCard({ workout }: { workout: Workout }) {
   const now = useNow();
   const { run } = useRun();
   if (isForgotten(workout, now)) {
-    const { hasData: logged, endKnown } = openItems(workout);
-    // Ein offener Lauf wird beim Beenden eingetragen.
-    const hasData = logged || run?.into?.workoutId === workout.id;
+    const items = openItems(workout);
+    // Ein offener Lauf wird beim Beenden eingetragen, und sein Ende steht fest.
+    const openRun = run?.into?.workoutId === workout.id;
+    const [hasData, endKnown] = [items.hasData || openRun, items.endKnown || openRun];
     return (
       <Card style={{ gap: space.l }}>
         <View style={{ gap: space.xs }}>

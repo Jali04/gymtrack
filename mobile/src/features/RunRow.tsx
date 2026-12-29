@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import type { RunTarget } from '../core/run';
+import { isPaused, type RunTarget } from '../core/run';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { movement } from '../lib/movement';
@@ -32,7 +32,7 @@ export function RunRow({ into }: { into: RunTarget }) {
       <Tap onPress={open} style={[styles.button, { backgroundColor: c.field }]}>
         <Icon name="figure.run" size={17} color="accentText" />
         <Text variant="headline" color="accentText" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1, fontVariant: ['tabular-nums'] }}>
-          {run ? `${t('runOpen')} · ${distanceText(track?.meters ?? 0, lang)}` : t('runRecord')}
+          {run ? `${t(isPaused(run) ? 'runPaused' : 'runOpen')} · ${distanceText(track?.meters ?? 0, lang)}` : t('runRecord')}
         </Text>
       </Tap>
       {separate && <Text variant="small" color="muted">{t('runSeparate')}</Text>}
