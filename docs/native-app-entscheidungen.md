@@ -119,5 +119,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Einen Lauf zeichnet die App selbst auf: Zeit, Strecke und Tempo, auch auf dem Sperrbildschirm.
 - GPS läuft nur während eines Laufs, nicht in der Pause. Nach 20 Minuten ohne messbare Bewegung pausiert die App von selbst. Zeit zieht sie dabei nur ab, wenn man nach dem Laufen wirklich stand.
 - Der genaue Weg bleibt auf dem Handy, ohne Karte im Hintergrund. In die Cloud gehen höchstens Kilometer, Zeit und Tempo.
+- Steht „Laufen“ im Training (aus einer Vorlage oder später hinzugefügt), kann man den Lauf dort „Mit GPS aufzeichnen“ oder wie bisher selbst eintragen (Jali, 2026-12-29). Beides landet in diesem einen Training: ein Lauf ist ein Satz, Eingetragenes wird nie überschrieben. Die Vorlage selbst bleibt unverändert.
+- Während einer Aufnahme startet keine Satzpause. Nach dem Lauf kommt sie nur, wenn noch ein Laufabschnitt offen ist.
 - Ein Lauf steht im Verlauf neben den anderen Trainings und zählt wie jedes Cardio-Training zum Wochenziel.
 - Läufe aus Apple Health (zum Beispiel von der Uhr) zeigt der Verlauf nur an. Gespeichert und mitgezählt werden sie erst mit „Ins Training übernehmen“. Einen Lauf, den Handy und Uhr gleichzeitig aufgezeichnet haben, zeigt die App nur einmal.

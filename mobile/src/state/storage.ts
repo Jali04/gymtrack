@@ -14,6 +14,9 @@ import { kv } from '../lib/kv';
 
 export const GUEST = 'guest';
 
+/** Zu welchem Training eine Strecke gehört */
+const workoutOf = (routeId: string) => routeId.split('/')[0];
+
 export interface Prefs {
   lang?: Lang;
   unit?: Unit;
@@ -123,7 +126,12 @@ export const storage = {
   /** Laufende und pausierte Läufe aller Konten auf diesem Gerät */
   runIds: () => read<string[]>('runScopes', []).flatMap((scope) => storage.run(scope)?.id ?? []),
 
-  /** Gelaufene Strecken, je Training ein Eintrag. Sie verlassen das Gerät nie, auch nicht mit einer Sicherung. */
+  /**
+   * Gelaufene Strecken. Kennung: die des Trainings, bei einem Lauf innerhalb eines Trainings „Training/Lauf“.
+   * Sie verlassen das Gerät nie, auch nicht mit einer Sicherung.
+   */
+  routesOf: (scope: string, workoutId: string) =>
+    read<string[]>(`routes:${scope}`, []).filter((id) => workoutOf(id) === workoutId).flatMap((id) => storage.route(scope, id) ?? []),
   route: (scope: string, id: string) => read<Route | null>(`route:${scope}:${id}`, null),
   saveRoute: (scope: string, id: string, route: Route | null) => {
     if (!route) return;
@@ -132,11 +140,15 @@ export const storage = {
     write(`route:${scope}:${id}`, route);
   },
   /** Entfernt die Strecken aller Trainings, die es nicht mehr gibt. */
-  keepRoutes: (scope: string, ids: Set<string>) => {
+  keepRoutes: (scope: string, workoutIds: Set<string>) => storage.filterRoutes(scope, (id) => workoutIds.has(workoutOf(id))),
+  /** Beim Beenden: Läufe, deren Satz im Training gelöscht wurde, brauchen auch keine Strecke. */
+  keepRunsIn: (scope: string, workoutId: string, runIds: Set<string>) =>
+    storage.filterRoutes(scope, (id) => !id.startsWith(`${workoutId}/`) || runIds.has(id.slice(workoutId.length + 1))),
+  filterRoutes: (scope: string, keep: (id: string) => boolean) => {
     const all = read<string[]>(`routes:${scope}`, []);
-    const kept = all.filter((id) => ids.has(id));
+    const kept = all.filter(keep);
     if (kept.length === all.length) return;
-    all.filter((id) => !ids.has(id)).forEach((id) => kv.remove(`route:${scope}:${id}`));
+    all.filter((id) => !kept.includes(id)).forEach((id) => kv.remove(`route:${scope}:${id}`));
     write(`routes:${scope}`, kept.length ? kept : null);
   },
   /** Beim Übernehmen ins Konto: Strecken, Schritte und Quelle ziehen mit um. */

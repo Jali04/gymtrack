@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../../core/format';
@@ -10,7 +10,7 @@ import { explain } from '../../features/start-run';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
-import { runActions, useRun, type RunState } from '../../state/run';
+import { runActions, runInWorkout, useRun, type RunState } from '../../state/run';
 import { fullLibrary, getState, langOf, useApp } from '../../state/store';
 import { confirm } from '../../ui/dialogs';
 import { Button, Card, Icon, Text } from '../../ui/kit';
@@ -40,9 +40,15 @@ function ActiveRun({ run, track, last, loading, why }: RunState & { run: NonNull
   const meters = track?.meters ?? 0;
   const signal = paused ? (why === 'idle' ? 'runPausedIdle' : why === 'denied' ? 'runPausedDenied' : 'runPausedBody') : !last || now - last[0] > STALE_MS ? 'runSearching' : last[3] > GOOD ? 'runWeak' : 'runReady';
 
-  const finish = () => confirm(t('runFinishTitle'), meters < MIN_METERS ? t('runFinishShort') : '', t('runSave'), () => {
+  const finish = () => confirm(t('runFinishTitle'), meters < MIN_METERS ? t('runFinishShort') : '', t(runInWorkout() ? 'runPlace' : 'runSave'), () => {
     const done = runActions.finish();
     if (!done) return;
+    if (done === 'placed') {
+      haptic.success();
+      AccessibilityInfo.announceForAccessibility(t('runPlaced'));
+      router.dismissTo('/workout');
+      return;
+    }
     const library = fullLibrary(getState());
     const ease = easeInHint(library, done) ?? (isCalm(library, done) ? 'calm' : null);
     haptic.success();

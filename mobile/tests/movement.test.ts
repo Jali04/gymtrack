@@ -1,5 +1,6 @@
 // Lauf und Schritte mit einem nachgebauten iPhone: was gespeichert wird, was hochgeladen würde und wann GPS läuft.
 import type { Point } from '../src/core/run';
+import type { Workout } from '../src/core/types';
 
 const mockDisk = new Map<string, string>();
 const mockFiles = new Map<string, Point[]>();
@@ -79,7 +80,7 @@ test('ein Lauf wird zum Training, ohne Ort, und GPS ist danach aus', async () =>
   expect(await run.runActions.resume()).toBe('granted');
   expect(await run.runActions.resume()).toBe('granted');
   await walk(100, 3, 48.1);
-  const done = run.runActions.finish()!;
+  const done = run.runActions.finish() as Workout;
   await settle();
   const [saved] = store.getState().localWorkouts;
   expect(saved).toEqual(done);
@@ -223,7 +224,7 @@ test('die Strecke eines gelöschten Laufs verschwindet beim nächsten Start', as
   const { store, run, storage } = app();
   await run.runActions.start();
   await walk(60);
-  const { id } = run.runActions.finish()!;
+  const { id } = run.runActions.finish() as Workout;
   run.startRuns();
   expect(storage.route('guest', id)).not.toBeNull();
   store.pastActions.remove(id);
@@ -294,4 +295,168 @@ test('Schritte sind je Konto getrennt und verschwinden mit dem Konto', async () 
   expect(steps.getSteps().days).toEqual({ '2026-12-28': 5000 });
   store.forgetScope('konto-a');
   expect([...mockDisk.keys()].filter((k) => k.includes('konto-a'))).toEqual([]);
+});
+
+describe('Lauf im laufenden Training', () => {
+  /** Vorlage mit Laufen (e9) in zwei Abschnitten und Bankdrücken */
+  function training({ store }: ReturnType<typeof app>, sets = 2) {
+    store.workoutActions.start({
+      id: 'w1', date: Date.now(), startTime: Date.now(), templateId: 't1', templateName: 'Mix',
+      exercises: [{ exId: 'e9', sets: [] }, { exId: 'e1', sets: [{ weight: null, reps: null }] }],
+    });
+    if (sets > 1) store.workoutActions.addSet(0, 'cardio');
+    return () => store.getState().current!;
+  }
+  const target = (w: Workout) => ({ workoutId: w.id, entryKey: w.exercises[0].key });
+  const logged = (w: Workout) => w.exercises.flatMap((e) => e.sets).filter((s) => Number(s.km) > 0);
+
+  test('kommt in den offenen Satz, nicht in ein zweites Training, und die Strecke hängt daran', async () => {
+    const a = app();
+    const now = training(a);
+    await a.run.runActions.start(target(now()));
+    await walk(400);
+    expect(a.run.runActions.finish()).toBe('placed');
+    await settle();
+    expect(a.store.getState().localWorkouts).toEqual([]);
+    const [first, second] = now().exercises[0].sets;
+    expect(first).toMatchObject({ time: '6:40', done: true, doneAt: expect.any(Number) });
+    expect(Number(first.km)).toBeCloseTo(1.19, 1);
+    expect(second.done).toBeFalsy();
+    expect(mockPhone.recording).toBeNull();
+    // Der zweite Lauf überschreibt weder Satz noch Strecke des ersten.
+    await a.run.runActions.start(target(now()));
+    await walk(200, 3, 48.2);
+    a.run.runActions.finish();
+    // Ein Neustart mitten im Training lässt die Strecken stehen.
+    a.run.startRuns();
+    expect(a.storage.routesOf('guest', 'w1')).toHaveLength(2);
+    const done = a.store.workoutActions.finish(true)!;
+    expect(done.exercises[0].sets).toHaveLength(2);
+    expect(JSON.stringify(done)).not.toMatch(/48\.\d|"key"|"into"|"lines|"splits/);
+    a.run.startRuns();
+    expect(a.storage.routesOf('guest', done.id)).toHaveLength(2);
+    a.store.pastActions.remove(done.id);
+    a.run.startRuns();
+    expect(a.storage.routesOf('guest', done.id)).toEqual([]);
+  });
+
+  test('überschreibt nichts Eingetragenes', async () => {
+    const a = app();
+    const now = training(a, 1);
+    await a.run.runActions.start(target(now()));
+    await walk(200);
+    a.store.workoutActions.updateSet(0, 0, { km: 7, time: '40:00' });
+    a.run.runActions.finish();
+    expect(now().exercises[0].sets).toHaveLength(2);
+    expect(now().exercises[0].sets[0]).toMatchObject({ km: 7, time: '40:00' });
+  });
+
+  test('Übung verschoben, gelöscht oder getauscht: Der Lauf bleibt im Training', async () => {
+    const a = app();
+    const now = training(a, 1);
+    await a.run.runActions.start(target(now()));
+    await walk(200);
+    a.store.workoutActions.moveExercise(0, 1);
+    a.store.workoutActions.removeExercise(1);
+    expect(a.run.runActions.finish()).toBe('placed');
+    expect(now().exercises).toHaveLength(2);
+    expect(now().exercises[1]).toMatchObject({ exId: 'e9', key: expect.any(String) });
+    expect(logged(now())).toHaveLength(1);
+  });
+
+  test('Absturz zwischen Eintragen und Aufräumen: danach steht der Lauf nur einmal da', async () => {
+    let a = app();
+    let now = training(a);
+    await a.run.runActions.start(target(now()));
+    await walk(200);
+    a.run.runActions.pause();
+    await settle();
+    const [saved, points] = [mockDisk.get('run:guest')!, new Map(mockFiles)];
+    a.run.runActions.finish();
+    await settle();
+    mockDisk.set('run:guest', saved);
+    mockDisk.set('runScopes', '["guest"]');
+    points.forEach((p, id) => mockFiles.set(id, p));
+    jest.resetModules();
+    a = app();
+    now = () => a.store.getState().current!;
+    a.run.startRuns();
+    await settle();
+    expect(a.run.runInWorkout()).not.toBeNull();
+    expect(a.run.runActions.finish()).toBe('placed');
+    expect(logged(now())).toHaveLength(1);
+    expect(a.storage.routesOf('guest', 'w1')).toHaveLength(1);
+  });
+
+  test('ohne das Training wird er ein eigenes', async () => {
+    const a = app();
+    const now = training(a);
+    await a.run.runActions.start(target(now()));
+    await walk(200);
+    a.store.workoutActions.discard();
+    const done = a.run.runActions.finish() as Workout;
+    expect(a.store.getState().localWorkouts).toEqual([done]);
+    expect(a.storage.routesOf('guest', done.id)).toHaveLength(1);
+  });
+
+  test('gelöschter Satz oder verworfenes Training: Die Strecke geht mit', async () => {
+    const a = app();
+    const now = training(a, 1);
+    const record = async () => {
+      await a.run.runActions.start(target(now()));
+      await walk(200);
+      a.run.runActions.finish();
+    };
+    await record();
+    await record();
+    a.store.workoutActions.removeSet(0, 0);
+    expect(a.storage.routesOf('guest', 'w1')).toHaveLength(2);
+    a.store.workoutActions.finish(true);
+    expect(a.storage.routesOf('guest', 'w1')).toHaveLength(1);
+    a.store.workoutActions.start({ id: 'w2', date: Date.now(), startTime: Date.now(), exercises: [{ exId: 'e9', sets: [] }] });
+    await record();
+    a.store.workoutActions.discard();
+    expect(a.storage.routesOf('guest', 'w2')).toEqual([]);
+    expect(a.storage.routesOf('guest', 'w1')).toHaveLength(1);
+  });
+
+  test('Satzpause: nicht während der Aufnahme, danach nur vor einem weiteren Abschnitt', async () => {
+    const a = app();
+    const now = training(a);
+    const { workoutActions: actions, getState } = a.store;
+    actions.startRest(90);
+    await a.run.runActions.start(target(now()));
+    expect(getState().rest).toBeNull();
+    actions.updateSet(1, 0, { weight: 60, reps: 8 });
+    actions.checkSet(1, 0);
+    expect(getState().rest).toBeNull();
+    await walk(200);
+    a.run.runActions.finish();
+    expect(getState().rest).not.toBeNull();
+    await a.run.runActions.start(target(now()));
+    await walk(200);
+    a.run.runActions.finish();
+    expect(getState().rest).toBeNull();
+  });
+
+  test('ein einzelner Lauf rutscht nicht ins Training', async () => {
+    const a = app();
+    await a.run.runActions.start();
+    const now = training(a);
+    expect(await a.run.runActions.start(target(now()))).toBe('granted');
+    expect(a.run.runInWorkout()).toBeNull();
+    await walk(200);
+    expect(a.run.runActions.finish()).not.toBe('placed');
+    expect(logged(now())).toEqual([]);
+  });
+
+  test('den Lauf der Uhr gibt es auch während des Trainings nicht doppelt', async () => {
+    const a = app();
+    const now = training(a);
+    const watch = { id: 'h', startTime: Date.now(), endTime: Date.now() + 200_000, seconds: 200, meters: 600, source: 'Apple Watch' };
+    await a.run.runActions.start(target(now()));
+    await walk(200);
+    a.run.runActions.finish();
+    expect(a.run.adoptHealthRun(watch)).toBeNull();
+  });
 });

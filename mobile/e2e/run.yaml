@@ -70,6 +70,49 @@ name: Lauf aufzeichnen und Schritte verbinden
 - tapOn:
     point: '8%,9%'
 - tapOn: 'Training'
+# Derselbe Lauf mitten im Training: Er landet im Satz statt in einem zweiten Training.
+- scrollUntilVisible:
+    element: 'Freies Training'
+    direction: UP
+- tapOn: 'Freies Training'
+- tapOn: 'Übung hinzufügen'
+- scrollUntilVisible:
+    element: 'Laufen'
+    centerElement: true
+- tapOn: 'Laufen'
+- tapOn: '1 hinzufügen'
+- tapOn: 'Mit GPS aufzeichnen'
+- extendedWaitUntil:
+    visible: 'Lauf läuft'
+    timeout: 20000
+- travel:
+    points:
+      - 48.21150,16.36200
+      - 48.21000,16.36200
+    speed: 5
+- extendedWaitUntil:
+    visible: '0,1[0-9] km'
+    timeout: 20000
+- tapOn: 'Schließen'
+- assertVisible: 'Lauf öffnen · 0,1[0-9] km'
+- takeScreenshot: 24b-lauf-im-training
+- tapOn: 'Lauf öffnen.*'
+- tapOn: 'Lauf beenden'
+- tapOn: 'Beenden und eintragen'
+- extendedWaitUntil:
+    visible: '.*1 von 1 S[aä]tz.*'
+    timeout: 15000
+- assertVisible: 'Mit GPS aufzeichnen'
+- takeScreenshot: 24c-lauf-eingetragen
+- tapOn: 'Fertig'
+- tapOn:
+    text: 'Beenden'
+    index: 0
+- extendedWaitUntil:
+    visible: 'Schließen'
+    timeout: 15000
+- takeScreenshot: 24d-training-gespeichert
+- tapOn: 'Schließen'
 - scrollUntilVisible:
     element: 'Schritte.*'
     centerElement: true

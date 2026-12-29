@@ -22,6 +22,7 @@ import { SyncProblem } from '../../features/SyncProblem';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
+import { useRun } from '../../state/run';
 import { absenceActions, fullLibrary, getState, isReady, stopComeback, useApp } from '../../state/store';
 import { confirm } from '../../ui/dialogs';
 import { SettingsButton } from '../../ui/HeaderTools';
@@ -228,8 +229,11 @@ function ComebackCard({ library, plan: { units, startedAt, at, until, sickSince,
 
 function RunningCard({ workout }: { workout: Workout }) {
   const now = useNow();
+  const { run } = useRun();
   if (isForgotten(workout, now)) {
-    const { hasData, endKnown } = openItems(workout);
+    const { hasData: logged, endKnown } = openItems(workout);
+    // Ein offener Lauf wird beim Beenden eingetragen.
+    const hasData = logged || run?.into?.workoutId === workout.id;
     return (
       <Card style={{ gap: space.l }}>
         <View style={{ gap: space.xs }}>
