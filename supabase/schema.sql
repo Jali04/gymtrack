@@ -14,7 +14,7 @@ create table public.profiles (
   week_status jsonb not null default '{"weekKey": 0, "mode": "normal"}'::jsonb,
   -- User-scoped maps that used to live only in localStorage. Kept on the
   -- profile row so they survive device changes / cache clears. Protected by the
-  -- same row-level security as the rest of the profile ((select auth.uid()) = id).
+  -- same row-level security as the rest of the profile (nur der eigene Nutzer).
   custom_categories jsonb not null default '{}'::jsonb, -- Altbestand (bis v5.46): { "Kategorie": "isometric" | … }; seit v5.47 nur gelesen
   exercise_flags jsonb not null default '{}'::jsonb,     -- { exId: { type, domain, muscles, bodyweight, archived } }
   settings jsonb not null default '{}'::jsonb,            -- unit, rir, barWeight, plates, weeklyGoal, …
