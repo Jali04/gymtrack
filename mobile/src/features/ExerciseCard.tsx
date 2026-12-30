@@ -5,7 +5,7 @@ import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { partnersOf } from '../core/arrange';
 import { plannedByClaude } from '../core/ease';
 import { moreWeightHint, setToRate } from '../core/effort';
-import { entryName, entryType, findExercise, isAssisted, isBodyweight, usesPlates } from '../core/exercises';
+import { entryName, entryType, findExercise, isAssisted, isBodyweight, isUnilateral, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import { isRunEntry } from '../core/run';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
@@ -167,6 +167,7 @@ export function ExerciseCard({
               </View>
             )}
             <Text variant="title" accessibilityRole="header">{name}</Text>
+            {isUnilateral(library, exercise?.id) && <Text variant="small" color="muted">{t('perSide')}</Text>}
             {!!exercise?.notes && <NoteLine icon="pin.fill" text={t('noteAlwaysShort', { note: exercise.notes })} />}
             {target && <Text variant="small" color="muted">{`${t('target')}: ${targetText(target)}`}</Text>}
             {last && <LastTimeLine text={lastTimeText(last)} />}
