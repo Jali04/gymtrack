@@ -24,6 +24,14 @@ name: Training von Anfang bis Ende
     index: 0
 - tapOn: 'Name der Vorlage'
 - inputText: 'Push'
+# Auf langsamen Macs kommt von getipptem Text manchmal nur der erste Buchstabe an. Dann noch einmal tippen.
+- runFlow:
+    when:
+      notVisible: 'Push'
+    commands:
+      - eraseText: 20
+      - inputText: 'Push'
+- assertVisible: 'Push'
 - pressKey: Enter
 - tapOn: 'Übung hinzufügen'
 # Eine eigene Übung anlegen geht hier auch, ohne erst etwas zu suchen.
@@ -72,6 +80,13 @@ name: Training von Anfang bis Ende
 - tapOn: 'Neue Übung'
 - tapOn: 'Name der Übung'
 - inputText: 'Schraegbank'
+- runFlow:
+    when:
+      notVisible: 'Schraegbank'
+    commands:
+      - eraseText: 20
+      - inputText: 'Schraegbank'
+- assertVisible: 'Schraegbank'
 - pressKey: Enter
 - tapOn: 'Muskeln.*'
 - tapOn: 'Brust, nicht ausgewählt'
@@ -143,6 +158,13 @@ name: Training von Anfang bis Ende
     index: 0
 - tapOn: 'Name des Programms'
 - inputText: 'Plan'
+- runFlow:
+    when:
+      notVisible: 'Plan'
+    commands:
+      - eraseText: 20
+      - inputText: 'Plan'
+- assertVisible: 'Plan'
 - pressKey: Enter
 - tapOn: 'Vorlage hinzufügen'
 - tapOn: 'Push'
