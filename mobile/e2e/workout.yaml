@@ -15,7 +15,10 @@ name: Training von Anfang bis Ende
     element: 'Vorlagen.*Trainings aus.*'
     centerElement: true
 - tapOn: 'Vorlagen.*Trainings aus.*'
-- assertVisible: 'Noch keine Vorlage'
+# Die erste neue Seite: Auf langsamen Macs dauert allein das Auslesen über 15 Sekunden.
+- extendedWaitUntil:
+    visible: 'Noch keine Vorlage'
+    timeout: 60000
 - tapOn:
     text: 'Neue Vorlage'
     index: 0
