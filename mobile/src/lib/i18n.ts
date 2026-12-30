@@ -221,10 +221,10 @@ const de = {
   weightInvalid: 'Bitte ein Gewicht zwischen {from} und {to} {unit} eintragen.', fatInvalid: 'Körperfett bitte zwischen {from} und {to} % eintragen oder frei lassen.', deleteMeasurement: 'Messung löschen', deleteMeasurementTitle: 'Messung löschen?', deleteMeasurementBody: 'Sie verschwindet auch aus deinem Konto.',
   // Karten nach dem Training und Muskelfigur
   // Deine Wochen und Training als Bild teilen
-  yourWeeks: 'Deine Wochen', yourWeeksHint: 'Was in den letzten 12 Wochen gearbeitet hat', weeksTrained: 'In {n} von {of} möglichen Wochen trainiert', trainedThisWeekShort: 'Trainiert: {names}',
-  weeksLegend: 'Rot zeigt, welche Muskeln gearbeitet haben. Je heller, desto mehr Sätze.', weeksAway: 'Wochen mit Krankheit, Urlaub oder Deload haben eine eigene Farbe. Sie zählen nicht als verpasst.',
+  yourWeeks: 'Deine Wochen', yourWeeksHint: 'Welche Muskeln in den letzten 12 Wochen gearbeitet haben', weeksTrained: 'In {n} von {of} möglichen Wochen trainiert', trainedThisWeekShort: 'Trainiert: {names}',
+  weeksLegend: 'Rot zeigt, welche Muskeln gearbeitet haben. Je kräftiger das Rot, desto mehr Sätze.', weeksAway: 'Diese Wochen zählen oben nicht mit, auch wenn du trainiert hast. Verpasst hast du nichts.',
   noWeeks: 'Noch keine Wochen', noWeeksBody: 'Nach deinem ersten Training leuchtet hier die erste Figur.', welcomeBack: 'Schön, dass du wieder da bist.',
-  shareWorkout: 'Als Bild teilen', sharePreview: 'Vorschau des Bildes', shareAdd: 'Dazunehmen', shareWeights: 'Gewichte', shareRoute: 'Strecke', shareRouteHint: 'Nur die Form, ohne Karte. Wer deine Gegend kennt, erkennt den Weg vielleicht trotzdem.',
+  shareWorkout: 'Als Bild teilen', sharePreview: 'Vorschau des Bildes', shareAdd: 'Dazunehmen', shareWeights: 'Gewichte', shareRoute: 'Strecke', shareRouteHint: 'Nur die Form, ohne Karte. Trotzdem kann man daran erkennen, wo du läufst und vielleicht wohnst.',
   shareLocal: 'Das Bild entsteht auf deinem iPhone. Andere sehen genau das, was du hier siehst.', shareFailed: 'Das Bild ließ sich nicht erstellen. Bitte versuch es noch einmal.',
   trainedToday: 'Heute trainiert', alsoTrained: 'Dazu {names}', dueToday: 'Dran: {names}', trainedThisWeek: 'Diese Woche trainiert: {names}', andMore: '{names} und {n} mehr', cardOf: 'Karte {i} von {n}',
   recordFor: 'Rekord bei {name}', moreThanEver: '{diff} mehr als je zuvor', oneMoreRecord: 'Dazu 1 weiterer Rekord', moreRecords: 'Dazu {n} weitere Rekorde',
@@ -474,10 +474,10 @@ const en: Record<TextKey, string> = {
   weightInvalid: 'Please enter a weight between {from} and {to} {unit}.', fatInvalid: 'Please enter body fat between {from} and {to} % or leave it empty.', deleteMeasurement: 'Delete measurement', deleteMeasurementTitle: 'Delete measurement?', deleteMeasurementBody: 'It is removed from your account too.',
   // Karten nach dem Training und Muskelfigur
   // Your weeks and sharing a workout as an image
-  yourWeeks: 'Your weeks', yourWeeksHint: 'What worked in the last 12 weeks', weeksTrained: 'Trained in {n} of {of} possible weeks', trainedThisWeekShort: 'Trained: {names}',
-  weeksLegend: 'Red shows which muscles worked. The brighter, the more sets.', weeksAway: 'Weeks when you were sick, on vacation or in a deload have their own colour. They do not count as missed.',
+  yourWeeks: 'Your weeks', yourWeeksHint: 'Which muscles you trained in the last 12 weeks', weeksTrained: 'Trained in {n} of {of} possible weeks', trainedThisWeekShort: 'Trained: {names}',
+  weeksLegend: 'Red shows which muscles worked. The stronger the red, the more sets.', weeksAway: 'These weeks are not counted above, even if you trained. You did not miss anything.',
   noWeeks: 'No weeks yet', noWeeksBody: 'After your first workout the first figure lights up here.', welcomeBack: 'Good to have you back.',
-  shareWorkout: 'Share as image', sharePreview: 'Preview of the image', shareAdd: 'Add to image', shareWeights: 'Weights', shareRoute: 'Route', shareRouteHint: 'Only the shape, no map. People who know your area may still recognise it.',
+  shareWorkout: 'Share as image', sharePreview: 'Preview of the image', shareAdd: 'Add to image', shareWeights: 'Weights', shareRoute: 'Route', shareRouteHint: 'Only the shape, no map. It can still reveal where you run and maybe where you live.',
   shareLocal: 'The image is made on your iPhone. Others see exactly what you see here.', shareFailed: 'The image could not be created. Please try again.',
   trainedToday: 'Trained today', alsoTrained: 'Also {names}', dueToday: 'Targets: {names}', trainedThisWeek: 'Trained this week: {names}', andMore: '{names} and {n} more', cardOf: 'Card {i} of {n}',
   recordFor: 'Record for {name}', moreThanEver: '{diff} more than ever before', oneMoreRecord: 'Plus 1 more record', moreRecords: 'Plus {n} more records',

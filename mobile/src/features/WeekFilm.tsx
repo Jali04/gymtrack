@@ -19,11 +19,31 @@ export function weeksText(weeks: FilmWeek[]): string | null {
 /** Jede Woche eine Figur. Wer krank oder weg war, sieht eine Farbe statt einer Lücke. */
 export function WeekFilm({ weeks }: { weeks: FilmWeek[] }) {
   const [width, setWidth] = useState(0);
-  const columns = useWindowDimensions().fontScale > 1.2 ? 3 : 4;
+  // Schmaler passt „Vacation“ nicht mehr hinein.
+  const columns = useWindowDimensions().fontScale > 1.2 || width < 4 * 75 + 3 * space.s ? 3 : 4;
   const cell = Math.floor((width - (columns - 1) * space.s) / columns);
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
       {width > 0 && weeks.map((week, i) => <WeekCell key={week.start} week={week} width={cell} now={i === weeks.length - 1} />)}
+    </View>
+  );
+}
+
+/** Was die Farben bedeuten, nur für das, was vorkommt */
+export function AwayLegend({ weeks }: { weeks: FilmWeek[] }) {
+  const modes = [...new Set(weeks.flatMap((w) => w.away ?? []))];
+  if (!modes.length) return null;
+  return (
+    <View style={{ gap: space.xs }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.l, rowGap: space.xs }}>
+        {modes.map((mode) => (
+          <View key={mode} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+            <Icon name={ABSENCE_ICON[mode]} size={14} color={ABSENCE_COLOR[mode]} />
+            <Text variant="small">{t(ABSENCE_NAME[mode])}</Text>
+          </View>
+        ))}
+      </View>
+      <Text variant="small" color="muted">{t('weeksAway')}</Text>
     </View>
   );
 }

@@ -30,6 +30,8 @@ describe('Deine Wochen', () => {
     expect(sum([bench(22), bench(8), bench(0)])).toEqual({ trained: 3, possible: 4 });
     expect(sum([bench(22), bench(8)], [away('sick', '2026-12-14', '2026-12-14')])).toEqual({ trained: 1, possible: 2 });
     expect(sum([bench(0)])).toBeNull();
+    // Lange nichts eingetragen: kein „0 von 11“.
+    expect(sum([bench(200)])).toBeNull();
   });
 
   it('wieder da: erstes Training nach zwei Wochen, nicht das zweite und nicht das allererste', () => {
@@ -37,6 +39,9 @@ describe('Deine Wochen', () => {
     expect(isReturn(lib([now, old]), now)).toBe(true);
     expect(isReturn(lib([now, bench(2), old]), now)).toBe(false);
     expect(isReturn(lib([now, bench(13)]), now)).toBe(false);
+    // Kalendertage: Die Uhrzeit spielt keine Rolle.
+    const later = { ...old, startTime: old.startTime + 3 * 3_600_000 };
+    expect(isReturn(lib([now, later]), now)).toBe(true);
     expect(isReturn(lib([now]), now)).toBe(false);
   });
 });

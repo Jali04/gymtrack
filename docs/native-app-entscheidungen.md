@@ -118,7 +118,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Auf der Trainingsseite steht der Stand von heute, dahinter der Verlauf über 7, 30 und 90 Tage. Ohne Tagesziel und ohne Serie.
 - Einen Lauf zeichnet die App selbst auf: Zeit, Strecke und Tempo, auch auf dem Sperrbildschirm.
 - GPS läuft nur während eines Laufs, nicht in der Pause. Nach 20 Minuten ohne messbare Bewegung pausiert die App von selbst. Zeit zieht sie dabei nur ab, wenn man nach dem Laufen wirklich stand.
-- Der genaue Weg bleibt auf dem Handy, ohne Karte im Hintergrund. In die Cloud gehen höchstens Kilometer, Zeit und Tempo.
+- Der genaue Weg bleibt auf dem Handy, ohne Karte im Hintergrund. Einzige Ausnahme: Man nimmt seine Form selbst in das Bild zum Teilen auf. In die Cloud gehen höchstens Kilometer, Zeit und Tempo.
 - Steht „Laufen“ im Training (aus einer Vorlage oder später hinzugefügt), kann man den Lauf dort „Mit GPS aufzeichnen“ oder wie bisher selbst eintragen (Jali, 2026-12-29). Beides landet in diesem einen Training: ein Lauf ist ein Satz, Eingetragenes wird nie überschrieben. Die Vorlage selbst bleibt unverändert.
 - „Lauf starten“ bleibt zusätzlich auf der Trainingsseite, für einen Lauf ohne Training (Jali, 2026-12-30). Läuft ein Training, ist die Zeile ausgeblendet.
 - Während einer Aufnahme startet keine Satzpause. Nach dem Lauf kommt sie nur, wenn noch ein Laufabschnitt offen ist.
@@ -141,6 +141,6 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Ein Satz mit echtem Rekord schimmert einmal und bleibt im Training golden, mit Pokal. Geschätzte Rekorde bleiben ruhig.
 - Nicht gewünscht: Feed, Ranglisten, tägliche Serien, Konfetti, Stufen, eine wachsende Figur und Werbung.
 - „Deine Wochen“ zeigt die letzten zwölf Wochen als Muskelfiguren. Krank, Urlaub und Deload sind eine Farbe statt einer Lücke. Zu finden auf der Trainingsseite und unter Fortschritt.
-- „In 9 von 10 möglichen Wochen trainiert“ ersetzt die Wochenserie. Möglich heißt ohne Wochen mit Pause (krank ab einem Tag, Urlaub und Deload ab drei), trainiert heißt mindestens ein Training. Die laufende Woche zählt erst, wenn schon trainiert ist.
+- „In 9 von 10 möglichen Wochen trainiert“ ersetzt die Wochenserie. Möglich heißt ohne Wochen mit Pause (krank ab einem Tag, Urlaub und Deload ab drei), trainiert heißt mindestens ein Training, reine Mobility zählt wie beim Wochenziel nicht. Die laufende Woche zählt erst, wenn schon trainiert ist.
 - Nach mindestens zwei Wochen Pause steht beim ersten Training ein ruhiger Satz. Er nennt keine verpassten Tage.
 - Ein Training lässt sich als Bild teilen. Es entsteht auf dem Gerät, wird vorher gezeigt und enthält keinen Link. Gewichte und Strecke sind aus, bis man sie dazunimmt. Die App lädt nichts hoch.

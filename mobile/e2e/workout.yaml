@@ -375,7 +375,7 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 08c-bild-mit-gewicht
 - tapOn: 'Teilen'
 - extendedWaitUntil:
-    notVisible: 'Vorschau des Bildes'
+    notVisible: 'Vorschau des Bildes.*'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 4000
@@ -383,11 +383,16 @@ name: Training von Anfang bis Ende
 - tapOn:
     text: 'Schließen|Close'
     optional: true
-- tapOn:
-    point: '50%,8%'
+# Nur wenn das Menü noch offen ist: Sonst schlösse der Tipp die Seite dahinter.
+- runFlow:
+    when:
+      notVisible: 'Vorschau des Bildes.*'
+    commands:
+      - tapOn:
+          point: '50%,8%'
 - waitForAnimationToEnd:
     timeout: 3000
-- assertVisible: 'Vorschau des Bildes'
+- assertVisible: 'Vorschau des Bildes.*'
 - tapOn: 'Schließen'
 - assertVisible: 'Geschafft'
 - tapOn: 'Schließen'

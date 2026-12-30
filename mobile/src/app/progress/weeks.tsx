@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import { filmWeeks } from '../../core/weeks';
-import { WeekFilm, weeksText } from '../../features/WeekFilm';
+import { AwayLegend, WeekFilm, weeksText } from '../../features/WeekFilm';
 import { t } from '../../lib/i18n';
 import { fullLibrary, isReady, useApp } from '../../state/store';
 import { Empty, Text } from '../../ui/kit';
@@ -21,10 +21,8 @@ export default function Weeks() {
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.l }}>
       {text && <Text variant="title" accessibilityRole="header">{text}</Text>}
       <WeekFilm weeks={weeks} />
-      <View style={{ gap: space.xs }}>
-        <Text variant="small" color="muted">{t('weeksLegend')}</Text>
-        <Text variant="small" color="muted">{t('weeksAway')}</Text>
-      </View>
+      <Text variant="small" color="muted">{t('weeksLegend')}</Text>
+      <AwayLegend weeks={weeks} />
     </ScrollView>
   );
 }

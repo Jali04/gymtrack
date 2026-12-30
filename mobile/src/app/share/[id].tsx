@@ -1,12 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Switch, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type Svg from 'react-native-svg';
 
 import { NOTHING_EXTRA } from '../../core/share-image';
-import { SHARE_HEIGHT, SHARE_WIDTH, shareExtras, ShareImage, shareRoute } from '../../features/ShareImage';
-import { shareFile } from '../../lib/files';
+import { SHARE_HEIGHT, SHARE_WIDTH, shareExtras, ShareImage, shareRoute, shareSpoken } from '../../features/ShareImage';
+import { clearExports, shareFile } from '../../lib/files';
 import { t } from '../../lib/i18n';
 import { storage } from '../../state/storage';
 import { figureOf, fullLibrary, langOf, unitOf, useApp } from '../../state/store';
@@ -29,6 +29,8 @@ export default function ShareWorkout() {
   const [options, setOptions] = useState(NOTHING_EXTRA);
   const [busy, setBusy] = useState(false);
   const [routes] = useState(() => storage.routesOf(scope, id));
+  // iOS meldet nicht jeden Abbruch im Teilen-Menü. Beim Verlassen der Seite ist es sicher zu.
+  useEffect(() => clearExports, []);
   const { width, height } = useWindowDimensions();
   const workout = library.workouts.find((w) => w.id === id);
   if (!workout) return null;
@@ -44,22 +46,24 @@ export default function ShareWorkout() {
         setTimeout(() => failed(new Error('timeout')), 8000);
         image.current!.toDataURL((data) => (data ? done(data) : failed(new Error('empty'))), { width: SHARE_WIDTH, height: SHARE_HEIGHT });
       });
-      await shareFile('dscpln.png', png.replace(/\s/g, ''), 'base64');
+      // Nicht auf das Menü warten, sonst bliebe der Knopf nach einem stillen Abbruch hängen.
+      void shareFile('dscpln.png', png.replace(/\s/g, ''), 'base64').catch(() => notice(t('shareFailed')));
     } catch {
       notice(t('shareFailed'));
     } finally {
       setBusy(false);
     }
   };
+  const shown = { library, workout, route, options, unit, lang };
   const toggle = (key: keyof typeof options, label: string) => (
     <Switch value={options[key]} onValueChange={(on) => setOptions({ ...options, [key]: on })} accessibilityLabel={label} trackColor={{ true: c.accentText }} />
   );
   return (
     <View style={{ flex: 1, paddingBottom: insets.bottom + space.s }}>
       <ScrollView contentContainerStyle={{ padding: space.l, gap: space.l }}>
-        <View accessible accessibilityRole="image" accessibilityLabel={t('sharePreview')} style={{ alignSelf: 'center', width: SHARE_WIDTH * scale, height: SHARE_HEIGHT * scale, borderRadius: radius.card, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
+        <View accessible accessibilityRole="image" accessibilityLabel={shareSpoken(shown)} style={{ alignSelf: 'center', width: SHARE_WIDTH * scale, height: SHARE_HEIGHT * scale, borderRadius: radius.card, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
           <View style={{ width: SHARE_WIDTH, height: SHARE_HEIGHT, transform: [{ scale }], transformOrigin: 'top left' }}>
-            <ShareImage ref={image} library={library} workout={workout} route={route} options={options} figure={figure} unit={unit} lang={lang} />
+            <ShareImage ref={image} {...shown} figure={figure} />
           </View>
         </View>
         {(extras.weights || extras.route) && (
