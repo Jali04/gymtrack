@@ -16,7 +16,7 @@ import { runDetails } from './run';
 const PAD = 14;
 
 /** Umriss der Strecke, Norden ist oben. Ohne Karte, denn dafür ginge der Ort an einen Kartendienst. */
-function outline({ lines }: Route, width: number, height: number) {
+export function outline({ lines }: Route, width: number, height: number) {
   const all = lines.flat();
   const lats = all.map(([lat]) => lat);
   const lons = all.map(([, lon]) => lon);

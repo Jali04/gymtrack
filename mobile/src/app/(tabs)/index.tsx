@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { entryName, templateExercises } from '../../core/exercises';
 import { absenceOn, comebackPlan, dayKey, type ComebackPlan } from '../../core/ease';
 import { clock } from '../../core/format';
+import { dueMuscles, weekGlow } from '../../core/glow';
 import { weeklyGoal } from '../../core/progress';
 import { todaysPlan } from '../../core/program';
 import { isRun } from '../../core/run';
@@ -12,6 +13,7 @@ import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '
 import { isForgotten, newWorkout, openItems, repeatWorkout, thisWeek, workoutFromTemplate, workoutFromUnit } from '../../core/workout';
 import { ABSENCE_COLOR, ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
 import { askDiscard, finishWorkout } from '../../features/finish';
+import { glowNames, GlowFigure } from '../../features/GlowFigure';
 import { mobilityText } from '../../features/history';
 import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
@@ -19,6 +21,7 @@ import { MovementRows, RunCard } from '../../features/Movement';
 import { StarterTemplates } from '../../features/StarterTemplates';
 import { begin, exerciseCount, previewTemplate } from '../../features/TemplateRow';
 import { SyncProblem } from '../../features/SyncProblem';
+import { GoalBar, WeekGlow } from '../../features/WeekGlow';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -54,20 +57,22 @@ export default function TrainingScreen() {
   // Wer krank ist, bekommt kein Training vorgeschlagen. Das Programm wartet.
   const sick = absence?.mode === 'sick';
   const comeback = comebackPlan(library, Date.now());
+  // Die Figur steht nur einmal auf der Seite: in der Karte von heute, sonst bei der Woche.
+  const showsFigure = today.kind === 'template';
   const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
   // Einen Lauf wiederholt man mit „Laufen“, nicht mit leeren Sätzen.
   const last = library.workouts.find((w) => !isRun(library, w));
 
   return (
     <Screen title={t('tabTraining')} right={<SettingsButton />}>
-      {ready && <WeekLine library={library} today={date} />}
+      {ready && (showsFigure || current || sick ? <WeekLine library={library} today={date} /> : <WeekGlow library={library} now={date.getTime()} />)}
       {ready && <SyncProblem />}
       <RunCard />
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
           {absence && <AbsenceCard absence={absence} />}
           {comeback && !sick && <ComebackCard library={library} plan={comeback} />}
-          {today.kind === 'template' && !sick && <TodayCard library={library} {...today} quiet={!!comeback} />}
+          {today.kind === 'template' && !sick && <TodayCard library={library} {...today} now={date.getTime()} quiet={!!comeback} />}
           {today.kind === 'rest' && !sick && (
             <Card>
               <Text variant="label" color="accentText">{t('today')}</Text>
@@ -113,7 +118,6 @@ export default function TrainingScreen() {
 }
 
 function WeekLine({ library, today }: { library: Library; today: Date }) {
-  const c = useColors();
   const { workouts, mobility } = thisWeek(library, today);
   const parts = [
     workouts && (workouts === 1 ? t('workoutCount') : t('workoutsCount', { n: workouts })),
@@ -123,20 +127,22 @@ function WeekLine({ library, today }: { library: Library; today: Date }) {
   const goal = weeklyGoal(library);
   return (
     <View style={styles.line}>
-      <View accessible accessibilityLabel={t('goalOf', { n: workouts, goal })} style={styles.dots}>
-        {Array.from({ length: goal }, (_, i) => (
-          <View key={i} style={[styles.dot, i < workouts ? { backgroundColor: c.accentText } : { borderWidth: 1.5, borderColor: c.muted }]} />
-        ))}
-      </View>
+      <GoalBar done={workouts} goal={goal} small />
       <Text color="muted" style={{ flex: 1 }}>{`${t('thisWeek')}: ${parts.join(' · ')}`}</Text>
     </View>
   );
 }
 
-function TodayCard({ library, program, template, done, quiet }: { library: Library; program: Program; template: Template; done: boolean; quiet: boolean }) {
+/** Mehr Namen würden die Karte überladen, die Figur zeigt alle. */
+const SHOWN_MUSCLES = 3;
+
+function TodayCard({ library, program, template, done, now, quiet }: { library: Library; program: Program; template: Template; done: boolean; now: number; quiet: boolean }) {
   // Der Reihe nach steht hier schon das nächste Training, an festen Tagen das von heute.
   const label = done && !program.inOrder ? 'doneToday' : program.inOrder ? 'upNext' : 'today';
   const c = useColors();
+  const levels = weekGlow(library, now);
+  const due = dueMuscles(library, template);
+  const finished = done && !program.inOrder;
   return (
     <Card style={[{ gap: space.l }, !(done || quiet) && { backgroundColor: c.accentSoft }]}>
       {done && program.inOrder && (
@@ -150,10 +156,13 @@ function TodayCard({ library, program, template, done, quiet }: { library: Libra
           <Text variant="label" color="accentText">{t(label)}</Text>
           <Text variant={done ? 'title' : 'hero'}>{template.name}</Text>
           <Text color="muted">{exerciseCount(templateExercises(library, template).length)}</Text>
+          {due.length > 0 && !finished && <Text variant="small" color="muted">{t('dueToday', { names: glowNames(due, SHOWN_MUSCLES).join(', ') })}</Text>}
+          {finished && <Icon name="checkmark" size={22} color="accentText" />}
         </View>
-        <Icon name={done && !program.inOrder ? 'checkmark' : 'chevron.right'} size={done && !program.inOrder ? 22 : 14} color={done && !program.inOrder ? 'accentText' : 'muted'} />
+        {/* Rot: diese Woche trainiert. Grüner Rand: heute dran. */}
+        <GlowFigure levels={levels} due={finished ? [] : due} height={120} />
       </Tap>
-      {!(done && !program.inOrder) && (
+      {!finished && (
         <Button label={t('start')} accessibilityLabel={t('startNamed', { name: template.name })} icon="play.fill" kind={done || quiet ? 'secondary' : 'primary'} onPress={() => begin(workoutFromTemplate(library, template))} />
       )}
     </Card>
@@ -265,7 +274,5 @@ function RunningCard({ workout }: { workout: Workout }) {
 
 /** Direkt nach dem Anmelden, bis Übungen und Vorlagen aus dem Konto da sind. */
 const styles = StyleSheet.create({
-  dots: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: 90, gap: space.xs },
-  dot: { width: 9, height: 9, borderRadius: 5 },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
 });

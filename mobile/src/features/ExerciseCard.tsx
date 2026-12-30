@@ -7,6 +7,7 @@ import { plannedByClaude } from '../core/ease';
 import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, isUnilateral, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
+import { goldenSets } from '../core/glow';
 import { isRunEntry } from '../core/run';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { entryTarget } from '../core/targets';
@@ -154,6 +155,7 @@ export function ExerciseCard({
     else onMessage(t(result === 'noWeight' ? 'warmupNoWeight' : 'warmupTooLight'));
   };
 
+  const golden = goldenSets(library, workout, entry);
   const counts = { N: 0, W: 0, D: 0 };
   return (
     <View ref={card} collapsable={false}>
@@ -207,6 +209,7 @@ export function ExerciseCard({
                 fields={fields}
                 effort={effort}
                 asking={asking}
+                golden={golden[k]}
                 onEffort={() => {
                   inputRegistry.close();
                   setManual({ during: auto, open: asking ? null : set.key ?? null });

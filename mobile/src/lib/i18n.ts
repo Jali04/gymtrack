@@ -219,6 +219,10 @@ const de = {
   weightAverage: '7-Tage-Schnitt', weightUntil: 'bis {date}', weightLatest: 'Letzte Messung', weightTrend: '{change} {unit} gegenüber vor 4 Wochen', weightSteady: 'Etwa gleich wie vor 4 Wochen', noWeight: 'Noch nichts eingetragen', noWeightBody: 'Trag dein Gewicht ein, wann immer du magst. Am besten vergleichbar ist es morgens vor dem Frühstück.',
   weightWhy: 'Das Gewicht schwankt von Tag zu Tag, auch ohne dass sich am Körper etwas ändert. Deshalb zeigt die Kurve den Schnitt von je 7 Tagen.', measurements: 'Messungen', moreMeasurements: 'Ältere anzeigen', weightSummary: 'Körpergewicht im Schnitt: von {from} auf {to}', weightOneMore: 'Ab dem zweiten Tag siehst du hier eine Kurve.', weightNoneInRange: 'In diesem Zeitraum gibt es zu wenige Messungen für eine Kurve.',
   weightInvalid: 'Bitte ein Gewicht zwischen {from} und {to} {unit} eintragen.', fatInvalid: 'Körperfett bitte zwischen {from} und {to} % eintragen oder frei lassen.', deleteMeasurement: 'Messung löschen', deleteMeasurementTitle: 'Messung löschen?', deleteMeasurementBody: 'Sie verschwindet auch aus deinem Konto.',
+  // Karten nach dem Training und Muskelfigur
+  trainedToday: 'Heute trainiert', alsoTrained: 'Dazu {names}', dueToday: 'Dran: {names}', trainedThisWeek: 'Diese Woche trainiert: {names}', andMore: '{names} und {n} mehr', cardOf: 'Karte {i} von {n}',
+  recordFor: 'Rekord bei {name}', moreThanEver: '{diff} mehr als je zuvor', oneMoreRecord: 'Dazu 1 weiterer Rekord', moreRecords: 'Dazu {n} weitere Rekorde',
+  betterThanLast: 'Mehr als beim letzten Mal', withWeight: 'mit {weight}', yourRun: 'Dein Lauf',
   // Fortschritt
   tabProgress: 'Fortschritt', noProgress: 'Noch nichts zu sehen', noProgressBody: 'Nach deinem ersten Training siehst du hier, wie es läuft.',
   goalOf: '{n} von {goal} Trainings', goalReached: 'Wochenziel erreicht', weeksShown: 'Trainings je Woche', weekPaused: 'Pause', streakWeeks: '{n} Wochen in Folge am Ziel', streakWeek: '1 Woche am Ziel', weekOf: 'Woche ab {date}', goalLine: 'Ziel: {goal}',
@@ -462,6 +466,10 @@ const en: Record<TextKey, string> = {
   weightAverage: '7-day average', weightUntil: 'up to {date}', weightLatest: 'Latest measurement', weightTrend: '{change} {unit} compared to 4 weeks ago', weightSteady: 'About the same as 4 weeks ago', noWeight: 'Nothing added yet', noWeightBody: 'Add your weight whenever you like. Mornings before breakfast are easiest to compare.',
   weightWhy: 'Weight goes up and down from day to day, even when your body has not changed. That is why the curve shows the average of 7 days.', measurements: 'Measurements', moreMeasurements: 'Show older', weightSummary: 'Average body weight: from {from} to {to}', weightOneMore: 'You will see a curve here from the second day on.', weightNoneInRange: 'There are too few measurements in this period for a curve.',
   weightInvalid: 'Please enter a weight between {from} and {to} {unit}.', fatInvalid: 'Please enter body fat between {from} and {to} % or leave it empty.', deleteMeasurement: 'Delete measurement', deleteMeasurementTitle: 'Delete measurement?', deleteMeasurementBody: 'It is removed from your account too.',
+  // Karten nach dem Training und Muskelfigur
+  trainedToday: 'Trained today', alsoTrained: 'Also {names}', dueToday: 'Up: {names}', trainedThisWeek: 'Trained this week: {names}', andMore: '{names} and {n} more', cardOf: 'Card {i} of {n}',
+  recordFor: 'Record for {name}', moreThanEver: '{diff} more than ever before', oneMoreRecord: 'Plus 1 more record', moreRecords: 'Plus {n} more records',
+  betterThanLast: 'More than last time', withWeight: 'at {weight}', yourRun: 'Your run',
   // Fortschritt
   tabProgress: 'Progress', noProgress: 'Nothing to see yet', noProgressBody: 'After your first workout you can see here how it is going.',
   goalOf: '{n} of {goal} workouts', goalReached: 'Weekly goal reached', weeksShown: 'Workouts per week', weekPaused: 'Break', streakWeeks: '{n} weeks on target in a row', streakWeek: '1 week on target', weekOf: 'Week of {date}', goalLine: 'Goal: {goal}',

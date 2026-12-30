@@ -352,6 +352,14 @@ name: Training von Anfang bis Ende
 - tapOn:
     text: 'Fertig'
     optional: true
+# Zuerst die Karte mit den Muskeln, dann die Übersicht. Einen Rekord gibt es beim ersten Mal nicht.
+- extendedWaitUntil:
+    visible: 'Heute trainiert'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 07b-muskeln
+- tapOn: 'Weiter'
 - assertVisible: 'Geschafft'
 - takeScreenshot: 08-zusammenfassung
 - tapOn: 'Schließen'

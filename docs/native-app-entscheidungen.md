@@ -131,3 +131,12 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Einseitig: Man trägt die Werte einer Seite ein, ein Satz gilt für beide. Links und rechts werden nicht getrennt erfasst. Der Hinweis im Training sagt das ausdrücklich („1 Satz = links und rechts“), denn „Werte je Seite“ klang, als gelte ein Satz nur für eine Seite.
 - Bei festen Gewichten entfällt der Scheibenrechner. Bei freien Gewichten rechnet er ohne Stange, das Eigengewicht der Maschine ist einstellbar. Ist die Übung zusätzlich einseitig, entfällt er, weil je nach Bauart anders aufgelegt wird.
 - Beim Beenden merkt sich das Training, ob die Werte je Seite gelten. Wird eine Übung später umgestellt, bleiben alte Trainings, wie sie waren.
+
+## Die App bekommt ein Gesicht (Jali, 2026-12-30)
+- Drei Farben haben eine feste Bedeutung: Limette heißt „du tust etwas“, Glutrot „dein Körper hat gearbeitet“, Gold „Rekord“.
+- Nach dem Training kommen höchstens drei Karten im Vollbild: die Muskeln von heute leuchten nacheinander auf, dann der beste Moment (ein Rekord oder mehr als beim letzten Mal), dann die Woche mit der Übersicht. Tippen blättert weiter, „Überspringen“ führt direkt zur Übersicht. Was es nicht gibt, bekommt keine Karte, und schlechtere Werte zeigt die App nicht.
+- Bei einem aufgezeichneten Lauf zeichnet sich stattdessen die Strecke. Sie bleibt auf dem Gerät.
+- Wer krank ist, im Deload oder beim Wiedereinstieg trainiert, sieht wie bisher nur die ruhige Seite.
+- Auf der Trainingsseite steht die Muskelfigur in der Karte von heute: rot ist diese Woche trainiert, der grüne Rand ist heute dran. Ohne Programm steht sie bei der Woche. Über 20 Sätzen leuchtet ein Muskel nicht stärker.
+- Ein Satz mit echtem Rekord schimmert einmal und bleibt im Training golden, mit Pokal. Geschätzte Rekorde bleiben ruhig.
+- Nicht gewünscht: Feed, Ranglisten, tägliche Serien, Konfetti, Stufen, eine wachsende Figur und Werbung.

@@ -320,7 +320,7 @@ export const levelOf = (sets: number): Level =>
 /** Arbeiten bei vielen Übungen mit, ohne dass es in den Sätzen steht: Wenig Sätze sind hier kein Hinweis. */
 export const HELPERS = ['forearms', 'adductors', 'lower_back', 'delts_front'];
 
-function sharesOf(lib: Library, entry: WorkoutEntry): MuscleShares {
+export function sharesOf(lib: Library, entry: WorkoutEntry): MuscleShares {
   const ex = entry.isCustom ? undefined : findExercise(lib, entry.exId);
   if (ex) return groupShares(lib, ownMuscles(lib, ex) ?? detectedMuscles(lib, ex));
   return groupShares(lib, detectedMuscles(lib, { name: (entry.isCustom ? entry.customName : entry.exName) ?? '', category: entry.customCategory ?? '' }));

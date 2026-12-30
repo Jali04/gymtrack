@@ -62,7 +62,7 @@ function Screens() {
       {/* Seitenblatt: nach unten wischen legt das Training beiseite, es läuft weiter. */}
       <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: CancelButton }} />
-      <Stack.Screen name="summary" options={{ presentation: 'modal', headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="summary" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name="run/index" options={{ presentation: 'modal', title: t('run'), headerLeft: CloseButton }} />
       <Stack.Screen name="run/[id]" options={{ title: t('runFromHealth') }} />
       <Stack.Screen name="steps" options={{ title: t('steps'), fullScreenGestureEnabled: false }} />
