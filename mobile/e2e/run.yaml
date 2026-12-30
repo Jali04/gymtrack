@@ -58,8 +58,13 @@ name: Lauf aufzeichnen und Schritte verbinden
 - tapOn: 'Lauf beenden'
 - tapOn: 'Beenden und speichern'
 - extendedWaitUntil:
-    visible: 'Stark!|Gut gemacht.*|Schließen'
+    visible: 'Dein Lauf'
     timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 21e-strecke-gezeichnet
+- tapOn: 'Weiter'
+- assertVisible: 'Geschafft'
 - takeScreenshot: 22-lauf-gespeichert
 - tapOn: 'Schließen'
 - tapOn: 'Verlauf.*'
@@ -118,6 +123,10 @@ name: Lauf aufzeichnen und Schritte verbinden
 - tapOn:
     text: 'Fertig'
     optional: true
+- extendedWaitUntil:
+    visible: 'Dein Lauf'
+    timeout: 15000
+- tapOn: 'Weiter'
 - extendedWaitUntil:
     visible: 'Geschafft'
     timeout: 15000

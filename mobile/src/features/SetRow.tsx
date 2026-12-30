@@ -12,8 +12,8 @@ import { haptic } from '../lib/haptics';
 import { workoutActions } from '../state/store';
 import { menu } from '../ui/dialogs';
 import { Icon, Tap, Text } from '../ui/kit';
-import { Pop, Tint } from '../ui/motion';
-import { radius, space, TOUCH, useColors } from '../ui/theme';
+import { Pop, Shine, Tint } from '../ui/motion';
+import { radius, RECORD, space, TOUCH, useColors } from '../ui/theme';
 import { useNow } from '../ui/useNow';
 import { inputRegistry, type Measurable } from './input-registry';
 
@@ -93,12 +93,14 @@ export const SetActions = createContext<Pick<typeof workoutActions, 'updateSet' 
 export const ScrollContext = createContext<(by: number) => void>(() => {});
 
 export function SetRow({
-  entry, index, number, set, ghost, type, fields, effort, asking, onEffort, onHold, onToggle, onRemove,
+  entry, index, number, set, ghost, type, fields, effort, asking, golden, onEffort, onHold, onToggle, onRemove,
 }: {
   entry: number; index: number; number: number; set: WorkoutSet; ghost?: WorkoutSet; type: ExType;
   fields: FieldDef[]; effort: boolean; asking: boolean; onEffort: () => void; onRemove: () => void;
   /** Nur im laufenden Training: Zeit stoppen und abhaken */
   onHold?: () => void; onToggle?: () => void;
+  /** Neuer Rekord: Die Zeile schimmert einmal und bleibt golden. */
+  golden?: boolean;
 }) {
   const c = useColors();
   const { updateSet } = useContext(SetActions);
@@ -132,11 +134,15 @@ export function SetRow({
         </Tap>
       )}>
       <View style={[styles.row, !onToggle && styles.flush, { backgroundColor: c.card }]}>
-        <Tint on={!!set.done} color={c.accentSoft} />
-        <Tap onPress={openMenu} accessibilityLabel={kind === 'N' ? `${setName}, ${kindName}` : setName} style={styles.kind}>
-          <Text variant="headline" color={kind === 'N' ? 'muted' : 'warn'}>
-            {kind === 'N' ? number : t(kind === 'W' ? 'warmupShort' : 'dropShort')}
-          </Text>
+        <Tint on={!!set.done && !golden} color={c.accentSoft} />
+        <Tint on={!!golden} color={c.goldSoft} />
+        <Shine on={!!golden} />
+        <Tap onPress={openMenu} accessibilityLabel={[setName, kind === 'N' && kindName, golden && t('record')].filter(Boolean).join(', ')} style={styles.kind}>
+          {golden ? <Pop on atStart><Icon name="trophy.fill" size={20} color="gold" /></Pop> : (
+            <Text variant="headline" color={kind === 'N' ? 'muted' : 'warn'}>
+              {kind === 'N' ? number : t(kind === 'W' ? 'warmupShort' : 'dropShort')}
+            </Text>
+          )}
         </Tap>
         {fields.map((f, column) => (
           <Field key={f.key} def={f} name={setName} column={column} entry={entry} index={index} set={set} ghost={ghost} />
@@ -160,7 +166,7 @@ export function SetRow({
             accessibilityState={{ checked: !!set.done }}
             accessibilityLabel={`${setName} ${t('done')}`}
             style={styles.checkArea}>
-            <Pop on={!!set.done} style={[styles.check, set.done ? { backgroundColor: c.accent } : { borderWidth: 2, borderColor: c.muted }]}>
+            <Pop on={!!set.done} style={[styles.check, set.done ? { backgroundColor: golden ? RECORD : c.accent } : { borderWidth: 2, borderColor: c.muted }]}>
               {set.done && <Icon name="checkmark" size={15} color="onAccent" />}
             </Pop>
           </Tap>

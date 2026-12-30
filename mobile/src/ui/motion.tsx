@@ -1,10 +1,12 @@
 // Kleine Bewegungen. Reanimated springt bei „Bewegung reduzieren“ von selbst gleich ans Ende.
 import { useIsFocused } from 'expo-router';
-import { useEffect, useRef, type PropsWithChildren } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { radius, useColors } from './theme';
+import { radius, RECORD, useColors } from './theme';
+import { useStill } from './useStill';
 
 /** Federt einmal, wenn `on` wahr wird. Beim ersten Zeigen bleibt es ruhig, außer mit `atStart`. */
 export function Pop({ on, atStart, style, children }: PropsWithChildren<{ on: boolean; atStart?: boolean; style?: StyleProp<ViewStyle> }>) {
@@ -65,4 +67,58 @@ export function Column({ height, style }: { height: number; style?: StyleProp<Vi
   }, [height, shown, focused]);
   const animated = useAnimatedStyle(() => ({ height: shown.value }));
   return <Animated.View style={[style, animated]} />;
+}
+
+const SHINE = 140;
+
+/** Goldener Schein, der einmal über eine Zeile zieht, wenn `on` wahr wird. Beim ersten Zeigen bleibt es ruhig. */
+export function Shine({ on }: { on: boolean }) {
+  const [width, setWidth] = useState(0);
+  const x = useSharedValue(-SHINE);
+  const before = useRef(on);
+  useEffect(() => {
+    if (on && !before.current) {
+      x.value = -SHINE;
+      x.value = withTiming(width, { duration: 900, easing: Easing.inOut(Easing.quad) });
+    }
+    before.current = on;
+  }, [on, width, x]);
+  const animated = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return (
+    <View pointerEvents="none" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+      {on && (
+        <Animated.View style={[{ width: SHINE, height: '100%' }, animated]}>
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor={RECORD} stopOpacity={0} />
+                <Stop offset="0.5" stopColor={RECORD} stopOpacity={0.7} />
+                <Stop offset="1" stopColor={RECORD} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#shine)" />
+          </Svg>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+/** Läuft einmal weich von 0 bis 1, für Zahlen und Linien. Bei „Bewegung reduzieren“ sofort 1. */
+export function useProgress(duration: number, delay = 0): number {
+  const still = useStill();
+  const [part, setPart] = useState(0);
+  useEffect(() => {
+    if (still) return;
+    let frame = 0;
+    const from = Date.now() + delay;
+    const step = () => {
+      const linear = Math.min(1, Math.max(0, (Date.now() - from) / duration));
+      setPart(1 - (1 - linear) ** 3);
+      if (linear < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [still, duration, delay]);
+  return still ? 1 : part;
 }

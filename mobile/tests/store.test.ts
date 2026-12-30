@@ -172,6 +172,19 @@ it('geänderte Werte verlieren den Rekord, geleerte den Haken', () => {
   expect(sets()[0].done).toBe(false);
 });
 
+it('ein korrigierter Rekord bleibt einer, sobald das Feld verlassen ist', () => {
+  const { sets, updateSet, checkSet, settleSet } = withHistory();
+  updateSet(0, 0, { weight: 85 });
+  checkSet(0, 0);
+  updateSet(0, 0, { weight: 87.5 });
+  expect(sets()[0]).not.toHaveProperty('pr');
+  settleSet(0, 0);
+  expect(sets()[0].pr).toBe(true);
+  updateSet(0, 0, { weight: 70 });
+  settleSet(0, 0);
+  expect(sets()[0]).not.toHaveProperty('pr');
+});
+
 it('Dropsatz kommt vor dem Supersatz-Partner und ohne Pause', () => {
   const app = boot();
   const { start, addSet, updateSet, completeSet } = app.workoutActions;
