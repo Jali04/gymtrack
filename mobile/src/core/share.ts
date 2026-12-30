@@ -4,16 +4,16 @@ import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
 
 import { same } from './edits';
 import { editedExercise, fixedDomain, legacyCategory, newForm } from './exercise-edit';
-import { categoryDomain, categoryType, emptyLibrary, exerciseDomain, exerciseType, findExercise, fold, isArchived, templateExercises } from './exercises';
+import { categoryDomain, categoryType, emptyLibrary, exerciseDomain, exerciseType, findExercise, fold, isArchived, isUnilateral, machineOf, templateExercises } from './exercises';
 import { detectedMuscles, ownMuscles, readSelection } from './muscles';
 import { daysOf, programOf, unitsOf } from './program';
 import { targetOf } from './targets';
-import { EX_TYPES, type Exercise, type ExerciseFlags, type ExType, type Library, type Program, type Template } from './types';
+import { EX_TYPES, MACHINES, type Exercise, type ExerciseFlags, type ExType, type Library, type Machine, type Program, type Template } from './types';
 import type { MuscleShares } from './muscle-data';
 
 const MAX = { code: 200_000, bytes: 2_000_000, name: 80, templates: 7, exercises: 200 };
 
-interface SharedExercise { id: string; name: string; type: ExType; domain: 'gym' | 'mobility'; muscles: MuscleShares | null }
+interface SharedExercise { id: string; name: string; type: ExType; domain: 'gym' | 'mobility'; muscles: MuscleShares | null; unilateral: boolean; machine: Machine | null }
 export interface Shared {
   /** null, wenn nur eine Vorlage geteilt wurde */
   program: Program | null;
@@ -35,7 +35,11 @@ function sharedExercises(lib: Library, templates: Template[]) {
   return [...used.values()].map((x) => {
     const muscles = ownMuscles(lib, x);
     const [type, domain] = [exerciseType(lib, x), exerciseDomain(lib, x)];
-    return { id: x.id, name: x.name, category: legacyCategory(type, domain), type, domain, ...(muscles && { muscles }) };
+    const machine = machineOf(lib, x.id);
+    return {
+      id: x.id, name: x.name, category: legacyCategory(type, domain), type, domain,
+      ...(muscles && { muscles }), ...(isUnilateral(lib, x.id) && { unilateral: true }), ...(machine && { machine }),
+    };
   });
 }
 const sharedTemplate = (lib: Library, x: Template) => {
@@ -91,7 +95,10 @@ function readExercise(raw: Raw): SharedExercise[] {
   const domain = fixedDomain(type) ?? (raw.domain === 'gym' || raw.domain === 'mobility' ? raw.domain : categoryDomain(blank, category));
   const muscles = Object.fromEntries(Object.entries(readSelection(blank, raw.muscles, detectedMuscles(blank, { name, category })))
     .map(([group, share]) => [group, Math.min(share, 1)]));
-  return [{ id, name, type, domain, muscles: Object.keys(muscles).length ? muscles : null }];
+  return [{
+    id, name, type, domain, muscles: Object.keys(muscles).length ? muscles : null,
+    unilateral: raw.unilateral === true, machine: MACHINES.find((x) => x === raw.machine) ?? null,
+  }];
 }
 
 function readTemplate(raw: Raw, known: Set<string>): Template[] {
@@ -155,7 +162,7 @@ export function sharedItems(lib: Library, shared: Shared, newId: () => string): 
     const id = found?.id ?? newId();
     ids.set(x.id, id);
     if (!found) {
-      const form = { ...newForm(x.name, x.domain), type: x.type, muscles: x.muscles };
+      const form = { ...newForm(x.name, x.domain), type: x.type, muscles: x.muscles, unilateral: x.unilateral, machine: x.machine, ...(x.machine && { bodyweight: false }) };
       const made = editedExercise(lib, undefined, id, form, form);
       known.set(key, made.exercise);
       exercises.push({ ...made, flags: { ...made.flags, type: x.type, domain: x.domain } });

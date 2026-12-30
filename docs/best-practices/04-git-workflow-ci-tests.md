@@ -82,7 +82,7 @@ Faustregel: **Jeder Bugfix bekommt einen Test, der den Bug vorher gezeigt hätte
 Beim Umbau von „Sichern“ wurden in `js/sync.js` nebenbei die Mappings für `supplements` und `supplement_log` gelöscht. Die Commit-Nachricht erwähnte das nicht, CI war grün, und zwei Releases lang synchronisierten Supplements nicht mehr. Gefunden hat es erst ein Code-Review (behoben in PR #73). Daraus:
 - **`tools/check-sync.mjs` läuft in CI.** Jede Tabelle in `LOCAL_DB_KEYS` braucht ein Mapping, oder sie steht mit Begründung in `NOT_SYNCED`. Wer eine Tabelle bewusst aus dem Sync nimmt, muss das dort eintragen, sichtbar im Review.
 - **Diff vor dem Merge lesen**, besonders gelöschte Zeilen. „Ganze Datei neu schreiben“ ist die häufigste Ursache solcher Verluste; lieber gezielte Änderungen.
-- Bei Sync, Auth, RLS, MCP und Datenformaten die Agent-Reviews aus `CLAUDE.md` laufen lassen (`database-engineer`, `security-reviewer`, `qa-engineer`).
+- Bei Sync, Auth, RLS, MCP und Datenformaten nie nur die kleine Prüfung: Es gilt die Stufe „Sensibel“ oder „Groß“ aus [`CLAUDE.md`](../../CLAUDE.md#prüfungen-nach-größe-pflicht).
 - Mittelfristig: Round-Trip-Tests je Mapping (siehe Checkliste P1).
 
 

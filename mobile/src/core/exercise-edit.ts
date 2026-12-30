@@ -1,9 +1,9 @@
 // Übungen anlegen, ändern und zwischen Konten übertragen. Typ und Kategorie wie saveExercise in js/exercises.js.
 import { same } from './edits';
-import { categoryDomain, categoryType, exerciseDomain, exerciseType, findExercise, fold, isArchived, isBodyweightName } from './exercises';
+import { categoryDomain, categoryType, exerciseDomain, exerciseType, findExercise, fold, isArchived, isBodyweightName, isUnilateral, machineOf } from './exercises';
 import { detectedMuscles, ownMuscles } from './muscles';
 import type { MuscleShares } from './muscle-data';
-import type { Exercise, ExerciseFlags, ExType, Library, Template, Workout, WorkoutEntry } from './types';
+import type { Exercise, ExerciseFlags, ExType, Library, Machine, Template, Workout, WorkoutEntry } from './types';
 import { entryHasData, isEmpty, uid } from './workout';
 
 export interface ExerciseForm {
@@ -12,12 +12,16 @@ export interface ExerciseForm {
   type: ExType;
   domain: 'gym' | 'mobility';
   bodyweight: boolean;
+  unilateral: boolean;
+  /** null = nicht angegeben */
+  machine: Machine | null;
   /** null = am Namen erkannt */
   muscles: MuscleShares | null;
 }
 
 export const newForm = (name = '', domain: ExerciseForm['domain'] = 'gym'): ExerciseForm => ({
-  name, notes: '', type: domain === 'mobility' ? 'stretch' : 'strength', domain, bodyweight: isBodyweightName(name), muscles: null,
+  name, notes: '', type: domain === 'mobility' ? 'stretch' : 'strength', domain, bodyweight: isBodyweightName(name),
+  unilateral: false, machine: null, muscles: null,
 });
 
 export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
@@ -26,6 +30,8 @@ export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
   type: exerciseType(lib, ex),
   domain: exerciseDomain(lib, ex),
   bodyweight: lib.profile.exerciseFlags[ex.id]?.bodyweight ?? isBodyweightName(ex.name),
+  unilateral: isUnilateral(lib, ex.id),
+  machine: machineOf(lib, ex.id),
   muscles: ownMuscles(lib, ex),
 });
 
@@ -35,8 +41,16 @@ export const formOf = (lib: Library, ex: Exercise): ExerciseForm => ({
  */
 export function withName(form: ExerciseForm, name: string, before: ExerciseForm): ExerciseForm {
   const byName = isBodyweightName(name);
-  if (byName === isBodyweightName(form.name)) return { ...form, name };
+  // An einer Maschine ist es kein Körpergewicht, auch wenn der Name danach klingt.
+  if ((form.machine && usesMachine(form)) || byName === isBodyweightName(form.name)) return { ...form, name };
   return { ...form, name, bodyweight: byName === isBodyweightName(before.name) ? before.bodyweight : byName };
+}
+
+/** Ohne Maschine gilt für das Körpergewicht wieder der Name, falls er sich inzwischen geändert hat. */
+export function withMachine(form: ExerciseForm, machine: Machine | null, before: ExerciseForm): ExerciseForm {
+  if (machine) return { ...form, machine };
+  const byName = isBodyweightName(form.name);
+  return { ...form, machine, bodyweight: byName === isBodyweightName(before.name) ? before.bodyweight : byName };
 }
 
 /** Bei diesen Typen steht der Bereich fest. */
@@ -56,6 +70,10 @@ export const withType = (form: ExerciseForm, type: ExType, before: ExerciseForm,
 
 /** Sätze zählen in der Web-App nur bei Kraft für die Muskeln. Bei Halten und Zeit sind sie eine Angabe. */
 export const usesMuscles = (type: ExType) => type !== 'cardio' && type !== 'stretch';
+
+/** Laufen oder Radfahren macht niemand je Seite. */
+export const usesSides = (type: ExType) => type !== 'cardio';
+export const usesMachine = (form: Pick<ExerciseForm, 'type' | 'bodyweight'>) => form.type === 'strength' && !form.bodyweight;
 
 /** Ältere Versionen der Web-App leiten Typ und Bereich aus der Kategorie ab. */
 export function legacyCategory(type: ExType, domain: ExerciseForm['domain']): string {
@@ -92,6 +110,14 @@ export function editedExercise(
     // Die Web-App erkennt Körpergewicht nicht am Namen, sie kennt nur die Angabe. Ein Nein steht nur da, wo der Name Ja sagt.
     if (type === 'strength' && (next.bodyweight || isBodyweightName(name))) flags.bodyweight = next.bodyweight;
     else if (!next.bodyweight) delete flags.bodyweight;
+  }
+  if (!old || next.unilateral !== now.unilateral || type !== now.type) {
+    if (next.unilateral && usesSides(type)) flags.unilateral = true;
+    else delete flags.unilateral;
+  }
+  if (!old || next.machine !== now.machine || usesMachine(next) !== usesMachine(now)) {
+    if (next.machine && usesMachine(next)) flags.machine = next.machine;
+    else delete flags.machine;
   }
   if (!old || !same(next.muscles, now.muscles)) {
     if (next.muscles && Object.keys(next.muscles).length) flags.muscles = next.muscles;
@@ -153,11 +179,11 @@ export function adoptExercises(guest: Library, used: Set<string>, account: Libra
     ids.set(ex.id, id);
     if (!found) added.push({ exercise: { ...ex, id }, flags: { type, domain: exerciseDomain(guest, ex), ...own } });
     else {
-      const { bodyweight, muscles } = own;
+      const { bodyweight, unilateral, machine, muscles } = own;
       const so = filled.get(found.id) ?? { exercise: found, flags: account.profile.exerciseFlags[found.id] ?? {} };
       filled.set(found.id, {
         exercise: { ...so.exercise, notes: so.exercise.notes || ex.notes },
-        flags: { ...(bodyweight != null && { bodyweight }), ...(muscles && { muscles }), ...so.flags },
+        flags: { ...(bodyweight != null && { bodyweight }), ...(unilateral && { unilateral }), ...(machine && { machine }), ...(muscles && { muscles }), ...so.flags },
       });
     }
   }
