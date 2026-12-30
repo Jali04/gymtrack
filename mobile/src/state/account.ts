@@ -172,7 +172,7 @@ const guarded = <A extends unknown[], R>(job: (...args: A) => Promise<R>) => (..
 
 export const signIn = guarded(async (email: string, password: string): Promise<SignInResult> => {
   if (!supabase) return { ok: false, message: 'devLocal' };
-  if (getState().current && getState().scope === GUEST) return { ok: false, message: 'finishFirst' };
+  if (getState().scope === GUEST && (getState().current || storage.run(GUEST))) return { ok: false, message: 'finishFirst' };
 
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   return error ? failure(error) : enter(data.user);
@@ -181,7 +181,7 @@ export const signIn = guarded(async (email: string, password: string): Promise<S
 /** `mail`: Das Konto gilt erst nach dem Link in der E-Mail. */
 export const register = guarded(async (email: string, password: string): Promise<(SignInResult & { mail?: false }) | { ok: true; mail: true }> => {
   if (!supabase) return { ok: false, message: 'devLocal' };
-  if (getState().current && getState().scope === GUEST) return { ok: false, message: 'finishFirst' };
+  if (getState().scope === GUEST && (getState().current || storage.run(GUEST))) return { ok: false, message: 'finishFirst' };
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(), password, options: { data: healthConsentMetadata(), emailRedirectTo: mailTarget },
   });

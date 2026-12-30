@@ -194,6 +194,7 @@ export function findExercises(lib: Library, query: string, area: Area = 'all', a
 }
 
 /** Für Vergleiche: ohne Groß- und Kleinschreibung und Akzente. */
+export const RUN_NAMES = ['laufen', 'joggen', 'running', 'lauf', 'run', 'jogging'];
 export function fold(s: string): string {
   return s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }

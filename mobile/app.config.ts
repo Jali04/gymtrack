@@ -20,6 +20,9 @@ function appId(): string {
 // Der deutsche Text steht in config/locales.
 const CAMERA = 'DSCPLN uses the camera to scan food barcodes and to take progress photos. The images are not uploaded.';
 const FACE_ID = 'DSCPLN shows your progress photos only after Face ID.';
+const HEALTH = 'DSCPLN shows your steps and runs from Apple Health. The app only reads them and uploads nothing unless you add a run to your workouts.';
+const MOTION = 'DSCPLN shows how many steps your iPhone has counted. They stay on this phone.';
+const LOCATION = 'DSCPLN measures distance and pace, only while you record a run. Your route stays on this phone.';
 
 const config: ExpoConfig = {
   name: isProduction ? 'DSCPLN' : 'DSCPLN Dev',
@@ -34,7 +37,17 @@ const config: ExpoConfig = {
     buildNumber: process.env.DSCPLN_BUILD_NUMBER || '1',
     supportsTablet: false,
     config: { usesNonExemptEncryption: false },
-    infoPlist: { CFBundleAllowMixedLocalizations: true },
+    infoPlist: {
+      CFBundleAllowMixedLocalizations: true,
+      NSHealthShareUsageDescription: HEALTH,
+      NSMotionUsageDescription: MOTION,
+      NSLocationWhenInUseUsageDescription: LOCATION,
+      // Damit ein Lauf bei gesperrtem Handy weiterläuft. „Immer“ fragt die App nie.
+      UIBackgroundModes: ['location'],
+    },
+    // Nur lesen. Beim Selbstinstallieren entscheidet die Signatur, ob iOS sie gelten lässt. Ohne sie
+    // zählt der Schrittzähler des iPhones (src/state/steps.ts).
+    entitlements: { 'com.apple.developer.healthkit': true },
     // Apple liest die Angaben statisch gelinkter Pakete nicht zuverlässig. Deshalb stehen hier alle Gründe
     // aus den mitgelieferten PrivacyInfo.xcprivacy, tests/licenses.test.ts vergleicht sie.
     privacyManifests: {

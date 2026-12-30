@@ -220,9 +220,10 @@ export const fromWorkout = (w: Workout, userId: string): Row => ({
 });
 
 export const fromWorkoutFields = (w: Workout): Row => ({
-  start_time: w.startTime,
-  end_time: w.endTime ?? null,
-  date: w.date,
+  // Die Spalten sind bigint: Mit Nachkommastellen käme das Training nie an.
+  start_time: Math.round(w.startTime),
+  end_time: w.endTime == null ? null : Math.round(w.endTime),
+  date: Math.round(w.date),
   exercises: w.exercises,
   template_id: w.templateId ?? null,
   template_name: w.templateName ?? null,

@@ -7,6 +7,7 @@ import { absenceOn, comebackPlan, dayKey, type ComebackPlan } from '../../core/e
 import { clock } from '../../core/format';
 import { weeklyGoal } from '../../core/progress';
 import { todaysPlan } from '../../core/program';
+import { isRun } from '../../core/run';
 import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '../../core/types';
 import { isForgotten, newWorkout, openItems, repeatWorkout, thisWeek, workoutFromTemplate, workoutFromUnit } from '../../core/workout';
 import { ABSENCE_COLOR, ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
@@ -14,6 +15,7 @@ import { askDiscard, finishWorkout } from '../../features/finish';
 import { mobilityText } from '../../features/history';
 import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
+import { MovementRows, RunCard } from '../../features/Movement';
 import { StarterTemplates } from '../../features/StarterTemplates';
 import { begin, exerciseCount, previewTemplate } from '../../features/TemplateRow';
 import { SyncProblem } from '../../features/SyncProblem';
@@ -52,12 +54,14 @@ export default function TrainingScreen() {
   const sick = absence?.mode === 'sick';
   const comeback = comebackPlan(library, Date.now());
   const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
-  const last = library.workouts[0];
+  // Einen Lauf wiederholt man mit „Laufen“, nicht mit leeren Sätzen.
+  const last = library.workouts.find((w) => !isRun(library, w));
 
   return (
     <Screen title={t('tabTraining')} right={<SettingsButton />}>
       {ready && <WeekLine library={library} today={date} />}
       {ready && <SyncProblem />}
+      <RunCard />
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
           {absence && <AbsenceCard absence={absence} />}
@@ -93,6 +97,7 @@ export default function TrainingScreen() {
       )}
       {!current && ready && (
         <View style={{ gap: space.m }}>
+          <MovementRows />
           {!library.templates.length && !sick && library.workouts.length < STARTER_WORKOUTS && <StarterTemplates />}
           <Group>
             <Row first icon="tablecells" title={t('templates')} detail={t('templatesHint')} onPress={() => router.push('/template/list')} />
