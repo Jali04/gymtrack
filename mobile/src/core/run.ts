@@ -1,7 +1,7 @@
 // Läufe: aus GPS-Punkten werden Strecke, Tempo und Kilometerzeiten.
 // Gespeichert wird ein Lauf als gewöhnliches Training mit einer Cardio-Übung.
 import { entryName, entryType, fold, isArchived, isRunExercise, isRunName, RUN_NAMES } from './exercises';
-import { clock, paceText, parseDuration } from './format';
+import { clock, paceText, parseDuration, runTimeText } from './format';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
 import { endTimeOf, entryHasData, setHasData, uid } from './workout';
 
@@ -273,13 +273,15 @@ type Span = { startTime: number; endTime: number };
 const differs = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a - b) > Math.max(a, b) / 4;
 /**
  * Ein von Hand eingetragener Lauf hat keine echte Uhrzeit. Passen weder Strecke noch Dauer, ist es ein anderer Lauf.
- * Eine der beiden darf abweichen, denn Uhr und Handy machen verschieden Pause.
+ * Man erkennt ihn daran, dass zwischen Anfang und Ende auf die Millisekunde genau seine Dauer liegt.
+ * Aufgezeichnete Läufe haben echte Zeiten, dort zählt nur die Überschneidung.
  */
-const otherRun = (set: WorkoutSet | null, run: HealthRun) => {
-  if (!set) return false;
-  const time = differs(parseDuration(String(set.time ?? '')) ?? 0, run.seconds);
-  return time && (!Number(set.km) || differs(Number(set.km), run.meters / 1000));
+const otherRun = ({ startTime, endTime, set }: Span & { set: WorkoutSet | null }, run: HealthRun) => {
+  const seconds = parseDuration(runTimeText(String(set?.time ?? '')) ?? '') ?? 0;
+  if (!set || endTime - startTime !== seconds * 1000) return false;
+  return differs(seconds, run.seconds) && (!Number(set.km) || differs(Number(set.km), run.meters / 1000));
 };
+
 const sameTime = (a: Span, b: Span) => {
   const shared = Math.min(a.endTime, b.endTime) - Math.max(a.startTime, b.startTime);
   return shared > 0 && shared >= Math.min(a.endTime - a.startTime, b.endTime - b.startTime) / 2;
@@ -293,7 +295,7 @@ export function newHealthRuns(lib: Library, runs: HealthRun[], current: Workout 
   const found: HealthRun[] = [];
   // Die Uhr misst am genauesten, sie geht vor.
   for (const run of [...runs].sort((a, b) => Number(b.source === WATCH) - Number(a.source === WATCH))) {
-    if (!own.some((x) => sameTime(x, run) && !otherRun(x.set, run)) && !found.some((x) => sameTime(x, run))) found.push(run);
+    if (!own.some((x) => sameTime(x, run) && !otherRun(x, run)) && !found.some((x) => sameTime(x, run))) found.push(run);
   }
   return found;
 }

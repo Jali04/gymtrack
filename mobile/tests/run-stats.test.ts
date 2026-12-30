@@ -89,6 +89,12 @@ it('ein eingetragener Lauf versteckt keinen anderen aus Apple Health', () => {
   const watch = (meters: number, seconds: number) => ({ id: 'x', source: 'Apple Watch', startTime: NOW, endTime: NOW + seconds * 1000, seconds, meters });
   expect(newHealthRuns(lib, [watch(5000, 1500)])).toHaveLength(1);
   expect(newHealthRuns(lib, [watch(9600, 3500)])).toHaveLength(0);
+  // Aufgezeichnet, aber am Handy früher beendet: Das ist derselbe Lauf.
+  const recorded = { ...at('gps', 0, running({ km: 6, time: '36:00' })), endTime: NOW + 2_160_437 };
+  expect(newHealthRuns(library({ workouts: [recorded] }), [watch(10_000, 3600)])).toHaveLength(0);
+  // Aus der Web-App: „25“ sind Minuten.
+  const plain = { ...at('web', 0, running({ time: '25' })), endTime: NOW + 1_500_000 };
+  expect(newHealthRuns(library({ workouts: [plain] }), [watch(5000, 1500)])).toHaveLength(0);
   // Dieselbe Strecke, nur anders pausiert
   expect(newHealthRuns(lib, [watch(9900, 2400)])).toHaveLength(0);
 });
