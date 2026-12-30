@@ -16,7 +16,7 @@ create table public.profiles (
   -- profile row so they survive device changes / cache clears. Protected by the
   -- same row-level security as the rest of the profile (nur der eigene Nutzer).
   custom_categories jsonb not null default '{}'::jsonb, -- Altbestand (bis v5.46): { "Kategorie": "isometric" | … }; seit v5.47 nur gelesen
-  exercise_flags jsonb not null default '{}'::jsonb,     -- { exId: { type, domain, muscles, bodyweight, archived } }
+  exercise_flags jsonb not null default '{}'::jsonb,     -- { exId: { type, domain, muscles, bodyweight, unilateral, machine, archived } }
   settings jsonb not null default '{}'::jsonb,            -- unit, rir, barWeight, plates, weeklyGoal, …
   -- Laufende Session. Lag früher nur im localStorage, womit ein Gerätewechsel
   -- mitten im Training die Session gekostet hat.

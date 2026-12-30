@@ -83,6 +83,21 @@ name: Training von Anfang bis Ende
     centerElement: true
 - tapOn: 'Obere Brust'
 - takeScreenshot: 01f2-einzelne-muskeln
+# Freiwillige Angaben: einseitig und Art der Maschine.
+- scrollUntilVisible:
+    element: 'Ausführung und Gerät.*'
+    centerElement: true
+- tapOn: 'Ausführung und Gerät.*'
+- scrollUntilVisible:
+    element: 'Maschine mit freien Gewichten'
+    centerElement: true
+- tapOn: 'Maschine mit freien Gewichten'
+- assertVisible: 'Du legst selbst Hantelscheiben auf.'
+- tapOn:
+    text: 'Einseitig'
+    index: 1
+- assertVisible: '.*Einseitig, Maschine mit freien Gewichten.*'
+- takeScreenshot: 01f3-ausfuehrung
 - tapOn: 'Speichern'
 - scrollUntilVisible:
     element: 'Schraegbank.*Brust.*'
