@@ -57,5 +57,17 @@ describe('Bild zum Teilen', () => {
     expect(shareMoment(lib([now, bench(7)], [away('deload', '2026-12-21', '2026-12-27')]), now)).toBeNull();
     const eased = bench(0, 85, { eased: { why: 'break', sets: 1, reps: 1 } });
     expect(shareMoment(lib([eased, bench(7)]), eased)).toBeNull();
+    // Trotzdem mit voller Last: im Deload eine bewusste Wahl, nach einer Pause bleibt es ruhig.
+    const full = bench(0, 85, { eased: false });
+    expect(shareMoment(lib([full, bench(7)], [away('deload', '2026-12-21', '2026-12-27')]), full)).toMatchObject({ kind: 'record' });
+    expect(shareMoment(lib([full, bench(20)]), full)).toBeNull();
+  });
+
+  it('feiert nach einer Pause auch beim Laufen nichts', () => {
+    const RUN = START_EXERCISES.find((x) => x.name === 'Laufen')!.id;
+    const run = (daysAgo: number, km: number): Workout => workout({ id: `r${daysAgo}`, daysAgo, exercises: [{ exId: RUN, sets: [{ type: 'N', km, time: '30:00', done: true }] }] });
+    const now = run(0, 5.3);
+    expect(shareMoment(lib([now, run(3, 5)]), now)).toMatchObject({ kind: 'better', metric: 'km' });
+    expect(shareMoment(lib([now, run(15, 5)]), now)).toBeNull();
   });
 });

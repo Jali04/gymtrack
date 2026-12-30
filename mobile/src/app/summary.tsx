@@ -15,6 +15,7 @@ import { summarize } from '../core/workout';
 import { MomentCard, MusclesCard, RouteMoment } from '../features/finish-cards';
 import { valueText } from '../features/progress';
 import { RunStats } from '../features/RouteCard';
+import { shareRoute } from '../features/ShareImage';
 import { WeekGlow } from '../features/WeekGlow';
 import { haptic } from '../lib/haptics';
 import { Stat } from '../ui/Stat';
@@ -72,7 +73,7 @@ const BACK_ZONE = 90;
 function introOf(library: Library, workout: Workout, routes: Route[]): Intro[] {
   const cards: Intro[] = [];
   const glows = workoutGlow(library, workout);
-  const route = isRun(library, workout) ? routes.find((r) => r.lines.length > 0) : undefined;
+  const route = shareRoute(library, workout, routes);
   if (route) cards.push({ look: 'dark', body: <RouteMoment route={route} workout={workout} /> });
   if (Object.keys(glows).length) {
     const sum = summarize(library, workout);

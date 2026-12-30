@@ -5,8 +5,9 @@ import Svg, { Defs, G, Image, Path, RadialGradient, Rect, Stop, Text as SvgText 
 import { started } from '../core/ease';
 import { weightIn, type Lang, type Unit } from '../core/format';
 import { workoutGlow, type Glows, type Moment } from '../core/glow';
-import { isRun, type Route } from '../core/run';
+import { hasSetFor, isRun, type Route } from '../core/run';
 import { hasWeight, shareMoment, type ShareOptions } from '../core/share-image';
+import { minutesOf } from '../core/past';
 import type { Library, Workout } from '../core/types';
 import { summarize } from '../core/workout';
 import { exerciseName, locale, t } from '../lib/i18n';
@@ -43,23 +44,26 @@ function Line({ text, y, size, color = c.text, bold }: { text: string; y: number
 }
 
 function momentLines(moment: Moment, weights: boolean, unit: Unit, lang: Lang): string[] {
+  // Beim Körpergewicht ist es Zusatzgewicht. Ohne das Wort läse es sich wie die ganze Last.
+  const added = moment.added ? `· ${t('metricAdded')}` : '';
   if (moment.kind === 'record') {
     const { name, kind, value } = moment.record;
-    return [t('recordFor', { name: short(exerciseName(name), 24) }), ...(kind === 'weight' && !weights ? [] : [valueText(kind, value, unit, lang)])];
+    return [t('recordFor', { name: short(exerciseName(name), 24) }), ...(kind === 'weight' && !weights ? [] : [[valueText(kind, value, unit, lang), kind === 'weight' && added].filter(Boolean).join(' ')])];
   }
   const { metric, now, weight, name } = moment;
   const value = metric === 'weight' && !weights ? '' : valueText(metric, now, unit, lang);
-  const extra = weights && weight != null ? t('withWeight', { weight: valueText('weight', weight, unit, lang) }) : '';
+  const extra = weights && weight != null ? t('withWeight', { weight: valueText('weight', weight, unit, lang) }) : metric === 'weight' && weights ? added : '';
   return [`${t('betterThanLast')}: ${short(exerciseName(name), 24)}`, ...(value ? [[value, extra].filter(Boolean).join(' ')] : [])];
 }
+
+/** Die aufgezeichnete Strecke eines Laufs. Die eines gelöschten Satzes liegt bis zum nächsten Start noch da. */
+export const shareRoute = (library: Library, workout: Workout, routes: Route[]) =>
+  (isRun(library, workout) ? routes.find((r) => r.lines.length > 0 && hasSetFor(r, workout)) : undefined);
 
 /** Was es zum Dazunehmen gibt. Ohne Gewicht im Training braucht es auch keinen Schalter dafür. */
 export function shareExtras(library: Library, workout: Workout, route: Route | undefined) {
   return { weights: !!summarize(library, workout).volumeKg || hasWeight(shareMoment(library, workout)), route: !!route };
 }
-
-export const shareRoute = (library: Library, workout: Workout, routes: Route[]) =>
-  (isRun(library, workout) ? routes.find((r) => r.lines.length > 0) : undefined);
 
 interface Shown {
   library: Library;
@@ -75,12 +79,13 @@ function contentOf({ library, workout, route, options, unit, lang }: Shown) {
   const run = isRun(library, workout);
   const glows = workoutGlow(library, workout);
   const names = glowNames(Object.keys(glows), MUSCLES).join(', ');
-  const { sets, minutes, volumeKg } = summarize(library, workout);
+  const { sets, volumeKg } = summarize(library, workout);
+  const minutes = minutesOf(workout);
   const moment = shareMoment(library, workout);
   const details = run ? runDetails(workout, lang) : [];
   const drawn = route && options.route ? outline(route, INNER, FIGURE) : null;
   const stats = details.length ? details : [
-    minutes > 0 && `${minutes} ${t('minutesShort')}`,
+    minutes && `${minutes} ${t('minutesShort')}`,
     sets > 0 && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`,
     options.weights && volumeKg ? `${Math.round(weightIn(volumeKg, unit)).toLocaleString(locale())} ${unit}` : '',
   ].filter((x) => typeof x === 'string' && x);
