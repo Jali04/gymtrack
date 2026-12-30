@@ -7,6 +7,7 @@ import type { IntervalPlan } from '../core/intervals';
 import type { Photo } from '../core/photos';
 import type { Route, Run } from '../core/run';
 import { mergeSteps, type StepDays } from '../core/steps';
+import type { LiveUnit } from '../core/sports';
 import type { Library, Workout, WorkoutSet } from '../core/types';
 import type { RestTimer } from '../core/rest';
 import type { Lang, Unit } from '../core/format';
@@ -18,7 +19,7 @@ export const GUEST = 'guest';
 const workoutOf = (routeId: string) => routeId.split('/')[0];
 
 /** Seiten im Tab „Training“, in der Reihenfolge des Umschalters */
-export const TRAINING_VIEWS = ['gym', 'run'] as const;
+export const TRAINING_VIEWS = ['gym', 'run', 'lab'] as const;
 export type TrainingView = (typeof TRAINING_VIEWS)[number];
 
 /** Kilometerzeiten je Strecke, nur im Arbeitsspeicher */
@@ -212,6 +213,10 @@ export const storage = {
   current: (scope: string) => read<Workout | null>(`current:${scope}`, null),
   saveCurrent: (scope: string, workout: Workout | null) => write(`current:${scope}`, workout),
 
+  /** Laufende Einheit einer eigenen Sportart */
+  unit: (scope: string) => read<LiveUnit | null>(`unit:${scope}`, null),
+  saveUnit: (scope: string, unit: LiveUnit | null) => write(`unit:${scope}`, unit),
+
   rest: () => read<RestTimer | null>('rest', null),
   saveRest: (rest: RestTimer | null) => write('rest', rest),
 
@@ -219,7 +224,7 @@ export const storage = {
   forget: (scope: string) => {
     storage.saveRun(scope, null);
     storage.filterRoutes(scope, () => false);
-    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude', 'music', 'stepSource', 'steps', 'run', 'routes']) {
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude', 'music', 'stepSource', 'steps', 'run', 'routes', 'unit']) {
       kv.remove(`${kind}:${scope}`);
       kv.remove(`broken:${kind}:${scope}`);
     }
@@ -227,7 +232,7 @@ export const storage = {
 
   /** Für die Sicherung: was außer Bibliothek und Rechner noch auf dem Gerät liegt */
   others: (scope: string) => {
-    const keys = [`current:${scope}`, `products:${scope}`, `hints:${scope}`, `steps:${scope}`, `music:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
+    const keys = [`current:${scope}`, `unit:${scope}`, `products:${scope}`, `hints:${scope}`, `steps:${scope}`, `music:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
     // Ohne Konto Entstandenes, das noch niemand übernommen hat
     if (scope !== GUEST) keys.push(`local:${GUEST}`, `edits:${GUEST}`);
     return Object.fromEntries(keys.flatMap((key) => {

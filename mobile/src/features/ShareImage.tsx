@@ -17,6 +17,7 @@ import { glowNames, GLOW_COLOR } from './GlowFigure';
 import { valueText } from './progress';
 import { outline } from './RouteCard';
 import { runDetails } from './run';
+import { unitDetails } from './sports';
 
 /** Hochkant wie eine Story. iOS zeichnet in der Auflösung des Bildschirms: 360 Punkte sind 1080 Pixel. */
 export const SHARE_WIDTH = 360;
@@ -82,7 +83,7 @@ function contentOf({ library, workout, route, options, unit, lang }: Shown) {
   const { sets, volumeKg } = summarize(library, workout);
   const minutes = minutesOf(workout);
   const moment = shareMoment(library, workout);
-  const details = run ? runDetails(workout, lang) : [];
+  const details = run ? runDetails(workout, lang) : unitDetails(workout, lang) ?? [];
   const drawn = route && options.route ? outline(route, INNER, FIGURE) : null;
   const stats = details.length ? details : [
     minutes && `${minutes} ${t('minutesShort')}`,

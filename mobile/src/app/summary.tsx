@@ -9,6 +9,7 @@ import { templateFromWorkout } from '../core/arrange';
 import { workoutDomain } from '../core/exercises';
 import { bestMoment, workoutGlow } from '../core/glow';
 import { isRun, type Route } from '../core/run';
+import { isUnit } from '../core/sports';
 import type { Library, Workout } from '../core/types';
 import { isReturn } from '../core/weeks';
 import { summarize } from '../core/workout';
@@ -16,6 +17,7 @@ import { MomentCard, MusclesCard, RouteMoment } from '../features/finish-cards';
 import { valueText } from '../features/progress';
 import { RunStats } from '../features/RouteCard';
 import { shareRoute } from '../features/ShareImage';
+import { UnitLines } from '../features/UnitLines';
 import { WeekGlow } from '../features/WeekGlow';
 import { haptic } from '../lib/haptics';
 import { Stat } from '../ui/Stat';
@@ -170,7 +172,7 @@ function Overview({ workout, ease, compact }: { workout: Workout; ease?: string;
         <Text color="muted">{workout.templateName ?? t('freeWorkout')}</Text>
       </View>
       {!ease && <WeekGlow library={library} now={workout.startTime} />}
-      {isRun(library, workout) ? <RunStats workout={workout} /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
+      {isRun(library, workout) ? <RunStats workout={workout} /> : isUnit(workout) ? <Card><UnitLines entry={workout.exercises[0]} /></Card> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
         <Stat value={`${sum.minutes}`} label={t('minutesShort')} />
         {(sum.sets > 0 || workoutDomain(library, workout) !== 'mobility') && <Stat value={`${sum.sets}`} label={setsLabel} />}
         {sum.mobility.minutes > 0 && <Stat value={`${sum.mobility.minutes}`} label={t('mobilityLabel')} />}

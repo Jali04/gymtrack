@@ -1,6 +1,6 @@
 // Übersetzung zwischen Supabase-Zeilen und App-Daten, gleich wie js/sync.js.
 
-import type { Domain, Exercise, Food, FoodLog, MealPlan, Measurement, NutritionGoals, Profile, Program, Supplement, SupplementLog, Template, Workout, WorkoutEntry } from './types';
+import type { Domain, Exercise, Food, FoodLog, MealPlan, Measurement, NutritionGoals, Profile, Program, Sport, Supplement, SupplementLog, Template, Workout, WorkoutEntry } from './types';
 
 export type Row = Record<string, any>;
 
@@ -196,6 +196,13 @@ export const toMealPlan = (r: Row): MealPlan => ({
   id: String(r.id), name: String(r.name || 'Mein Plan'), content: String(r.content ?? ''), active: r.active === true, order: Number(r.sort_order) || 0, updated_at: Number(r.updated_at) || 0,
 });
 export const fromMealPlan = (x: MealPlan): Row => ({ name: x.name, content: x.content, active: x.active, sort_order: x.order });
+
+export const toSport = (r: Row): Sport => ({
+  id: String(r.id), name: String(r.name ?? ''), icon: String(r.icon ?? 'other'), domain: r.domain === 'mobility' ? 'mobility' : 'gym',
+  // Unbekannte Bausteine bleiben drin, damit sie beim Speichern nicht verloren gehen.
+  fields: Array.isArray(r.fields) ? r.fields.filter(isMap) as Sport['fields'] : [], draft: r.draft === true, archived: r.archived === true, updated_at: Number(r.updated_at) || 0,
+});
+export const fromSport = ({ name, icon, domain, fields, draft, archived }: Sport): Row => ({ name, icon, domain, fields, draft, archived });
 
 export const toWorkout = (r: Row): Workout => ({
   id: String(r.id),

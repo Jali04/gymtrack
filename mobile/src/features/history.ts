@@ -1,6 +1,7 @@
 import { repsLeft } from '../core/effort';
 import { entryType } from '../core/exercises';
 import { clock, numberText, weightText, type Lang, type Unit } from '../core/format';
+import { isSportEntry, unitTexts } from '../core/sports';
 import type { Mobility } from '../core/workout';
 import type { IntervalSet, Library, Target, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { locale, t } from '../lib/i18n';
@@ -54,7 +55,7 @@ export function setText(library: Library, entry: WorkoutEntry, s: WorkoutSet, un
     case 'isometric':
       return [load, clock(Number(s.secs) || 0)].filter(Boolean).join(' · ');
     case 'time':
-      return clock(Number(s.secs) || 0);
+      return [clock(Number(s.secs) || 0), ...(isSportEntry(entry) ? unitTexts(entry, lang) : [])].join(' · ');
     default:
       return [load ? `${load} × ${s.reps ?? 0}` : `${s.reps ?? 0} ${t('reps')}`, leftText(s, lang)].filter(Boolean).join(' · ');
   }

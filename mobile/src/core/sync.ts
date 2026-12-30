@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { hasHealthConsent } from './consent';
 import { START_EXERCISES } from './exercises';
-import { foodColumns, fromExercise, fromFood, fromWorkout, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfile, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout } from './rows';
+import { foodColumns, fromExercise, fromFood, fromWorkout, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfile, toProgram, toSport, toSupplement, toSupplementLog, toTemplate, toWorkout } from './rows';
 import { START_FOODS } from './start-foods';
 import type { Library, Workout } from './types';
 
@@ -120,8 +120,15 @@ export async function downloadRest(client: SupabaseClient, userId: string) {
 // Supplements noch einmal roh: Darin steht manches, was nur die Web-App kennt.
 const REST = ['progress_pics', 'achievements', 'ai_chats', 'supplements', 'deleted_records'];
 
+/** Kennt das Konto die Tabelle noch nicht, fehlen nur die Sportarten. Der übrige Abgleich geht weiter. */
+const readSports = (client: SupabaseClient, userId: string) =>
+  readAll(client, 'sports', userId).catch((error) => {
+    if (['PGRST205', '42P01'].includes(error?.code)) return null;
+    throw error;
+  });
+
 export async function downloadLibrary(client: SupabaseClient, userId: string): Promise<Library> {
-  const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, foodLogs, goals, foods, mealPlans, profile] = await Promise.all([
+  const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, foodLogs, goals, foods, mealPlans, sports, profile] = await Promise.all([
     readAll(client, 'exercises', userId),
     readAll(client, 'templates', userId),
     readAll(client, 'programs', userId),
@@ -134,6 +141,7 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     readAll(client, 'nutrition_goals', userId, 'user_id'),
     readAll(client, 'food_library', userId),
     readAll(client, 'meal_plans', userId),
+    readSports(client, userId),
     client
       .from('profiles')
       .select('active_program_id, exercise_flags, custom_categories, week_status, settings, updated_at')
@@ -159,5 +167,6 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     nutrition_goals: goals.map(toNutritionGoals),
     food_library: foods.length ? foods.map(toFood) : START_FOODS,
     meal_plans: mealPlans.map(toMealPlan),
+    ...(sports && { sports: sports.map(toSport) }),
   };
 }
