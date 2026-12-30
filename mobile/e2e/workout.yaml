@@ -390,16 +390,20 @@ name: Training von Anfang bis Ende
 - tapOn:
     text: 'Schließen|Close'
     optional: true
-# Nur wenn das Menü noch offen ist: Sonst schlösse der Tipp die Seite dahinter.
-- runFlow:
-    when:
+# Auf langsamen Macs geht ein Tipp verloren, solange das Menü noch lädt. Deshalb so lange, bis es zu ist.
+# Getippt wird auf den Titel der Seite dahinter: Dort passiert nichts, wenn das Menü schon zu ist.
+- repeat:
+    times: 6
+    while:
       notVisible: 'Vorschau des Bildes.*'
     commands:
       - tapOn:
-          point: '50%,8%'
-- waitForAnimationToEnd:
-    timeout: 3000
-- assertVisible: 'Vorschau des Bildes.*'
+          point: '50%,12%'
+      - waitForAnimationToEnd:
+          timeout: 4000
+- extendedWaitUntil:
+    visible: 'Vorschau des Bildes.*'
+    timeout: 30000
 - tapOn: 'Schließen'
 - assertVisible: 'Geschafft'
 - tapOn: 'Schließen'
