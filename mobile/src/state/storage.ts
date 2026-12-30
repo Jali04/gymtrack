@@ -232,7 +232,7 @@ export const storage = {
 
   /** Für die Sicherung: was außer Bibliothek und Rechner noch auf dem Gerät liegt */
   others: (scope: string) => {
-    const keys = [`current:${scope}`, `unit:${scope}`, `products:${scope}`, `hints:${scope}`, `steps:${scope}`, `music:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
+    const keys = [`current:${scope}`, `unit:${scope}`, `products:${scope}`, `hints:${scope}`, `steps:${scope}`, `music:${scope}`, 'prefs', ...['local', 'edits', 'current', 'unit'].map((kind) => `broken:${kind}:${scope}`)];
     // Ohne Konto Entstandenes, das noch niemand übernommen hat
     if (scope !== GUEST) keys.push(`local:${GUEST}`, `edits:${GUEST}`);
     return Object.fromEntries(keys.flatMap((key) => {

@@ -17,7 +17,7 @@ import { Badge, Button, Card, Group, Icon, IconButton, Row, Tap, Text } from '..
 import { space, TOUCH, useColors } from '../ui/theme';
 import { useNow } from '../ui/useNow';
 import { dayText } from './history';
-import { fieldName, SAMPLES, SPORT_ICON_NAME, SPORT_ICONS, sportIcon, unitDetails } from './sports';
+import { fieldLong, SAMPLES, SPORT_ICON_NAME, SPORT_ICONS, sportIcon, unitDetails } from './sports';
 
 export function startUnit(sport: Sport) {
   haptic.press();
@@ -34,9 +34,9 @@ export function UnitCard({ library }: { library: Library }) {
   return (
     <Card style={{ gap: space.l }}>
       <View style={{ gap: space.xs }}>
-        <Text variant="label" color={unit.pausedAt || long ? 'warn' : 'accentText'}>{t(unit.pausedAt ? 'unitPaused' : 'running')}</Text>
+        <Text variant="label" color={unit.pausedAt || long ? 'warn' : 'accentText'}>{t(unit.pausedAt ? 'unitPaused' : 'unitRunning')}</Text>
         <Text variant="hero" style={styles.number}>{clock(unitMs(unit, now) / 1000)}</Text>
-        <Text color="muted">{sportOf(library, unit.sportId)?.name ?? t('session')}</Text>
+        <Text color="muted">{(sportOf(library, unit.sportId) ?? unit.sport)?.name ?? t('session')}</Text>
         {long && <Text>{t('unitLong')}</Text>}
       </View>
       <Button label={t('unitOpen')} icon="play.fill" onPress={() => router.push('/sport/unit')} />
@@ -66,7 +66,7 @@ export function LabView({ library, quiet }: { library: Library; quiet: boolean }
       )}
       {drafts.map(({ sport }) => <DraftCard key={sport.id} sport={sport} />)}
       {own.length ? (
-        <Group>{own.map(({ sport, last }, i) => <SportLine key={sport.id} sport={sport} last={last} first={i === 0} startable={startable} />)}</Group>
+        <Group>{own.map(({ sport, last }, i) => <SportLine key={sport.id} sport={sport} last={last} first={i === 0} startable={startable} quiet={quiet} />)}</Group>
       ) : (
         <Card style={{ gap: space.m }}>
           <Text variant="headline">{t('labNone')}</Text>
@@ -95,7 +95,7 @@ export function LabView({ library, quiet }: { library: Library; quiet: boolean }
 
 const openSport = (sport: Sport) => router.push({ pathname: '/sport/[id]', params: { id: sport.id } });
 
-function SportLine({ sport, last, first, startable }: { sport: Sport; last: Workout | null; first: boolean; startable: boolean }) {
+function SportLine({ sport, last, first, startable, quiet }: { sport: Sport; last: Workout | null; first: boolean; startable: boolean; quiet: boolean }) {
   const c = useColors();
   const lang = useApp(langOf);
   const details = last && unitDetails(last, lang);
@@ -108,7 +108,7 @@ function SportLine({ sport, last, first, startable }: { sport: Sport; last: Work
           <Text variant="small" color="muted">{last ? [dayText(last), ...(details ?? [])].join(' · ') : t('noUnitYet')}</Text>
         </View>
       </Tap>
-      {startable && <IconButton icon="play.fill" label={t('startNamed', { name: sport.name })} color="accentText" size={22} onPress={() => startUnit(sport)} />}
+      {startable && <IconButton icon="play.fill" label={t('startNamed', { name: sport.name })} color={quiet ? 'muted' : 'accentText'} size={22} onPress={() => startUnit(sport)} />}
     </View>
   );
 }
@@ -126,7 +126,8 @@ function DraftCard({ sport }: { sport: Sport }) {
         <Badge icon={sportIcon(sport.icon)} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="headline">{sport.name}</Text>
-          <Text variant="small" color="muted">{[t('duration'), ...fieldsOf(sport.fields).map(fieldName), t('unitEffort')].join(' · ')}</Text>
+          <Text variant="small" color="muted">{[t('duration'), ...fieldsOf(sport.fields).map(fieldLong), t('unitEffort')].join(' · ')}</Text>
+          <Text variant="small" color="muted">{t(sport.domain === 'mobility' ? 'sportCountsMobility' : 'sportCountsGym')}</Text>
         </View>
       </View>
       <Button label={t('draftAccept')} accessibilityLabel={`${t('draftAccept')}: ${sport.name}`} icon="checkmark" onPress={() => {

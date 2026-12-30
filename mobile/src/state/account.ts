@@ -129,9 +129,9 @@ async function runSync() {
         if (!started.has(edit.table)) await START[edit.table]?.(supabase, scope);
         if (!stillHere()) return;
         started.add(edit.table);
-        if (edit.table === 'exercises' && !edit.item && await trainedInAccount(supabase, scope, edit.id)) {
+        if (!edit.item && (edit.table === 'exercises' || edit.table === 'sports') && await trainedInAccount(supabase, scope, edit.table === 'sports' ? 'sportId' : 'exId', edit.id)) {
           if (!stillHere()) return;
-          keepTrained(edit.id);
+          keepTrained(edit.table, edit.id);
           again = true;
           continue;
         }
@@ -170,9 +170,12 @@ const failure = (error: unknown) => ({ ok: false as const, message: authProblem(
 /** Auch der sichere Speicher des Geräts kann scheitern. Dann soll keine Seite hängen bleiben. */
 const guarded = <A extends unknown[], R>(job: (...args: A) => Promise<R>) => (...args: A): Promise<R | ReturnType<typeof failure>> => job(...args).catch(failure);
 
+/** Läuft in diesem Bereich noch etwas? Beim Wechsel des Kontos bliebe es dort liegen. */
+export const isBusy = (scope: string) => getState().scope === scope && !!(getState().current || getState().unit || storage.run(scope));
+
 export const signIn = guarded(async (email: string, password: string): Promise<SignInResult> => {
   if (!supabase) return { ok: false, message: 'devLocal' };
-  if (getState().scope === GUEST && (getState().current || storage.run(GUEST))) return { ok: false, message: 'finishFirst' };
+  if (isBusy(GUEST)) return { ok: false, message: 'finishFirst' };
 
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   return error ? failure(error) : enter(data.user);
@@ -181,7 +184,7 @@ export const signIn = guarded(async (email: string, password: string): Promise<S
 /** `mail`: Das Konto gilt erst nach dem Link in der E-Mail. */
 export const register = guarded(async (email: string, password: string): Promise<(SignInResult & { mail?: false }) | { ok: true; mail: true }> => {
   if (!supabase) return { ok: false, message: 'devLocal' };
-  if (getState().scope === GUEST && (getState().current || storage.run(GUEST))) return { ok: false, message: 'finishFirst' };
+  if (isBusy(GUEST)) return { ok: false, message: 'finishFirst' };
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(), password, options: { data: healthConsentMetadata(), emailRedirectTo: mailTarget },
   });

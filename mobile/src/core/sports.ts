@@ -28,15 +28,17 @@ export const cleanOptions = (all: unknown): string[] =>
 const isBlock = (kind: unknown): kind is Block => BLOCKS.includes(kind as Block);
 const ID = /^[a-z][a-z0-9_]{0,23}$/;
 
-/** Was diese App davon kennt. Aus dem Konto oder einer Datei kann dort alles stehen. */
+/** Was diese App davon kennt, jede Art einmal. Aus dem Konto oder einer Datei kann dort alles stehen. */
 export function fieldsOf(raw: unknown): Field[] {
   const seen = new Set<string>();
+  const kinds = new Set<Block>();
   return (Array.isArray(raw) ? raw : []).flatMap((x): Field[] => {
-    if (!x || !isBlock(x.kind) || typeof x.id !== 'string' || !ID.test(x.id) || x.id === 'effort' || seen.has(x.id)) return [];
+    if (!x || !isBlock(x.kind) || typeof x.id !== 'string' || !ID.test(x.id) || x.id === 'effort' || x.id in {} || seen.has(x.id) || kinds.has(x.kind)) return [];
     const name = text(x.name, MAX_FIELD_NAME);
     const options = cleanOptions(x.options);
     if ((x.kind === 'counter' && !name) || (x.kind === 'focus' && !options.length)) return [];
     seen.add(x.id);
+    kinds.add(x.kind);
     return [{
       id: x.id, kind: x.kind,
       ...(x.kind === 'counter' && { name }),
@@ -46,8 +48,14 @@ export function fieldsOf(raw: unknown): Field[] {
   }).slice(0, MAX_BLOCKS);
 }
 
-/** Bausteine, die nur eine neuere Fassung kennt, bleiben beim Speichern erhalten. */
-export const unknownFields = (sport: Sport | undefined): SportField[] => (sport?.fields ?? []).filter((x) => !isBlock(x?.kind));
+/** Bausteine nach dem Bearbeiten. Was das Formular nicht zeigt, etwa aus einer neueren Fassung, bleibt erhalten. */
+export function mergeFields(old: Sport | undefined, edited: Field[]): SportField[] {
+  const raw = old?.fields ?? [];
+  const shown = fieldsOf(raw);
+  if (JSON.stringify(shown) === JSON.stringify(edited)) return raw;
+  const taken = new Set([...shown, ...edited].map((f) => f.id));
+  return [...edited.map((f) => ({ ...raw.find((x) => x?.id === f.id), ...f })), ...raw.filter((x) => !taken.has(x?.id))];
+}
 
 export const sportOf = (lib: Library, id: string | undefined) => lib.sports?.find((x) => x.id === id);
 export const isSportEntry = (e: WorkoutEntry) => typeof e.sportId === 'string' && !!e.isCustom;
@@ -121,9 +129,9 @@ export function valueText({ kind, unit, name }: Field, value: number | string, l
   return `${n}\u00a0${kind === 'counter' ? name : WORDS[lang][value === 1 ? 'round' : 'rounds']}`;
 }
 /** Alles außer der Dauer, in der Reihenfolge der Sportart */
-export function unitTexts(entry: WorkoutEntry, lang: Lang): string[] {
+export function unitTexts(entry: WorkoutEntry, lang: Lang, withEffort = true): string[] {
   const { fields, values, effort } = unitOf(entry);
-  return [...fields.filter((f) => values[f.id] != null).map((f) => valueText(f, values[f.id], lang)), ...(effort ? [`${WORDS[lang].effort} ${effort}/10`] : [])];
+  return [...fields.filter((f) => values[f.id] != null).map((f) => valueText(f, values[f.id], lang)), ...(effort && withEffort ? [`${WORDS[lang].effort} ${effort}/10`] : [])];
 }
 
 const setFrom = ({ secs, effort, values }: UnitData): WorkoutSet => ({
@@ -146,10 +154,19 @@ export function unitWorkout(sport: Sport, data: UnitData, { id, startTime, endTi
   };
 }
 
-/** Korrigierte Werte. Was diese App nicht kennt, bleibt stehen. */
-export function withUnit(workout: Workout, data: UnitData): Workout {
+/** Korrigierte Werte. Was diese App nicht kennt oder seit dem Öffnen (`opened`) niemand hier geändert hat, bleibt stehen. */
+export function withUnit(workout: Workout, edited: UnitData, opened?: UnitData): Workout {
   const [entry] = workout.exercises;
-  const cleared = new Set(['effort', ...unitOf(entry).fields.map((f) => f.id)].map((id) => KEY + id));
+  const now = unitOf(entry);
+  const pick = <T>(mine: T, before: T, latest: T) => (opened && mine === before ? latest : mine);
+  const data: UnitData = {
+    secs: pick(edited.secs, opened?.secs, now.secs)!, effort: pick(edited.effort, opened?.effort, now.effort) ?? null,
+    values: Object.fromEntries(now.fields.flatMap(({ id }) => {
+      const value = pick(edited.values[id], opened?.values[id], now.values[id]);
+      return value == null ? [] : [[id, value]];
+    })),
+  };
+  const cleared = new Set(['effort', ...now.fields.map((f) => f.id)].map((id) => KEY + id));
   const kept = Object.fromEntries(Object.entries(entry.sets[0]).filter(([k]) => !cleared.has(k)));
   const next = setFrom(data);
   // Die Dauer bestimmt auch das Ende, sonst zeigte der Verlauf eine andere Zeit als die Einheit.
@@ -169,9 +186,13 @@ export interface LiveUnit {
   /** Schon Eingetragenes, wie getippt */
   inputs: Record<string, string>;
   effort: number | null;
+  /** Dauer von Hand, wie getippt. Fehlt sie, zählt die Uhr. */
+  minutes?: string;
+  /** Stand beim Start, falls die Sportart inzwischen anderswo gelöscht wurde */
+  sport?: Sport;
 }
 
-export const newUnit = (id: string, sportId: string, now: number): LiveUnit => ({ id, sportId, startedAt: now, pausedAt: null, pausedMs: 0, inputs: {}, effort: null });
+export const newUnit = (id: string, sport: Sport, now: number): LiveUnit => ({ id, sportId: sport.id, sport, startedAt: now, pausedAt: null, pausedMs: 0, inputs: {}, effort: null });
 export const unitMs = (u: LiveUnit, now: number) => Math.max(0, (u.pausedAt ?? now) - u.startedAt - u.pausedMs);
 export const pauseUnit = (u: LiveUnit, now: number): LiveUnit => (u.pausedAt ? u : { ...u, pausedAt: Math.max(now, u.startedAt) });
 export const resumeUnit = (u: LiveUnit, now: number): LiveUnit =>

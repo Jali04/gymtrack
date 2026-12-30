@@ -96,15 +96,16 @@ function load(scope: string) {
   const localWorkouts = storage.localWorkouts(scope);
   const current = storage.current(scope);
   // Endete die App genau beim Beenden, liegt dasselbe Training fertig und laufend vor. Das fertige zählt.
-  const finished = [...localWorkouts, ...(library?.workouts ?? [])].some((w) => w.id === current?.id);
+  const unit = storage.unit(scope);
+  const isSaved = (id: string | undefined) => [...localWorkouts, ...(library?.workouts ?? [])].some((w) => w.id === id);
   return {
     scope,
     library: library ?? emptyLibrary(),
     localWorkouts,
     edits: storage.edits(scope),
     hints: storage.hints(scope),
-    current: finished ? null : current,
-    unit: storage.unit(scope),
+    current: isSaved(current?.id) ? null : current,
+    unit: isSaved(unit?.id) ? null : unit,
     // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
     lastSync: library ? storage.lastSync(scope) : null,
     guestWaiting: scope === GUEST ? 0 : storage.localWorkouts(GUEST).length + guestItems(storage.edits(GUEST)),
@@ -735,10 +736,13 @@ export const exerciseActions = {
   },
 };
 
-/** Beim Abgleich stellt sich heraus, dass eine gelöschte Übung anderswo trainiert wurde: Dann kommt sie ins Archiv. */
-export function keepTrained(id: string) {
-  setEdits(state.edits.filter((e) => e.table !== 'exercises' || e.id !== id || e.item));
-  exerciseActions.setArchived(id, true);
+/** Beim Abgleich stellt sich heraus, dass eine gelöschte Übung oder Sportart anderswo trainiert wurde: Dann kommt sie ins Archiv. */
+export function keepTrained(table: 'exercises' | 'sports', id: string) {
+  setEdits(state.edits.filter((e) => e.table !== table || e.id !== id || e.item));
+  if (table === 'sports') {
+    const sport = fullLibrary(state).sports?.find((x) => x.id === id);
+    if (sport) saveItem('sports', { ...sport, archived: true });
+  } else exerciseActions.setArchived(id, true);
 }
 
 /* ---- Krank, Urlaub, Deload ---- */

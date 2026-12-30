@@ -20,11 +20,13 @@ export const sportIcon = (key: unknown): IconName => (typeof key === 'string' &&
 
 export const BLOCK_NAME: Record<Block, TextKey> = { distance: 'runDistance', rounds: 'blockRounds', counter: 'blockCounter', grade: 'blockGrade', focus: 'blockFocus' };
 export const fieldName = (field: Field) => (field.kind === 'counter' ? field.name! : t(BLOCK_NAME[field.kind]));
+/** Mit allem, was man vor dem Übernehmen wissen will: „Strecke (km)“, „Schwerpunkt (Technik, Sparring)“ */
+export const fieldLong = (field: Field) => `${fieldName(field)}${field.kind === 'distance' ? ` (${field.unit})` : field.kind === 'focus' ? ` (${field.options!.join(', ')})` : ''}`;
 
 /** „1:05:00 · 8 Runden · Anstrengung 7/10“ */
-export const entryDetails = (entry: WorkoutEntry, lang: Lang): string[] => [clock(unitOf(entry).secs), ...unitTexts(entry, lang)];
+export const entryDetails = (entry: WorkoutEntry, lang: Lang, effort = true): string[] => [clock(unitOf(entry).secs), ...unitTexts(entry, lang, effort)];
 /** Einheiten einer Sportart aus einem Training. Meist ist es genau eine. */
-export const unitDetails = (workout: Workout, lang: Lang): string[] | null => (isUnit(workout) ? entryDetails(workout.exercises[0], lang) : null);
+export const unitDetails = (workout: Workout, lang: Lang, effort = true): string[] | null => (isUnit(workout) ? entryDetails(workout.exercises[0], lang, effort) : null);
 
 export const SAMPLES = ['climbing', 'boxing', 'swimming'] as const;
 export type Sample = (typeof SAMPLES)[number];

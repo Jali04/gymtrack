@@ -143,7 +143,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - „Deine Wochen“ zeigt die letzten zwölf Wochen als Muskelfiguren. Krank, Urlaub und Deload sind eine Farbe statt einer Lücke. Zu finden auf der Trainingsseite und unter Fortschritt.
 - „In 9 von 10 möglichen Wochen trainiert“ ersetzt die Wochenserie. Möglich heißt ohne Wochen mit Pause (krank ab einem Tag, Urlaub und Deload ab drei), trainiert heißt mindestens ein Training, reine Mobility zählt wie beim Wochenziel nicht. Die laufende Woche zählt erst, wenn schon trainiert ist.
 - Nach mindestens zwei Wochen Pause steht beim ersten Training ein ruhiger Satz. Er nennt keine verpassten Tage.
-- Ein Training lässt sich als Bild teilen. Es entsteht auf dem Gerät, wird vorher gezeigt und enthält keinen Link. Gewichte und Strecke sind aus, bis man sie dazunimmt. Die App lädt nichts hoch.
+- Ein Training lässt sich als Bild teilen. Es entsteht auf dem Gerät, wird vorher gezeigt und enthält keinen Link. Gewichte, Strecke und Anstrengung sind aus, bis man sie dazunimmt. Die App lädt nichts hoch.
 
 ## Laufen, Lab und Verbindungen (Jali, 2026-12-30)
 - Es bleibt bei fünf Tabs. Im Tab „Training“ steht oben ein Umschalter: **Gym · Laufen · Lab**. Man tippt ihn an, denn Wischen wechselt die Tabs. Die App merkt sich, wo man zuletzt war.
@@ -154,7 +154,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - „Laufen“ trägt in der Übungsauswahl das Schild „Mit GPS aufzeichnen“, und im Training steht der Knopf über den Feldern. Erkannt wird die Übung weiterhin am Namen.
 - Im Verlauf gibt es den Filter „Laufen“. Unter „Kraft“ steht ein Training mit Lauf nur noch, wenn auch eine Kraftübung darin ist.
 - **Musik:** Eine Note im Training und beim Laufen öffnet die eigene Spotify-Playlist in Spotify. Die App speichert nur den Link auf dem Gerät, ohne Anmeldung bei Spotify und ohne deren Baustein. Eine Steuerung in der App gibt es nicht.
-- **Lab** ist der Bereich für selbst angelegte Sportarten: Name, Symbol und was man eintragen will. Dauer und Anstrengung (1 bis 10, freiwillig) sind immer dabei, dazu höchstens drei weitere Angaben: Strecke, Runden, ein eigener Zähler, Stufe oder Schwerpunkt. Drei Beispiele helfen beim Start.
+- **Lab** ist der Bereich für selbst angelegte Sportarten: Name, Symbol und was man eintragen will. Dauer und Anstrengung (1 bis 10, freiwillig) sind immer dabei, dazu höchstens drei weitere Angaben: Strecke, Runden, ein eigener Zähler, Schwierigkeit oder Schwerpunkt. Drei Beispiele helfen beim Start.
 - Eine Einheit läuft mit Uhr und Pause oder wird nachgetragen. Gespeichert wird sie als normales Training: Sie steht im Verlauf und lässt sich dort öffnen, korrigieren, teilen und löschen.
 - „Zählt als“ legt fest, ob Einheiten wie ein Training zum Wochenziel zählen oder wie Mobility als Minuten.
 - Die Muskelfigur leuchtet durch Lab-Einheiten nicht. Welche Muskeln gearbeitet haben, wäre dort geraten. Wer Übungen mit Sätzen macht, trainiert dafür weiter unter „Gym“.

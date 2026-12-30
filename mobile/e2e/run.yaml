@@ -202,7 +202,7 @@ name: Lauf aufzeichnen und Schritte verbinden
     timeout: 10000
 - tapOn: 'Boxen starten'
 - extendedWaitUntil:
-    visible: 'Training läuft'
+    visible: 'Einheit läuft'
     timeout: 10000
 - tapOn: 'Sparring'
 - tapOn: 'Runden, Anzahl'

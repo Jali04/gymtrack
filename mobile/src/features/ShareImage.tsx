@@ -8,6 +8,7 @@ import { workoutGlow, type Glows, type Moment } from '../core/glow';
 import { hasSetFor, isRun, type Route } from '../core/run';
 import { hasWeight, shareMoment, type ShareOptions } from '../core/share-image';
 import { minutesOf } from '../core/past';
+import { isUnit, unitOf } from '../core/sports';
 import type { Library, Workout } from '../core/types';
 import { summarize } from '../core/workout';
 import { exerciseName, locale, t } from '../lib/i18n';
@@ -63,7 +64,7 @@ export const shareRoute = (library: Library, workout: Workout, routes: Route[]) 
 
 /** Was es zum Dazunehmen gibt. Ohne Gewicht im Training braucht es auch keinen Schalter dafür. */
 export function shareExtras(library: Library, workout: Workout, route: Route | undefined) {
-  return { weights: !!summarize(library, workout).volumeKg || hasWeight(shareMoment(library, workout)), route: !!route };
+  return { weights: !!summarize(library, workout).volumeKg || hasWeight(shareMoment(library, workout)), route: !!route, effort: isUnit(workout) && !!unitOf(workout.exercises[0]).effort };
 }
 
 interface Shown {
@@ -83,7 +84,7 @@ function contentOf({ library, workout, route, options, unit, lang }: Shown) {
   const { sets, volumeKg } = summarize(library, workout);
   const minutes = minutesOf(workout);
   const moment = shareMoment(library, workout);
-  const details = run ? runDetails(workout, lang) : unitDetails(workout, lang) ?? [];
+  const details = run ? runDetails(workout, lang) : unitDetails(workout, lang, options.effort) ?? [];
   const drawn = route && options.route ? outline(route, INNER, FIGURE) : null;
   const stats = details.length ? details : [
     minutes && `${minutes} ${t('minutesShort')}`,

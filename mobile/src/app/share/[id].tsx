@@ -66,10 +66,11 @@ export default function ShareWorkout() {
             <ShareImage ref={image} {...shown} figure={figure} />
           </View>
         </View>
-        {(extras.weights || extras.route) && (
+        {(extras.weights || extras.route || extras.effort) && (
           <Group title={t('shareAdd')}>
             {extras.weights && <Row first title={t('shareWeights')} right={toggle('weights', t('shareWeights'))} />}
             {extras.route && <Row first={!extras.weights} title={t('shareRoute')} detail={t('shareRouteHint')} right={toggle('route', t('shareRoute'))} />}
+            {extras.effort && <Row first={!extras.weights && !extras.route} title={t('unitEffort')} right={toggle('effort', t('unitEffort'))} />}
           </Group>
         )}
         <Text variant="small" color="muted" style={{ textAlign: 'center' }}>{t('shareLocal')}</Text>

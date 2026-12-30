@@ -33,7 +33,7 @@ export default function UnitPage() {
   // Bis das Blatt nach dem Speichern zu ist, bleibt stehen, was da war.
   const [live] = useState(unit);
   const [saved] = useState(() => library.workouts.find((w) => w.id === workoutId));
-  const [sport] = useState(() => sportOf(library, id ?? live?.sportId));
+  const [sport] = useState(() => sportOf(library, id ?? live?.sportId) ?? (id ? undefined : live?.sport));
   if (saved) return <Form workout={saved} />;
   if (sport) return <Form sport={sport} live={id ? undefined : live ?? undefined} />;
   // Die Sportart gibt es nicht mehr. Die Zeit lässt sich trotzdem sichern.
@@ -49,7 +49,7 @@ interface Inputs {
 }
 
 function startOf(workout: Workout | undefined, live: LiveUnit | undefined, lang: 'de' | 'en'): Inputs {
-  if (!workout) return { inputs: live?.inputs ?? {}, effort: live?.effort ?? null, minutes: '' };
+  if (!workout) return { inputs: live?.inputs ?? {}, effort: live?.effort ?? null, minutes: live?.minutes ?? '' };
   const { values, effort, secs } = unitOf(workout.exercises[0]);
   const shown = (v: number | string) => (typeof v === 'number' && lang === 'de' ? String(v).replace('.', ',') : String(v));
   return { inputs: Object.fromEntries(Object.entries(values).map(([k, v]) => [k, shown(v)])), effort, minutes: String(Math.max(1, Math.round(secs / 60))) };
@@ -65,7 +65,7 @@ function Form({ sport, live, workout }: { sport?: Sport; live?: LiveUnit; workou
   const [form, setForm] = useState(before);
   const [today] = useState(() => dayKey(Date.now()));
   const [day, setDay] = useState(today);
-  const [byHand, setByHand] = useState(false);
+  const [byHand, setByHand] = useState(live?.minutes != null);
   const [tried, setTried] = useState(false);
   const left = useRef(false);
 
@@ -80,11 +80,11 @@ function Form({ sport, live, workout }: { sport?: Sport; live?: LiveUnit; workou
   const wrong = fields.find((f) => valueFrom(f, form.inputs[f.id] ?? '') === undefined);
   const error = typesTime && !minutesOk ? t('unitMinutes', { n: MAX_HOURS }) : wrong ? t('unitValue', { name: fieldName(wrong), n: mostOf(wrong)! }) : null;
 
-  const edit = (patch: Partial<Inputs>) => {
+  const edit = (patch: Partial<Inputs>, hand = byHand) => {
     const next = { ...form, ...patch };
     setForm(next);
     // Stürzt die App ab oder geht das Blatt zu, ist noch alles da.
-    if (live) unitActions.edit({ inputs: next.inputs, effort: next.effort });
+    if (live) unitActions.edit({ inputs: next.inputs, effort: next.effort, minutes: hand || next.minutes ? next.minutes : undefined });
   };
   const setInput = (field: Field, value: string) => edit({ inputs: { ...form.inputs, [field.id]: value } });
 
@@ -119,7 +119,7 @@ function Form({ sport, live, workout }: { sport?: Sport; live?: LiveUnit; workou
       const ease = easeInHint(full, done) ?? (isCalm(full, done) ? 'calm' : null);
       return router.replace({ pathname: '/summary', params: { id: done.id, ...(ease && { ease }) } });
     }
-    if (workout) correctUnit(workout.id, data);
+    if (workout) correctUnit(workout.id, data, unitOf(workout.exercises[0]));
     else logUnit(sport!, data, runSpan(day, data.secs, Date.now()));
     haptic.success();
     // Erst wenn die Seite zu ist, sonst geht die Ansage im Wechsel unter.
@@ -145,7 +145,7 @@ function Form({ sport, live, workout }: { sport?: Sport; live?: LiveUnit; workou
         error={tried ? error : null} onCancel={cancel} onSave={save}>
         {live && (
           <Card style={{ alignItems: 'center', gap: space.m }}>
-            <Text variant="label" color={paused ? 'warn' : 'accentText'}>{t(paused ? 'unitPaused' : 'running')}</Text>
+            <Text variant="label" color={paused ? 'warn' : 'accentText'}>{t(paused ? 'unitPaused' : 'unitRunning')}</Text>
             <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 56, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{clock(seconds)}</Text>
             {long && <Text style={{ textAlign: 'center' }}>{t('unitLong')}</Text>}
             <View style={{ alignSelf: 'stretch', gap: space.s }}>
@@ -153,20 +153,20 @@ function Form({ sport, live, workout }: { sport?: Sport; live?: LiveUnit; workou
                 label={t(paused ? 'resume' : 'runPause')} icon={paused ? 'play.fill' : 'pause.fill'} kind="secondary"
                 onPress={() => { haptic.press(); if (paused) unitActions.resume(); else unitActions.pause(); }}
               />
-              {!long && <Button label={t(byHand ? 'unitUseClock' : 'unitByHand')} kind="quiet" onPress={() => { haptic.tap(); setByHand(!byHand); }} />}
+              {!long && <Button label={t(byHand ? 'unitUseClock' : 'unitByHand')} kind="quiet" onPress={() => { haptic.tap(); setByHand(!byHand); edit({ minutes: '' }, !byHand); }} />}
             </View>
           </Card>
         )}
-        <Group>
-          {typesTime && <NumberRow first whole title={t('duration')} unit={t('minutesShort')} spokenUnit={t('minutes')} value={form.minutes} maxLength={4} autoFocus={!workout && !live} onChange={(value) => edit({ minutes: value })} />}
+        {(typesTime || fields.some((f) => mostOf(f) != null)) && <Group>
+          {typesTime && <NumberRow first whole title={t('duration')} unit={t('minutesShort')} spokenUnit={t('minutes')} value={form.minutes} maxLength={4} autoFocus={!workout && (!live || (byHand && live.minutes == null))} onChange={(value) => edit({ minutes: value })} />}
           {!live && !workout && <Row title={t('measureDate')} right={<DateField label={t('measureDate')} value={day} max={today} onChange={setDay} />} />}
           {fields.filter((f) => mostOf(f) != null).map((f, i) => (
             <NumberRow
-              key={f.id} first={!typesTime && i === 0} whole={f.kind !== 'distance'} title={fieldName(f)} unit={f.kind === 'distance' ? f.unit! : ''}
+              key={f.id} first={!typesTime && i === 0} fieldWidth={f.kind === 'distance' ? undefined : 72} whole={f.kind !== 'distance'} title={fieldName(f)} unit={f.kind === 'distance' ? f.unit! : ''}
               spokenUnit={f.kind === 'distance' ? t(f.unit === 'm' ? 'metres' : 'kilometres') : t('blockNumber')} value={form.inputs[f.id] ?? ''} onChange={(value) => setInput(f, value)}
             />
           ))}
-        </Group>
+        </Group>}
         {fields.map((f) => (f.kind === 'grade' ? (
           <TextField key={f.id} label={`${fieldName(f)} (${t('gradeExample')})`} value={form.inputs[f.id] ?? ''} maxLength={MAX_GRADE} autoCorrect={false} autoCapitalize="none" onChangeText={(value) => setInput(f, value)} />
         ) : f.kind === 'focus' ? (

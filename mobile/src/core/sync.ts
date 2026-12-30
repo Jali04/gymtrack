@@ -70,17 +70,17 @@ async function ensureStart(client: SupabaseClient, userId: string, table: string
   if (added.error) throw added.error;
 }
 
-/** Trainiert ist eine Übung auch dann, wenn dieses Gerät das Training noch nicht kennt. */
-export async function trainedInAccount(client: SupabaseClient, userId: string, exId: string): Promise<boolean> {
+/** Trainiert ist eine Übung oder Sportart auch dann, wenn dieses Gerät das Training noch nicht kennt. */
+export async function trainedInAccount(client: SupabaseClient, userId: string, key: 'exId' | 'sportId', id: string): Promise<boolean> {
   const [workouts, profile] = await Promise.all([
-    client.from('workouts').select('id').eq('user_id', userId).contains('exercises', JSON.stringify([{ exId }])).range(0, 0),
+    client.from('workouts').select('id').eq('user_id', userId).contains('exercises', JSON.stringify([{ [key]: id }])).range(0, 0),
     client.from('profiles').select('current_workout').eq('id', userId).maybeSingle(),
   ]);
   if (workouts.error) throw workouts.error;
   if (profile.error) throw profile.error;
   if (!profile.data) throw new SignedOut();
   const running = profile.data.current_workout?.exercises;
-  return workouts.data.length > 0 || (Array.isArray(running) && running.some((e) => e?.exId === exId));
+  return workouts.data.length > 0 || (Array.isArray(running) && running.some((e) => e?.[key] === id));
 }
 
 async function readAll(client: SupabaseClient, table: string, userId: string, order = 'id'): Promise<Record<string, any>[]> {

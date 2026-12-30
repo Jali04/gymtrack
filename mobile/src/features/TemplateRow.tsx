@@ -11,8 +11,10 @@ import { Badge, Tap, Text } from '../ui/kit';
 import { space, TOUCH, useColors } from '../ui/theme';
 import { templateIcon } from './icons';
 import { templateMenu } from './template-menu';
+import { unitFirst } from './start-run';
 
 export function begin(workout: Workout) {
+  if (unitFirst()) return;
   haptic.press();
   if (workoutActions.start(workout)) router.push('/workout');
 }

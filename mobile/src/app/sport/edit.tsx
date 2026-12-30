@@ -3,14 +3,14 @@ import { useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { fold } from '../../core/exercises';
-import { BLOCKS, cleanOptions, fieldsOf, MAX_BLOCKS, MAX_FIELD_NAME, MAX_NAME, MAX_OPTIONS, sportOf, unitsOf, unknownFields, type Block, type Field } from '../../core/sports';
+import { BLOCKS, cleanOptions, fieldsOf, MAX_BLOCKS, MAX_FIELD_NAME, MAX_NAME, MAX_OPTIONS, mergeFields, sportOf, unitsOf, type Block, type Field } from '../../core/sports';
 import type { Sport } from '../../core/types';
 import { uid } from '../../core/workout';
 import { BLOCK_NAME, fieldName, sampleFields, SAMPLES, SPORT_ICON_NAME, SPORT_ICONS, type Sample, type SportIcon } from '../../features/sports';
 import { haptic } from '../../lib/haptics';
 import { t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
-import { deleteSport, patchSport, saveSport } from '../../state/sports';
+import { changeSport, deleteSport, patchSport, saveSport } from '../../state/sports';
 import { fullLibrary, sportsReady, useApp } from '../../state/store';
 import { Chip, Chips } from '../../ui/Chip';
 import { confirm } from '../../ui/dialogs';
@@ -65,9 +65,10 @@ export default function EditSport() {
     ...(kind === 'focus' && { options }),
   }));
 
+  const full = form.blocks.length >= MAX_BLOCKS;
   const toggle = (kind: Block) => {
     if (form.blocks.includes(kind)) return edit({ blocks: form.blocks.filter((x) => x !== kind) });
-    if (form.blocks.length >= MAX_BLOCKS) {
+    if (full) {
       haptic.warning();
       return AccessibilityInfo.announceForAccessibility(t('blocksHint', { n: MAX_BLOCKS }));
     }
@@ -96,8 +97,8 @@ export default function EditSport() {
       setTried(true);
       return AccessibilityInfo.announceForAccessibility(error);
     }
-    const next = { name: form.name.trim(), icon: form.icon, domain: form.domain, fields: [...fields, ...unknownFields(old)], draft: false };
-    const write = () => leave(() => (old ? patchSport(old.id, next) : saveSport({ ...next, id: `sport_${uid()}`, archived: false })));
+    const next = { name: form.name.trim(), icon: form.icon, domain: form.domain, fields: mergeFields(old, fields), draft: false };
+    const write = () => leave(() => (old ? changeSport(old, { ...old, ...next }) : saveSport({ ...next, id: `sport_${uid()}`, archived: false })));
     const twin = form.name === before.name && old ? undefined : library.sports?.find((x) => x.id !== old?.id && !x.draft && fold(x.name) === fold(form.name));
     if (twin) confirm(t('nameTaken', { name: twin.name }), '', t('saveAnyway'), write);
     else write();
@@ -113,9 +114,9 @@ export default function EditSport() {
             {(Object.keys(SPORT_ICONS) as SportIcon[]).map((key) => <IconChoice key={key} icon={key} on={form.icon === key} onPress={() => edit({ icon: key })} />)}
           </Chips>
         </Part>
-        <Part title={t('sportBlocks')} hint={t('blocksHint', { n: MAX_BLOCKS })}>
+        <Part title={t('sportBlocks')} hint={t('blocksHint', { n: MAX_BLOCKS })} strong={full}>
           <Chips>
-            {BLOCKS.map((kind) => <Chip key={kind} label={t(BLOCK_NAME[kind])} mark="✓" on={form.blocks.includes(kind)} onPress={() => toggle(kind)} />)}
+            {BLOCKS.map((kind) => <Chip key={kind} label={t(BLOCK_NAME[kind])} mark="✓" on={form.blocks.includes(kind)} disabled={full && !form.blocks.includes(kind)} onPress={() => toggle(kind)} />)}
           </Chips>
         </Part>
         {form.blocks.includes('distance') && (
@@ -154,11 +155,11 @@ export default function EditSport() {
   );
 }
 
-const Part = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => (
+const Part = ({ title, hint, strong, children }: { title: string; hint?: string; strong?: boolean; children: React.ReactNode }) => (
   <View style={{ gap: space.s }}>
     <Text variant="label" color="muted" accessibilityRole="header">{title}</Text>
     {children}
-    {hint && <Text variant="small" color="muted">{hint}</Text>}
+    {hint && <Text variant="small" color={strong ? 'warn' : 'muted'}>{hint}</Text>}
   </View>
 );
 

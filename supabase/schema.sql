@@ -262,7 +262,7 @@ create policy "Users can manage their own meal plans" on public.meal_plans
 create table if not exists public.sports (
   id text not null,
   user_id uuid references auth.users on delete cascade not null,
-  name text not null check (char_length(name) between 1 and 60),
+  name text not null check (char_length(name) between 1 and 40),
   icon text not null default 'other' check (char_length(icon) <= 40),
   domain text not null default 'gym' check (domain in ('gym', 'mobility')),
   fields jsonb not null default '[]'::jsonb check (jsonb_typeof(fields) = 'array' and octet_length(fields::text) <= 8000),

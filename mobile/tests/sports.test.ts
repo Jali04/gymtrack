@@ -1,7 +1,7 @@
 import { readBackup, toBackup, toCsv } from '../src/core/backup';
 import { emptyLibrary, workoutDomain } from '../src/core/exercises';
 import {
-  adoptSports, fieldsOf, isUnit, newUnit, pauseUnit, resumeUnit, sortedSports, unitMs, unitOf, unitsOf, unitTexts, unitWorkout, unknownFields, valueFrom, withSportIds, withUnit,
+  adoptSports, fieldsOf, isUnit, mergeFields, newUnit, pauseUnit, resumeUnit, sortedSports, unitMs, unitOf, unitsOf, unitTexts, unitWorkout, valueFrom, withSportIds, withUnit,
 } from '../src/core/sports';
 import { fromSport, toSport, toWorkout } from '../src/core/rows';
 import { downloadLibrary } from '../src/core/sync';
@@ -54,6 +54,17 @@ describe('Einheit', () => {
     expect(withUnit({ ...w, endTime: at + 5_000_000 }, data).endTime).toBe(at + 5_000_000);
   });
 
+  test('Korrigieren lässt stehen, was ein anderes Gerät inzwischen geändert hat', () => {
+    const latest = withUnit(unit(), { ...data, secs: 1800, values: { ...data.values, rounds: 9 } });
+    const next = withUnit(latest, { ...data, effort: 5, values: { rounds: 8, counter: 14 } }, data);
+    expect(unitOf(next.exercises[0])).toMatchObject({ secs: 1800, effort: 5, values: { rounds: 9, counter: 14 } });
+    expect(unitOf(next.exercises[0]).values).not.toHaveProperty('focus');
+  });
+
+  test('Anstrengung steht nur auf Wunsch auf dem geteilten Bild', () => {
+    expect(unitTexts(unit().exercises[0], 'de', false)).not.toContain('Anstrengung 7/10');
+  });
+
   test('bleibt beim Beenden eines Trainings erhalten, in dem sie steckt', () => {
     const done = finishWorkout(lib(), { ...unit(), id: 'x', endTime: undefined }, { now: at + 3_600_000 });
     expect(done.exercises[0]).toMatchObject({ sportId: 'sport_box', sets: [{ x_rounds: 8 }] });
@@ -67,7 +78,18 @@ describe('Bausteine', () => {
       { id: 'effort', kind: 'grade' }, { id: 'neu', kind: 'heartrate' }, { id: 'focus', kind: 'focus', options: ['a,b', 'A B', 3, ''] },
     ])).toEqual([{ id: 'rounds', kind: 'rounds' }, { id: 'focus', kind: 'focus', options: ['A B'] }]);
     expect(fieldsOf('kein Feld')).toEqual([]);
-    expect(unknownFields({ ...boxing, fields: [...boxing.fields, { id: 'neu', kind: 'heartrate' }] })).toEqual([{ id: 'neu', kind: 'heartrate' }]);
+    // Geerbte Namen eines Objekts läsen sich sonst wie ein Wert.
+    expect(fieldsOf([{ id: 'constructor', kind: 'rounds' }])).toEqual([]);
+    expect(fieldsOf([{ id: 'a', kind: 'counter', name: 'A' }, { id: 'b', kind: 'counter', name: 'B' }])).toHaveLength(1);
+  });
+
+  test('Bearbeiten verliert nichts, was das Formular nicht zeigt', () => {
+    const more = [{ id: 'neu', kind: 'heartrate' }, { id: 'tops', kind: 'counter', name: 'Tops' }];
+    const sport = { ...boxing, fields: [{ id: 'rounds', kind: 'rounds', color: 'rot' }, ...boxing.fields.slice(1), ...more] };
+    const shown = fieldsOf(sport.fields);
+    expect(mergeFields(sport, shown)).toBe(sport.fields);
+    expect(mergeFields(sport, [shown[0], { ...shown[2], name: 'Haken' }])).toEqual([{ id: 'rounds', kind: 'rounds', color: 'rot' }, { id: 'counter', kind: 'counter', name: 'Haken' }, ...more]);
+    expect(mergeFields(undefined, shown)).toEqual(shown);
   });
 
   test('Eingaben', () => {
@@ -79,7 +101,7 @@ describe('Bausteine', () => {
 });
 
 test('Laufende Einheit: Pausen zählen nicht', () => {
-  let u = newUnit('a', 'sport_box', 1000);
+  let u = newUnit('a', boxing, 1000);
   u = pauseUnit(u, 11_000);
   expect(pauseUnit(u, 20_000)).toBe(u);
   expect(unitMs(u, 99_000)).toBe(10_000);

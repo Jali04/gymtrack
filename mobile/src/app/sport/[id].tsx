@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { absenceOn, dayKey } from '../../core/ease';
 import { clock } from '../../core/format';
 import { sportOf, unitOf, unitsOf } from '../../core/sports';
 import { dayText } from '../../features/history';
@@ -13,7 +14,7 @@ import { syncNow } from '../../state/account';
 import { useRun } from '../../state/run';
 import { patchSport } from '../../state/sports';
 import { fullLibrary, langOf, useApp } from '../../state/store';
-import { Badge, Button, Card, Group, Row, Tap, Text } from '../../ui/kit';
+import { Badge, Button, Card, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Stat } from '../../ui/Stat';
 import { space, TOUCH } from '../../ui/theme';
 
@@ -31,12 +32,13 @@ export default function SportPage() {
   const sport = sportOf(library, id);
   // Auf einem anderen Gerät gelöscht
   if (!sport) return <View style={{ padding: space.l }}><Text color="muted">{t('sportGone')}</Text></View>;
+  const sick = absenceOn(library, dayKey(Date.now()))?.mode === 'sick';
   const units = unitsOf(library, sport.id);
   const seconds = units.reduce((sum, w) => sum + w.exercises.filter((e) => e.sportId === sport.id).reduce((s, e) => s + unitOf(e).secs, 0), 0);
   return (
     <View style={{ flex: 1 }}>
       <Stack.Screen options={{
-        title: sport.name,
+        title: '',
         headerRight: () => (
           <Tap onPress={() => router.push({ pathname: '/sport/edit', params: { id: sport.id } })} style={{ minHeight: TOUCH, justifyContent: 'center', paddingHorizontal: space.s }}>
             <Text color="accentText">{t('edit')}</Text>
@@ -59,9 +61,15 @@ export default function SportPage() {
           </Card>
         ) : (
           <View style={{ gap: space.m }}>
+            {sick && (
+              <Card style={{ flexDirection: 'row' }}>
+                <Icon name="bed.double.fill" color="red" />
+                <Text variant="small" style={{ flex: 1 }}>{t('easeInSick')}</Text>
+              </Card>
+            )}
             {unit ? <Button label={t('unitOpen')} icon="play.fill" onPress={() => router.push('/sport/unit')} />
               : busy || run ? <Text color="muted">{t('unitBusy')}</Text>
-              : <Button label={t('start')} accessibilityLabel={t('startNamed', { name: sport.name })} icon="play.fill" style={{ minHeight: 64 }} onPress={() => startUnit(sport)} />}
+              : <Button label={t('start')} accessibilityLabel={t('startNamed', { name: sport.name })} icon="play.fill" kind={sick ? 'secondary' : 'primary'} style={{ minHeight: 64 }} onPress={() => startUnit(sport)} />}
             <Button label={t('unitLog')} icon="pencil" kind="secondary" onPress={() => router.push({ pathname: '/sport/unit', params: { id: sport.id } })} />
           </View>
         )}
