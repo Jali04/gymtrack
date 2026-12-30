@@ -1,6 +1,6 @@
 import { isAssisted } from '../src/core/exercises';
 import {
-  change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weekStreak, weightCurve,
+  change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weightCurve,
 } from '../src/core/progress';
 import type { Absence, Library, Workout, WorkoutSet } from '../src/core/types';
 import { summarize } from '../src/core/workout';
@@ -37,16 +37,6 @@ describe('Wochen', () => {
     expect(weeklyGoal(lib([], [], { weeklyGoal: 5 }))).toBe(5);
     expect(weeklyGoal(lib([], [], { weeklyGoal: 99 }))).toBe(14);
     expect(weeklyGoal(lib([], [], { weeklyGoal: 'x' as never }))).toBe(3);
-  });
-
-  it('die Serie übersteht Urlaub und die laufende Woche', () => {
-    const goal = { weeklyGoal: 1 };
-    const l = [log(8, 'e1', [strength(80, 8)]), log(22, 'e1', [strength(80, 8)]), log(29, 'e1', [strength(80, 8)])];
-    // Vor zwei Wochen war Urlaub: Diese Woche fehlt, bricht aber nichts ab.
-    expect(weekStreak(lib(l, [away('vacation', '2026-12-07', '2026-12-13')], goal), NOW)).toBe(3);
-    expect(weekStreak(lib(l, [], goal), NOW)).toBe(1);
-    expect(weekStreak(lib([log(0, 'e1', [strength(80, 8)]), ...l], [], goal), NOW)).toBe(2);
-    expect(weekStreak(lib([]), NOW)).toBe(0);
   });
 
   it('Pause: Urlaub ab drei Tagen, krank ab dem ersten', () => {

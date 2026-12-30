@@ -104,6 +104,7 @@ export default function WorkoutDetail() {
           </Card>
         ))}
         <RouteCards workout={workout} />
+        {ready && !removed && <Button label={t('shareWorkout')} icon="square.and.arrow.up.fill" kind="secondary" onPress={() => router.push({ pathname: '/share/[id]', params: { id } })} />}
         {ready && <Button label={t('deleteWorkout')} kind="danger" onPress={remove} />}
       </ScrollView>
     </View>

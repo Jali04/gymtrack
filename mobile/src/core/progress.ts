@@ -4,7 +4,7 @@ import { entryDomain, entryName, entryType, findExercise, fold, isArchived, isAs
 import { parseDuration, runTimeText } from './format';
 import { MUSCLE_GROUPS, type MuscleShares } from './muscle-data';
 import { detectedMuscles, groupShares, ownMuscles } from './muscles';
-import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
+import type { AbsenceMode, Library, Workout, WorkoutEntry, WorkoutSet } from './types';
 import { best, comparable, mobilityOf, recordIn, setHasData, wasEased, workSets, type Best, type Mobility, type PersonalRecord } from './workout';
 
 const DAY_MS = 86_400_000;
@@ -35,11 +35,12 @@ export function weekStart(now: number, back = 0): number {
 
 const within = (lib: Library, from: number, to: number) => lib.workouts.filter((w) => started(w) >= from && started(w) < to);
 
-/** Schon ein Krankheitstag reicht: Niemand soll krank trainieren, um seine Serie zu retten. */
-function isPaused(lib: Library, monday: number): boolean {
+/** Womit diese Woche ausfiel, sonst null. Schon ein Krankheitstag reicht: Niemand soll krank trainieren, um eine Woche zu retten. */
+export function awayIn(lib: Library, monday: number): AbsenceMode | null {
   const first = dayKey(monday);
-  const away = Array.from({ length: 7 }, (_, i) => absenceOn(lib, shiftDay(first, i))).filter((a) => a !== null);
-  return away.length >= AWAY_DAYS || away.some((a) => a.mode === 'sick');
+  const modes = Array.from({ length: 7 }, (_, i) => absenceOn(lib, shiftDay(first, i))?.mode).filter((m) => m !== undefined);
+  if (modes.includes('sick')) return 'sick';
+  return modes.length >= AWAY_DAYS ? modes[0] : null;
 }
 
 /** Die letzten Wochen, die laufende steht am Ende. */
@@ -53,7 +54,7 @@ export const recentWeeks = (lib: Library, now: number, count = 8): Week[] =>
       workouts: week.filter((w) => isGym(lib, w)).length,
       sets: week.reduce((sum, w) => sum + workSets(lib, w), 0),
       mobility: mobilityOf(lib, week),
-      paused: isPaused(lib, start),
+      paused: awayIn(lib, start) !== null,
     };
   });
 
@@ -61,26 +62,6 @@ export const recentWeeks = (lib: Library, now: number, count = 8): Week[] =>
 export function weeklyGoal(lib: Library): number {
   const goal = Number(lib.profile.settings.weeklyGoal);
   return goal >= 1 ? Math.min(14, Math.round(goal)) : 3;
-}
-
-/**
- * Wochen in Folge mit erreichtem Ziel. Krank, Urlaub und Deload unterbrechen die
- * Serie nicht, zählen aber auch nicht mit. Die laufende Woche zählt, sobald das Ziel erreicht ist.
- */
-export function weekStreak(lib: Library, now: number): number {
-  const goal = weeklyGoal(lib);
-  const counts = new Map<number, number>();
-  for (const w of lib.workouts) {
-    if (isGym(lib, w)) counts.set(weekStart(started(w)), (counts.get(weekStart(started(w))) ?? 0) + 1);
-  }
-  const first = Math.min(...counts.keys());
-  let streak = 0;
-  for (let back = 0; weekStart(now, back) >= first; back++) {
-    const start = weekStart(now, back);
-    if ((counts.get(start) ?? 0) >= goal) streak++;
-    else if (back > 0 && !isPaused(lib, start)) break;
-  }
-  return streak;
 }
 
 /* ---- Kurve je Übung ---- */
@@ -361,7 +342,7 @@ export function musclesPerWeek(lib: Library, now: number): MuscleWeek {
   const begin = weekStart(first + (7 - FULL_WEEK_DAYS) * DAY_MS);
   const normal = Array.from({ length: LOOK_BACK_WEEKS }, (_, i) => i + 1)
     .filter((back) => weekStart(now, back) >= begin)
-    .filter((back) => !isPaused(lib, weekStart(now, back)))
+    .filter((back) => !awayIn(lib, weekStart(now, back)))
     .map((back) => within(lib, weekStart(now, back), weekStart(now, back - 1)))
     .filter((week) => week.some((w) => isGym(lib, w)) && !week.some((workout) => workout.exercises.some((entry) => wasEased(lib, { workout, entry }))))
     .slice(0, NORMAL_WEEKS);

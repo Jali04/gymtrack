@@ -12,12 +12,12 @@ export function clearExports() {
 }
 
 /** Öffnet das Teilen-Menü mit einer Datei. Danach verschwindet sie wieder vom Zwischenspeicher. */
-export async function shareFile(name: string, text: string): Promise<void> {
+export async function shareFile(name: string, content: string, encoding: 'utf8' | 'base64' = 'utf8'): Promise<void> {
   clearExports();
   folder().create({ idempotent: true });
   try {
     const file = new File(folder(), name);
-    await file.write(text);
+    await file.write(content, { encoding });
     await Share.share({ url: file.uri });
   } finally {
     clearExports();

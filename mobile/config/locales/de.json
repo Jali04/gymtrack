@@ -4,6 +4,7 @@
     "NSFaceIDUsageDescription": "DSCPLN zeigt deine Fortschrittsfotos erst nach Face ID.",
     "NSHealthShareUsageDescription": "DSCPLN zeigt deine Schritte und Läufe aus Apple Health. Die App liest sie nur und lädt nichts hoch, außer du übernimmst einen Lauf ins Training.",
     "NSMotionUsageDescription": "DSCPLN zeigt, wie viele Schritte dein iPhone gezählt hat. Sie bleiben auf diesem Handy.",
-    "NSLocationWhenInUseUsageDescription": "DSCPLN misst Strecke und Tempo, nur solange du einen Lauf aufzeichnest. Deine Strecke bleibt auf diesem Handy."
+    "NSPhotoLibraryAddUsageDescription": "DSCPLN sichert das Bild deines Trainings in Fotos, wenn du „Bild sichern“ wählst. Zugriff auf deine anderen Fotos bekommt die App dadurch nicht.",
+    "NSLocationWhenInUseUsageDescription": "DSCPLN misst Strecke und Tempo, nur solange du einen Lauf aufzeichnest. Deine Strecke bleibt auf diesem Handy, außer du teilst sie selbst als Bild."
   }
 }
