@@ -148,11 +148,11 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 ## Laufen, Lab und Verbindungen (Jali, 2026-12-30)
 - Es bleibt bei fünf Tabs. Im Tab „Training“ steht oben ein Umschalter: **Gym · Laufen**, später dazu **Lab**. Man tippt ihn an, denn Wischen wechselt die Tabs. Die App merkt sich, wo man zuletzt war.
 - **Gym** bleibt fast wie bisher, auch die Zeile „Lauf starten“. Die Schritte stehen jetzt unter „Laufen“.
-- **Laufen** zeigt von oben nach unten: Lauf starten, selbst eintragen (Laufband), Kilometer dieser und der letzten acht Wochen, letzte Läufe, Bestwerte und Schritte. Wer krank ist, bekommt den Startknopf nur in Grau.
-- Bestzeiten über 1, 5 und 10 km kommen nur aus vollen Kilometern, die das Handy gemessen hat. Hochgerechnet wird nichts. Nicht vorgesehen sind VO2max, Verletzungsrisiko in Prozent, Vorhersagen, Herzfrequenzzonen und Serien.
+- **Laufen** zeigt von oben nach unten: Lauf starten, selbst eintragen (Laufband), Kilometer dieser und der letzten acht Wochen, letzte Läufe, Bestwerte und Schritte. Wer krank ist, bekommt den Startknopf nur in Grau und dazu den Hinweis, sich auszuruhen.
+- Bestzeiten über 1, 5 und 10 km kommen nur aus vollen Kilometern, die das Handy gemessen hat. Pausen sind abgezogen, hochgerechnet wird nichts. Nicht vorgesehen sind VO2max, Verletzungsrisiko in Prozent, Vorhersagen, Herzfrequenzzonen und Serien.
 - War der letzte Lauf mehr als 10 % und mindestens 500 m länger als alle in den 30 Tagen davor, steht dort ein ruhiger Hinweis.
 - „Laufen“ trägt in der Übungsauswahl das Schild „Mit GPS aufzeichnen“, und im Training steht der Knopf über den Feldern. Erkannt wird die Übung weiterhin am Namen.
-- Im Verlauf gibt es den Filter „Laufen“. Wurde in einem Training nur gelaufen, steht es dort und nicht mehr unter „Kraft“.
+- Im Verlauf gibt es den Filter „Laufen“. Unter „Kraft“ steht ein Training mit Lauf nur noch, wenn auch eine Kraftübung darin ist.
 - **Musik:** Eine Note im Training und beim Laufen öffnet die eigene Spotify-Playlist in Spotify. Die App speichert nur den Link auf dem Gerät, ohne Anmeldung bei Spotify und ohne deren Baustein. Eine Steuerung in der App gibt es nicht.
 - **Lab** wird ein Bereich für selbst angelegte Sportarten. Bis es fertig ist, erscheint es nicht im Umschalter.
 - **ChatGPT** kommt nicht dazu, solange sich eigene Verbindungen nicht mit einem kostenlosen Konto einrichten lassen wie bei Claude. Der Tab heißt weiter „Claude“.

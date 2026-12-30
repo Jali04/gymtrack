@@ -57,7 +57,7 @@ export default function TrainingScreen() {
   const date = useToday();
   return (
     <Screen title={t('tabTraining')} right={<SettingsButton />}>
-      <Segments options={[['gym', t('viewGym')], ['run', t('run')]]} value={view} onChange={(trainingView) => updatePrefs({ trainingView })} label={t('viewSwitch')} />
+      <Segments options={[['gym', t('viewGym')], ['run', t('run')]]} value={view} onChange={(trainingView) => updatePrefs({ trainingView })} label={t('viewSwitch')} hint={t('viewSwitch')} />
       {view === 'run' ? (
         <>
           {ready && <SyncProblem />}

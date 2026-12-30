@@ -1,6 +1,6 @@
 // Fortschritt: Woche, Kurven je Übung, Muskeln und Rekorde. Alles wird aus dem Verlauf berechnet, gespeichert wird nichts.
 import { absenceOn, absencesOf, currentBreak, dayKey, dayTime, daysBetween, inComeback, isGym, lastDay, shiftDay, started } from './ease';
-import { entryDomain, entryName, entryType, findExercise, fold, isArchived, isAssisted, isBodyweight, RUN_NAMES } from './exercises';
+import { entryDomain, entryName, entryType, findExercise, fold, isArchived, isAssisted, isBodyweight, isRunName } from './exercises';
 import { parseDuration, runTimeText } from './format';
 import { MUSCLE_GROUPS, type MuscleShares } from './muscle-data';
 import { detectedMuscles, groupShares, ownMuscles } from './muscles';
@@ -235,7 +235,7 @@ export function exerciseProgress(lib: Library, exId: string): ExerciseProgress {
     }
     return found ? [found] : [];
   };
-  const limit = RUN_NAMES.includes(fold(entryName(lib, entry))) ? PACE_LIMIT : 1;
+  const limit = isRunName(entryName(lib, entry)) ? PACE_LIMIT : 1;
   const pace = () => highest('pace', (s) => (num(s.km) >= PACE_FROM_KM && secondsOf(s) >= num(s.km) * limit ? num(s.km) / secondsOf(s) : 0))
     .map((b) => ({ ...b, value: Math.round(1 / b.value) }));
   const bests = (): ExerciseBest[] => {

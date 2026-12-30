@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { clock, numberText } from '../core/format';
-import { isRun, isRunEntry } from '../core/run';
+import { isRun } from '../core/run';
 import { bestTimes, doneRuns, jumpedFar, runWeeks, type RunWeek } from '../core/run-stats';
 import type { Library, Workout } from '../core/types';
 import { t } from '../lib/i18n';
@@ -18,7 +18,7 @@ import { radius, space, useColors } from '../ui/theme';
 import { dayText } from './history';
 import { StepsRow } from './Movement';
 import { shortDate } from './progress';
-import { healthId, healthRows, runDetails } from './run';
+import { healthId, healthRows, runDetails, runPart } from './run';
 import { startRun } from './start-run';
 
 const SHOWN = 3;
@@ -30,17 +30,27 @@ export function RunView({ library, now, quiet }: { library: Library; now: number
   const lang = useApp(langOf);
   const { run } = useRun();
   const { runs: health } = useSteps();
+  // Nur für den Abgleich mit Apple Health
+  const busy = health.length ? current : null;
   const runs = useMemo(() => doneRuns(library), [library]);
   const bests = useMemo(() => bestTimes(runs, storage.routes(scope)), [runs, scope]);
   const rows = useMemo(
-    () => [...runs.map((r) => r.workout), ...healthRows(library, health, current)].sort((a, b) => b.startTime - a.startTime),
-    [runs, library, health, current],
+    () => [...runs.map((r) => r.workout), ...healthRows(library, health, busy)].sort((a, b) => b.startTime - a.startTime),
+    [runs, library, health, busy],
   );
   const weeks = runWeeks(runs, now);
+  // Verglichen wird auch mit Läufen aus Apple Health. Sonst wäre „länger als alle“ falsch.
+  const jumped = !quiet && jumpedFar(health.length ? doneRuns({ ...library, workouts: rows }) : runs, now);
   const furthest = runs.reduce((most, r) => (r.km > (most?.km ?? 0) ? r : most), runs[0]);
 
   return (
     <>
+      {quiet && (
+        <Card style={{ flexDirection: 'row' }}>
+          <Icon name="bed.double.fill" color="red" />
+          <Text variant="small" style={{ flex: 1 }}>{t('easeInSick')}</Text>
+        </Card>
+      )}
       {!run && !current && (
         <View style={{ gap: space.m }}>
           {movement && <Button label={t('runStart')} icon="figure.run" kind={quiet ? 'secondary' : 'primary'} style={{ minHeight: 64 }} onPress={() => void startRun()} />}
@@ -54,7 +64,7 @@ export function RunView({ library, now, quiet }: { library: Library; now: number
         </View>
       )}
       {runs.length > 0 && <WeeksCard weeks={weeks} />}
-      {jumpedFar(runs, now) && (
+      {jumped && (
         <Card style={{ flexDirection: 'row' }}>
           <Icon name="leaf.fill" color="teal" />
           <Text variant="small" style={{ flex: 1 }}>{t('runJump')}</Text>
@@ -65,7 +75,7 @@ export function RunView({ library, now, quiet }: { library: Library; now: number
           {rows.slice(0, SHOWN).map((w, i) => <RunLine key={w.id} library={library} workout={w} first={i === 0} />)}
           {rows.length > SHOWN && <Row icon="clock.arrow.circlepath" quiet title={t('runAll')} onPress={() => router.navigate({ pathname: '/history', params: { runs: String(Date.now()) } })} />}
         </Group>
-      ) : (
+      ) : !quiet && (
         <Card>
           <Text variant="headline">{t('runNone')}</Text>
           <Text color="muted">{t('runNoneBody')}</Text>
@@ -98,13 +108,12 @@ function RunLine({ library, workout, first }: { library: Library; workout: Worko
   const health = healthId(workout);
   // Steckt der Lauf in einem größeren Training, sagt der Name, in welchem.
   const alone = isRun(library, workout);
-  const own = alone ? workout : { ...workout, exercises: workout.exercises.filter((e) => isRunEntry(library, e)) };
   return (
     <Row
       first={first}
       icon="figure.run"
-      title={runDetails(own, lang).join(' · ') || t('run')}
-      detail={[dayText(workout), health ? t('runFromHealth') : !alone && (workout.templateName ?? t('freeWorkout'))].filter(Boolean).join(' · ')}
+      title={runDetails(runPart(library, workout), lang).join(' · ') || t('run')}
+      detail={[dayText(workout), health ? `${t('runFromHealth')} · ${t('runNotCounted')}` : !alone && (workout.templateName ?? t('freeWorkout'))].filter(Boolean).join(' · ')}
       onPress={() => (health ? router.push({ pathname: '/run/[id]', params: { id: health } }) : open(workout))}
     />
   );
@@ -119,14 +128,16 @@ function WeeksCard({ weeks }: { weeks: RunWeek[] }) {
   const lang = useApp(langOf);
   const week = weeks[weeks.length - 1];
   const highest = Math.max(...weeks.map((w) => w.km));
-  const kmText = (km: number) => numberText(km, lang, 1);
-  const spoken = weeks.map((w) => `${t('weekOf', { date: shortDate(w.start) })}: ${kmText(w.km)} km`).join('. ');
+  const kmText = (km: number) => `${numberText(km, lang, 1)} km`;
+  // Nur die Zeit eingetragen: „0 km“ sähe aus wie eine Woche ohne Lauf.
+  const timeOnly = ({ km, secs }: RunWeek) => !km && secs > 0;
+  const spoken = weeks.map((w) => `${t('weekOf', { date: shortDate(w.start) })}: ${timeOnly(w) ? clock(w.secs) : kmText(w.km)}`).join('. ');
   return (
     <Card style={{ gap: space.l }}>
       <View style={{ gap: space.xs }}>
         <Text variant="label" color="accentText">{t('thisWeek')}</Text>
-        <Text variant="hero" style={styles.number}>{`${kmText(week.km)} km`}</Text>
-        <Text color="muted">{[t(week.runs === 1 ? 'runCountOne' : 'runCount', { n: week.runs }), week.secs > 0 && clock(week.secs)].filter(Boolean).join(' · ')}</Text>
+        <Text variant="hero" style={styles.number}>{timeOnly(week) ? clock(week.secs) : kmText(week.km)}</Text>
+        <Text color="muted">{[t(week.runs === 1 ? 'runCountOne' : 'runCount', { n: week.runs }), week.km > 0 && week.secs > 0 && clock(week.secs)].filter(Boolean).join(' · ')}</Text>
       </View>
       {highest > 0 && (
         <View accessible accessibilityLabel={`${t('runWeeks')}. ${spoken}`} style={{ gap: space.xs }}>

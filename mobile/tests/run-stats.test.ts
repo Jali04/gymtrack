@@ -1,7 +1,10 @@
 import type { Route } from '../src/core/run';
-import { bestTimes, doneRuns, inHistory, jumpedFar, runWeeks } from '../src/core/run-stats';
+import { bestTimes, doneRuns, inHistory, jumpedFar, runSpan, runWeeks } from '../src/core/run-stats';
 import { musicLink } from '../src/core/music';
+import { dayKey } from '../src/core/ease';
 import { workoutDomain } from '../src/core/exercises';
+import { newHealthRuns } from '../src/core/run';
+import { runDetails } from '../src/features/run';
 import type { Workout, WorkoutEntry, WorkoutSet } from '../src/core/types';
 import { library, NOW, strength, workout } from './fixtures';
 
@@ -34,6 +37,8 @@ it('Bestzeiten nur aus gemessenen Kilometern am Stück', () => {
     { workoutId: 'weg', route: route(100, 100, 100, 100, 100) },
     { workoutId: 'b', route: { ...route(90), doneAt: 5 } },
   ]);
+  // Im Verlauf auf 2 km korrigiert: Dann stimmt auch die alte Messung nicht mehr.
+  expect(bestTimes(doneRuns(library({ workouts: [at('a', 0, running({ km: 2, time: '10:00' }))] })), [{ workoutId: 'a', route: route(100, 100, 100, 100, 100) }])).toEqual([]);
   expect(bests.map((b) => [b.km, b.secs, b.workout.id])).toEqual([[1, 280, 'b'], [5, 1520, 'a']]);
 });
 
@@ -55,14 +60,40 @@ it('Verlauf: nur Gelaufenes steht unter „Laufen“, Gemischtes unter beidem', 
   expect(areas(at('a', 0, running({ km: 5 })))).toEqual(['all', 'run']);
   expect(areas(at('b', 0, lift, running({ km: 5 })))).toEqual(['all', 'gym', 'run']);
   expect(areas(at('c', 0, lift))).toEqual(['all', 'gym']);
+  const stretch: WorkoutEntry = { isCustom: true, customName: 'Hüftbeuger', customCategory: 'Dehnen', exType: 'stretch', sets: [{ secs: 30, done: true }] };
+  expect(areas(at('d', 0, running({ km: 5 }), stretch))).toEqual(['all', 'mobility', 'run']);
 });
 
 it('Musik: nur echte Links zu Spotify, sauber neu zusammengesetzt', () => {
   const clean = 'https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP';
-  for (const text of [clean, ` ${clean}?si=abc123 `, `${clean}/`, 'https://open.spotify.com/intl-de/playlist/37i9dQZF1DX76Wlfdnj7AP?si=1', 'spotify:playlist:37i9dQZF1DX76Wlfdnj7AP']) expect(musicLink(text)).toBe(clean);
+  for (const text of [clean, ` ${clean}?si=abc123 `, `${clean}/`, 'https://open.spotify.com/intl-de/playlist/37i9dQZF1DX76Wlfdnj7AP?si=1', 'spotify:playlist:37i9dQZF1DX76Wlfdnj7AP', clean.slice(8), 'https://open.spotify.com/user/jemand/playlist/37i9dQZF1DX76Wlfdnj7AP', 'spotify:user:jemand:playlist:37i9dQZF1DX76Wlfdnj7AP']) expect(musicLink(text)).toBe(clean);
   expect(musicLink('https://open.spotify.com/collection/tracks')).toBe('https://open.spotify.com/collection/tracks');
   for (const text of [
     '', 'spotify', 'http://open.spotify.com/playlist/abc', 'https://open.spotify.com.evil.com/playlist/abc', 'https://evil.com/https://open.spotify.com/playlist/abc',
     'https://open.spotify.com@evil.com/playlist/abc', 'https://open.spotify.com/authorize/abc', 'https://open.spotify.com/playlist/../x', 'javascript:alert(1)', `${clean}\nhttps://evil.com`, 'spotify:playlist:a:b',
   ]) expect(musicLink(text)).toBeNull();
+});
+
+it('ein eingetragener Lauf beginnt nie vor dem gewählten Tag', () => {
+  const night = new Date(2026, 11, 28, 0, 20).getTime();
+  const span = runSpan('2026-12-28', 1800, night);
+  expect(dayKey(span.startTime)).toBe('2026-12-28');
+  expect(span.endTime).toBe(night);
+  expect(dayKey(runSpan('2026-12-27', 13 * 3600, night).startTime)).toBe('2026-12-27');
+  expect(runSpan('2026-12-28', 1800, night + 3 * 3_600_000).startTime).toBe(night + 2.5 * 3_600_000);
+});
+
+it('ein eingetragener Lauf versteckt keinen anderen aus Apple Health', () => {
+  const own = { ...at('hand', 0, running({ km: 10, time: '60:00' })), endTime: NOW + 3_600_000 };
+  const lib = library({ workouts: [own] });
+  const watch = (meters: number, seconds: number) => ({ id: 'x', source: 'Apple Watch', startTime: NOW, endTime: NOW + seconds * 1000, seconds, meters });
+  expect(newHealthRuns(lib, [watch(5000, 1500)])).toHaveLength(1);
+  expect(newHealthRuns(lib, [watch(9600, 3500)])).toHaveLength(0);
+  // Dieselbe Strecke, nur anders pausiert
+  expect(newHealthRuns(lib, [watch(9900, 2400)])).toHaveLength(0);
+});
+
+it('mehrere Abschnitte zeigen Strecke, Zeit und Tempo zusammen', () => {
+  expect(runDetails(at('a', 0, running({ km: 2, time: '10:00' }, { km: 3, time: '16:00' })), 'de')).toEqual(['5\u00a0km', '26:00', '5:12\u00a0/km']);
+  expect(runDetails(at('a', 0, running({ km: 2, time: '10:00' }, { km: 3 })), 'de')).toEqual(['5\u00a0km', '10:00']);
 });

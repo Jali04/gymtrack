@@ -121,8 +121,9 @@ function Header({ workout }: { workout: Workout }) {
   const now = useNow();
   const sets = workout.exercises.flatMap((e) => e.sets);
   const done = sets.filter((s) => s.done).length;
-  // Auf schmalen Handys bliebe für den Namen kein Platz, dort steht die Musik im Menü.
-  const wide = useWindowDimensions().width >= WIDE;
+  // Auf schmalen Handys und bei großer Schrift bliebe für den Namen kein Platz, dort steht die Musik im Menü.
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width / fontScale >= WIDE;
   return (
     <>
       <View style={styles.header}>

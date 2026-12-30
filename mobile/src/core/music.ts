@@ -1,8 +1,8 @@
 // Der Link zur eigenen Musik. Die App öffnet ihn nur, sie meldet sich nirgends an und fragt nichts ab.
 const KINDS = 'playlist|album|artist|track|show|episode';
-const LINK = new RegExp(`^https://open\\.spotify\\.com/(?:intl-[a-z-]+/)?(${KINDS})/([A-Za-z0-9]+)/?(?:[?#].*)?$`);
-const URI = new RegExp(`^spotify:(${KINDS}):([A-Za-z0-9]+)$`);
-const LIKED = /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?collection\/tracks\/?(?:[?#].*)?$/;
+const LINK = new RegExp(`^(?:https://)?open\\.spotify\\.com/(?:intl-[a-z-]+/)?(?:user/[^/?#\\s]+/)?(${KINDS})/([A-Za-z0-9]+)/?(?:[?#].*)?$`);
+const URI = new RegExp(`^spotify:(?:user:[^:\\s]+:)?(${KINDS}):([A-Za-z0-9]+)$`);
+const LIKED = /^(?:https:\/\/)?open\.spotify\.com\/(?:intl-[a-z-]+\/)?collection\/tracks\/?(?:[?#].*)?$/;
 
 /**
  * Sauberer Link zu Spotify, sonst null. Er wird immer neu zusammengesetzt: So kommt nie eine fremde Adresse durch,

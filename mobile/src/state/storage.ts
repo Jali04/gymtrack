@@ -17,6 +17,13 @@ export const GUEST = 'guest';
 /** Zu welchem Training eine Strecke gehört */
 const workoutOf = (routeId: string) => routeId.split('/')[0];
 
+/** Seiten im Tab „Training“, in der Reihenfolge des Umschalters */
+export const TRAINING_VIEWS = ['gym', 'run'] as const;
+export type TrainingView = (typeof TRAINING_VIEWS)[number];
+
+/** Kilometerzeiten je Strecke, nur im Arbeitsspeicher */
+const splits = new Map<string, Pick<Route, 'splits' | 'doneAt'>>();
+
 export interface Prefs {
   lang?: Lang;
   unit?: Unit;
@@ -42,7 +49,7 @@ export interface Prefs {
   /** Figur der Muskelkarte, sonst der Mann */
   figure?: 'male' | 'female';
   /** Zuletzt gewählte Seite im Tab „Training“, sonst „Gym“ */
-  trainingView?: 'gym' | 'run';
+  trainingView?: TrainingView;
   /** Startseite gesehen */
   welcomed?: boolean;
 }
@@ -111,7 +118,7 @@ export const storage = {
   claude: (scope: string) => read<boolean>(`claude:${scope}`, false),
   saveClaude: (scope: string, connected: boolean) => write(`claude:${scope}`, connected || null),
 
-  /** Link zur eigenen Playlist. Er bleibt auf dem Gerät. */
+  /** Link zur eigenen Playlist. Er wird nie hochgeladen und steht nur in einer selbst gespeicherten Sicherung. */
   music: (scope: string) => {
     const link = read<unknown>(`music:${scope}`, null);
     return typeof link === 'string' ? link : '';
@@ -141,17 +148,25 @@ export const storage = {
    */
   routesOf: (scope: string, workoutId: string) =>
     read<string[]>(`routes:${scope}`, []).filter((id) => workoutOf(id) === workoutId).flatMap((id) => storage.route(scope, id) ?? []),
-  /** Alle Strecken auf diesem Gerät mit dem Training, zu dem sie gehören */
+  /** Kilometerzeiten aller Strecken auf diesem Gerät. Die vielen Punkte dazu werden je Strecke nur einmal gelesen. */
   routes: (scope: string) =>
     read<string[]>(`routes:${scope}`, []).flatMap((id) => {
-      const route = storage.route(scope, id);
-      return route ? [{ workoutId: workoutOf(id), route }] : [];
+      const key = `route:${scope}:${id}`;
+      let route = splits.get(key);
+      if (!route) {
+        const full = storage.route(scope, id);
+        if (!full) return [];
+        route = { splits: full.splits, doneAt: full.doneAt };
+        splits.set(key, route);
+      }
+      return [{ workoutId: workoutOf(id), route }];
     }),
   route: (scope: string, id: string) => read<Route | null>(`route:${scope}:${id}`, null),
   saveRoute: (scope: string, id: string, route: Route | null) => {
     if (!route) return;
     // Erst ins Verzeichnis: So findet forget auch eine Strecke, bei der etwas dazwischenkam.
     write(`routes:${scope}`, [...new Set([...read<string[]>(`routes:${scope}`, []), id])]);
+    splits.delete(`route:${scope}:${id}`);
     write(`route:${scope}:${id}`, route);
   },
   /** Entfernt die Strecken aller Trainings, die es nicht mehr gibt. */
@@ -169,14 +184,17 @@ export const storage = {
       if (!id.startsWith(`${workoutId}/`)) return true;
       const set = sets.find((s) => `${workoutId}/${s.key}` === id);
       const route = storage.route(scope, id);
-      if (set?.doneAt && route) write(`route:${scope}:${id}`, { ...route, doneAt: set.doneAt });
+      if (set?.doneAt && route) storage.saveRoute(scope, id, { ...route, doneAt: set.doneAt });
       return !!set;
     }),
   filterRoutes: (scope: string, keep: (id: string) => boolean) => {
     const all = read<string[]>(`routes:${scope}`, []);
     const kept = all.filter(keep);
     if (kept.length === all.length) return;
-    all.filter((id) => !kept.includes(id)).forEach((id) => kv.remove(`route:${scope}:${id}`));
+    all.filter((id) => !kept.includes(id)).forEach((id) => {
+      splits.delete(`route:${scope}:${id}`);
+      kv.remove(`route:${scope}:${id}`);
+    });
     write(`routes:${scope}`, kept.length ? kept : null);
   },
   /** Beim Übernehmen ins Konto: Strecken, Schritte und Quelle ziehen mit um. */

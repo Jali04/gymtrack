@@ -57,8 +57,7 @@ export default function ExerciseList() {
             first={index === 0}
             icon={exerciseIcon(library, item)}
             title={exerciseName(item.name)}
-            detail={[index >= active.length && t('archived'), exerciseText(library, item), gps(item) && t('runRecord')].filter(Boolean).join(' · ')}
-            detailIcon={gps(item) ? 'location.fill' : undefined}
+            detail={[index >= active.length && t('archived'), exerciseText(library, item), gps(item) && 'GPS'].filter(Boolean).join(' · ')}
             onPress={() => router.push({ pathname: '/exercise/edit', params: { id: item.id } })}
           />
         )}

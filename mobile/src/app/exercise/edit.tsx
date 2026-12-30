@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
 import { fixedDomain, formOf, isTrained, newForm, usesMachine, usesMuscles, usesSides, withMachine, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
-import { findExercise, fold, isArchived, RUN_NAMES } from '../../core/exercises';
+import { findExercise, fold, isArchived, isRunName } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, cycleSingle, detectedMuscles, groupShares, singleMuscles } from '../../core/muscles';
 import { EX_TYPES, MACHINES } from '../../core/types';
@@ -122,7 +122,7 @@ export default function EditExercise() {
   const remove = () =>
     confirm(t('deleteTemplateTitle', { name: exerciseName(before.name) }), t('deleteExerciseBody'), t('deleteIt'), () => leave(() => exerciseActions.remove(exercise!.id)), true);
   const strength = form.type === 'strength';
-  const byGps = RUN_NAMES.includes(fold(form.name.trim()));
+  const byGps = isRunName(form.name);
   // Was nicht zum Typ passt, wird auch nicht gespeichert.
   const machine = usesMachine(form) ? form.machine : null;
   const how = [form.unilateral && t('unilateral'), machine && t(MACHINE_TEXT[machine].full)].filter(Boolean).join(', ');

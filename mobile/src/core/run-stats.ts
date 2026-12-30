@@ -1,6 +1,7 @@
 // Zahlen für die Laufseite. Alles kommt aus dem Verlauf und den Strecken auf diesem Gerät, gespeichert wird nichts.
-import { started } from './ease';
-import { inArea, type Area } from './exercises';
+import { measuredAt } from './body';
+import { dayTime, started } from './ease';
+import { entryDomain, inArea, type Area } from './exercises';
 import { JUMP_WINDOW_MS, MAX_JUMP } from './glow';
 import { secondsOf, weekStart } from './progress';
 import { hasSetFor, isRunEntry, type Route } from './run';
@@ -54,20 +55,21 @@ export interface BestTime {
 }
 
 /**
- * Schnellste Kilometer am Stück. Es zählen nur volle Kilometer, die dieses Gerät gemessen hat:
+ * Schnellste aufeinanderfolgende Kilometer, Pausen sind abgezogen. Es zählen nur volle Kilometer, die dieses Gerät gemessen hat:
  * Aus einer eingetippten Gesamtzeit lässt sich keine Teilstrecke ablesen, und hochgerechnet wird nichts.
  */
-export function bestTimes(runs: DoneRun[], routes: { workoutId: string; route: Route }[]): BestTime[] {
-  const byId = new Map(runs.map((r) => [r.workout.id, r.workout]));
+export function bestTimes(runs: DoneRun[], routes: { workoutId: string; route: Pick<Route, 'splits' | 'doneAt'> }[]): BestTime[] {
+  const byId = new Map(runs.map((r) => [r.workout.id, r]));
   return BEST_KM.flatMap((km) => {
     let best: BestTime | null = null;
     for (const { workoutId, route } of routes) {
-      const workout = byId.get(workoutId);
+      const run = byId.get(workoutId);
       // Wurde der Lauf im Verlauf gelöscht, zählt auch seine Zeit nicht mehr.
-      if (!workout || !hasSetFor(route, workout)) continue;
+      // Dasselbe gilt für die Messung, wenn er dort auf eine kürzere Strecke korrigiert wurde.
+      if (!run || !hasSetFor(route, run.workout) || route.splits.length > run.km) continue;
       for (let i = 0; i + km <= route.splits.length; i++) {
         const secs = route.splits.slice(i, i + km).reduce((sum, s) => sum + s, 0);
-        if (!best || secs < best.secs) best = { km, secs, workout };
+        if (!best || secs < best.secs) best = { km, secs, workout: run.workout };
       }
     }
     return best ?? [];
@@ -85,10 +87,20 @@ export function jumpedFar([last, ...before]: DoneRun[], now: number): boolean {
   return longest > 0 && last.km > longest * MAX_JUMP && last.km - longest >= MIN_JUMP_KM;
 }
 
+/**
+ * Wann ein von Hand eingetragener Lauf war: heute bis eben, sonst um die Mittagszeit.
+ * Er beginnt nie vor dem gewählten Tag, denn danach richten sich Verlauf und Woche.
+ */
+export function runSpan(day: string, seconds: number, now: number): { startTime: number; endTime: number } {
+  const endTime = measuredAt(day, now);
+  return { startTime: Math.max(endTime - seconds * 1000, new Date(dayTime(day)).setHours(0, 0, 0, 0)), endTime };
+}
+
 export type HistoryArea = Area | 'run';
-/** Filter im Verlauf. Ein Training, in dem nur gelaufen wurde, steht unter „Laufen“ und nicht zusätzlich unter „Kraft“. */
+/** Filter im Verlauf. Unter „Kraft“ steht ein Training mit Lauf nur, wenn auch eine Kraftübung darin ist. */
 export function inHistory(lib: Library, workout: Workout, domain: Domain, area: HistoryArea): boolean {
-  const runs = workout.exercises.filter((e) => isRunEntry(lib, e)).length;
-  if (area === 'run') return runs > 0;
-  return inArea(domain, area) && !(area === 'gym' && runs > 0 && runs === workout.exercises.length);
+  const hasRun = workout.exercises.some((e) => isRunEntry(lib, e));
+  if (area === 'run') return hasRun;
+  if (area === 'gym' && hasRun) return workout.exercises.some((e) => !isRunEntry(lib, e) && entryDomain(lib, e, workout) === 'gym');
+  return inArea(domain, area);
 }

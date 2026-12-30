@@ -2,9 +2,10 @@ import { router, Stack } from 'expo-router';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
-import { measuredAt } from '../../core/body';
 import { dayKey } from '../../core/ease';
 import { clock, paceText, parseNum } from '../../core/format';
+import { MAX_SPEED } from '../../core/run';
+import { runSpan } from '../../core/run-stats';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -35,8 +36,8 @@ export default function LogRun() {
   const total = minutes == null || seconds == null || seconds > 59 ? 0 : minutes * 60 + seconds;
   const kmOk = km === 0 || (km != null && km >= 0.1 && km <= MAX_KM);
   const timeOk = total > 0 && total <= MAX_MINUTES * 60;
-  const error = !timeOk ? t('runLogTime') : !kmOk ? t('runLogKm', { n: MAX_KM }) : null;
-  const pace = kmOk && timeOk ? paceText(km, clock(total)) : '';
+  const error = !timeOk ? t('runLogTime') : !kmOk ? t('runLogKm', { n: MAX_KM }) : (km ?? 0) * 1000 > total * MAX_SPEED ? t('runLogFast') : null;
+  const pace = !error ? paceText(km, clock(total)) : '';
 
   const back = () => {
     if (left.current) return;
@@ -54,21 +55,21 @@ export default function LogRun() {
       setTried(true);
       return AccessibilityInfo.announceForAccessibility(error);
     }
-    const endTime = measuredAt(day, Date.now());
-    logRun({ startTime: endTime - total * 1000, endTime, seconds: total, meters: (km ?? 0) * 1000 });
+    logRun({ ...runSpan(day, total, Date.now()), seconds: total, meters: (km ?? 0) * 1000 });
     haptic.success();
-    AccessibilityInfo.announceForAccessibility(t('runPlaced'));
+    // Erst wenn die Seite zu ist, sonst geht die Ansage im Wechsel unter.
+    setTimeout(() => AccessibilityInfo.announceForAccessibility(t('runPlaced')), 800);
     void syncNow();
     back();
   };
   return (
     <>
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <FormPage title={t('runLog')} action={t('save')} disabled={!ready || (!form.minutes.trim() && !form.seconds.trim())} error={tried ? error : null} onCancel={cancel} onSave={save}>
+      <FormPage title={t('runLog')} action={t('save')} disabled={!ready || !(form.km + form.minutes + form.seconds).trim()} error={tried ? error : null} onCancel={cancel} onSave={save}>
         <Group>
           <NumberRow first autoFocus title={t('runDistance')} unit="km" spokenUnit={t('kilometres')} value={form.km} onChange={(text) => setForm({ ...form, km: text })} />
-          <NumberRow whole title={t('minutes')} unit={t('minutesShort')} spoken={t('time')} spokenUnit={t('minutes')} value={form.minutes} maxLength={4} onChange={(text) => setForm({ ...form, minutes: text })} />
-          <NumberRow whole title={t('seconds')} unit={t('secondsShort')} spoken={t('time')} spokenUnit={t('seconds')} value={form.seconds} maxLength={2} onChange={(text) => setForm({ ...form, seconds: text })} />
+          <NumberRow whole fieldWidth={56} title={t('minutes')} unit={t('minutesShort')} spoken={t('time')} spokenUnit={t('minutes')} value={form.minutes} maxLength={4} onChange={(text) => setForm({ ...form, minutes: text })} />
+          <NumberRow whole fieldWidth={56} title={t('seconds')} unit={t('secondsShort')} spoken={t('time')} spokenUnit={t('seconds')} value={form.seconds} maxLength={2} onChange={(text) => setForm({ ...form, seconds: text })} />
           <Row title={t('measureDate')} right={<DateField label={t('measureDate')} value={day} max={today} onChange={setDay} />} />
         </Group>
         <Text color="muted">{pace ? `${t('runPaceAverage')}: ${pace}` : t('runLogBody')}</Text>

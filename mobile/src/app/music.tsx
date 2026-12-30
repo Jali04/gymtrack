@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 
 import { musicLink } from '../core/music';
@@ -20,7 +20,14 @@ export default function MusicPage() {
   const [saved] = useState(() => storage.music(scope));
   const [text, setText] = useState(saved);
   const [wrong, setWrong] = useState(false);
+  // Ein zweiter Tipp während des Schließens darf nicht noch eine Seite zurückgehen.
+  const left = useRef(false);
+  const back = () => {
+    left.current = true;
+    router.back();
+  };
   const save = () => {
+    if (left.current) return;
     const link = musicLink(text);
     if (!link) {
       haptic.warning();
@@ -29,16 +36,17 @@ export default function MusicPage() {
     }
     storage.saveMusic(scope, link);
     haptic.success();
-    router.back();
+    back();
     if (open) openLink(link);
   };
   const remove = () => {
+    if (left.current) return;
     storage.saveMusic(scope, '');
     haptic.warning();
-    router.back();
+    back();
   };
   return (
-    <FormPage title={t('music')} action={t(open ? 'musicSaveOpen' : 'save')} disabled={!text.trim()} error={wrong ? t('musicInvalid') : null} onCancel={() => router.back()} onSave={save}>
+    <FormPage title={t('music')} action={t(open ? 'musicSaveOpen' : 'save')} disabled={!text.trim()} error={wrong ? t('musicInvalid') : null} onCancel={() => { if (!left.current) back(); }} onSave={save}>
       <Text color="muted">{t('musicBody')}</Text>
       <View style={{ gap: space.m }}>
         <TextField
