@@ -1,10 +1,11 @@
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock } from '../../core/format';
 import { activeMs, isPaused, MIN_METERS, runPace } from '../../core/run';
 import { easeInHint, isCalm } from '../../core/workout';
+import { openMusic } from '../../features/music';
 import { distanceText } from '../../features/run';
 import { explain } from '../../features/start-run';
 import { haptic } from '../../lib/haptics';
@@ -13,7 +14,7 @@ import { syncNow } from '../../state/account';
 import { runActions, runInWorkout, useRun, type RunState } from '../../state/run';
 import { fullLibrary, getState, langOf, useApp } from '../../state/store';
 import { confirm } from '../../ui/dialogs';
-import { Button, Card, Icon, Text } from '../../ui/kit';
+import { Button, Card, Icon, IconButton, Text } from '../../ui/kit';
 import { space } from '../../ui/theme';
 import { useNow } from '../../ui/useNow';
 
@@ -68,6 +69,7 @@ function ActiveRun({ run, track, last, loading, why }: RunState & { run: NonNull
 
   return (
     <View style={{ flex: 1, paddingBottom: insets.bottom + space.l }}>
+      <Stack.Screen options={{ headerRight: () => <IconButton icon="music.note" label={t('musicOpen')} color="text" onPress={openMusic} /> }} />
       <ScrollView contentContainerStyle={{ padding: space.l, gap: space.l, flexGrow: 1, justifyContent: 'center' }}>
         <View style={{ alignItems: 'center', gap: space.xs }}>
           <Text variant="label" color={paused ? 'warn' : 'accentText'}>{t(paused ? 'runPaused' : 'runRunning')}</Text>

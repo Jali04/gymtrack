@@ -115,7 +115,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 ## Schritte und Läufe (2026-12-28)
 - Schritte kommen aus Apple Health, wenn das geht, sonst aus dem Schrittzähler des iPhones. Der kennt nur die letzten 7 Tage, deshalb merkt sich die App dann die Tageswerte.
 - Mit kostenloser Apple-ID bleibt es beim Schrittzähler. Apple Health und damit die Uhr kommen mit dem Entwicklerkonto (Jali, 2026-12-29).
-- Auf der Trainingsseite steht der Stand von heute, dahinter der Verlauf über 7, 30 und 90 Tage. Ohne Tagesziel und ohne Serie.
+- Auf der Laufseite (bis 2026-12-30 auf der Trainingsseite) steht der Stand von heute, dahinter der Verlauf über 7, 30 und 90 Tage. Ohne Tagesziel und ohne Serie.
 - Einen Lauf zeichnet die App selbst auf: Zeit, Strecke und Tempo, auch auf dem Sperrbildschirm.
 - GPS läuft nur während eines Laufs, nicht in der Pause. Nach 20 Minuten ohne messbare Bewegung pausiert die App von selbst. Zeit zieht sie dabei nur ab, wenn man nach dem Laufen wirklich stand.
 - Der genaue Weg bleibt auf dem Handy, ohne Karte im Hintergrund. Einzige Ausnahme: Man nimmt seine Form selbst in das Bild zum Teilen auf. In die Cloud gehen höchstens Kilometer, Zeit und Tempo.
@@ -139,8 +139,22 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Wer krank ist, im Deload oder beim Wiedereinstieg trainiert, sieht wie bisher nur die ruhige Seite.
 - Auf der Trainingsseite steht die Muskelfigur in der Karte von heute: rot ist diese Woche trainiert, der grüne Rand ist heute dran. Ohne Programm steht sie bei der Woche. Über 20 Sätzen leuchtet ein Muskel nicht stärker.
 - Ein Satz mit echtem Rekord schimmert einmal und bleibt im Training golden, mit Pokal. Geschätzte Rekorde bleiben ruhig.
-- Nicht gewünscht: Feed, Ranglisten, tägliche Serien, Konfetti, Stufen, eine wachsende Figur und Werbung.
+- Nicht gewünscht: Feed (für später überholt, siehe unten), Ranglisten, tägliche Serien, Konfetti, Stufen, eine wachsende Figur und Werbung.
 - „Deine Wochen“ zeigt die letzten zwölf Wochen als Muskelfiguren. Krank, Urlaub und Deload sind eine Farbe statt einer Lücke. Zu finden auf der Trainingsseite und unter Fortschritt.
 - „In 9 von 10 möglichen Wochen trainiert“ ersetzt die Wochenserie. Möglich heißt ohne Wochen mit Pause (krank ab einem Tag, Urlaub und Deload ab drei), trainiert heißt mindestens ein Training, reine Mobility zählt wie beim Wochenziel nicht. Die laufende Woche zählt erst, wenn schon trainiert ist.
 - Nach mindestens zwei Wochen Pause steht beim ersten Training ein ruhiger Satz. Er nennt keine verpassten Tage.
 - Ein Training lässt sich als Bild teilen. Es entsteht auf dem Gerät, wird vorher gezeigt und enthält keinen Link. Gewichte und Strecke sind aus, bis man sie dazunimmt. Die App lädt nichts hoch.
+
+## Laufen, Lab und Verbindungen (Jali, 2026-12-30)
+- Es bleibt bei fünf Tabs. Im Tab „Training“ steht oben ein Umschalter: **Gym · Laufen**, später dazu **Lab**. Man tippt ihn an, denn Wischen wechselt die Tabs. Die App merkt sich, wo man zuletzt war.
+- **Gym** bleibt fast wie bisher, auch die Zeile „Lauf starten“. Die Schritte stehen jetzt unter „Laufen“.
+- **Laufen** zeigt von oben nach unten: Lauf starten, selbst eintragen (Laufband), Kilometer dieser und der letzten acht Wochen, letzte Läufe, Bestwerte und Schritte. Wer krank ist, bekommt den Startknopf nur in Grau.
+- Bestzeiten über 1, 5 und 10 km kommen nur aus vollen Kilometern, die das Handy gemessen hat. Hochgerechnet wird nichts. Nicht vorgesehen sind VO2max, Verletzungsrisiko in Prozent, Vorhersagen, Herzfrequenzzonen und Serien.
+- War der letzte Lauf mehr als 10 % und mindestens 500 m länger als alle in den 30 Tagen davor, steht dort ein ruhiger Hinweis.
+- „Laufen“ trägt in der Übungsauswahl das Schild „Mit GPS aufzeichnen“, und im Training steht der Knopf über den Feldern. Erkannt wird die Übung weiterhin am Namen.
+- Im Verlauf gibt es den Filter „Laufen“. Wurde in einem Training nur gelaufen, steht es dort und nicht mehr unter „Kraft“.
+- **Musik:** Eine Note im Training und beim Laufen öffnet die eigene Spotify-Playlist in Spotify. Die App speichert nur den Link auf dem Gerät, ohne Anmeldung bei Spotify und ohne deren Baustein. Eine Steuerung in der App gibt es nicht.
+- **Lab** wird ein Bereich für selbst angelegte Sportarten. Bis es fertig ist, erscheint es nicht im Umschalter.
+- **ChatGPT** kommt nicht dazu, solange sich eigene Verbindungen nicht mit einem kostenlosen Konto einrichten lassen wie bei Claude. Der Tab heißt weiter „Claude“.
+- **Strava** wird nicht angebunden.
+- Eine soziale Ansicht ist für später vorgesehen. Bis dahin zeigt die App keinen leeren Tab dafür.

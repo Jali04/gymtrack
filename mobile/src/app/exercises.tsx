@@ -4,13 +4,14 @@ import { FlatList, Keyboard, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { similarExercises } from '../core/arrange';
-import { entryName, findExercise, findExercises, fold, type Area } from '../core/exercises';
+import { entryName, findExercise, findExercises, fold, isRunExercise, type Area } from '../core/exercises';
 import type { WorkoutEntry } from '../core/types';
 import { setHasData } from '../core/workout';
 import { exerciseIcon } from '../features/icons';
 import { useRegion } from '../features/RegionFilter';
 import { haptic } from '../lib/haptics';
 import { exerciseName, getLang, t } from '../lib/i18n';
+import { movement } from '../lib/movement';
 import { draftActions, fullLibrary, isReady, pastActions, pickCreated, useApp, workoutActions } from '../state/store';
 import { AreaFilter } from '../ui/AreaFilter';
 import { Button, Icon, Row, Text } from '../ui/kit';
@@ -121,13 +122,15 @@ export default function ExercisesScreen() {
         renderItem={({ item, index }) => {
           const taken = inWorkout.has(item.id);
           const on = picked.includes(item.id);
+          const gps = !!movement && isRunExercise(library, item);
           return (
             <Row
               first={index === 0 && !canCreate}
               icon={exerciseIcon(library, item)}
               quiet
               title={exerciseName(item.name)}
-              detail={taken ? t('alreadyIn') : similar.includes(item) ? t('sameMuscles') : undefined}
+              detail={taken ? t('alreadyIn') : similar.includes(item) ? t('sameMuscles') : gps ? t('runRecord') : undefined}
+              detailIcon={gps && !taken && !similar.includes(item) ? 'location.fill' : undefined}
               onPress={taken ? undefined : () => toggle(item.id)}
               selected={on}
               right={target === 'swap' && !taken ? false : (

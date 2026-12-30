@@ -8,7 +8,7 @@ import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, isUnilateral, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
 import { goldenSets } from '../core/glow';
-import { isRunEntry } from '../core/run';
+import { isRunEntry, openRunSet } from '../core/run';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { entryTarget } from '../core/targets';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
@@ -191,6 +191,7 @@ export function ExerciseCard({
         </View>
         {!!entry.note && <DayNote text={t('noteTodayShort', { note: entry.note })} onPress={() => router.push({ pathname: '/note', params: { index } })} />}
 
+        {isRunEntry(library, entry) && <RunRow into={{ workoutId: workout.id, entryKey: entry.key }} open={!entry.sets.length || openRunSet(entry) >= 0} />}
         {entry.sets.length > 0 && (
           <Columns fields={fields} effort={effort} timed={type === 'isometric' || type === 'time' || type === 'stretch'} checkable />
         )}
@@ -232,7 +233,6 @@ export function ExerciseCard({
         })}
 
         <IntervalRows entry={entry} onRemove={(k) => workoutActions.removeIntervals(index, k)} />
-        {isRunEntry(library, entry) && <RunRow into={{ workoutId: workout.id, entryKey: entry.key }} />}
         <AddSet name={name} onPress={() => workoutActions.addSet(index, type)}>
           {workout.exercises.length > 1 && <MoveButtons name={name} index={index} count={workout.exercises.length} filled onMove={move} />}
         </AddSet>

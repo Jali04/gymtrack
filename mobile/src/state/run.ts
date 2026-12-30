@@ -224,6 +224,8 @@ function saveRun(run: FinishedRun): Workout {
   addWorkout(workout);
   return workout;
 }
+/** Von Hand eingetragen, zum Beispiel vom Laufband */
+export const logRun = (run: Omit<FinishedRun, 'id'>): Workout => saveRun({ ...run, id: uid() });
 /** Ein Lauf aus Apple Health kommt nur auf Tippen ins Training und damit ins Konto. */
 export const adoptHealthRun = (run: HealthRun): Workout | null =>
   (newHealthRuns(fullLibrary(getState()), [run], getState().current).length ? saveRun({ ...run, id: uid() }) : null);

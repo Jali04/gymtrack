@@ -41,6 +41,8 @@ export interface Prefs {
   modeFrame?: boolean;
   /** Figur der Muskelkarte, sonst der Mann */
   figure?: 'male' | 'female';
+  /** Zuletzt gewählte Seite im Tab „Training“, sonst „Gym“ */
+  trainingView?: 'gym' | 'run';
   /** Startseite gesehen */
   welcomed?: boolean;
 }
@@ -109,6 +111,13 @@ export const storage = {
   claude: (scope: string) => read<boolean>(`claude:${scope}`, false),
   saveClaude: (scope: string, connected: boolean) => write(`claude:${scope}`, connected || null),
 
+  /** Link zur eigenen Playlist. Er bleibt auf dem Gerät. */
+  music: (scope: string) => {
+    const link = read<unknown>(`music:${scope}`, null);
+    return typeof link === 'string' ? link : '';
+  },
+  saveMusic: (scope: string, link: string) => write(`music:${scope}`, link || null),
+
   /** Schritte: gewählte Quelle und die Tage vom Schrittzähler, iOS vergisst sie nach einer Woche. Nichts davon wird hochgeladen. */
   stepSource: (scope: string) => read<StepSource | null>(`stepSource:${scope}`, null),
   saveStepSource: (scope: string, source: StepSource | null) => write(`stepSource:${scope}`, source),
@@ -132,6 +141,12 @@ export const storage = {
    */
   routesOf: (scope: string, workoutId: string) =>
     read<string[]>(`routes:${scope}`, []).filter((id) => workoutOf(id) === workoutId).flatMap((id) => storage.route(scope, id) ?? []),
+  /** Alle Strecken auf diesem Gerät mit dem Training, zu dem sie gehören */
+  routes: (scope: string) =>
+    read<string[]>(`routes:${scope}`, []).flatMap((id) => {
+      const route = storage.route(scope, id);
+      return route ? [{ workoutId: workoutOf(id), route }] : [];
+    }),
   route: (scope: string, id: string) => read<Route | null>(`route:${scope}:${id}`, null),
   saveRoute: (scope: string, id: string, route: Route | null) => {
     if (!route) return;
@@ -186,7 +201,7 @@ export const storage = {
   forget: (scope: string) => {
     storage.saveRun(scope, null);
     storage.filterRoutes(scope, () => false);
-    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude', 'stepSource', 'steps', 'run', 'routes']) {
+    for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude', 'music', 'stepSource', 'steps', 'run', 'routes']) {
       kv.remove(`${kind}:${scope}`);
       kv.remove(`broken:${kind}:${scope}`);
     }
@@ -194,7 +209,7 @@ export const storage = {
 
   /** Für die Sicherung: was außer Bibliothek und Rechner noch auf dem Gerät liegt */
   others: (scope: string) => {
-    const keys = [`current:${scope}`, `products:${scope}`, `hints:${scope}`, `steps:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
+    const keys = [`current:${scope}`, `products:${scope}`, `hints:${scope}`, `steps:${scope}`, `music:${scope}`, 'prefs', ...['local', 'edits', 'current'].map((kind) => `broken:${kind}:${scope}`)];
     // Ohne Konto Entstandenes, das noch niemand übernommen hat
     if (scope !== GUEST) keys.push(`local:${GUEST}`, `edits:${GUEST}`);
     return Object.fromEntries(keys.flatMap((key) => {

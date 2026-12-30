@@ -17,7 +17,8 @@ import { glowNames, GlowFigure } from '../../features/GlowFigure';
 import { mobilityText } from '../../features/history';
 import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
-import { MovementRows, RunCard } from '../../features/Movement';
+import { RunCard, StartRunRow } from '../../features/Movement';
+import { RunView } from '../../features/RunView';
 import { StarterTemplates } from '../../features/StarterTemplates';
 import { begin, exerciseCount, previewTemplate } from '../../features/TemplateRow';
 import { SyncProblem } from '../../features/SyncProblem';
@@ -26,11 +27,12 @@ import { haptic } from '../../lib/haptics';
 import { exerciseName, t, type TextKey } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
 import { useRun } from '../../state/run';
-import { absenceActions, fullLibrary, getState, isReady, stopComeback, useApp } from '../../state/store';
+import { absenceActions, fullLibrary, getState, isReady, stopComeback, trainingViewOf, updatePrefs, useApp } from '../../state/store';
 import { confirm } from '../../ui/dialogs';
 import { SettingsButton } from '../../ui/HeaderTools';
 import { Badge, Button, Card, Group, Icon, Row, Tap, Text } from '../../ui/kit';
 import { Screen } from '../../ui/Screen';
+import { Segments } from '../../ui/Segments';
 import { space, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
 import { useNow } from '../../ui/useNow';
@@ -42,6 +44,7 @@ export default function TrainingScreen() {
   const library = useApp(fullLibrary);
   const current = useApp((s) => s.current);
   const ready = useApp(isReady);
+  const view = useApp(trainingViewOf);
 
   // Beim App-Start direkt zurück ins laufende Training.
   useEffect(() => {
@@ -52,6 +55,23 @@ export default function TrainingScreen() {
   }, []);
 
   const date = useToday();
+  return (
+    <Screen title={t('tabTraining')} right={<SettingsButton />}>
+      <Segments options={[['gym', t('viewGym')], ['run', t('run')]]} value={view} onChange={(trainingView) => updatePrefs({ trainingView })} label={t('viewSwitch')} />
+      {view === 'run' ? (
+        <>
+          {ready && <SyncProblem />}
+          <RunCard />
+          {current ? <RunningCard workout={current} /> : !ready && <LoadingCard />}
+          {ready && <RunView library={library} now={date.getTime()} quiet={absenceOn(library, dayKey(date.getTime()))?.mode === 'sick'} />}
+        </>
+      ) : <GymView library={library} current={current} ready={ready} date={date} />}
+    </Screen>
+  );
+}
+
+/** Krafttraining und Mobility: Woche, Training von heute, Vorlagen und Programme */
+function GymView({ library, current, ready, date }: { library: Library; current: Workout | null; ready: boolean; date: Date }) {
   const today = todaysPlan(library, date);
   const absence = absenceOn(library, dayKey(date.getTime()));
   // Wer krank ist, bekommt kein Training vorgeschlagen. Das Programm wartet.
@@ -64,7 +84,7 @@ export default function TrainingScreen() {
   const last = library.workouts.find((w) => !isRun(library, w));
 
   return (
-    <Screen title={t('tabTraining')} right={<SettingsButton />}>
+    <>
       {ready && (showsFigure || current || sick ? <WeekLine library={library} today={date} /> : <WeekGlow library={library} now={date.getTime()} />)}
       {ready && <SyncProblem />}
       <RunCard />
@@ -103,7 +123,7 @@ export default function TrainingScreen() {
       )}
       {!current && ready && (
         <View style={{ gap: space.m }}>
-          <MovementRows />
+          <StartRunRow />
           {!library.templates.length && !sick && library.workouts.length < STARTER_WORKOUTS && <StarterTemplates />}
           <Group>
             <Row first icon="tablecells" title={t('templates')} detail={t('templatesHint')} onPress={() => router.push('/template/list')} />
@@ -114,7 +134,7 @@ export default function TrainingScreen() {
           </Group>
         </View>
       )}
-    </Screen>
+    </>
   );
 }
 

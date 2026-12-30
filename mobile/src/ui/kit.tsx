@@ -68,6 +68,7 @@ const MATERIAL = {
   'list.bullet': 'format_list_bulleted',
   'key.fill': 'key',
   'lock.fill': 'lock',
+  'music.note': 'music_note',
   magnifyingglass: 'search',
   'moon.zzz.fill': 'bedtime',
   'pause.fill': 'pause',
@@ -200,9 +201,12 @@ export function Group({ title, right, children }: PropsWithChildren<{ title?: st
 }
 
 export function Row({
-  title, detail, icon, tint, onPress, right, first, danger, selected, expanded, quiet, disabled,
+  title, detail, detailIcon, icon, tint, onPress, right, first, danger, selected, expanded, quiet, disabled,
 }: {
-  title: string; detail?: string; icon?: IconName; onPress?: () => void; right?: ReactNode; first?: boolean;
+  title: string; detail?: string; icon?: IconName;
+  /** Kleines Zeichen vor der zweiten Zeile, die dann hervorsticht */
+  detailIcon?: IconName;
+  onPress?: () => void; right?: ReactNode; first?: boolean;
   danger?: boolean; tint?: Color; selected?: boolean; expanded?: boolean;
   /** Symbol in Grau, wo Limette schon etwas anderes heißt */
   quiet?: boolean;
@@ -214,7 +218,12 @@ export function Row({
       {icon && <Badge icon={icon} color={tint ?? (danger ? 'danger' : quiet ? 'muted' : 'accentText')} />}
       <View style={{ flex: 1, gap: 2 }}>
         <Text color={danger ? 'danger' : 'text'}>{title}</Text>
-        {detail ? <Text variant="small" color="muted">{detail}</Text> : null}
+        {detail ? (detailIcon ? (
+          <View style={styles.detail}>
+            <Icon name={detailIcon} size={12} color="accentText" />
+            <Text variant="small" color="accentText" style={{ flexShrink: 1 }}>{detail}</Text>
+          </View>
+        ) : <Text variant="small" color="muted">{detail}</Text>) : null}
       </View>
       {right ?? (onPress && !danger ? <Icon name="chevron.right" size={14} color="muted" /> : null)}
     </>
@@ -247,6 +256,7 @@ const styles = StyleSheet.create({
     minHeight: 52, paddingHorizontal: space.l, paddingVertical: space.m,
     flexDirection: 'row', alignItems: 'center', gap: space.m,
   },
+  detail: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   badge: { width: 34, height: 34, borderRadius: radius.field, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   emptyIcon: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', marginBottom: space.s },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.s },
