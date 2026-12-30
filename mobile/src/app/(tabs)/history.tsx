@@ -1,20 +1,23 @@
 import { router, useIsFocused, useScrollToTop } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { SectionList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dayKey } from '../../core/ease';
 import { inArea, workoutDomain, type Area } from '../../core/exercises';
+import { isRun } from '../../core/run';
 import type { Library, Workout } from '../../core/types';
 import { mobilityOf, workSets } from '../../core/workout';
 import { Calendar, type Shown } from '../../features/Calendar';
 import { dayText, minutesOf, mobilityText, monthText } from '../../features/history';
 import { workoutIcon } from '../../features/icons';
+import { healthId, healthRows, runDetails } from '../../features/run';
 import { PastUndo } from '../../features/PastUndo';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
 import { GUEST } from '../../state/storage';
-import { fullLibrary, useApp } from '../../state/store';
+import { useSteps } from '../../state/steps';
+import { fullLibrary, langOf, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { HeaderTools } from '../../ui/HeaderTools';
 import { Badge, Button, Empty, Icon, IconButton, Tap, Text } from '../../ui/kit';
@@ -33,17 +36,20 @@ export default function HistoryScreen() {
   const edits = useApp((s) => s.edits);
   const pending = new Set(guest ? [] : [...local, ...edits.filter((e) => e.table === 'workouts')].map((w) => w.id));
 
-  const domains = new Map(library.workouts.map((w) => [w.id, workoutDomain(library, w)]));
+  // Läufe aus Apple Health stehen dabei, gehören aber nicht zu den gespeicherten Trainings.
+  const { runs } = useSteps();
+  const all = useMemo(() => [...library.workouts, ...healthRows(library, runs)].sort((a, b) => b.startTime - a.startTime), [library, runs]);
+  const domains = new Map(all.map((w) => [w.id, workoutDomain(library, w)]));
   // Wer nur Kraft trainiert, braucht keinen Filter.
   const filters = [...domains.values()].some((d) => d !== 'gym');
   const area = filters ? chosen : 'all';
-  const inFilter = library.workouts.filter((w) => inArea(domains.get(w.id) ?? 'gym', area));
+  const inFilter = all.filter((w) => inArea(domains.get(w.id) ?? 'gym', area));
   // Mit Kalender zeigt die Liste nur den Monat oder den gewählten Tag.
   const [calendar, setCalendar] = useState<Shown | null>(null);
   const workouts = calendar ? inFilter.filter((w) => dayKey(w.startTime).startsWith(calendar.day ?? calendar.month)) : inFilter;
   const toggle = () => {
     haptic.tap();
-    setCalendar(calendar ? null : { month: dayKey((inFilter[0] ?? library.workouts[0]).startTime).slice(0, 7), day: null });
+    setCalendar(calendar ? null : { month: dayKey((inFilter[0] ?? all[0]).startTime).slice(0, 7), day: null });
   };
 
   const sections: { title: string; data: Workout[] }[] = [];
@@ -67,7 +73,7 @@ export default function HistoryScreen() {
             <View style={styles.header}>
               <Text variant="hero" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{t('tabHistory')}</Text>
               <HeaderTools>
-                {(library.workouts.length > 0 || calendar) && (
+                {(all.length > 0 || calendar) && (
                   <IconButton icon={calendar ? 'list.bullet' : 'calendar'} label={t(calendar ? 'hideCalendar' : 'showCalendar')} color="accentText" size={21} onPress={toggle} />
                 )}
               </HeaderTools>
@@ -102,15 +108,18 @@ function Item({ library, workout, pending }: { library: Library; workout: Workou
   const c = useColors();
   const sets = workSets(library, workout);
   const minutes = minutesOf(workout);
-  const details = [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(mobilityOf(library, [workout]))];
+  const lang = useApp(langOf);
+  const health = healthId(workout);
+  const details = isRun(library, workout) ? [dayText(workout), ...runDetails(workout, lang)] : [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(mobilityOf(library, [workout]))];
   return (
     <Tap
-      onPress={() => router.push({ pathname: '/history/[id]', params: { id: workout.id } })}
+      onPress={() => router.push(health ? { pathname: '/run/[id]', params: { id: health } } : { pathname: '/history/[id]', params: { id: workout.id } })}
       style={[styles.item, { borderBottomColor: c.line }]}>
       <Badge icon={workoutIcon(library, workout)} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="headline">{workout.templateName ?? t('freeWorkout')}</Text>
         <Text variant="small" color="muted">{details.filter(Boolean).join(' · ')}</Text>
+        {health && <Text variant="small" color="muted">{t('runFromHealth')}</Text>}
         {pending && <Text variant="small" color="warn">{t('notUploaded')}</Text>}
       </View>
       <Icon name="chevron.right" size={14} color="muted" />

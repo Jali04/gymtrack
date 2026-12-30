@@ -49,12 +49,14 @@ const MATERIAL = {
   'figure.core.training': 'exercise',
   'figure.flexibility': 'self_improvement',
   'figure.run': 'directions_run',
+  'figure.walk': 'directions_walk',
   'figure.strengthtraining.functional': 'sports_gymnastics',
   'flame.fill': 'local_fire_department',
   'forward.end.fill': 'skip_next',
   'fork.knife': 'restaurant',
   'gearshape.fill': 'settings',
   globe: 'language',
+  'heart.fill': 'favorite',
   'hand.raised.fill': 'back_hand',
   'icloud.slash': 'cloud_off',
   'info.circle.fill': 'info',
@@ -62,6 +64,7 @@ const MATERIAL = {
   'lightbulb.fill': 'lightbulb',
   'keyboard.chevron.compact.down': 'keyboard_hide',
   link: 'link',
+  'location.fill': 'my_location',
   'list.bullet': 'format_list_bulleted',
   'key.fill': 'key',
   'lock.fill': 'lock',
@@ -173,9 +176,10 @@ export function IconButton({
   );
 }
 
-export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+/** Mit `accessibilityLabel` liest VoiceOver die Karte als ein Stück vor. */
+export function Card({ children, style, accessibilityLabel }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; accessibilityLabel?: string }>) {
   const c = useColors();
-  return <View style={[styles.card, { backgroundColor: c.card }, style]}>{children}</View>;
+  return <View accessible={!!accessibilityLabel || undefined} accessibilityLabel={accessibilityLabel} style={[styles.card, { backgroundColor: c.card }, style]}>{children}</View>;
 }
 
 /** Gruppe von Zeilen mit Trennlinien, wie in den iOS-Einstellungen. */

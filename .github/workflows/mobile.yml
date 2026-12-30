@@ -62,7 +62,7 @@ jobs:
     needs: check
     if: needs.check.outputs.build == 'true'
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: &ios-outputs
@@ -86,8 +86,8 @@ jobs:
         with: &built-app
           path: |
             mobile/build/Build/Products/Release-iphonesimulator/*.app
-            mobile/ipa/DSCPLN-Dev.ipa
-          key: ios-app-2-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/scripts/xcode-build.sh', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js') }}
+            mobile/ipa/*.ipa
+          key: ios-app-3-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/config/**', 'mobile/modules/**', 'mobile/scripts/xcode-build.sh', 'mobile/*.json', 'mobile/*.ts', 'mobile/*.js') }}
       - run: npm ci
         if: steps.built.outputs.cache-hit != 'true'
       - name: Xcode-Projekt erzeugen
@@ -100,19 +100,26 @@ jobs:
           plutil -extract NSFaceIDUsageDescription raw "$plist"
           if plutil -extract NSMicrophoneUsageDescription raw "$plist"; then echo "Mikrofon-Text in $plist"; exit 1; fi
           if plutil -extract NSPhotoLibraryUsageDescription raw "$plist"; then echo "Mediathek-Text in $plist"; exit 1; fi
+          # Schritte und Läufe: Standort nur „Beim Verwenden der App“, Apple Health nur zum Lesen.
+          for key in NSHealthShareUsageDescription NSMotionUsageDescription NSLocationWhenInUseUsageDescription; do plutil -extract $key raw "$plist"; done
+          for key in NSLocationAlwaysAndWhenInUseUsageDescription NSHealthUpdateUsageDescription; do
+            if plutil -extract $key raw "$plist"; then echo "$key in $plist"; exit 1; fi
+          done
+          [ "$(plutil -extract UIBackgroundModes json -o - "$plist")" = '["location"]' ]
           grep -q NSPrivacyCollectedDataTypeFitness ios/DSCPLNDev/PrivacyInfo.xcprivacy || { echo 'Privacy Manifest fehlt'; exit 1; }
           # Fremde Pods brauchen einen Eintrag auf der Lizenzseite (scripts/licenses.mjs).
           for pod in $(sed -n '/^SPEC REPOS:/,/^$/s/^    - "*\([^"]*\)"*$/\1/p' ios/Podfile.lock); do
             grep -q "\"name\": \"$pod\"" src/core/licenses.json || echo "::warning::Lizenz fehlt für $pod"
           done
           grep -rq NSCameraUsageDescription ios/DSCPLNDev/Supporting/de.lproj || { echo 'Deutscher Kamera-Text fehlt'; find ios -name '*.lproj' -not -path '*/Pods/*'; exit 1; }
+      # Mit einer Signatur ohne Zertifikat, sonst fehlt im Simulator die Berechtigung für Apple Health.
       - name: Für den Simulator bauen
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           scripts/xcode-build.sh -workspace ios/*.xcworkspace -scheme DSCPLNDev -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+            -derivedDataPath build CODE_SIGN_IDENTITY=- -quiet
       # Vor dem Testwerkzeug, damit fremder Code die App nicht verändern kann.
       - name: Unsignierte Test-App fürs iPhone
         if: steps.built.outputs.cache-hit != 'true'
@@ -123,6 +130,16 @@ jobs:
           # Ohne die Erweiterung fehlt der Countdown auf dem Sperrbildschirm.
           test -d build/Build/Products/Release-iphoneos/*.app/PlugIns/RestWidget.appex
           mkdir -p ipa/Payload && cp -R build/Build/Products/Release-iphoneos/*.app ipa/Payload/
+          # Zur Sicherheit auch ohne die Berechtigung für Apple Health, falls sich die andere nicht installieren lässt.
+          (cd ipa && zip -qry DSCPLN-Dev-ohne-Health.ipa Payload)
+          # Ohne Berechtigung in der Signatur kann Sideloadly keine übernehmen. Ob es sie mit kostenloser Apple-ID behält, ist offen.
+          # Eine Signatur ohne Zertifikat genügt dafür, sie wird
+          # beim Installieren ersetzt. Von innen nach außen, sonst passt die äußere nicht mehr.
+          app=$(echo ipa/Payload/*.app)
+          /usr/libexec/PlistBuddy -c 'Add :com.apple.developer.healthkit bool true' health.entitlements
+          find "$app" -mindepth 1 -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) -exec codesign --force --sign - {} \;
+          codesign --force --sign - --entitlements health.entitlements "$app"
+          codesign -d --entitlements - --xml "$app" | grep -q com.apple.developer.healthkit
           (cd ipa && zip -qry DSCPLN-Dev.ipa Payload)
       - uses: actions/cache/save@v4
         if: steps.built.outputs.cache-hit != 'true'
@@ -130,7 +147,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: DSCPLN-Dev-iPhone
-          path: mobile/ipa/DSCPLN-Dev.ipa
+          path: mobile/ipa/*.ipa
           retention-days: 14
           overwrite: true
       - name: Simulator starten (Deutsch)
@@ -182,6 +199,14 @@ jobs:
             xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
             flow flow-2.log
           fi
+      - name: Lauf und Schritte durchspielen
+        timeout-minutes: 20
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '600000'
+        run: |
+          cd shots
+          /tmp/maestro/bin/maestro --device "$UDID" test --debug-output debug-lauf ../e2e/run.yaml
       - name: Startseite im hellen Design aufnehmen
         continue-on-error: true
         timeout-minutes: 3
@@ -191,13 +216,13 @@ jobs:
           xcrun simctl launch "$UDID" app.dscpln.dev
           sleep 15
           xcrun simctl io "$UDID" screenshot shots/12-hell.png
-      - name: Datenbank und Fotos sind von der iCloud-Sicherung ausgenommen
+      - name: Datenbank, Fotos und Laufstrecken sind von der iCloud-Sicherung ausgenommen
         if: ${{ !cancelled() && env.UDID != '' }}
         run: |
           DATA=$(xcrun simctl get_app_container "$UDID" app.dscpln.dev data)
-          for folder in SQLite Photos; do
-            ls -l "$DATA/Documents/$folder"
-            xattr -l "$DATA/Documents/$folder" | tee /dev/stderr | grep -qi backup
+          for folder in Documents/SQLite Documents/Photos 'Library/Application Support/Run'; do
+            ls -l "$DATA/$folder"
+            xattr -l "$DATA/$folder" | tee /dev/stderr | grep -qi backup
           done
       - uses: actions/upload-artifact@v4
         if: always()
@@ -217,7 +242,7 @@ jobs:
     needs: [check, ios1]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios1.result != 'skipped' && needs.ios1.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -228,7 +253,7 @@ jobs:
     needs: [check, ios2]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios2.result != 'skipped' && needs.ios2.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -239,7 +264,7 @@ jobs:
     needs: [check, ios3]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios3.result != 'skipped' && needs.ios3.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -250,7 +275,7 @@ jobs:
     needs: [check, ios4]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios4.result != 'skipped' && needs.ios4.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -261,7 +286,7 @@ jobs:
     needs: [check, ios5]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios5.result != 'skipped' && needs.ios5.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -272,7 +297,7 @@ jobs:
     needs: [check, ios6]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios6.result != 'skipped' && needs.ios6.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -283,7 +308,7 @@ jobs:
     needs: [check, ios7]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios7.result != 'skipped' && needs.ios7.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -294,7 +319,7 @@ jobs:
     needs: [check, ios8]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios8.result != 'skipped' && needs.ios8.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -305,7 +330,7 @@ jobs:
     needs: [check, ios9]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios9.result != 'skipped' && needs.ios9.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -316,7 +341,7 @@ jobs:
     needs: [check, ios10]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios10.result != 'skipped' && needs.ios10.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs
@@ -327,7 +352,7 @@ jobs:
     needs: [check, ios11]
     if: ${{ !cancelled() && needs.check.outputs.build == 'true' && needs.ios11.result != 'skipped' && needs.ios11.outputs.started != 'true' }}
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 120
     # Ob es geklappt hat, entscheidet „iPhone-Ergebnis“.
     continue-on-error: true
     outputs: *ios-outputs

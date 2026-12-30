@@ -1,5 +1,5 @@
 // Legt beim Erzeugen des Xcode-Projekts die Erweiterung an, die den
-// Pausen-Countdown auf dem Sperrbildschirm und in der Dynamic Island zeichnet.
+// Pausen-Countdown und den laufenden Lauf auf dem Sperrbildschirm und in der Dynamic Island zeichnet.
 //
 // Bewusst ohne App Group und ohne Push: Beides braucht zusätzliche
 // Berechtigungen, die Testversion soll aber mit einer kostenlosen Apple-ID laufen.
@@ -9,7 +9,7 @@ const { withDangerousMod, withInfoPlist, withXcodeProject } = require('expo/conf
 const plist = require('@expo/plist').default;
 
 const TARGET = 'RestWidget';
-const SOURCES = ['widget/RestWidget.swift', 'ios/RestAttributes.swift'];
+const SOURCES = ['widget/RestWidget.swift', 'widget/RunWidget.swift', 'ios/RestAttributes.swift', '../movement/ios/RunAttributes.swift'];
 const FILES = SOURCES.map((file) => path.basename(file));
 const DEPLOYMENT_TARGET = '16.4';
 

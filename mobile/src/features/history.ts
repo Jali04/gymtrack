@@ -5,6 +5,7 @@ import type { Mobility } from '../core/workout';
 import type { IntervalSet, Library, Target, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { locale, t } from '../lib/i18n';
 
+export const timeText = (at: number) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 export const dayText = (w: Workout) =>
   new Date(w.startTime).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'long' });
 
