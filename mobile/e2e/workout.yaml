@@ -368,10 +368,17 @@ name: Training von Anfang bis Ende
     visible: 'Gewichte'
     timeout: 20000
 - takeScreenshot: 08b-bild-vorschau
+# Beschriftung und Schalter heißen gleich, tippen lässt sich nur der Schalter. Die Reihenfolge ist nicht fest.
 - tapOn:
     text: 'Gewichte'
-    index: 1
-    optional: true
+    index: 0
+- runFlow:
+    when:
+      notVisible: 'Vorschau des Bildes.* kg.*'
+    commands:
+      - tapOn:
+          point: '84%,77%'
+- assertVisible: 'Vorschau des Bildes.* kg.*'
 - takeScreenshot: 08c-bild-mit-gewicht
 - tapOn: 'Teilen'
 - extendedWaitUntil:
