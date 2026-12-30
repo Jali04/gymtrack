@@ -138,7 +138,8 @@ test('ohne Bewegung pausiert der Lauf von selbst', async () => {
   expect(to! - from).toBeLessThan(61_000);
   expect(run.getRun().why).toBe('idle');
   expect(mockPhone.recording).toBeNull();
-});
+  // 22 Minuten Punkt für Punkt: auf langsamen Rechnern mehr als die üblichen 5 Sekunden
+}, 30_000);
 
 test('Standort entzogen: Pause mit Grund, Weiterlaufen fragt wieder nach', async () => {
   const { run } = app();
