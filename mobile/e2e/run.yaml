@@ -21,13 +21,15 @@ name: Lauf aufzeichnen und Schritte verbinden
     visible: 'Lauf läuft'
     timeout: 20000
 - takeScreenshot: 20b-lauf-beginnt
-# Gut 300 Meter mit 5 Metern je Sekunde, einmal ums Eck
+# Gut 300 Meter, einmal ums Eck. Maestro 2.14 rechnet Entfernungen etwa 57-mal zu klein, mit
+# „speed: 5“ wartet es zwischen den Punkten fast nicht. Ein flotter Mac lief so über 10 Meter je
+# Sekunde, und das zählt die App zu Recht als Fahrt. 0.12 ergibt höchstens etwa 6 Meter je Sekunde.
 - travel:
     points:
       - 48.21000,16.36000
       - 48.21150,16.36000
       - 48.21150,16.36200
-    speed: 5
+    speed: 0.12
 - extendedWaitUntil:
     visible: '0,[23][0-9] km'
     timeout: 20000
@@ -89,7 +91,7 @@ name: Lauf aufzeichnen und Schritte verbinden
     points:
       - 48.21150,16.36200
       - 48.21000,16.36200
-    speed: 5
+    speed: 0.12
 - extendedWaitUntil:
     visible: '0,1[0-9] km'
     timeout: 20000
