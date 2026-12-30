@@ -47,8 +47,8 @@ export function dueMuscles(lib: Library, template: Template): string[] {
  * Dieser Satz bleibt golden: abgehakt, als Rekord vermerkt und wirklich gehoben, nicht nur geschätzt.
  * Wer krank ist oder bewusst leichter trainiert, wird nicht angefeuert.
  */
-export function goldenSets(lib: Library, current: Workout, entry: WorkoutEntry): boolean[] {
-  if (!entry.sets.some((s) => s.done && s.pr) || isCalm(lib, current) || sidesChanged(lib, current, entry)) return entry.sets.map(() => false);
+export function goldenSets(lib: Library, current: Workout, entry: WorkoutEntry, calm = isCalm(lib, current)): boolean[] {
+  if (!entry.sets.some((s) => s.done && s.pr) || calm || sidesChanged(lib, current, entry)) return entry.sets.map(() => false);
   const before = previousBest(lib, current, entry);
   return entry.sets.map((s) => {
     if (!s.done || !s.pr || !before) return false;
@@ -93,9 +93,12 @@ const JUMP_WINDOW_MS = 30 * 86_400_000;
 
 const earlier = (lib: Library, workout: Workout, entry: WorkoutEntry) => pastEntries(lib, workout, entry).filter((p) => started(p.workout) < started(workout));
 
-/** Früher beide Seiten zusammen, heute je Seite oder umgekehrt: Die Zahlen lassen sich nicht vergleichen. */
+/**
+ * Zuletzt je Seite eingetragen, heute beide zusammen: Das sind mehr Kilos, aber kein Fortschritt.
+ * Umgekehrt werden die Zahlen kleiner. Und fehlt die Angabe früher, kann das Training auch aus der Web-App sein, die sie nicht kennt.
+ */
 const sidesChanged = (lib: Library, workout: Workout, entry: WorkoutEntry) =>
-  (earlier(lib, workout, entry)[0]?.entry.unilateral === true) !== isUnilateral(lib, entry.exId);
+  earlier(lib, workout, entry)[0]?.entry.unilateral === true && !isUnilateral(lib, entry.exId);
 
 type Better = Extract<Moment, { kind: 'better' }>;
 

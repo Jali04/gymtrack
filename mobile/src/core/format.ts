@@ -3,7 +3,7 @@
 export type Unit = 'kg' | 'lbs';
 export type Lang = 'de' | 'en';
 
-const LB_PER_KG = 2.2046226218;
+export const LB_PER_KG = 2.2046226218;
 
 /** Nimmt "82,5" und "82.5"; alles andere ergibt null. */
 export function parseNum(v: string): number | null {

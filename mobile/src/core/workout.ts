@@ -448,8 +448,8 @@ export interface PersonalRecord {
 }
 
 /** Krank oder heute bewusst leichter. Ein erst während des Trainings eingetragener Deload zählt auch. */
-export const isCalm = (lib: Library, current: Workout): boolean =>
-  !!easeInHint(lib, current) || (!current.normal && inDeload(lib, started(current)));
+export const isCalm = (lib: Library, current: Workout, hint = easeInHint(lib, current)): boolean =>
+  !!hint || (!current.normal && inDeload(lib, started(current)));
 
 /** Gefeiert wird nur echt Gehobenes, nichts Geschätztes. */
 export const celebrates = (lib: Library, current: Workout, record: PersonalRecord): boolean =>

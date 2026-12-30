@@ -4,6 +4,7 @@ import { useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
+import { LB_PER_KG } from '../core/format';
 import type { Glows, Moment } from '../core/glow';
 import type { Route } from '../core/run';
 import type { Workout } from '../core/types';
@@ -81,7 +82,9 @@ export function MomentCard({ moment }: { moment: Moment }) {
   const part = useProgress(1100, 300);
   if (moment.kind === 'record') {
     const { record: { name, kind, value }, before, more, added } = moment;
-    const shown = part < 1 ? Math.round(before + (value - before) * part) : value;
+    // Beim Hochzählen nur ganze Zahlen der Einheit, die dasteht
+    const step = kind === 'weight' && unit === 'lbs' ? 1 / LB_PER_KG : 1;
+    const shown = part < 1 ? Math.max(before, Math.floor((before + (value - before) * part) / step) * step) : value;
     const title = t('recordFor', { name: exerciseName(name) });
     const extra = added && kind === 'weight' && t(METRIC_NAME.added);
     const diff = t('moreThanEver', { diff: valueText(kind, Math.round((value - before) * 1000) / 1000, unit, lang) });

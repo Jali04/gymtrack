@@ -113,6 +113,10 @@ describe('Bester Moment', () => {
     const now = bench(0, times(1, 100, 8), { exercises: [{ exId: BENCH, sets: times(1, 100, 8) }] });
     const past = workout({ daysAgo: 7, exercises: [{ exId: BENCH, unilateral: true, sets: times(1, 40, 8) }] });
     expect(moment(now, past)).toBeNull();
+    // Die Web-App vermerkt keine Seiten: Dann bleibt ein Rekord ein Rekord.
+    const flagged = lib({ workouts: [now, bench(7, times(1))] });
+    flagged.profile = { ...flagged.profile, exerciseFlags: { [BENCH]: { unilateral: true } } } as never;
+    expect(bestMoment(flagged, now)).toMatchObject({ kind: 'record', before: 80 });
   });
 
   it('dieselbe Übung zweimal im Training zählt als eine', () => {

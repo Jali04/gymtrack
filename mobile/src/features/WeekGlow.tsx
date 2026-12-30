@@ -13,10 +13,12 @@ import { mobilityText } from './history';
 /** Ein Strich je Training bis zum Wochenziel. Wer mehr macht, bekommt dafür keinen eigenen: Mehr ist nicht besser. */
 export function GoalBar({ done, goal, small }: { done: number; goal: number; small?: boolean }) {
   const c = useColors();
+  // Bei einem hohen Ziel sind die Striche schmal und sähen mit dickem Rand gefüllt aus.
+  const many = goal > 7;
   return (
-    <View accessible accessibilityLabel={t('goalOf', { n: done, goal })} style={{ flexDirection: 'row', gap: space.xs, ...(small ? { width: 90 } : { alignSelf: 'stretch' }) }}>
+    <View accessible accessibilityLabel={t('goalOf', { n: done, goal })} style={{ flexDirection: 'row', gap: many ? 2 : space.xs, ...(small ? { width: 90 } : { alignSelf: 'stretch' }) }}>
       {Array.from({ length: goal }, (_, i) => (
-        <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, ...(i < done ? { backgroundColor: c.glowHigh } : { borderWidth: 1.5, borderColor: c.muted }) }} />
+        <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, ...(i < done ? { backgroundColor: c.glowHigh } : { borderWidth: many ? 1 : 1.5, borderColor: c.muted }) }} />
       ))}
     </View>
   );

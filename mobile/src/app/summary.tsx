@@ -1,5 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
@@ -98,7 +97,8 @@ function Frame({ at, count, look, onNext, onSkip, children }: PropsWithChildren<
   }, [at]);
   return (
     <View style={{ flex: 1, backgroundColor: gold ? RECORD : c.bg, paddingHorizontal: space.l, paddingBottom: insets.bottom + space.s, paddingTop: insets.top + space.m }}>
-      <StatusBar style={look === 'plain' ? 'auto' : gold ? 'dark' : 'light'} />
+      {/* Im Vollbild fragt iOS die Seite selbst, <StatusBar> wirkt hier nicht. */}
+      <Stack.Screen options={{ statusBarStyle: look === 'plain' ? 'auto' : gold ? 'dark' : 'light' }} />
       {look === 'glow' && <Ember color={c.glowSolid} />}
       {count > 1 && (
         <View ref={top} accessible accessibilityLabel={t('cardOf', { i: at + 1, n: count })} style={{ flexDirection: 'row', gap: space.xs }}>
@@ -178,7 +178,7 @@ function Overview({ workout, ease, compact }: { workout: Workout; ease?: string;
         <Card>
           <Text variant="label" color={ease ? 'muted' : 'gold'}>{t('records')}</Text>
           {sum.records.map((r, i) => (
-            <Animated.View key={r.name} entering={ease ? undefined : FadeInDown.delay(250 + i * 80).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+            <Animated.View key={i} entering={ease ? undefined : FadeInDown.delay(250 + i * 80).duration(250)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
               <Icon name="trophy.fill" color={ease || r.kind === 'e1rm' ? 'muted' : 'gold'} />
               <Text style={{ flex: 1 }}>{exerciseName(r.name)}</Text>
               <View style={{ alignItems: 'flex-end' }}>

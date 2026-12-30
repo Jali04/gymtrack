@@ -37,8 +37,8 @@ function easedText({ eased, goal }: WorkoutEntry): string {
 }
 
 export function ExerciseCard({
-  library, workout, index, isNew, settings, onMessage,
-}: { library: Library; workout: Workout; index: number; isNew: boolean; settings: RowSettings; onMessage: ShowMessage }) {
+  library, workout, index, isNew, calm, settings, onMessage,
+}: { library: Library; workout: Workout; index: number; isNew: boolean; calm: boolean; settings: RowSettings; onMessage: ShowMessage }) {
   const entry = workout.exercises[index];
   const type = entryType(library, entry);
   const name = exerciseName(entryName(library, entry));
@@ -155,7 +155,7 @@ export function ExerciseCard({
     else onMessage(t(result === 'noWeight' ? 'warmupNoWeight' : 'warmupTooLight'));
   };
 
-  const golden = goldenSets(library, workout, entry);
+  const golden = goldenSets(library, workout, entry, calm);
   const counts = { N: 0, W: 0, D: 0 };
   return (
     <View ref={card} collapsable={false}>

@@ -350,8 +350,17 @@ export const workoutActions = {
    * beim Beenden still weg. Nicht schon beim Tippen, "0:45" beginnt mit einer Null.
    */
   settleSet(index: number, k: number) {
-    const set = state.current?.exercises[index]?.sets[k];
-    if (set?.done && !setHasData(set)) editEntry(index, (e) => ({ ...e, sets: markUndone(e.sets, k) }));
+    const { current } = state;
+    const entry = current?.exercises[index];
+    const set = entry?.sets[k];
+    if (!current || !entry || !set?.done) return;
+    if (!setHasData(set)) return editEntry(index, (e) => ({ ...e, sets: markUndone(e.sets, k) }));
+    // Nach einer Korrektur kann der Satz weiter ein Rekord sein oder erst einer werden.
+    if (set.pr) return;
+    const library = fullLibrary(state);
+    const before = previousBest(library, current, entry);
+    const earlier = entry.sets.filter((s) => s !== set && s.done && Number(s.doneAt) < Number(set.doneAt));
+    if (recordIn([set], before && bestOf(before, earlier), entryName(library, entry))) editEntry(index, (e) => ({ ...e, sets: e.sets.map((s, i) => (i === k ? { ...s, pr: true } : s)) }));
   },
 
   /** Stoppt die Zeit für diesen Satz. Es läuft immer nur eine. */
