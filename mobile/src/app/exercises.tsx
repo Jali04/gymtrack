@@ -62,6 +62,7 @@ export default function ExercisesScreen() {
   const freeTaken = workout?.exercises.some((e) => e.isCustom && e.customName === free);
 
   const exact = findExercises(library, query).some((e) => [e.name, exerciseName(e.name)].some((name) => fold(name) === fold(free)));
+  const canCreate = ready && !exact;
   const create = () => {
     Keyboard.dismiss();
     router.push({ pathname: '/exercise/edit', params: { name: free, area, pick: '1' } });
@@ -98,17 +99,31 @@ export default function ExercisesScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}
-        ListHeaderComponent={swapped ? (
-          <Text variant="small" color="muted" style={{ paddingHorizontal: space.l, paddingBottom: space.s }}>
-            {`${t(swapped.sets.some(setHasData) ? 'swapKeeps' : 'swapFor', { name: exerciseName(entryName(library, swapped)) })}${similar.length ? ` ${t('swapSimilar')}` : ''}`}
-          </Text>
-        ) : undefined}
+        ListHeaderComponent={
+          <>
+            {swapped && (
+              <Text variant="small" color="muted" style={{ paddingHorizontal: space.l, paddingBottom: space.s }}>
+                {`${t(swapped.sets.some(setHasData) ? 'swapKeeps' : 'swapFor', { name: exerciseName(entryName(library, swapped)) })}${similar.length ? ` ${t('swapSimilar')}` : ''}`}
+              </Text>
+            )}
+            {/* Immer oben: Sonst merkt niemand, dass sich eine fehlende Übung hier anlegen lässt. */}
+            {canCreate && (
+              <Row
+                first
+                icon="plus"
+                title={free ? t('createNamed', { name: free }) : t('createExercise')}
+                detail={t(free && !list.length && !elsewhere ? 'createNoMatch' : 'createHint')}
+                onPress={create}
+              />
+            )}
+          </>
+        }
         renderItem={({ item, index }) => {
           const taken = inWorkout.has(item.id);
           const on = picked.includes(item.id);
           return (
             <Row
-              first={index === 0}
+              first={index === 0 && !canCreate}
               icon={exerciseIcon(library, item)}
               quiet
               title={exerciseName(item.name)}
@@ -124,36 +139,27 @@ export default function ExercisesScreen() {
           );
         }}
         ListEmptyComponent={
-          <View style={{ padding: space.l, gap: space.s }}>
-            <Text color="muted">{t('noMatch')}</Text>
-            {elsewhere && <Button label={t('showAll')} kind="secondary" onPress={() => { setArea('all'); setRegion(null); }} />}
-          </View>
+          canCreate && !elsewhere && free ? undefined : (
+            <View style={{ padding: space.l, gap: space.s }}>
+              <Text color="muted">{t('noMatch')}</Text>
+              {elsewhere && <Button label={t('showAll')} kind="secondary" onPress={() => { setArea('all'); setRegion(null); }} />}
+            </View>
+          )
         }
         ListFooterComponent={
-          free && !exact ? (
-            <>
-              {ready && (
-                <Row
-                  icon="plus"
-                  title={t('createNamed', { name: free })}
-                  onPress={create}
-                  right={false}
-                />
-              )}
-              {!forTemplate && !freeTaken && (
-                <Row
-                  icon="plus"
-                  title={t('addAsFree', { name: free })}
-                  onPress={() => add([
-                    area === 'mobility'
-                      // Kategorie: Ältere Versionen der Web-App erkennen den Typ nur daran.
-                      ? { isCustom: true, customName: free, customCategory: 'Dehnen', exType: 'stretch', sets: [] }
-                      : { isCustom: true, customName: free, exType: 'strength', sets: [] },
-                  ])}
-                  right={false}
-                />
-              )}
-            </>
+          free && !exact && !forTemplate && !freeTaken ? (
+            <Row
+              icon="plus"
+              quiet
+              title={t('addAsFree', { name: free })}
+              onPress={() => add([
+                area === 'mobility'
+                  // Kategorie: Ältere Versionen der Web-App erkennen den Typ nur daran.
+                  ? { isCustom: true, customName: free, customCategory: 'Dehnen', exType: 'stretch', sets: [] }
+                  : { isCustom: true, customName: free, exType: 'strength', sets: [] },
+              ])}
+              right={false}
+            />
           ) : undefined
         }
       />

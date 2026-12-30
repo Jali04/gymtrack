@@ -1,7 +1,7 @@
 // Regeln rund ums Training. Gleiche Bedeutung wie js/workout.js, damit ein
 // Training aus dieser App in der Web-App genauso aussieht wie ein dort geloggtes.
 
-import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, templateExercises, usesBarbell, workoutDomain } from './exercises';
+import { entryDomain, entryName, entryType, findExercise, isAssisted, isBodyweight, isUnilateral, templateExercises, usesBarbell, workoutDomain } from './exercises';
 import { currentBreak, dayKey, daysBetween, DELOAD, easePlan, inComeback, inDeload, isGym, isSick, lighter, pausedSince, plannedByClaude, started, type ComebackUnit, type Ease } from './ease';
 import { paceText, parseDuration, runTimeText, toKg, weightIn, type Unit } from './format';
 import { equipment } from './loading';
@@ -586,12 +586,13 @@ export function finishWorkout(
   const exercises = dropLoneSupersets(workout.exercises
     .map((entry) => ({ ...entry, sets: entry.sets.filter(keep) }))
     .map((entry) => ({ ...entry, ...easedAtEnd(lib, current, entry) }))
-    .map(({ key: _key, goal: _goal, ...e }) => {
+    .map(({ key: _key, goal: _goal, unilateral: _side, ...e }) => {
       const name = findExercise(lib, e.exId)?.name;
       return {
         ...e,
         exType: entryType(lib, e),
         ...(e.isCustom || !name ? {} : { exName: name }),
+        ...(!e.isCustom && isUnilateral(lib, e.exId) && { unilateral: true as const }),
         sets: e.sets.map(({ key: _setKey, holdAt: _hold, ...s }) => s),
       };
     })
@@ -603,6 +604,8 @@ export function finishWorkout(
 
 const entriesIn = (lib: Library, workout: Workout, domain: 'gym' | 'mobility') =>
   workout.exercises.filter((e) => entryDomain(lib, e, workout) === domain);
+/** Ein Satz je Seite zählt im Volumen und in den Minuten für beide. */
+const sidesOf = (e: WorkoutEntry) => (e.unilateral === true ? 2 : 1);
 const gymSets = (lib: Library, workout: Workout): WorkoutSet[] => entriesIn(lib, workout, 'gym').flatMap((e) => e.sets);
 
 /** Arbeitssätze für den Verlauf, ohne Mobility. */
@@ -620,7 +623,7 @@ export function mobilityOf(lib: Library, workouts: Workout[]): Mobility {
   const entries = workouts.flatMap((w) => entriesIn(lib, w, 'mobility'));
   const sets = entries.flatMap((e) => e.sets);
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-  const seconds = sum(sets.map(setSeconds)) +
+  const seconds = sum(entries.map((e) => sum(e.sets.map(setSeconds)) * sidesOf(e))) +
     sum(entries.map((e) => (Number(e.timerSec) || 0) + sum((e.hiitSets ?? []).map((h) => Number(h.totalSec) || 0))));
   return {
     minutes: seconds ? Math.max(1, Math.round(seconds / 60)) : 0,
@@ -647,7 +650,8 @@ export function summarize(lib: Library, workout: Workout): Summary {
   const bodyweight = workout.exercises.some((e) => entryType(lib, e) === 'strength' && isBodyweight(lib, e));
   const all = gymSets(lib, workout);
   const sets = all.filter((s) => s.type !== 'W');
-  const volume = sets.reduce((sum, s) => sum + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0);
+  const volume = entriesIn(lib, workout, 'gym').reduce((sum, e) => sum + e.sets.filter((s) => s.type !== 'W')
+    .reduce((kg, s) => kg + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0) * sidesOf(e), 0);
   return {
     minutes: Math.max(1, Math.round(((workout.endTime ?? started(workout)) - started(workout)) / 60000)),
     exercises: workout.exercises.length,

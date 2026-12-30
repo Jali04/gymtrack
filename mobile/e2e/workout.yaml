@@ -23,6 +23,12 @@ name: Training von Anfang bis Ende
 - inputText: 'Push'
 - pressKey: Enter
 - tapOn: 'Übung hinzufügen'
+# Eine eigene Übung anlegen geht hier auch, ohne erst etwas zu suchen.
+- assertVisible: 'Neue Übung anlegen.*'
+- takeScreenshot: 01b-auswahl
+- tapOn: 'Neue Übung anlegen.*'
+- assertVisible: 'Name der Übung'
+- tapOn: 'Abbrechen'
 - tapOn: 'Bankdrücken'
 - tapOn: '1 hinzufügen'
 - tapOn: 'Bankdrücken.*Ziel festlegen.*'
@@ -38,6 +44,10 @@ name: Training von Anfang bis Ende
 - assertVisible: '.*3 × 8–12.*'
 - takeScreenshot: 01d-vorlage
 - tapOn: 'Speichern'
+# Auf langsamen Macs braucht der Simulator nach dem Schließen des Blatts manchmal länger als die üblichen 17 Sekunden.
+- extendedWaitUntil:
+    visible: 'Push.*1 Übung'
+    timeout: 60000
 - tapOn: 'Push.*1 Übung'
 - assertVisible: '.*3 × 8–12.*'
 - takeScreenshot: 01e-vorschau
@@ -73,6 +83,21 @@ name: Training von Anfang bis Ende
     centerElement: true
 - tapOn: 'Obere Brust'
 - takeScreenshot: 01f2-einzelne-muskeln
+# Freiwillige Angaben: einseitig und Art der Maschine.
+- scrollUntilVisible:
+    element: 'Ausführung und Gerät.*'
+    centerElement: true
+- tapOn: 'Ausführung und Gerät.*'
+- scrollUntilVisible:
+    element: 'Maschine mit freien Gewichten'
+    centerElement: true
+- tapOn: 'Maschine mit freien Gewichten'
+- assertVisible: 'Du legst selbst Hantelscheiben auf.'
+- tapOn:
+    text: 'Einseitig'
+    index: 1
+- assertVisible: '.*Einseitig, Maschine mit freien Gewichten.*'
+- takeScreenshot: 01f3-ausfuehrung
 - tapOn: 'Speichern'
 - scrollUntilVisible:
     element: 'Schraegbank.*Brust.*'
