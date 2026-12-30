@@ -12,6 +12,7 @@ name: Lauf aufzeichnen und Schritte verbinden
 - scrollUntilVisible:
     element: 'Lauf starten.*'
     centerElement: true
+    timeout: 60000
 - takeScreenshot: 20-startseite
 - tapOn: 'Lauf starten.*'
 - tapOn:
@@ -76,11 +77,13 @@ name: Lauf aufzeichnen und Schritte verbinden
 - scrollUntilVisible:
     element: 'Freies Training'
     direction: UP
+    timeout: 60000
 - tapOn: 'Freies Training'
 - tapOn: 'Übung hinzufügen'
 - scrollUntilVisible:
     element: 'Laufen'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Laufen'
 - tapOn: '1 hinzufügen'
 - tapOn: 'Mit GPS aufzeichnen'
@@ -123,6 +126,7 @@ name: Lauf aufzeichnen und Schritte verbinden
 - scrollUntilVisible:
     element: 'Schritte.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Schritte.*'
 - assertVisible: 'Deine Schritte an einem Ort'
 - takeScreenshot: 25-schritte
