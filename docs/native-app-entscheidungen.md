@@ -135,8 +135,12 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 ## Die App bekommt ein Gesicht (Jali, 2026-12-30)
 - Drei Farben haben eine feste Bedeutung: Limette heißt „du tust etwas“, Glutrot „dein Körper hat gearbeitet“, Gold „Rekord“.
 - Nach dem Training kommen höchstens drei Karten im Vollbild: die Muskeln von heute leuchten nacheinander auf, dann der beste Moment (ein Rekord oder mehr als beim letzten Mal), dann die Woche mit der Übersicht. Tippen blättert weiter, „Überspringen“ führt direkt zur Übersicht. Was es nicht gibt, bekommt keine Karte, und schlechtere Werte zeigt die App nicht. Mehr Kilometer feiert sie nur, wenn es höchstens 10 % mehr sind als beim weitesten Mal der letzten 30 Tage: Große Sprünge gehen auf Sehnen und Knochen.
-- Bei einem aufgezeichneten Lauf zeichnet sich stattdessen die Strecke. Sie bleibt auf dem Gerät.
+- Bei einem aufgezeichneten Lauf zeichnet sich stattdessen die Strecke. Sie bleibt auf dem Gerät, außer man nimmt sie selbst in das Bild zum Teilen auf.
 - Wer krank ist, im Deload oder beim Wiedereinstieg trainiert, sieht wie bisher nur die ruhige Seite.
 - Auf der Trainingsseite steht die Muskelfigur in der Karte von heute: rot ist diese Woche trainiert, der grüne Rand ist heute dran. Ohne Programm steht sie bei der Woche. Über 20 Sätzen leuchtet ein Muskel nicht stärker.
 - Ein Satz mit echtem Rekord schimmert einmal und bleibt im Training golden, mit Pokal. Geschätzte Rekorde bleiben ruhig.
 - Nicht gewünscht: Feed, Ranglisten, tägliche Serien, Konfetti, Stufen, eine wachsende Figur und Werbung.
+- „Deine Wochen“ zeigt die letzten zwölf Wochen als Muskelfiguren. Krank, Urlaub und Deload sind eine Farbe statt einer Lücke. Zu finden auf der Trainingsseite und unter Fortschritt.
+- „In 9 von 10 möglichen Wochen trainiert“ ersetzt die Wochenserie. Möglich heißt ohne Wochen mit Pause (krank ab einem Tag, Urlaub und Deload ab drei), trainiert heißt mindestens ein Training. Die laufende Woche zählt erst, wenn schon trainiert ist.
+- Nach mindestens zwei Wochen Pause steht beim ersten Training ein ruhiger Satz. Er nennt keine verpassten Tage.
+- Ein Training lässt sich als Bild teilen. Es entsteht auf dem Gerät, wird vorher gezeigt und enthält keinen Link. Gewichte und Strecke sind aus, bis man sie dazunimmt. Die App lädt nichts hoch.

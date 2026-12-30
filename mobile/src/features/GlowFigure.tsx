@@ -12,7 +12,7 @@ import { FIGURES, type Figure } from '../ui/body-figures';
 import { space, useColors, type Theme } from '../ui/theme';
 import { muscleName } from './exercise-text';
 
-const COLOR = { low: 'glowLow', solid: 'glowSolid', high: 'glowHigh' } as const satisfies Record<Glow, keyof Theme>;
+export const GLOW_COLOR = { low: 'glowLow', solid: 'glowSolid', high: 'glowHigh' } as const satisfies Record<Glow, keyof Theme>;
 /** So hell flammt ein Muskel auf, bevor er seine Farbe annimmt. */
 const SPARK = '#ffd9a0';
 const START_MS = 350;
@@ -45,9 +45,9 @@ function Side({ figure, levels, due, height, kindle }: { figure: Figure; levels:
     <View style={size} accessibilityIgnoresInvertColors>
       <Svg viewBox={viewBox} {...size}>
         <Path d={figure.outline} fill={c.rested} />
-        {!kindle && figure.muscles.map(({ muscle, d }, i) => levels[muscle] && <Path key={i} d={d} fill={c[COLOR[levels[muscle]]]} />)}
+        {!kindle && figure.muscles.map(({ muscle, d }, i) => levels[muscle] && <Path key={i} d={d} fill={c[GLOW_COLOR[levels[muscle]]]} />)}
       </Svg>
-      {kindle && ids.map((id, i) => <Kindle key={id} figure={figure} muscle={id} color={c[COLOR[levels[id]]]} size={size} delay={START_MS + i * step} />)}
+      {kindle && ids.map((id, i) => <Kindle key={id} figure={figure} muscle={id} color={c[GLOW_COLOR[levels[id]]]} size={size} delay={START_MS + i * step} />)}
       <Image source={figure.shading} style={[StyleSheet.absoluteFill, size]} resizeMode="stretch" fadeDuration={0} />
       {due.length > 0 && (
         <Svg viewBox={viewBox} {...size} style={StyleSheet.absoluteFill}>

@@ -63,8 +63,10 @@ function Screens() {
       <Stack.Screen name="workout" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="exercises" options={{ presentation: 'modal', title: t('addExercise'), headerLeft: CancelButton }} />
       <Stack.Screen name="summary" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="share/[id]" options={{ presentation: 'modal', title: t('shareWorkout'), headerLeft: CloseButton }} />
       <Stack.Screen name="run/index" options={{ presentation: 'modal', title: t('run'), headerLeft: CloseButton }} />
       <Stack.Screen name="run/[id]" options={{ title: t('runFromHealth') }} />
+      <Stack.Screen name="progress/weeks" options={{ title: t('yourWeeks') }} />
       <Stack.Screen name="steps" options={{ title: t('steps'), fullScreenGestureEnabled: false }} />
       <Stack.Screen name="template/list" options={{ title: t('templates') }} />
       <Stack.Screen name="template/[id]" options={{ presentation: 'modal', title: t('preview'), headerLeft: CloseButton }} />

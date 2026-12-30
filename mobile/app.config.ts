@@ -22,6 +22,7 @@ const CAMERA = 'DSCPLN uses the camera to scan food barcodes and to take progres
 const FACE_ID = 'DSCPLN shows your progress photos only after Face ID.';
 const HEALTH = 'DSCPLN shows your steps and runs from Apple Health. The app only reads them and uploads nothing unless you add a run to your workouts.';
 const MOTION = 'DSCPLN shows how many steps your iPhone has counted. They stay on this phone.';
+const SAVE_IMAGE = 'DSCPLN saves the image of your workout to your photos when you choose “Save Image”. The app cannot see your other photos.';
 const LOCATION = 'DSCPLN measures distance and pace, only while you record a run. Your route stays on this phone.';
 
 const config: ExpoConfig = {
@@ -41,6 +42,8 @@ const config: ExpoConfig = {
       CFBundleAllowMixedLocalizations: true,
       NSHealthShareUsageDescription: HEALTH,
       NSMotionUsageDescription: MOTION,
+      // Für „Bild sichern“ im Teilen-Menü. Ohne den Text beendet iOS die App.
+      NSPhotoLibraryAddUsageDescription: SAVE_IMAGE,
       NSLocationWhenInUseUsageDescription: LOCATION,
       // Damit ein Lauf bei gesperrtem Handy weiterläuft. „Immer“ fragt die App nie.
       UIBackgroundModes: ['location'],

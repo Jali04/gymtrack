@@ -4,6 +4,7 @@
     "NSFaceIDUsageDescription": "DSCPLN shows your progress photos only after Face ID.",
     "NSHealthShareUsageDescription": "DSCPLN shows your steps and runs from Apple Health. The app only reads them and uploads nothing unless you add a run to your workouts.",
     "NSMotionUsageDescription": "DSCPLN shows how many steps your iPhone has counted. They stay on this phone.",
+    "NSPhotoLibraryAddUsageDescription": "DSCPLN saves the image of your workout to your photos when you choose “Save Image”. The app cannot see your other photos.",
     "NSLocationWhenInUseUsageDescription": "DSCPLN measures distance and pace, only while you record a run. Your route stays on this phone."
   }
 }

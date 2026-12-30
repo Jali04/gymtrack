@@ -5,8 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import type { Lang } from '../../core/format';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { findExercise } from '../../core/exercises';
-import { curves, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStreak, type Neglected, type Stuck } from '../../core/progress';
+import { curves, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, type Neglected, type Stuck } from '../../core/progress';
 import type { Library } from '../../core/types';
+import { filmWeeks } from '../../core/weeks';
 import { BodyMap } from '../../features/BodyMap';
 import { BodyWeight } from '../../features/BodyWeight';
 import { ExerciseLine } from '../../features/ExerciseLine';
@@ -15,6 +16,7 @@ import { RecordRow } from '../../features/RecordRow';
 import { mobilityText } from '../../features/history';
 import { muscleName } from '../../features/exercise-text';
 import { setsText, shortDate } from '../../features/progress';
+import { weeksText } from '../../features/WeekFilm';
 import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
@@ -145,7 +147,7 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
   const c = useColors();
   const weeks = recentWeeks(library, now);
   const goal = weeklyGoal(library);
-  const streak = weekStreak(library, now);
+  const trained = useMemo(() => weeksText(filmWeeks(library, now)), [library, now]);
   const week = weeks[weeks.length - 1];
   const highest = Math.max(goal, ...weeks.map((w) => w.workouts));
   const details = [week.sets && `${week.sets} ${t(week.sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(week.mobility)].filter(Boolean);
@@ -180,12 +182,11 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
           <Text variant="small" color="muted" style={{ flexShrink: 1 }}>{t('thisWeek')}</Text>
         </View>
       </View>
-      {streak > 0 && (
-        <View style={styles.line}>
-          <Icon name="calendar" size={18} color="accentText" />
-          <Text style={{ flex: 1 }}>{streak === 1 ? t('streakWeek') : t('streakWeeks', { n: streak })}</Text>
-        </View>
-      )}
+      <Tap onPress={() => router.push('/progress/weeks')} style={[styles.line, { minHeight: TOUCH }]}>
+        <Icon name="flame.fill" size={18} color="glowHigh" />
+        <Text style={{ flex: 1 }}>{trained ?? t('yourWeeks')}</Text>
+        <Icon name="chevron.right" size={14} color="muted" />
+      </Tap>
       <Tap onPress={() => router.push('/progress/goal')} style={[styles.line, styles.change]}>
         <Text variant="label" color="accentText">{t('changeGoal')}</Text>
         <Icon name="chevron.right" size={12} color="accentText" />

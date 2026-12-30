@@ -362,6 +362,34 @@ name: Training von Anfang bis Ende
 - tapOn: 'Weiter'
 - assertVisible: 'Geschafft'
 - takeScreenshot: 08-zusammenfassung
+# Das Bild zum Teilen: Ob es wirklich entsteht, zeigt die kleine Vorschau im Teilen-Menü von iOS.
+- tapOn: 'Als Bild teilen'
+- extendedWaitUntil:
+    visible: 'Gewichte'
+    timeout: 20000
+- takeScreenshot: 08b-bild-vorschau
+- tapOn:
+    text: 'Gewichte'
+    index: 1
+    optional: true
+- takeScreenshot: 08c-bild-mit-gewicht
+- tapOn: 'Teilen'
+- extendedWaitUntil:
+    notVisible: 'Vorschau des Bildes'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 08d-bild-teilen
+- tapOn:
+    text: 'Schließen|Close'
+    optional: true
+- tapOn:
+    point: '50%,8%'
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: 'Vorschau des Bildes'
+- tapOn: 'Schließen'
+- assertVisible: 'Geschafft'
 - tapOn: 'Schließen'
 - tapOn: 'Verlauf'
 - assertVisible: 'Freies Training.*'
@@ -404,6 +432,14 @@ name: Training von Anfang bis Ende
 - tapOn: 'Fortschritt'
 - assertVisible: '1 von 3 Trainings'
 - takeScreenshot: 09f-fortschritt
+- tapOn: 'Deine Wochen'
+- extendedWaitUntil:
+    visible: 'Rot zeigt.*'
+    timeout: 20000
+- takeScreenshot: 09f2-deine-wochen
+- tapOn:
+    point: '8%,9%'
+- assertVisible: '1 von 3 Trainings'
 - scrollUntilVisible:
     element: 'Rekorde'
     timeout: 60000

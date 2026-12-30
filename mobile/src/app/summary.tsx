@@ -10,6 +10,7 @@ import { workoutDomain } from '../core/exercises';
 import { bestMoment, workoutGlow } from '../core/glow';
 import { isRun, type Route } from '../core/run';
 import type { Library, Workout } from '../core/types';
+import { isReturn } from '../core/weeks';
 import { summarize } from '../core/workout';
 import { MomentCard, MusclesCard, RouteMoment } from '../features/finish-cards';
 import { valueText } from '../features/progress';
@@ -164,6 +165,7 @@ function Overview({ workout, ease, compact }: { workout: Workout; ease?: string;
         </Pop>
         <Text variant="hero" accessibilityRole="header">{t(sick ? 'savedSick' : 'wellDone')}</Text>
         {(sick || light) && <Text style={{ textAlign: 'center' }}>{t(sick ? 'savedSickBody' : 'savedDeload')}</Text>}
+        {!sick && isReturn(library, workout) && <Text style={{ textAlign: 'center' }}>{t('welcomeBack')}</Text>}
         <Text color="muted">{workout.templateName ?? t('freeWorkout')}</Text>
       </View>
       {!ease && <WeekGlow library={library} now={workout.startTime} />}
@@ -189,6 +191,7 @@ function Overview({ workout, ease, compact }: { workout: Workout; ease?: string;
           ))}
         </Card>
       )}
+      {!sick && <Button label={t('shareWorkout')} icon="square.and.arrow.up.fill" kind="secondary" onPress={() => router.push({ pathname: '/share/[id]', params: { id: workout.id } })} />}
       {changed && (
         <Card style={{ gap: space.m }}>
           <View style={{ flexDirection: 'row', gap: space.m }}>

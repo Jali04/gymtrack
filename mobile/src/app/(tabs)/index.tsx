@@ -109,6 +109,7 @@ export default function TrainingScreen() {
             <Row first icon="tablecells" title={t('templates')} detail={t('templatesHint')} onPress={() => router.push('/template/list')} />
             <Row icon="calendar" title={t('programs')} detail={active ? t('activeNamed', { name: active.name }) : t('programsHint')} onPress={() => router.push('/program/list')} />
             <Row icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
+            {library.workouts.length > 0 && <Row icon="flame.fill" tint="glowHigh" title={t('yourWeeks')} detail={t('yourWeeksHint')} onPress={() => router.push('/progress/weeks')} />}
             <Row icon="leaf.fill" title={t('absences')} detail={t('absencesHint')} onPress={() => router.push('/absence/list')} />
           </Group>
         </View>
