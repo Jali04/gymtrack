@@ -127,7 +127,7 @@ export interface ExerciseFlags {
   domain?: Domain;
   archived?: boolean;
   bodyweight?: boolean;
-  /** Arme oder Beine einzeln: Eingetragen wird je Seite, ein Satz gilt für beide. */
+  /** Eine Seite nach der anderen: Eingetragen wird je Seite, ein Satz gilt für beide. */
   unilateral?: boolean;
   /** Maschine mit Gewichtsblock oder mit Scheiben. Gelesen wird mit machineOf. */
   machine?: Machine;
