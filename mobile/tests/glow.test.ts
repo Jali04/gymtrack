@@ -63,13 +63,13 @@ describe('Bester Moment', () => {
   const moment = (now: Workout, ...earlier: Workout[]) => bestMoment(lib({ workouts: [now, ...earlier] }), now);
 
   it('echter Rekord mit dem Wert davor', () => {
-    expect(moment(bench(0, times(1, 85, 5)), bench(7, times(1)))).toEqual({ kind: 'record', record: { name: 'Bankdrücken', kind: 'weight', value: 85 }, before: 80, more: 0 });
+    expect(moment(bench(0, times(1, 85, 5)), bench(7, times(1)))).toEqual({ kind: 'record', record: { name: 'Bankdrücken', kind: 'weight', value: 85 }, before: 80, more: 0, added: false });
   });
 
   it('kein Rekord, aber mehr als beim letzten Mal', () => {
     const now = bench(0, times(1, 80, 9));
     expect(moment(now, bench(7, times(1, 80, 7)), bench(14, times(1, 90, 9)))).toEqual({
-      kind: 'better', name: 'Bankdrücken', metric: 'reps', before: 7, now: 9, weight: 80, date: NOW - 7 * DAY,
+      kind: 'better', name: 'Bankdrücken', metric: 'reps', before: 7, now: 9, weight: 80, date: NOW - 7 * DAY, added: false,
     });
     expect(moment(bench(0, times(1, 85, 8)), bench(7, times(1, 80, 8)), bench(14, times(1, 90, 9)))).toMatchObject({ metric: 'weight', before: 80, now: 85 });
   });
@@ -86,5 +86,51 @@ describe('Bester Moment', () => {
     const eased = workout({ daysAgo: 7, exercises: [{ exId: BENCH, sets: times(1, 80, 5), eased: { why: 'break', sets: 1, reps: 0.75 } }] });
     expect(moment(bench(0, times(1)), eased, bench(14, times(1)))).toBeNull();
     expect(moment(bench(0, times(1)), eased)).toBeNull();
+  });
+
+  it('ein schwerer Tag misst sich am letzten schweren, nicht am leichten dazwischen', () => {
+    const heavy = (daysAgo: number, weight: number) => bench(daysAgo, times(1, weight, 5), { templateId: 'heavy' });
+    const light = bench(3, times(1, 80, 10), { templateId: 'light' });
+    const old = bench(21, times(1, 110, 5));
+    expect(moment(heavy(0, 100), light, heavy(7, 100), old)).toBeNull();
+    expect(moment(heavy(0, 105), light, heavy(7, 100), old)).toMatchObject({ metric: 'weight', before: 100, now: 105 });
+  });
+
+  it('Kilometer: höchstens 10 % weiter als der längste Lauf der letzten 30 Tage, nach dem Deload nicht verglichen', () => {
+    const RUN = id('Laufen');
+    const run = (daysAgo: number, km: number) => workout({ daysAgo, exercises: [{ exId: RUN, sets: [{ km, secs: 1800, done: true }] }] });
+    expect(moment(run(0, 5.4), run(3, 5))).toMatchObject({ metric: 'km', before: 5, now: 5.4 });
+    expect(moment(run(0, 8), run(3, 3))).toBeNull();
+    expect(moment(run(0, 8), run(3, 3), run(10, 7.9))).toMatchObject({ metric: 'km', before: 3, now: 8 });
+    expect(moment(run(0, 5.4), run(40, 5))).toBeNull();
+    const now = run(0, 5.4);
+    const deload = lib({ workouts: [now, run(7, 5)] });
+    deload.profile = { ...deload.profile, weekStatus: { absences: [{ id: 'a', mode: 'deload', from: '2026-12-10', to: '2026-12-20' }] } } as never;
+    expect(bestMoment(deload, now)).toBeNull();
+  });
+
+  it('auf eine Seite umgestellt: kein Vergleich, kein Rekord', () => {
+    const now = bench(0, times(1, 100, 8), { exercises: [{ exId: BENCH, sets: times(1, 100, 8) }] });
+    const past = workout({ daysAgo: 7, exercises: [{ exId: BENCH, unilateral: true, sets: times(1, 40, 8) }] });
+    expect(moment(now, past)).toBeNull();
+  });
+
+  it('dieselbe Übung zweimal im Training zählt als eine', () => {
+    const twice = (daysAgo: number) => workout({ daysAgo, exercises: [{ exId: BENCH, sets: times(1, 80, 5) }, { exId: BENCH, sets: times(1, 100, 5) }] });
+    expect(moment(twice(0), twice(7))).toBeNull();
+    const now = workout({ exercises: [{ exId: BENCH, sets: times(1, 105, 5) }, { exId: BENCH, sets: times(1, 110, 5) }] });
+    expect(moment(now, twice(7))).toMatchObject({ kind: 'record', before: 100, more: 0 });
+  });
+
+  it('Halten: länger oder mit mehr Gewicht bei gleicher Zeit', () => {
+    const PLANK = 'plank';
+    const exercises = [{ id: PLANK, name: 'Unterarmstütz', category: 'Statische Übung' }];
+    const flagged = library({ exercises });
+    flagged.profile = { ...flagged.profile, exerciseFlags: { [PLANK]: { type: 'isometric' } } } as never;
+    const held = (now: Workout, past: Workout) => bestMoment({ ...flagged, workouts: [now, past] }, now);
+    const hold = (daysAgo: number, secs: number, weight?: number) => workout({ daysAgo, exercises: [{ exId: PLANK, sets: [{ secs, ...(weight && { weight }), done: true }] }] });
+    expect(held(hold(0, 60), hold(7, 45))).toMatchObject({ metric: 'secs', before: 45, now: 60 });
+    expect(held(hold(0, 60, 15), hold(7, 60, 10))).toMatchObject({ metric: 'weight', before: 10, now: 15 });
+    expect(held(hold(0, 30, 15), hold(7, 60, 10))).toBeNull();
   });
 });

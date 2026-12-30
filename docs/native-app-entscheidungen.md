@@ -134,7 +134,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 
 ## Die App bekommt ein Gesicht (Jali, 2026-12-30)
 - Drei Farben haben eine feste Bedeutung: Limette heißt „du tust etwas“, Glutrot „dein Körper hat gearbeitet“, Gold „Rekord“.
-- Nach dem Training kommen höchstens drei Karten im Vollbild: die Muskeln von heute leuchten nacheinander auf, dann der beste Moment (ein Rekord oder mehr als beim letzten Mal), dann die Woche mit der Übersicht. Tippen blättert weiter, „Überspringen“ führt direkt zur Übersicht. Was es nicht gibt, bekommt keine Karte, und schlechtere Werte zeigt die App nicht.
+- Nach dem Training kommen höchstens drei Karten im Vollbild: die Muskeln von heute leuchten nacheinander auf, dann der beste Moment (ein Rekord oder mehr als beim letzten Mal), dann die Woche mit der Übersicht. Tippen blättert weiter, „Überspringen“ führt direkt zur Übersicht. Was es nicht gibt, bekommt keine Karte, und schlechtere Werte zeigt die App nicht. Mehr Kilometer feiert sie nur, wenn es höchstens 10 % mehr sind als beim weitesten Mal der letzten 30 Tage: Große Sprünge gehen auf Sehnen und Knochen.
 - Bei einem aufgezeichneten Lauf zeichnet sich stattdessen die Strecke. Sie bleibt auf dem Gerät.
 - Wer krank ist, im Deload oder beim Wiedereinstieg trainiert, sieht wie bisher nur die ruhige Seite.
 - Auf der Trainingsseite steht die Muskelfigur in der Karte von heute: rot ist diese Woche trainiert, der grüne Rand ist heute dran. Ohne Programm steht sie bei der Woche. Über 20 Sätzen leuchtet ein Muskel nicht stärker.

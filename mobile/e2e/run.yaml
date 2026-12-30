@@ -124,6 +124,10 @@ name: Lauf aufzeichnen und Schritte verbinden
     text: 'Fertig'
     optional: true
 - extendedWaitUntil:
+    visible: 'Dein Lauf'
+    timeout: 15000
+- tapOn: 'Weiter'
+- extendedWaitUntil:
     visible: 'Geschafft'
     timeout: 15000
 - takeScreenshot: 24d-training-gespeichert

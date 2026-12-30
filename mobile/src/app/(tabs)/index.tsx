@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { entryName, templateExercises } from '../../core/exercises';
 import { absenceOn, comebackPlan, dayKey, type ComebackPlan } from '../../core/ease';
@@ -135,14 +135,26 @@ function WeekLine({ library, today }: { library: Library; today: Date }) {
 
 /** Mehr Namen würden die Karte überladen, die Figur zeigt alle. */
 const SHOWN_MUSCLES = 3;
+/** Längere Wörter wie „Unterkörper“ brächen neben der Figur in großer Schrift mitten im Wort um. */
+const LONG_WORD = 9;
 
 function TodayCard({ library, program, template, done, now, quiet }: { library: Library; program: Program; template: Template; done: boolean; now: number; quiet: boolean }) {
   // Der Reihe nach steht hier schon das nächste Training, an festen Tagen das von heute.
   const label = done && !program.inOrder ? 'doneToday' : program.inOrder ? 'upNext' : 'today';
   const c = useColors();
   const levels = weekGlow(library, now);
-  const due = dueMuscles(library, template);
   const finished = done && !program.inOrder;
+  // Heute schon trainiert oder der Wiedereinstieg geht vor: Dann lädt die Figur zu nichts mehr ein.
+  const due = done || quiet ? [] : dueMuscles(library, template);
+  const count = exerciseCount(templateExercises(library, template).length);
+  const trained = Object.keys(levels);
+  const bigText = useWindowDimensions().fontScale > 1.2;
+  const long = template.name.split(/\s+/).some((word) => word.length > LONG_WORD);
+  const spoken = [
+    t(label), template.name, count,
+    due.length > 0 && t('dueToday', { names: glowNames(due).join(', ') }),
+    trained.length > 0 && t('trainedThisWeek', { names: glowNames(trained).join(', ') }),
+  ].filter(Boolean).join('. ');
   return (
     <Card style={[{ gap: space.l }, !(done || quiet) && { backgroundColor: c.accentSoft }]}>
       {done && program.inOrder && (
@@ -151,16 +163,16 @@ function TodayCard({ library, program, template, done, now, quiet }: { library: 
           <Text color="muted" style={{ flex: 1 }}>{t('doneTodayBody')}</Text>
         </View>
       )}
-      <Tap onPress={() => previewTemplate(template)} accessibilityHint={t('previewHint')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-        <View style={{ flex: 1, gap: space.xs }}>
+      <Tap onPress={() => previewTemplate(template)} accessibilityLabel={spoken} accessibilityHint={t('previewHint')} style={bigText ? { gap: space.m } : { flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+        <View style={{ gap: space.xs, ...(!bigText && { flex: 1 }) }}>
           <Text variant="label" color="accentText">{t(label)}</Text>
-          <Text variant={done ? 'title' : 'hero'}>{template.name}</Text>
-          <Text color="muted">{exerciseCount(templateExercises(library, template).length)}</Text>
-          {due.length > 0 && !finished && <Text variant="small" color="muted">{t('dueToday', { names: glowNames(due, SHOWN_MUSCLES).join(', ') })}</Text>}
+          <Text variant={done || long ? 'title' : 'hero'}>{template.name}</Text>
+          <Text color="muted">{count}</Text>
+          {due.length > 0 && <Text variant="small" color="muted">{t('dueToday', { names: glowNames(due, SHOWN_MUSCLES).join(', ') })}</Text>}
           {finished && <Icon name="checkmark" size={22} color="accentText" />}
         </View>
         {/* Rot: diese Woche trainiert. Grüner Rand: heute dran. */}
-        <GlowFigure levels={levels} due={finished ? [] : due} height={120} />
+        <GlowFigure levels={levels} due={due} height={120} />
       </Tap>
       {!finished && (
         <Button label={t('start')} accessibilityLabel={t('startNamed', { name: template.name })} icon="play.fill" kind={done || quiet ? 'secondary' : 'primary'} onPress={() => begin(workoutFromTemplate(library, template))} />

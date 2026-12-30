@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 import { weekGlow } from '../core/glow';
 import { weeklyGoal } from '../core/progress';
@@ -30,12 +30,13 @@ export function WeekGlow({ library, now, height = 130 }: { library: Library; now
   const { workouts, mobility } = thisWeek(library, new Date(now));
   const levels = weekGlow(library, now);
   const ids = Object.keys(levels);
+  const bigText = useWindowDimensions().fontScale > 1.2;
   if (!workouts && !mobilityText(mobility)) return null;
   const goal = weeklyGoal(library);
   const names = glowNames(ids);
   return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.l }}>
-      <View style={{ flex: 1, gap: space.s }}>
+    <Card style={bigText ? { gap: space.l } : { flexDirection: 'row', alignItems: 'center', gap: space.l }}>
+      <View style={{ gap: space.s, ...(!bigText && { flex: 1 }) }}>
         <Text variant="label" color="muted">{t('thisWeek')}</Text>
         {workouts > 0 && (
           <>

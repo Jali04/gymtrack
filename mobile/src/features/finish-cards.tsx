@@ -14,14 +14,12 @@ import { Icon, Text } from '../ui/kit';
 import { Column, Pop, useProgress } from '../ui/motion';
 import { radius, space, useColors } from '../ui/theme';
 import { glowNames, GlowFigure } from './GlowFigure';
-import { shortDate, valueText } from './progress';
+import { METRIC_NAME, shortDate, valueText } from './progress';
 import { outline, RunStats } from './RouteCard';
 
 const center = { textAlign: 'center' } as const;
 
 const setsAndTime = ({ sets, minutes }: Summary) => `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')} · ${minutes} ${t('minutesShort')}`;
-
-export const musclesSpoken = (glows: Glows, sum: Summary) => `${t('trainedToday')}: ${glowNames(Object.keys(glows)).join(', ')}. ${setsAndTime(sum)}`;
 
 export function MusclesCard({ glows, sum }: { glows: Glows; sum: Summary }) {
   const { width, height } = useWindowDimensions();
@@ -74,12 +72,6 @@ export function RouteMoment({ route, workout }: { route: Route; workout: Workout
   );
 }
 
-export function momentSpoken(moment: Moment, unit: 'kg' | 'lbs', lang: 'de' | 'en'): string {
-  if (moment.kind === 'record') return `${t('recordFor', { name: exerciseName(moment.record.name) })}: ${valueText(moment.record.kind, moment.record.value, unit, lang)}`;
-  const value = (n: number) => valueText(moment.metric, n, unit, lang);
-  return `${t('betterThanLast')}. ${exerciseName(moment.name)}: ${value(moment.now)}, ${shortDate(moment.date)}: ${value(moment.before)}`;
-}
-
 const BARS = 170;
 
 export function MomentCard({ moment }: { moment: Moment }) {
@@ -88,32 +80,39 @@ export function MomentCard({ moment }: { moment: Moment }) {
   const lang = useApp(langOf);
   const part = useProgress(1100, 300);
   if (moment.kind === 'record') {
-    const { record: { name, kind, value }, before, more } = moment;
+    const { record: { name, kind, value }, before, more, added } = moment;
     const shown = part < 1 ? Math.round(before + (value - before) * part) : value;
+    const title = t('recordFor', { name: exerciseName(name) });
+    const extra = added && kind === 'weight' && t(METRIC_NAME.added);
+    const diff = t('moreThanEver', { diff: valueText(kind, Math.round((value - before) * 1000) / 1000, unit, lang) });
+    const others = more > 0 && t(more === 1 ? 'oneMoreRecord' : 'moreRecords', { n: more });
     return (
-      <View accessible accessibilityLabel={[momentSpoken(moment, unit, lang), more && t(more === 1 ? 'oneMoreRecord' : 'moreRecords', { n: more })].filter(Boolean).join('. ')} style={{ alignItems: 'center', gap: space.m }}>
+      <View accessible accessibilityLabel={[`${title}: ${valueText(kind, value, unit, lang)}`, extra, diff, others].filter(Boolean).join('. ')} style={{ alignItems: 'center', gap: space.m }}>
         <Pop on atStart><Icon name="trophy.fill" size={64} color="onAccent" /></Pop>
-        <Text variant="title" color="onAccent" style={center}>{t('recordFor', { name: exerciseName(name) })}</Text>
+        <Text variant="title" color="onAccent" style={center}>{title}</Text>
         <Text color="onAccent" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1} style={{ fontSize: 72, fontWeight: '800', letterSpacing: -2, fontVariant: ['tabular-nums'] }}>{valueText(kind, shown, unit, lang)}</Text>
-        <Text variant="headline" color="onAccent" style={center}>{t('moreThanEver', { diff: valueText(kind, Math.round((value - before) * 1000) / 1000, unit, lang) })}</Text>
-        {more > 0 && <Text color="onAccent" style={center}>{t(more === 1 ? 'oneMoreRecord' : 'moreRecords', { n: more })}</Text>}
+        {extra && <Text variant="headline" color="onAccent">{extra}</Text>}
+        <Text variant="headline" color="onAccent" style={center}>{diff}</Text>
+        {others && <Text color="onAccent" style={center}>{others}</Text>}
       </View>
     );
   }
-  const { metric, before, now, weight, date, name } = moment;
-  const bar = (value: number, label: string, color: string, strong: boolean) => (
+  const { metric, before, now, weight, date, name, added } = moment;
+  const value = (n: number) => valueText(metric, n, unit, lang);
+  const detail = weight != null ? t('withWeight', { weight: valueText('weight', weight, unit, lang) }) : added && metric === 'weight' && t(METRIC_NAME.added);
+  const bar = (n: number, label: string, color: string, strong: boolean) => (
     <View style={{ width: 110, alignItems: 'center', justifyContent: 'flex-end', gap: space.s }}>
-      <Text variant={strong ? 'title' : 'headline'} color={strong ? 'text' : 'muted'} style={center}>{valueText(metric, value, unit, lang)}</Text>
-      <Column height={(value / now) * BARS} style={{ alignSelf: 'stretch', borderRadius: radius.field, borderCurve: 'continuous', backgroundColor: color }} />
+      <Text variant={strong ? 'title' : 'headline'} color={strong ? 'text' : 'muted'} style={center}>{value(n)}</Text>
+      <Column height={(n / now) * BARS} style={{ alignSelf: 'stretch', borderRadius: radius.field, borderCurve: 'continuous', backgroundColor: color }} />
       <Text variant="small" color="muted">{label}</Text>
     </View>
   );
   return (
-    <View accessible accessibilityLabel={momentSpoken(moment, unit, lang)} style={{ alignItems: 'center', gap: space.xl }}>
+    <View accessible accessibilityLabel={[t('betterThanLast'), exerciseName(name), detail, `${t('today')}: ${value(now)}`, `${shortDate(date)}: ${value(before)}`].filter(Boolean).join('. ')} style={{ alignItems: 'center', gap: space.xl }}>
       <View style={{ alignItems: 'center', gap: space.s }}>
         <Text variant="label" color="muted">{t('betterThanLast')}</Text>
         <Text variant="hero" style={center}>{exerciseName(name)}</Text>
-        {weight != null && <Text color="muted">{t('withWeight', { weight: valueText('weight', weight, unit, lang) })}</Text>}
+        {detail && <Text color="muted">{detail}</Text>}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.xl, minHeight: BARS + 70 }}>
         {bar(before, shortDate(date), c.line, false)}

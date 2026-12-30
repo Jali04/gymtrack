@@ -1,19 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type PropsWithChildren, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { templateFromWorkout } from '../core/arrange';
 import { workoutDomain } from '../core/exercises';
-import type { Lang, Unit } from '../core/format';
 import { bestMoment, workoutGlow } from '../core/glow';
 import { isRun, type Route } from '../core/run';
 import type { Library, Workout } from '../core/types';
 import { summarize } from '../core/workout';
-import { MomentCard, momentSpoken, MusclesCard, musclesSpoken, RouteMoment } from '../features/finish-cards';
+import { MomentCard, MusclesCard, RouteMoment } from '../features/finish-cards';
 import { valueText } from '../features/progress';
 import { RunStats } from '../features/RouteCard';
 import { WeekGlow } from '../features/WeekGlow';
@@ -33,19 +32,16 @@ const WAITING: Partial<Record<SyncStatus, TextKey>> = { expired: 'savedExpired',
 export default function SummaryScreen() {
   const { id, ease } = useLocalSearchParams<{ id: string; ease?: string }>();
   const library = useApp(fullLibrary);
-  const unit = useApp(unitOf);
-  const lang = useApp(langOf);
   const scope = useApp((s) => s.scope);
   const [at, setAt] = useState(0);
   const workout = library.workouts.find((w) => w.id === id);
   // Einmal berechnen: Ein Abgleich im Hintergrund soll keine Karte unter dem Daumen austauschen.
-  const [intro] = useState(() => (workout && !ease ? introOf(library, workout, storage.routesOf(scope, workout.id), unit, lang) : []));
+  const [intro] = useState(() => (workout && !ease ? introOf(library, workout, storage.routesOf(scope, workout.id)) : []));
   if (!workout) return null;
   const card = intro[at];
   const go = (to: number) => {
     setAt(to);
     haptic.tap();
-    AccessibilityInfo.announceForAccessibility(`${t('cardOf', { i: to + 1, n: intro.length + 1 })}. ${intro[to]?.spoken ?? t('wellDone')}`);
   };
   return (
     <Stage value={intro.length > 0}>
@@ -53,7 +49,7 @@ export default function SummaryScreen() {
         {card ? (
           <ScrollView key={at} contentContainerStyle={{ flexGrow: 1 }}>
             {/* Weiter geht es auch mit einem Tipp irgendwohin, links zurück. Für VoiceOver gibt es den Knopf. */}
-            <Pressable accessible={false} onPress={(e) => (e.nativeEvent.pageX < BACK_ZONE ? at > 0 && go(at - 1) : go(at + 1))} style={{ flexGrow: 1 }}>
+            <Pressable accessible={false} onPress={(e) => go(at > 0 && e.nativeEvent.pageX < BACK_ZONE ? at - 1 : at + 1)} style={{ flexGrow: 1 }}>
               <Animated.View entering={FadeIn.duration(220)} style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, paddingVertical: space.l }}>{card.body}</Animated.View>
             </Pressable>
           </ScrollView>
@@ -66,7 +62,6 @@ export default function SummaryScreen() {
 type Look = 'plain' | 'dark' | 'glow' | 'gold';
 interface Intro {
   look: Look;
-  spoken: string;
   body: ReactNode;
 }
 
@@ -74,17 +69,17 @@ interface Intro {
 const BACK_ZONE = 90;
 
 /** Karten vor der Übersicht. Was es nicht gibt, fehlt: kein Rekord, keine Karte. */
-function introOf(library: Library, workout: Workout, routes: Route[], unit: Unit, lang: Lang): Intro[] {
+function introOf(library: Library, workout: Workout, routes: Route[]): Intro[] {
   const cards: Intro[] = [];
   const glows = workoutGlow(library, workout);
   const route = isRun(library, workout) ? routes.find((r) => r.lines.length > 0) : undefined;
-  if (route) cards.push({ look: 'dark', spoken: t('yourRun'), body: <RouteMoment route={route} workout={workout} /> });
+  if (route) cards.push({ look: 'dark', body: <RouteMoment route={route} workout={workout} /> });
   if (Object.keys(glows).length) {
     const sum = summarize(library, workout);
-    cards.push({ look: 'glow', spoken: musclesSpoken(glows, sum), body: <MusclesCard glows={glows} sum={sum} /> });
+    cards.push({ look: 'glow', body: <MusclesCard glows={glows} sum={sum} /> });
   }
   const moment = bestMoment(library, workout);
-  if (moment) cards.push({ look: moment.kind === 'record' ? 'gold' : 'dark', spoken: momentSpoken(moment, unit, lang), body: <MomentCard moment={moment} /> });
+  if (moment) cards.push({ look: moment.kind === 'record' ? 'gold' : 'dark', body: <MomentCard moment={moment} /> });
   return cards;
 }
 
@@ -94,12 +89,19 @@ function Frame({ at, count, look, onNext, onSkip, children }: PropsWithChildren<
   const insets = useSafeAreaInsets();
   const gold = look === 'gold';
   const ink = gold ? c.onAccent : c.text;
+  // VoiceOver bliebe sonst unten auf dem Knopf, und ein Doppeltipp zu viel schließt die letzte Karte ungehört.
+  const top = useRef<HostInstance>(null);
+  const before = useRef(at);
+  useEffect(() => {
+    if (before.current !== at && top.current) AccessibilityInfo.sendAccessibilityEvent?.(top.current, 'focus');
+    before.current = at;
+  }, [at]);
   return (
     <View style={{ flex: 1, backgroundColor: gold ? RECORD : c.bg, paddingHorizontal: space.l, paddingBottom: insets.bottom + space.s, paddingTop: insets.top + space.m }}>
       <StatusBar style={look === 'plain' ? 'auto' : gold ? 'dark' : 'light'} />
       {look === 'glow' && <Ember color={c.glowSolid} />}
       {count > 1 && (
-        <View accessible accessibilityLabel={t('cardOf', { i: at + 1, n: count })} style={{ flexDirection: 'row', gap: space.xs }}>
+        <View ref={top} accessible accessibilityLabel={t('cardOf', { i: at + 1, n: count })} style={{ flexDirection: 'row', gap: space.xs }}>
           {Array.from({ length: count }, (_, i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: ink, opacity: i <= at ? 1 : 0.3 }} />)}
         </View>
       )}
@@ -160,7 +162,7 @@ function Overview({ workout, ease, compact }: { workout: Workout; ease?: string;
         <Pop on atStart={!sick} style={{ width: circle, height: circle, borderRadius: circle / 2, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="checkmark" size={circle * 0.45} color="onAccent" />
         </Pop>
-        <Text variant="hero">{t(sick ? 'savedSick' : 'wellDone')}</Text>
+        <Text variant="hero" accessibilityRole="header">{t(sick ? 'savedSick' : 'wellDone')}</Text>
         {(sick || light) && <Text style={{ textAlign: 'center' }}>{t(sick ? 'savedSickBody' : 'savedDeload')}</Text>}
         <Text color="muted">{workout.templateName ?? t('freeWorkout')}</Text>
       </View>

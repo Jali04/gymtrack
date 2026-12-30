@@ -467,7 +467,7 @@ const en: Record<TextKey, string> = {
   weightWhy: 'Weight goes up and down from day to day, even when your body has not changed. That is why the curve shows the average of 7 days.', measurements: 'Measurements', moreMeasurements: 'Show older', weightSummary: 'Average body weight: from {from} to {to}', weightOneMore: 'You will see a curve here from the second day on.', weightNoneInRange: 'There are too few measurements in this period for a curve.',
   weightInvalid: 'Please enter a weight between {from} and {to} {unit}.', fatInvalid: 'Please enter body fat between {from} and {to} % or leave it empty.', deleteMeasurement: 'Delete measurement', deleteMeasurementTitle: 'Delete measurement?', deleteMeasurementBody: 'It is removed from your account too.',
   // Karten nach dem Training und Muskelfigur
-  trainedToday: 'Trained today', alsoTrained: 'Also {names}', dueToday: 'Up: {names}', trainedThisWeek: 'Trained this week: {names}', andMore: '{names} and {n} more', cardOf: 'Card {i} of {n}',
+  trainedToday: 'Trained today', alsoTrained: 'Also {names}', dueToday: 'Targets: {names}', trainedThisWeek: 'Trained this week: {names}', andMore: '{names} and {n} more', cardOf: 'Card {i} of {n}',
   recordFor: 'Record for {name}', moreThanEver: '{diff} more than ever before', oneMoreRecord: 'Plus 1 more record', moreRecords: 'Plus {n} more records',
   betterThanLast: 'More than last time', withWeight: 'at {weight}', yourRun: 'Your run',
   // Fortschritt
