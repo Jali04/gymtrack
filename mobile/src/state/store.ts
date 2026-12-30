@@ -17,6 +17,7 @@ import { foodNamed, goalsOf, hasPlanText, mealPlanOf, type Meal } from '../core/
 import { fromExercise, fromProgram, GOALS_ID, PROFILE_ID } from '../core/rows';
 import { sharedItems, type Shared } from '../core/share';
 import { isStartGoals, START_FOODS } from '../core/start-foods';
+import { isPaused, openRunSet, placeRun, type FinishedRun, type RunTarget } from '../core/run';
 import type { ExerciseFlags, ExType, IntervalSet, Library, MealPlan, Measurement, Food, FoodEntry, FoodLog, GoalValues, SetKind, Supplement, SupplementLog, Target, Template, WeekStatus, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { intakesOf, logId } from '../core/supplements';
 import {
@@ -249,6 +250,7 @@ export const workoutActions = {
 
   discard() {
     workoutActions.skipRest();
+    if (state.current) storage.keepRunsIn(state.scope, state.current.id, []);
     setCurrent(null);
   },
 
@@ -444,17 +446,41 @@ export const workoutActions = {
 
   uncheckSet: (index: number, k: number) => editEntry(index, (e) => ({ ...e, sets: markUndone(e.sets, k) })),
 
+  /** Trägt einen aufgezeichneten Lauf ein. false = dieses Training läuft nicht mehr. */
+  placeRun(run: FinishedRun, into: RunTarget, rest = true): boolean {
+    const { current } = state;
+    if (current?.id !== into.workoutId) return false;
+    const library = fullLibrary(state);
+    const next = placeRun(library, current, run, into);
+    if (next === current) return true;
+    setCurrent(next);
+    // Nach dem Aufwärmen oder am Ende stört eine Pause. Sie kommt nur, wenn noch ein Abschnitt folgt.
+    const entry = next.exercises.find((e) => e.sets.some((s) => s.key === run.id))!;
+    const restsNow = openRunSet(entry) >= 0 && !nextInSuperset(next.exercises, next.exercises.indexOf(entry));
+    if (rest && restsNow && restEnabledOf(state) && hasRest(library, next, entry)) {
+      // Sie zählt ab dem Ende des Laufs, nicht erst ab dem Eintragen.
+      const left = restSecFor(state, entry) - Math.round((Date.now() - run.endTime) / 1000);
+      if (left > 0) workoutActions.startRest(left);
+    }
+    return true;
+  },
+
   finish(keepUnchecked: boolean): Workout | null {
-    if (!state.current) return null;
-    const done = finishWorkout(fullLibrary(state), state.current, { keepUnchecked });
+    const { current } = state;
+    if (!current) return null;
+    const done = finishWorkout(fullLibrary(state), current, { keepUnchecked });
     workoutActions.skipRest();
     // Erst das fertige Training sichern, dann das laufende entfernen.
     setLocalWorkouts([...state.localWorkouts.filter((w) => w.id !== done.id), done]);
     setCurrent(null);
+    storage.keepRunsIn(state.scope, done.id, current.exercises.flatMap((e) => e.sets).filter((s) => setHasData(s) && (keepUnchecked || s.done)));
     return done;
   },
 
   startRest(sec: number) {
+    // Der Sperrbildschirm zeigt gerade den Lauf. Ist der pausiert, darf auch eine Satzpause laufen.
+    const run = storage.run(state.scope);
+    if (run && !isPaused(run)) return;
     setRestTimer(startRest(sec));
   },
   shiftRest(delta: number) {

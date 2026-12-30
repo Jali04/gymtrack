@@ -7,12 +7,15 @@ import type { IntervalPlan } from '../core/intervals';
 import type { Photo } from '../core/photos';
 import type { Route, Run } from '../core/run';
 import { mergeSteps, type StepDays } from '../core/steps';
-import type { Library, Workout } from '../core/types';
+import type { Library, Workout, WorkoutSet } from '../core/types';
 import type { RestTimer } from '../core/rest';
 import type { Lang, Unit } from '../core/format';
 import { kv } from '../lib/kv';
 
 export const GUEST = 'guest';
+
+/** Zu welchem Training eine Strecke gehört */
+const workoutOf = (routeId: string) => routeId.split('/')[0];
 
 export interface Prefs {
   lang?: Lang;
@@ -123,7 +126,12 @@ export const storage = {
   /** Laufende und pausierte Läufe aller Konten auf diesem Gerät */
   runIds: () => read<string[]>('runScopes', []).flatMap((scope) => storage.run(scope)?.id ?? []),
 
-  /** Gelaufene Strecken, je Training ein Eintrag. Sie verlassen das Gerät nie, auch nicht mit einer Sicherung. */
+  /**
+   * Gelaufene Strecken. Kennung: die des Trainings, bei einem Lauf innerhalb eines Trainings „Training/Lauf“.
+   * Sie verlassen das Gerät nie, auch nicht mit einer Sicherung.
+   */
+  routesOf: (scope: string, workoutId: string) =>
+    read<string[]>(`routes:${scope}`, []).filter((id) => workoutOf(id) === workoutId).flatMap((id) => storage.route(scope, id) ?? []),
   route: (scope: string, id: string) => read<Route | null>(`route:${scope}:${id}`, null),
   saveRoute: (scope: string, id: string, route: Route | null) => {
     if (!route) return;
@@ -132,18 +140,35 @@ export const storage = {
     write(`route:${scope}:${id}`, route);
   },
   /** Entfernt die Strecken aller Trainings, die es nicht mehr gibt. */
-  keepRoutes: (scope: string, ids: Set<string>) => {
+  keepRoutes: (scope: string, keep: (workoutId: string, route: Route) => boolean) =>
+    storage.filterRoutes(scope, (id) => {
+      const route = storage.route(scope, id);
+      return !!route && keep(workoutOf(id), route);
+    }),
+  /**
+   * Beim Beenden: Läufe, deren Satz im Training gelöscht wurde, brauchen auch keine Strecke.
+   * Die Kennungen der Sätze fallen gleich weg, deshalb merkt sich die Strecke, wann ihr Satz abgehakt wurde.
+   */
+  keepRunsIn: (scope: string, workoutId: string, sets: WorkoutSet[]) =>
+    storage.filterRoutes(scope, (id) => {
+      if (!id.startsWith(`${workoutId}/`)) return true;
+      const set = sets.find((s) => `${workoutId}/${s.key}` === id);
+      const route = storage.route(scope, id);
+      if (set?.doneAt && route) write(`route:${scope}:${id}`, { ...route, doneAt: set.doneAt });
+      return !!set;
+    }),
+  filterRoutes: (scope: string, keep: (id: string) => boolean) => {
     const all = read<string[]>(`routes:${scope}`, []);
-    const kept = all.filter((id) => ids.has(id));
+    const kept = all.filter(keep);
     if (kept.length === all.length) return;
-    all.filter((id) => !ids.has(id)).forEach((id) => kv.remove(`route:${scope}:${id}`));
+    all.filter((id) => !kept.includes(id)).forEach((id) => kv.remove(`route:${scope}:${id}`));
     write(`routes:${scope}`, kept.length ? kept : null);
   },
   /** Beim Übernehmen ins Konto: Strecken, Schritte und Quelle ziehen mit um. */
   hasMovement: (scope: string) => read<string[]>(`routes:${scope}`, []).length > 0 || Object.keys(storage.steps(scope)).length > 0,
   moveMovement: (from: string, to: string) => {
     for (const id of read<string[]>(`routes:${from}`, [])) storage.saveRoute(to, id, storage.route(from, id));
-    storage.keepRoutes(from, new Set());
+    storage.filterRoutes(from, () => false);
     const days = storage.steps(from);
     if (Object.keys(days).length) storage.saveSteps(to, mergeSteps(storage.steps(to), days));
     storage.saveSteps(from, null);
@@ -160,7 +185,7 @@ export const storage = {
   /** Entfernt alles, was zu diesem Konto auf dem Gerät liegt. Nur nach dem Löschen des Kontos. */
   forget: (scope: string) => {
     storage.saveRun(scope, null);
-    storage.keepRoutes(scope, new Set());
+    storage.filterRoutes(scope, () => false);
     for (const kind of ['library', 'local', 'edits', 'body', 'products', 'hints', 'current', 'sync', 'photos', 'claude', 'stepSource', 'steps', 'run', 'routes']) {
       kv.remove(`${kind}:${scope}`);
       kv.remove(`broken:${kind}:${scope}`);

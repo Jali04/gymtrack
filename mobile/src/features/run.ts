@@ -12,8 +12,8 @@ export const paceLabel = (pace: string) => `${pace || '–:––'} /km`;
 
 const HEALTH = 'health:';
 /** Läufe aus Apple Health als Zeilen für den Verlauf. Gespeichert werden sie dabei nicht. */
-export const healthRows = (library: Library, runs: HealthRun[]): Workout[] =>
-  newHealthRuns(library, runs).map((run) => ({ ...runWorkout(library, run, t('run')), id: HEALTH + run.id }));
+export const healthRows = (library: Library, runs: HealthRun[], current: Workout | null = null): Workout[] =>
+  newHealthRuns(library, runs, current).map((run) => ({ ...runWorkout(library, run, t('run')), id: HEALTH + run.id }));
 export const healthId = (workout: Workout) => (workout.id.startsWith(HEALTH) ? workout.id.slice(HEALTH.length) : null);
 
 /** Summe aller Läufe eines Trainings: „5,2 km · 28:10 · 5:25 /km“ */

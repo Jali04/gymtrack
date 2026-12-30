@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { clock } from '../core/format';
-import type { Route } from '../core/run';
+import { hasSetFor, type Route } from '../core/run';
 import type { Workout } from '../core/types';
 import { t } from '../lib/i18n';
 import { storage } from '../state/storage';
@@ -29,13 +29,17 @@ function outline({ lines }: Route, width: number, height: number) {
   return lines.map((line) => line.map(([lat, lon]) => ({ x: left + (lon - west) * squeeze * scale, y: top + (north - lat) * scale })));
 }
 
-/** Strecke und Kilometerzeiten eines Laufs, der auf diesem Handy aufgezeichnet wurde */
-export function RouteCard({ id }: { id: string }) {
-  const c = useColors();
+/** Strecken und Kilometerzeiten aller Läufe eines Trainings, die auf diesem Handy aufgezeichnet wurden */
+export function RouteCards({ workout }: { workout: Workout }) {
   const scope = useApp((s) => s.scope);
-  const [route] = useState(() => storage.route(scope, id));
+  const [all] = useState(() => storage.routesOf(scope, workout.id));
+  const routes = all.filter((route) => hasSetFor(route, workout));
+  return routes.map((route, i) => <RouteCard key={i} route={route} number={routes.length > 1 ? `${t('runNumber', { n: i + 1 })}: ` : ''} />);
+}
+
+function RouteCard({ route, number }: { route: Route; number: string }) {
+  const c = useColors();
   const [width, setWidth] = useState(0);
-  if (!route) return null;
   const height = 200;
   const lines = width && route.lines.length ? outline(route, width, height) : [];
   const start = lines[0]?.[0];
@@ -45,7 +49,7 @@ export function RouteCard({ id }: { id: string }) {
     <>
       {route.lines.length > 0 && (
         <Card>
-          <Text variant="headline" accessibilityRole="header">{t('runRoute')}</Text>
+          <Text variant="headline" accessibilityRole="header">{number + t('runRoute')}</Text>
           <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {width > 0 && (
               <Svg width={width} height={height}>
@@ -62,7 +66,7 @@ export function RouteCard({ id }: { id: string }) {
       )}
       {route.splits.length > 0 && (
         <Card style={{ gap: space.s }}>
-          <Text variant="headline" accessibilityRole="header">{t('runSplits')}</Text>
+          <Text variant="headline" accessibilityRole="header">{number + t('runSplits')}</Text>
           {route.splits.map((sec, i) => (
             <View key={i} accessible accessibilityLabel={t('runSplit', { n: i + 1, time: clock(sec) })} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
               <Text color="muted" numberOfLines={1} style={{ minWidth: 28 }}>{i + 1}</Text>

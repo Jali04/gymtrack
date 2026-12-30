@@ -4,6 +4,7 @@ import { easeInHint, isCalm, openItems } from '../core/workout';
 import { haptic } from '../lib/haptics';
 import { t } from '../lib/i18n';
 import { syncNow } from '../state/account';
+import { runActions, runInWorkout } from '../state/run';
 import { fullLibrary, getState, workoutActions } from '../state/store';
 import { confirm, menu, notice } from '../ui/dialogs';
 import { inputRegistry } from './input-registry';
@@ -14,6 +15,13 @@ export function finishWorkout(open: 'replace' | 'push') {
   workoutActions.stopHolds();
   const workout = getState().current;
   if (!workout) return;
+  if (runInWorkout()) {
+    confirm(t('runStillOpen'), t('runStillOpenBody'), t('runPlace'), () => {
+      // Zwei Dialoge nacheinander: iOS muss den ersten erst schließen.
+      setTimeout(runActions.finish(false) ? () => finishWorkout(open) : () => notice(t('runLoading')), 350);
+    });
+    return;
+  }
   const items = openItems(workout);
   if (!items.hasData) {
     notice(t('nothingLogged'), t('nothingLoggedBody'));
@@ -47,8 +55,10 @@ export function finishWorkout(open: 'replace' | 'push') {
 }
 
 export function askDiscard(before?: () => void) {
-  confirm(t('discardTitle'), t('discardBody'), t('discard'), () => {
+  confirm(t('discardTitle'), t(runInWorkout() ? 'discardRunBody' : 'discardBody'), t('discard'), () => {
     before?.();
+    // Sonst liefe GPS ohne Ziel weiter.
+    if (runInWorkout()) runActions.discard();
     workoutActions.discard();
   }, true);
 }

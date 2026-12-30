@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import { clock } from '../core/format';
 import {
-  activeMs, idleSince, isPaused, newHealthRuns, newRun, pauseRun, resumeRun, routeOf, runPace, runWorkout, trackOf, type FinishedRun, type HealthRun, type Point, type Run, type Track,
+  activeMs, hasSetFor, idleSince, isPaused, newHealthRuns, newRun, pauseRun, resumeRun, routeOf, runPace, runWorkout, trackOf, type FinishedRun, type HealthRun, type Point, type Run, type RunTarget, type Track,
 } from '../core/run';
 import type { Workout } from '../core/types';
 import { uid } from '../core/workout';
@@ -13,7 +13,7 @@ import { distanceText, paceLabel } from '../features/run';
 import { t } from '../lib/i18n';
 import { movement, type LocationAnswer } from '../lib/movement';
 import { storage } from './storage';
-import { addWorkout, fullLibrary, getState, isReady, langOf, scopeHooks, useApp } from './store';
+import { addWorkout, fullLibrary, getState, isReady, langOf, scopeHooks, useApp, workoutActions } from './store';
 
 /** So oft bekommt der Sperrbildschirm neue Zahlen. Die Zeit zählt iOS dort selbst. */
 const SHOW_MS = 5000;
@@ -142,8 +142,8 @@ AppState.addEventListener('change', (now) => {
 });
 
 export const runActions = {
-  /** Fragt beim ersten Mal nach dem Standort. */
-  async start(): Promise<LocationAnswer | 'failed'> {
+  /** Fragt beim ersten Mal nach dem Standort. Mit `into` kommt der Lauf in das laufende Training. */
+  async start(into?: RunTarget): Promise<LocationAnswer | 'failed'> {
     if (!movement || !isReady(getState())) return 'failed';
     const { scope, run: running } = current();
     if (running) return 'granted';
@@ -152,12 +152,13 @@ export const runActions = {
     // Die Frage kann gedauert haben, und ein doppelter Tipp soll keinen zweiten Lauf anlegen.
     if (current().scope !== scope || current().run) return current().run ? 'granted' : 'failed';
     points = [];
-    const run = newRun();
+    const run = newRun(Date.now(), into);
     set(run);
     if (!(await enqueue(() => movement!.startRun(run.id).then(() => true)))) {
       if (current().run?.id === run.id) set(null);
       return 'failed';
     }
+    workoutActions.skipRest();
     show(true);
     return 'granted';
   },
@@ -176,19 +177,26 @@ export const runActions = {
       pause();
       return 'failed';
     }
+    workoutActions.skipRest();
     show(true);
     return 'granted';
   },
-  /** Speichert den Lauf als Training. Erst das Training, dann die Strecke, dann erst aufräumen. */
-  finish(): Workout | null {
+  /**
+   * Speichert den Lauf als Training oder trägt ihn ins laufende ein („placed“).
+   * Erst das Training, dann die Strecke, dann erst aufräumen. `rest`: danach darf eine Satzpause starten.
+   */
+  finish(rest = true): Workout | 'placed' | null {
     if (current().loading) return null;
     pause();
     const { scope, run, track } = current();
     if (!run || !track) return null;
-    const workout = saveRun({
+    const done: FinishedRun = {
       id: run.id, startTime: run.startedAt, endTime: run.segments.at(-1)?.to ?? Date.now(), seconds: Math.round(activeMs(run) / 1000), meters: track.meters,
-    });
-    storage.saveRoute(scope, run.id, routeOf(track));
+    };
+    // Gibt es das Training nicht mehr, wird der Lauf ein eigenes. Verloren geht er nie.
+    const placed = !!run.into && workoutActions.placeRun(done, run.into, rest);
+    const workout = placed ? 'placed' : saveRun(done);
+    storage.saveRoute(scope, placed ? `${run.into!.workoutId}/${run.id}` : run.id, routeOf(track));
     clear(run.id);
     return workout;
   },
@@ -197,6 +205,12 @@ export const runActions = {
     if (run) clear(run.id);
   },
 };
+
+/** Der Lauf, der zum gerade laufenden Training gehört. Nicht beim Zeichnen aufrufen, der React-Compiler merkt sich das Ergebnis. */
+export function runInWorkout(): Run | null {
+  const { run } = current();
+  return run?.into && run.into.workoutId === getState().current?.id ? run : null;
+}
 
 function clear(id: string) {
   points = [];
@@ -212,7 +226,7 @@ function saveRun(run: FinishedRun): Workout {
 }
 /** Ein Lauf aus Apple Health kommt nur auf Tippen ins Training und damit ins Konto. */
 export const adoptHealthRun = (run: HealthRun): Workout | null =>
-  (newHealthRuns(fullLibrary(getState()), [run]).length ? saveRun({ ...run, id: uid() }) : null);
+  (newHealthRuns(fullLibrary(getState()), [run], getState().current).length ? saveRun({ ...run, id: uid() }) : null);
 
 // Vor dem Wechsel des Kontos anhalten. Der Lauf bleibt beim alten Konto und wartet dort.
 scopeHooks.left.push(() => {
@@ -232,5 +246,9 @@ export function startRuns() {
   if (movement) void enqueue(() => movement!.keepRuns(storage.runIds()));
   // Wurde ein Lauf gelöscht, braucht auch seine Strecke niemand mehr. „Rückgängig“ gibt es nach dem Neustart nicht mehr.
   // Wartet das Löschen noch auf das Konto, kann das Training zurückkommen. So lange bleibt auch die Strecke.
-  if (isReady(s)) storage.keepRoutes(s.scope, new Set([...fullLibrary(s).workouts, ...s.edits.filter((e) => e.table === 'workouts')].map((w) => w.id)));
+  // Dasselbe gilt für einen Satz, der im Verlauf gelöscht wurde. Strecken im laufenden Training bleiben.
+  if (!isReady(s)) return;
+  const open = new Set([s.current?.id, ...s.edits.filter((e) => e.table === 'workouts').map((e) => e.id)]);
+  const saved = new Map(fullLibrary(s).workouts.map((w) => [w.id, w]));
+  storage.keepRoutes(s.scope, (id, route) => open.has(id) || (saved.has(id) && hasSetFor(route, saved.get(id)!)));
 }

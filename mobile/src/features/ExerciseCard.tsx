@@ -7,6 +7,7 @@ import { plannedByClaude } from '../core/ease';
 import { moreWeightHint, setToRate } from '../core/effort';
 import { entryName, entryType, findExercise, isAssisted, isBodyweight, isUnilateral, usesPlates } from '../core/exercises';
 import { clock, weightText } from '../core/format';
+import { isRunEntry } from '../core/run';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../core/types';
 import { entryTarget } from '../core/targets';
 import { ghostSet, entryHasData, isEmpty, lastTime } from '../core/workout';
@@ -24,6 +25,7 @@ import { intervalText } from './history';
 import { toggleHold } from './hold';
 import { inputRegistry } from './input-registry';
 import { EffortPicker, fieldsFor, ScrollContext, SetRow, type RowSettings } from './SetRow';
+import { RunRow } from './RunRow';
 import type { ShowMessage } from './Toast';
 
 function easedText({ eased, goal }: WorkoutEntry): string {
@@ -227,6 +229,7 @@ export function ExerciseCard({
         })}
 
         <IntervalRows entry={entry} onRemove={(k) => workoutActions.removeIntervals(index, k)} />
+        {isRunEntry(library, entry) && <RunRow into={{ workoutId: workout.id, entryKey: entry.key }} />}
         <AddSet name={name} onPress={() => workoutActions.addSet(index, type)}>
           {workout.exercises.length > 1 && <MoveButtons name={name} index={index} count={workout.exercises.length} filled onMove={move} />}
         </AddSet>

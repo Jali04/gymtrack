@@ -1,4 +1,6 @@
 # Kernablauf im iPhone-Simulator (Maestro). Ohne Konto, also ohne Abgleich.
+# scrollUntilVisible mit 60 Sekunden: Was ganz unten steht, lässt sich nicht mittig zeigen. Maestro
+# gibt sich dann nach fünf Versuchen zufrieden, und die dauern auf langsamen Macs über 20 Sekunden.
 appId: app.dscpln.dev
 name: Training von Anfang bis Ende
 ---
@@ -14,8 +16,12 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Vorlagen.*Trainings aus.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Vorlagen.*Trainings aus.*'
-- assertVisible: 'Noch keine Vorlage'
+# Die erste neue Seite: Auf langsamen Macs dauert allein das Auslesen über 15 Sekunden.
+- extendedWaitUntil:
+    visible: 'Noch keine Vorlage'
+    timeout: 60000
 - tapOn:
     text: 'Neue Vorlage'
     index: 0
@@ -68,11 +74,13 @@ name: Training von Anfang bis Ende
 - assertVisible: 'Freies Training'
 - scrollUntilVisible:
     element: 'Vorlagen.*Trainings aus.*'
+    timeout: 60000
 - assertNotVisible: 'Push.*1 Übung'
 - takeScreenshot: 01e3-startseite
 # Eigene Übung anlegen, ändern, archivieren und zurückholen.
 - scrollUntilVisible:
     element: 'Übungen.*Bausteine.*'
+    timeout: 60000
 - tapOn: 'Übungen.*Bausteine.*'
 - tapOn: 'Neue Übung'
 - tapOn: 'Name der Übung'
@@ -92,20 +100,24 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Einzelne Muskeln.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Einzelne Muskeln.*'
 - scrollUntilVisible:
     element: 'Obere Brust'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Obere Brust'
 - takeScreenshot: 01f2-einzelne-muskeln
 # Freiwillige Angaben: einseitig und Art der Maschine.
 - scrollUntilVisible:
     element: 'Ausführung und Gerät.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Ausführung und Gerät.*'
 - scrollUntilVisible:
     element: 'Maschine mit freien Gewichten'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Maschine mit freien Gewichten'
 - assertVisible: 'Du legst selbst Hantelscheiben auf.'
 - tapOn:
@@ -116,6 +128,7 @@ name: Training von Anfang bis Ende
 - tapOn: 'Speichern'
 - scrollUntilVisible:
     element: 'Schraegbank.*Brust.*'
+    timeout: 60000
 - takeScreenshot: 01g-uebungen
 # Nach Körperregion filtern. Noch ein Tipp nimmt den Filter zurück.
 - tapOn: 'Beine'
@@ -124,6 +137,7 @@ name: Training von Anfang bis Ende
 - tapOn: 'Beine'
 - scrollUntilVisible:
     element: 'Schraegbank.*'
+    timeout: 60000
 - tapOn: 'Schraegbank.*'
 - tapOn: 'Mehr.*Notizen.*'
 # Der Knopf liegt sonst unter der Leiste mit „Speichern“.
@@ -133,9 +147,11 @@ name: Training von Anfang bis Ende
 - assertNotVisible: 'Schraegbank.*'
 - scrollUntilVisible:
     element: 'Archiv anzeigen.*'
+    timeout: 60000
 - tapOn: 'Archiv anzeigen.*'
 - scrollUntilVisible:
     element: 'Schraegbank.*'
+    timeout: 60000
 - tapOn: 'Schraegbank.*'
 - tapOn: 'Wieder anzeigen'
 - assertNotVisible: '.*Archiviert.*'
@@ -147,6 +163,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Programme.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Programme.*'
 - assertVisible: 'Noch kein Programm'
 - takeScreenshot: 01i-programme
@@ -181,10 +198,12 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: '.*Als Nächstes.*Push.*'
     direction: UP
+    timeout: 60000
 - takeScreenshot: 01l-als-naechstes
 - scrollUntilVisible:
     element: 'Freies Training'
     direction: UP
+    timeout: 60000
 - tapOn: 'Freies Training'
 - tapOn: 'Übung hinzufügen'
 # Der Filter zeigt nur Dehnen und Mobility.
@@ -197,6 +216,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Laufen'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Laufen'
 - takeScreenshot: 02-auswahl
 - tapOn: '2 hinzufügen'
@@ -352,6 +372,7 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09b-gespeichert
 - scrollUntilVisible:
     element: 'Training löschen'
+    timeout: 60000
 - tapOn: 'Training löschen'
 - tapOn: 'Rückgängig'
 - assertVisible: 'Freies Training.*'
@@ -377,10 +398,12 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09f-fortschritt
 - scrollUntilVisible:
     element: 'Rekorde'
+    timeout: 60000
 - takeScreenshot: 09g-fortschritt-unten
 - scrollUntilVisible:
     element: 'Bankdrücken.*'
     direction: UP
+    timeout: 60000
 - tapOn: 'Bankdrücken.*'
 - assertVisible: 'Bestwerte'
 - takeScreenshot: 09h-uebung
@@ -392,6 +415,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Alle Muskeln'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Alle Muskeln'
 - assertVisible: 'Brust.*'
 - takeScreenshot: 09i-muskeln
@@ -410,6 +434,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Gewicht eintragen'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Gewicht eintragen'
 - assertVisible: 'Gewicht in kg'
 - inputText: '80,5'
@@ -426,6 +451,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Fortschrittsfotos.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Fortschrittsfotos.*'
 - waitForAnimationToEnd:
     timeout: 5000
@@ -488,6 +514,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: '1 von 3 Trainings'
     direction: UP
+    timeout: 60000
 - tapOn: 'Ziel ändern'
 - tapOn: '4 pro Woche'
 - takeScreenshot: 09l-wochenziel
@@ -531,6 +558,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Supplement hinzufügen.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Supplement hinzufügen.*'
 - tapOn: 'Name, zum Beispiel Kreatin'
 - inputText: 'Kreatin'
@@ -548,6 +576,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Ernährungsplan.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Ernährungsplan.*'
 - assertVisible: 'Abbrechen'
 - inputText: 'Haferflocken und Skyr'
@@ -562,6 +591,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Supplements verwalten'
     direction: UP
+    timeout: 60000
 - tapOn: 'Supplements verwalten'
 - assertVisible: 'Kreatin.*Täglich.*'
 - takeScreenshot: 09p-supplements
@@ -573,6 +603,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Krank, Urlaub, Deload.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Krank, Urlaub, Deload.*'
 - assertVisible: 'Nichts eingetragen'
 - tapOn:
@@ -598,6 +629,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: 'Deload beenden'
     direction: UP
+    timeout: 60000
 - takeScreenshot: 09d-start-deload
 - tapOn: 'Deload beenden'
 # Der Knopf heißt in der Rückfrage gleich. Die Reihenfolge ist nicht fest.
@@ -636,6 +668,7 @@ name: Training von Anfang bis Ende
 - scrollUntilVisible:
     element: '1 von 1 genommen'
     direction: UP
+    timeout: 60000
 # Claude ist der letzte Tab. Die Testversion zeigt die Fragen, senden kann sie nichts.
 - tapOn: 'Claude'
 - assertVisible: 'Verbinden geht nur in der Store-App.*'
@@ -643,6 +676,7 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 10f-claude
 - scrollUntilVisible:
     element: 'Eigene Frage.*'
+    timeout: 60000
 - takeScreenshot: 10g-claude-fragen
 - tapOn: 'Training'
 # Das Zahnrad steht nur auf diesem Tab oben rechts und scrollt mit. Halb hochgeschoben läge es

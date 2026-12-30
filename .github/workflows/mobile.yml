@@ -190,15 +190,15 @@ jobs:
             cat "$1"
             return $code
           }
-          if ! flow flow-1.log; then
+          for try in 1 2 3; do
+            if flow "flow-$try.log"; then exit 0; fi
             # Ein echter Fehler in der App zählt sofort. Nur wenn Simulator oder
-            # Testwerkzeug selbst ausfallen, gibt es einen zweiten Anlauf.
-            if grep -q 'FAILED' flow-1.log; then exit 1; fi
-            echo '::warning::Simulator oder Testwerkzeug ausgefallen, zweiter Anlauf.'
+            # Testwerkzeug selbst ausfallen, gibt es bis zu zwei weitere Anläufe.
+            if grep -q 'FAILED' "flow-$try.log" || [ "$try" = 3 ]; then exit 1; fi
+            echo "::warning::Simulator oder Testwerkzeug ausgefallen (Anlauf $try)."
             xcrun simctl shutdown "$UDID" || true
             xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b
-            flow flow-2.log
-          fi
+          done
       - name: Lauf und Schritte durchspielen
         timeout-minutes: 20
         env:

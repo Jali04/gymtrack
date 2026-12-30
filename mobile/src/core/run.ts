@@ -2,8 +2,8 @@
 // Gespeichert wird ein Lauf als gewöhnliches Training mit einer Cardio-Übung.
 import { entryName, entryType, fold, isArchived, RUN_NAMES } from './exercises';
 import { clock, paceText } from './format';
-import type { Library, Workout, WorkoutEntry } from './types';
-import { uid } from './workout';
+import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
+import { endTimeOf, entryHasData, setHasData, uid } from './workout';
 
 /** Zeit in Millisekunden, Breite, Länge, Genauigkeit in Metern */
 export type Point = [time: number, lat: number, lon: number, accuracy: number];
@@ -15,6 +15,14 @@ export interface Run {
   id: string;
   startedAt: number;
   segments: Segment[];
+  /** Im laufenden Training gestartet: Dort wird er eingetragen. Sonst wird er ein eigenes Training. */
+  into?: RunTarget;
+}
+
+export interface RunTarget {
+  workoutId: string;
+  /** Kennung der Übung im laufenden Training */
+  entryKey?: string;
 }
 
 /** Bleibt auf diesem Gerät, die Strecke wird nie hochgeladen. */
@@ -23,7 +31,13 @@ export interface Route {
   lines: [number, number][][];
   /** Sekunden für jeden vollen Kilometer */
   splits: number[];
+  /** Lauf innerhalb eines Trainings: wann sein Satz abgehakt wurde. Daran erkennt man ihn nach dem Beenden wieder. */
+  doneAt?: number;
 }
+
+/** false = der Satz zu dieser Strecke wurde später im Verlauf gelöscht */
+export const hasSetFor = ({ doneAt }: Route, { exercises }: Workout) =>
+  doneAt == null || exercises.some((e) => e.sets.some((s) => s.doneAt === doneAt));
 
 /** Ungenauer als das: Zwischen Häusern springt der Punkt sonst über die Straße. */
 const MAX_ACCURACY = 30;
@@ -59,7 +73,7 @@ export const isPaused = (run: Run) => run.segments.at(-1)?.to != null;
 export const activeMs = (run: Run, now = Date.now()) =>
   run.segments.reduce((sum, { from, to }) => sum + Math.max(0, (to ?? now) - from), 0);
 
-export const newRun = (now = Date.now()): Run => ({ id: uid(), startedAt: now, segments: [{ from: now }] });
+export const newRun = (now = Date.now(), into?: RunTarget): Run => ({ id: uid(), startedAt: now, segments: [{ from: now }], ...(into && { into }) });
 
 export function pauseRun(run: Run, at = Date.now()): Run {
   if (isPaused(run)) return run;
@@ -195,17 +209,21 @@ export interface FinishedRun {
 }
 
 /** Wie ein von Hand eingetragener Lauf: nur Strecke, Zeit und Tempo, kein Ort. */
+function runSet({ meters, seconds }: FinishedRun): WorkoutSet {
+  const km = meters < MIN_METERS ? null : Math.round(meters / 10) / 100;
+  const time = clock(seconds);
+  return { km, time, pace: paceText(km, time), done: true };
+}
+
 export function runWorkout(lib: Library, run: FinishedRun, name: string, now = Date.now()): Workout {
   // Apple Health liefert Bruchteile von Millisekunden, die Datenbank nimmt nur ganze Zahlen.
   const [startTime, endTime] = [Math.round(run.startTime), Math.round(run.endTime)];
-  const km = run.meters < MIN_METERS ? null : Math.round(run.meters / 10) / 100;
-  const time = clock(run.seconds);
   return {
     id: run.id,
     date: startTime,
     startTime,
     endTime,
-    exercises: [{ ...runEntry(lib), sets: [{ km, time, pace: paceText(km, time), done: true }] }],
+    exercises: [{ ...runEntry(lib), sets: [runSet(run)] }],
     templateId: null,
     templateName: name,
     domain: 'gym',
@@ -213,10 +231,32 @@ export function runWorkout(lib: Library, run: FinishedRun, name: string, now = D
   };
 }
 
+export const isRunEntry = (lib: Library, e: WorkoutEntry) => entryType(lib, e) === 'cardio' && RUN_NAMES.includes(fold(entryName(lib, e)));
+
+/** Der nächste offene Abschnitt einer Laufübung, -1 = keiner */
+export const openRunSet = (e: WorkoutEntry) => e.sets.findIndex((s) => !s.done && !setHasData(s));
+
+/**
+ * Trägt den Lauf in den nächsten offenen Satz des laufenden Trainings ein, sonst in einen neuen.
+ * Eingetragenes bleibt stehen. Wurde die Übung gelöscht oder getauscht, nimmt er eine andere Laufübung
+ * oder legt eine an. Die Kennung des Satzes ist die des Laufs: So steht er auch nach einem Absturz nur einmal da.
+ */
+export function placeRun(lib: Library, current: Workout, run: FinishedRun, into: RunTarget): Workout {
+  if (current.exercises.some((e) => e.sets.some((s) => s.key === run.id))) return current;
+  const set: WorkoutSet = { ...runSet(run), doneAt: Math.round(run.endTime), key: run.id };
+  const byKey = current.exercises.findIndex((e) => !!e.key && e.key === into.entryKey);
+  const at = byKey >= 0 ? byKey : current.exercises.findIndex((e) => isRunEntry(lib, e));
+  if (at < 0) return { ...current, exercises: [...current.exercises, { ...runEntry(lib), key: uid(), sets: [set] }] };
+  const entry = current.exercises[at];
+  const open = openRunSet(entry);
+  const sets = open < 0 ? [...entry.sets, set] : entry.sets.map((s, i) => (i === open ? { ...s, ...set } : s));
+  return { ...current, exercises: current.exercises.map((e, i) => (i === at ? { ...entry, sets } : e)) };
+}
+
 /** Ein einzelner Lauf ohne Vorlage: Im Verlauf zählen dann Strecke und Tempo statt der Sätze. */
 export const isRun = (lib: Library, { templateId, exercises: [e, ...more] }: Workout) =>
   !templateId && !!e && !more.length && e.sets.length === 1 && !!(e.sets[0].km || e.sets[0].time)
-  && entryType(lib, e) === 'cardio' && RUN_NAMES.includes(fold(entryName(lib, e)));
+  && isRunEntry(lib, e);
 
 /* ---- Läufe aus Apple Health ---- */
 
@@ -235,9 +275,9 @@ const sameTime = (a: Span, b: Span) => {
 };
 
 /** Dieselbe Runde mit Handy, Uhr oder einer anderen App aufgezeichnet oder schon übernommen: einmal reicht. */
-export function newHealthRuns(lib: Library, runs: HealthRun[]): HealthRun[] {
-  const own = lib.workouts
-    .filter((w) => w.exercises.some((e) => entryType(lib, e) === 'cardio'))
+export function newHealthRuns(lib: Library, runs: HealthRun[], current: Workout | null = null, now = Date.now()): HealthRun[] {
+  const own = [...lib.workouts, ...(current ? [{ ...current, endTime: endTimeOf(current, now) }] : [])]
+    .filter((w) => w.exercises.some((e) => entryType(lib, e) === 'cardio' && entryHasData(e)))
     .map((w) => ({ startTime: w.startTime, endTime: w.endTime ?? w.startTime }));
   const found: HealthRun[] = [];
   // Die Uhr misst am genauesten, sie geht vor.

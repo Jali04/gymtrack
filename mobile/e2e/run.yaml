@@ -12,6 +12,7 @@ name: Lauf aufzeichnen und Schritte verbinden
 - scrollUntilVisible:
     element: 'Lauf starten.*'
     centerElement: true
+    timeout: 60000
 - takeScreenshot: 20-startseite
 - tapOn: 'Lauf starten.*'
 - tapOn:
@@ -21,13 +22,15 @@ name: Lauf aufzeichnen und Schritte verbinden
     visible: 'Lauf läuft'
     timeout: 20000
 - takeScreenshot: 20b-lauf-beginnt
-# Gut 300 Meter mit 5 Metern je Sekunde, einmal ums Eck
+# Gut 300 Meter, einmal ums Eck. Maestro 2.14 rechnet Entfernungen etwa 57-mal zu klein, mit
+# „speed: 5“ wartet es zwischen den Punkten fast nicht. Ein flotter Mac lief so über 10 Meter je
+# Sekunde, und das zählt die App zu Recht als Fahrt. 0.12 ergibt höchstens etwa 6 Meter je Sekunde.
 - travel:
     points:
       - 48.21000,16.36000
       - 48.21150,16.36000
       - 48.21150,16.36200
-    speed: 5
+    speed: 0.12
 - extendedWaitUntil:
     visible: '0,[23][0-9] km'
     timeout: 20000
@@ -70,9 +73,60 @@ name: Lauf aufzeichnen und Schritte verbinden
 - tapOn:
     point: '8%,9%'
 - tapOn: 'Training'
+# Derselbe Lauf mitten im Training: Er landet im Satz statt in einem zweiten Training.
+- scrollUntilVisible:
+    element: 'Freies Training'
+    direction: UP
+    timeout: 60000
+- tapOn: 'Freies Training'
+- tapOn: 'Übung hinzufügen'
+- scrollUntilVisible:
+    element: 'Laufen'
+    centerElement: true
+    timeout: 60000
+- tapOn: 'Laufen'
+- tapOn: '1 hinzufügen'
+- tapOn: 'Mit GPS aufzeichnen'
+- extendedWaitUntil:
+    visible: 'Lauf läuft'
+    timeout: 20000
+- travel:
+    points:
+      - 48.21150,16.36200
+      - 48.21000,16.36200
+    speed: 0.12
+- extendedWaitUntil:
+    visible: '0,1[0-9] km'
+    timeout: 20000
+- tapOn: 'Schließen'
+- assertVisible: 'Lauf öffnen · 0,1[0-9] km'
+- takeScreenshot: 24b-lauf-im-training
+- tapOn: 'Lauf öffnen.*'
+- tapOn: 'Lauf beenden'
+- tapOn: 'Beenden und eintragen'
+- extendedWaitUntil:
+    visible: '.*1 von 1 S[aä]tz.*'
+    timeout: 15000
+- assertVisible: 'Mit GPS aufzeichnen'
+- takeScreenshot: 24c-lauf-eingetragen
+- tapOn: 'Fertig'
+# Wie in workout.yaml: „Fertig“ steht oben und in der Rückfrage.
+- tapOn:
+    text: 'Fertig'
+    index: 1
+    optional: true
+- tapOn:
+    text: 'Fertig'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Geschafft'
+    timeout: 15000
+- takeScreenshot: 24d-training-gespeichert
+- tapOn: 'Schließen'
 - scrollUntilVisible:
     element: 'Schritte.*'
     centerElement: true
+    timeout: 60000
 - tapOn: 'Schritte.*'
 - assertVisible: 'Deine Schritte an einem Ort'
 - takeScreenshot: 25-schritte
