@@ -2,8 +2,8 @@
 
 import type { Lang } from './format';
 import { START_FOODS } from './start-foods';
-import { EX_TYPES } from './types';
-import type { Domain, ExType, Exercise, Library, Template, Workout, WorkoutEntry } from './types';
+import { EX_TYPES, MACHINES } from './types';
+import type { Domain, ExType, Exercise, Library, Machine, Template, Workout, WorkoutEntry } from './types';
 
 const LEGACY_CATEGORY_TYPE: Record<string, ExType> = { Cardio: 'cardio', Dehnen: 'stretch' };
 const LEGACY_MOBILITY_CATEGORIES = ['Dehnen', 'Mobility', 'Stretching'];
@@ -96,17 +96,33 @@ export const isBodyweightName = (name: string): boolean =>
 export const isBodyweight = (lib: Library, entry: WorkoutEntry): boolean =>
   (entry.exId ? lib.profile.exerciseFlags[entry.exId]?.bodyweight : undefined) ?? isBodyweightName(entryName(lib, entry));
 
+/** Nur, was ausdrücklich angegeben ist, am Namen wird hier nichts erkannt. */
+export const machineOf = (lib: Library, id: string | undefined): Machine | null => {
+  const machine = id == null ? undefined : lib.profile.exerciseFlags[id]?.machine;
+  return MACHINES.find((x) => x === machine) ?? null;
+};
+export const isUnilateral = (lib: Library, id: string | undefined): boolean =>
+  // Die Web-App lässt die Angabe stehen, wenn eine Übung zu Cardio wird.
+  id != null && lib.profile.exerciseFlags[id]?.unilateral === true && exerciseType(lib, findExercise(lib, id)) !== 'cardio';
+
 /** Mit freier Stange: Leichter als die Stange geht nicht. */
 export const usesBarbell = (lib: Library, entry: WorkoutEntry): boolean => {
+  if (machineOf(lib, entry.exId)) return false;
   const name = nameOf(lib, entry);
-  return /bankdrück|bench press|kniebeuge|squat|kreuzheben|deadlift|langhantel|barbell/.test(name) &&
+  // Einbeiniges Kreuzheben geht meist mit Kurzhantel, da zählt nur, was im Namen steht.
+  const barbell = isUnilateral(lib, entry.exId) ? /langhantel|barbell/ : /bankdrück|bench press|kniebeuge|squat|kreuzheben|deadlift|langhantel|barbell/;
+  return barbell.test(name) &&
     !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|maschine|machine|multipresse|smith|goblet|hack|bulgar|split|kabel|cable/.test(name);
 };
 
-/** Scheibenrechner nur dort, wo Scheiben gesteckt werden können. */
-export const usesPlates = (lib: Library, entry: WorkoutEntry): boolean =>
-  !isBodyweight(lib, entry) && !isAssisted(lib, entry) &&
-  !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|kabel|cable/.test(nameOf(lib, entry));
+/** Scheibenrechner nur dort, wo Scheiben gesteckt werden können. Die Angabe an der Übung geht vor dem Namen. */
+export const usesPlates = (lib: Library, entry: WorkoutEntry): boolean => {
+  if (isBodyweight(lib, entry) || isAssisted(lib, entry)) return false;
+  const machine = machineOf(lib, entry.exId);
+  // Einseitig an der Maschine: Je nach Bauart steckt alles auf einem Arm oder verteilt, das weiß die App nicht.
+  if (machine) return machine === 'plates' && !isUnilateral(lib, entry.exId);
+  return !/kurzhantel|dumbbell|\bkh\b|\bdb\b|kettlebell|kabel|cable/.test(nameOf(lib, entry));
+};
 
 export const categoryDomain = (lib: Library, category: string): 'gym' | 'mobility' =>
   categoryType(lib, category) === 'stretch' || LEGACY_MOBILITY_CATEGORIES.includes(category) ? 'mobility' : 'gym';

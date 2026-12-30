@@ -1,6 +1,6 @@
 // Anstrengung als "wie viele Wiederholungen wären noch gegangen". Gespeichert
 // wird wie in der Web-App RPE, also 10 − übrige Wiederholungen.
-import { entryDomain, entryType, isAssisted, isBodyweight } from './exercises';
+import { entryDomain, entryType, isAssisted, isBodyweight, machineOf } from './exercises';
 import { entryTarget } from './targets';
 import { toKg, type Unit, weightIn } from './format';
 import type { Library, Target, Workout, WorkoutEntry, WorkoutSet } from './types';
@@ -80,13 +80,15 @@ export function moreWeightHint(lib: Library, current: Workout, entry: WorkoutEnt
   if (now.weight < usual * 0.9) return null;
   // Mit dem eigenen Körper gibt es keine nächste Hantel, nur mehr Wiederholungen oder Zusatzgewicht.
   if (reached && !reached.weight) return { weightKg: null, reached: true, bodyweight: true };
-  if (reached) return { weightKg: nextWeight(reached.weight, unit), reached: true };
+  // Am Gewichtsblock ist die nächste Stufe je Maschine anders.
+  const next = (kg: number) => (machineOf(lib, entry.exId) === 'stack' ? null : nextWeight(kg, unit));
+  if (reached) return { weightKg: next(reached.weight), reached: true };
   if (now.left < 2) return null;
   if (now.left < 3) {
     const earlier = before && reserve(before.entry, target?.repsMin);
     if (!earlier || earlier.left < 2 || Math.abs(earlier.weight - now.weight) > 0.05) return null;
   }
-  return { weightKg: nextWeight(now.weight, unit) };
+  return { weightKg: next(now.weight) };
 }
 
 /** Die erste Kraftübung im Training, die noch nie dran war. Nur sie bekommt einen Hinweis zum Gewicht, sonst stünde er überall. */
