@@ -113,6 +113,10 @@ describe('Bester Moment', () => {
     const now = bench(0, times(1, 100, 8), { exercises: [{ exId: BENCH, sets: times(1, 100, 8) }] });
     const past = workout({ daysAgo: 7, exercises: [{ exId: BENCH, unilateral: true, sets: times(1, 40, 8) }] });
     expect(moment(now, past)).toBeNull();
+    // Verglichen wird mit demselben Trainingstag, auch wenn dazwischen schon beide Seiten eingetragen sind.
+    const day = (daysAgo: number, templateId: string, weight: number, unilateral?: true) =>
+      workout({ daysAgo, templateId, exercises: [{ exId: BENCH, ...(unilateral && { unilateral }), sets: times(1, weight) }] });
+    expect(moment(day(0, 'a', 80), day(3, 'b', 85), day(7, 'a', 40, true))).toBeNull();
     // Die Web-App vermerkt keine Seiten: Dann bleibt ein Rekord ein Rekord.
     const flagged = lib({ workouts: [now, bench(7, times(1))] });
     flagged.profile = { ...flagged.profile, exerciseFlags: { [BENCH]: { unilateral: true } } } as never;

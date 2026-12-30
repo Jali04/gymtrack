@@ -97,8 +97,8 @@ const earlier = (lib: Library, workout: Workout, entry: WorkoutEntry) => pastEnt
  * Zuletzt je Seite eingetragen, heute beide zusammen: Das sind mehr Kilos, aber kein Fortschritt.
  * Umgekehrt werden die Zahlen kleiner. Und fehlt die Angabe früher, kann das Training auch aus der Web-App sein, die sie nicht kennt.
  */
-const sidesChanged = (lib: Library, workout: Workout, entry: WorkoutEntry) =>
-  earlier(lib, workout, entry)[0]?.entry.unilateral === true && !isUnilateral(lib, entry.exId);
+const sidesChanged = (lib: Library, workout: Workout, entry: WorkoutEntry, past = earlier(lib, workout, entry)[0]) =>
+  past?.entry.unilateral === true && !isUnilateral(lib, entry.exId);
 
 type Better = Extract<Moment, { kind: 'better' }>;
 
@@ -118,11 +118,11 @@ function betterThanLast(lib: Library, workout: Workout, entry: WorkoutEntry): Be
   if (entryDomain(lib, entry, workout) === 'mobility' || isAssisted(lib, entry) || wasEased(lib, { workout, entry })) return null;
   const type = entryType(lib, entry);
   if (type === 'cardio') return furtherThanLast(lib, workout, entry);
-  if (type === 'stretch' || sidesChanged(lib, workout, entry)) return null;
+  if (type === 'stretch') return null;
   // Wie die grauen Zahlen beim Eintragen: Ein schwerer Tag misst sich am letzten schweren, nicht am leichten dazwischen.
   const past = fullEntries(lib, workout, entry).filter((p) => started(p.workout) < started(workout));
   const last = past.find((p) => isSameDay(p.workout, workout)) ?? past[0];
-  if (!last || wasEased(lib, last)) return null;
+  if (!last || wasEased(lib, last) || sidesChanged(lib, workout, entry, last)) return null;
   const amount = type === 'strength' ? 'reps' : 'secs';
   const [then, today] = [topSet(setsIn(last.workout, entry.exId), amount), topSet(entry.sets, amount)];
   if (!then || !today) return null;
