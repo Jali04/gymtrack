@@ -143,12 +143,9 @@ function GymView({ library, current, ready, date }: { library: Library; current:
 
 function WeekLine({ library, today }: { library: Library; today: Date }) {
   const { workouts, mobility } = thisWeek(library, today);
-  const parts = [
-    workouts && (workouts === 1 ? t('workoutCount') : t('workoutsCount', { n: workouts })),
-    mobilityText(mobility),
-  ].filter(Boolean);
-  if (!parts.length) return null;
   const goal = weeklyGoal(library);
+  const parts = [workouts > 0 && t('goalOf', { n: workouts, goal }), mobilityText(mobility)].filter(Boolean);
+  if (!parts.length) return null;
   return (
     <View style={styles.line}>
       <GoalBar done={workouts} goal={goal} small />
