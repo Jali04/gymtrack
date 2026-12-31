@@ -30,7 +30,7 @@ import { deviceLang, setLang, t } from '../lib/i18n';
 import { syncRestActivity } from '../lib/rest-activity';
 import { clearRestEnd, scheduleRestEnd } from '../lib/rest-notification';
 import { starterItems, STARTERS } from '../core/starter';
-import { GUEST, storage, type Prefs } from './storage';
+import { GUEST, storage, TRAINING_VIEWS, type Prefs } from './storage';
 
 export type SyncStatus = 'idle' | 'syncing' | 'failed' | 'consent' | 'expired';
 
@@ -163,6 +163,8 @@ export function fullLibrary(s: AppState): Library {
 }
 
 export const unitOf = (s: AppState): Unit => s.prefs.unit ?? (s.library.profile.settings.unit === 'lbs' ? 'lbs' : 'kg');
+/** Seite im Tab „Training“. Aus einer Sicherung oder späteren Fassung kann dort alles stehen. */
+export const trainingViewOf = (s: AppState) => TRAINING_VIEWS.find((view) => view === s.prefs.trainingView) ?? 'gym';
 export const langOf = (s: AppState): Lang => s.prefs.lang ?? deviceLang();
 /** Selbst gewählte Pause für alle Übungen, sonst null: Dann richtet sie sich nach der Übung. */
 export function ownRestSecOf(s: AppState): number | null {
@@ -1128,6 +1130,8 @@ export function adoptGuest() {
   storage.saveProducts(state.scope, { ...storage.products(GUEST), ...storage.products(state.scope) });
   storage.saveProducts(GUEST, null);
   storage.moveMovement(GUEST, state.scope);
+  if (!storage.music(state.scope)) storage.saveMusic(state.scope, storage.music(GUEST));
+  storage.saveMusic(GUEST, '');
   set({ guestWaiting: 0 });
   scopeHooks.adopted.forEach((f) => f());
 }

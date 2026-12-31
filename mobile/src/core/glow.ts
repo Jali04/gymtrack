@@ -88,8 +88,8 @@ const strength = (s: WorkoutSet) => num(s.weight) * (1 + num(s.reps) / 30);
 /** Umrechnen von lbs ist keine Verbesserung. */
 const STEP_KG = 0.05;
 /** Weiter als 10 % über dem Längsten der letzten 30 Tage: Solche Sprünge gehen auf Sehnen und Knochen. Die App feiert sie nicht. */
-const MAX_JUMP = 1.1;
-const JUMP_WINDOW_MS = 30 * 86_400_000;
+export const MAX_JUMP = 1.1;
+export const JUMP_WINDOW_MS = 30 * 86_400_000;
 
 const earlier = (lib: Library, workout: Workout, entry: WorkoutEntry) => pastEntries(lib, workout, entry).filter((p) => started(p.workout) < started(workout));
 

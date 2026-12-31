@@ -1,7 +1,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isRunEntry } from '../core/run';
@@ -13,6 +13,7 @@ import { ExerciseCard } from '../features/ExerciseCard';
 import { askDiscard, finishWorkout } from '../features/finish';
 import { inputRegistry } from '../features/input-registry';
 import { KeyboardBar } from '../features/KeyboardBar';
+import { openMusic } from '../features/music';
 import { RunCard } from '../features/Movement';
 import { RestBar, RestSignal } from '../features/RestBar';
 import type { RowSettings } from '../features/SetRow';
@@ -112,11 +113,17 @@ function EaseCard({ kind, canSkip }: { kind: keyof typeof EASE_TEXT; canSkip: bo
   );
 }
 
+/** So breit ist ein iPhone ab der 12 ohne mini. */
+const WIDE = 390;
+
 function Header({ workout }: { workout: Workout }) {
   const c = useColors();
   const now = useNow();
   const sets = workout.exercises.flatMap((e) => e.sets);
   const done = sets.filter((s) => s.done).length;
+  // Auf schmalen Handys und bei großer Schrift bliebe für den Namen kein Platz, dort steht die Musik im Menü.
+  const { width, fontScale } = useWindowDimensions();
+  const wide = width / fontScale >= WIDE;
   return (
     <>
       <View style={styles.header}>
@@ -127,7 +134,8 @@ function Header({ workout }: { workout: Workout }) {
             {[clock((now - workout.startTime) / 1000), sets.length > 0 && t('setsDone', { n: done, of: sets.length })].filter(Boolean).join(' · ')}
           </Text>
         </View>
-        <IconButton icon="ellipsis" label={`${t('more')}: ${t('workout')}`} color="text" onPress={openMenu} />
+        {wide && <IconButton icon="music.note" label={t('musicOpen')} color="text" onPress={openMusic} />}
+        <IconButton icon="ellipsis" label={`${t('more')}: ${t('workout')}`} color="text" onPress={() => openMenu(!wide)} />
         <Tap onPress={() => finishWorkout('replace')} style={[styles.finish, { backgroundColor: c.accent }]}>
           <Text variant="headline" color="onAccent">{t('finish')}</Text>
         </Tap>
@@ -141,10 +149,12 @@ function Header({ workout }: { workout: Workout }) {
 
 const addExercise = () => router.push('/exercises');
 
-function openMenu() {
+function openMenu(music: boolean) {
   menu(t('workout'), [
     { label: t('addExercise'), onPress: addExercise },
     { label: t('intervals'), onPress: () => router.push('/intervals') },
+    // Das Menü muss zu sein, bevor iOS ein Blatt darüber öffnet.
+    ...(music ? [{ label: t('musicOpen'), onPress: () => setTimeout(openMusic, 350) }] : []),
     {
       label: t('discard'),
       danger: true,

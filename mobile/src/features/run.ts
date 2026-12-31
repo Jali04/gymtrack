@@ -1,5 +1,6 @@
-import { numberText, type Lang } from '../core/format';
-import { newHealthRuns, runWorkout, type HealthRun } from '../core/run';
+import { clock, numberText, paceText, type Lang } from '../core/format';
+import { secondsOf } from '../core/progress';
+import { isRunEntry, newHealthRuns, runWorkout, type HealthRun } from '../core/run';
 import type { Library, Workout } from '../core/types';
 import { t } from '../lib/i18n';
 
@@ -19,8 +20,13 @@ export const healthId = (workout: Workout) => (workout.id.startsWith(HEALTH) ? w
 /** Summe aller Läufe eines Trainings: „5,2 km · 28:10 · 5:25 /km“ */
 export function runDetails(workout: Workout, lang: Lang): string[] {
   const sets = workout.exercises.flatMap((e) => e.sets);
-  // Mehrere Abschnitte: Die Einzelheiten stehen auf der Seite dahinter.
   const km = sets.reduce((sum, s) => sum + (Number(s.km) || 0), 0);
   const one = sets.length === 1 ? sets[0] : null;
-  return [km ? `${numberText(km, lang)}\u00a0km` : '', one?.time ?? '', one?.pace ? `${one.pace}\u00a0/km` : ''].filter(Boolean);
+  const time = one ? one.time : clock(sets.reduce((sum, s) => sum + secondsOf(s), 0));
+  // Fehlt in einem Abschnitt etwas, wäre das Tempo über alle falsch.
+  const pace = one ? one.pace : sets.every((s) => Number(s.km) && secondsOf(s)) && paceText(km, time ?? '');
+  return [km ? `${numberText(km, lang)}\u00a0km` : '', time && time !== '0:00' ? time : '', pace ? `${pace}\u00a0/km` : ''].filter(Boolean);
 }
+
+/** Nur das Gelaufene aus einem Training */
+export const runPart = (library: Library, workout: Workout): Workout => ({ ...workout, exercises: workout.exercises.filter((e) => isRunEntry(library, e)) });

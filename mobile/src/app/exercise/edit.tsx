@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { same } from '../../core/edits';
 import { fixedDomain, formOf, isTrained, newForm, usesMachine, usesMuscles, usesSides, withMachine, withName, withType, type ExerciseForm } from '../../core/exercise-edit';
-import { findExercise, fold, isArchived } from '../../core/exercises';
+import { findExercise, fold, isArchived, isRunName } from '../../core/exercises';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { cycleMuscle, cycleSingle, detectedMuscles, groupShares, singleMuscles } from '../../core/muscles';
 import { EX_TYPES, MACHINES } from '../../core/types';
@@ -13,6 +13,7 @@ import { MACHINE_TEXT, muscleName, musclesText, TYPE_TEXT } from '../../features
 import { TYPE_ICON } from '../../features/icons';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t } from '../../lib/i18n';
+import { movement } from '../../lib/movement';
 import { syncNow } from '../../state/account';
 import { exerciseActions, fullLibrary, isReady, keepsType, pickCreated, useApp } from '../../state/store';
 import { Chip, Chips } from '../../ui/Chip';
@@ -121,6 +122,7 @@ export default function EditExercise() {
   const remove = () =>
     confirm(t('deleteTemplateTitle', { name: exerciseName(before.name) }), t('deleteExerciseBody'), t('deleteIt'), () => leave(() => exerciseActions.remove(exercise!.id)), true);
   const strength = form.type === 'strength';
+  const byGps = isRunName(form.name);
   // Was nicht zum Typ passt, wird auch nicht gespeichert.
   const machine = usesMachine(form) ? form.machine : null;
   const how = [form.unilateral && t('unilateral'), machine && t(MACHINE_TEXT[machine].full)].filter(Boolean).join(', ');
@@ -169,6 +171,13 @@ export default function EditExercise() {
             ))}
           </Chips>
           <Text variant="small" color="muted">{t(TYPE_TEXT[form.type].hint)}</Text>
+          {/* Erkannt wird ein Lauf am Namen. Das soll hier niemand erraten müssen. */}
+          {movement && form.type === 'cardio' && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+              <Icon name="location.fill" size={12} color={byGps ? 'accentText' : 'muted'} />
+              <Text variant="small" color={byGps ? 'accentText' : 'muted'} style={{ flex: 1 }}>{t(byGps ? 'runExercise' : 'runExerciseName')}</Text>
+            </View>
+          )}
         </View>
 
         {usesMuscles(form.type) && (

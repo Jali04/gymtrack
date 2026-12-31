@@ -214,10 +214,10 @@ name: Training von Anfang bis Ende
 - tapOn: 'Alle'
 - tapOn: 'Bankdrücken'
 - scrollUntilVisible:
-    element: 'Laufen'
+    element: 'Laufen.*Mit GPS aufzeichnen.*'
     centerElement: true
     timeout: 60000
-- tapOn: 'Laufen'
+- tapOn: 'Laufen.*Mit GPS aufzeichnen.*'
 - takeScreenshot: 02-auswahl
 - tapOn: '2 hinzufügen'
 - tapOn: 'kg, Satz 1'

@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { findExercises, type Area } from '../../core/exercises';
+import { findExercises, isRunExercise, type Area } from '../../core/exercises';
+import type { Exercise } from '../../core/types';
 import { exerciseText } from '../../features/exercise-text';
 import { exerciseIcon } from '../../features/icons';
 import { useRegion } from '../../features/RegionFilter';
 import { exerciseName, getLang, t } from '../../lib/i18n';
+import { movement } from '../../lib/movement';
 import { fullLibrary, useApp } from '../../state/store';
 import { AreaFilter } from '../../ui/AreaFilter';
 import { Button, IconButton, Row, Text } from '../../ui/kit';
@@ -31,6 +33,7 @@ export default function ExerciseList() {
   // Ohne Filter gesucht: Sonst sieht es aus, als gäbe es die Übung nicht.
   const elsewhere = (area !== 'all' || region) && !active.length && !archived.length 
     && [false, true].some((old) => findExercises(library, query, 'all', old).length > 0);
+  const gps = (ex: Exercise) => !!movement && isRunExercise(library, ex);
   const create = () => {
     // Sonst fehlt die neue Übung danach in der gefilterten Liste.
     setRegion(null);
@@ -54,7 +57,7 @@ export default function ExerciseList() {
             first={index === 0}
             icon={exerciseIcon(library, item)}
             title={exerciseName(item.name)}
-            detail={[index >= active.length && t('archived'), exerciseText(library, item)].filter(Boolean).join(' · ')}
+            detail={[index >= active.length && t('archived'), exerciseText(library, item), gps(item) && 'GPS'].filter(Boolean).join(' · ')}
             onPress={() => router.push({ pathname: '/exercise/edit', params: { id: item.id } })}
           />
         )}

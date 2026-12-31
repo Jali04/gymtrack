@@ -195,6 +195,9 @@ export function findExercises(lib: Library, query: string, area: Area = 'all', a
 
 /** Für Vergleiche: ohne Groß- und Kleinschreibung und Akzente. */
 export const RUN_NAMES = ['laufen', 'joggen', 'running', 'lauf', 'run', 'jogging'];
+/** Diese Übung lässt sich im Training mit GPS aufzeichnen. */
+export const isRunName = (name: string) => RUN_NAMES.includes(fold(name.trim()));
+export const isRunExercise = (lib: Library, ex: Exercise) => isRunName(ex.name) && exerciseType(lib, ex) === 'cardio';
 export function fold(s: string): string {
   return s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }

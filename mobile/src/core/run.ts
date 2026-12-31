@@ -1,7 +1,7 @@
 // Läufe: aus GPS-Punkten werden Strecke, Tempo und Kilometerzeiten.
 // Gespeichert wird ein Lauf als gewöhnliches Training mit einer Cardio-Übung.
-import { entryName, entryType, fold, isArchived, RUN_NAMES } from './exercises';
-import { clock, paceText } from './format';
+import { entryName, entryType, fold, isArchived, isRunExercise, isRunName, RUN_NAMES } from './exercises';
+import { clock, paceText, parseDuration, runTimeText } from './format';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from './types';
 import { endTimeOf, entryHasData, setHasData, uid } from './workout';
 
@@ -36,7 +36,7 @@ export interface Route {
 }
 
 /** false = der Satz zu dieser Strecke wurde später im Verlauf gelöscht */
-export const hasSetFor = ({ doneAt }: Route, { exercises }: Workout) =>
+export const hasSetFor = ({ doneAt }: Pick<Route, 'doneAt'>, { exercises }: Workout) =>
   doneAt == null || exercises.some((e) => e.sets.some((s) => s.doneAt === doneAt));
 
 /** Ungenauer als das: Zwischen Häusern springt der Punkt sonst über die Straße. */
@@ -44,7 +44,7 @@ const MAX_ACCURACY = 30;
 /** Erst ab hier zählt eine Bewegung. Im Stehen wandert GPS einige Meter hin und her. */
 const STEP = 10;
 /** Schneller läuft niemand (m/s), dann ist der Punkt falsch oder es ist die U-Bahn. */
-const MAX_SPEED = 10;
+export const MAX_SPEED = 10;
 /** Kürzer lohnt sich kein Tempo, die ersten Meter schwanken zu stark. */
 export const MIN_METERS = 100;
 /** So lange ohne Bewegung oder ohne Punkte: Der Lauf ist wohl vorbei. */
@@ -192,7 +192,7 @@ const CUSTOM_NAME = 'Laufen';
 /** Die eigene Laufübung, damit Verlauf und Bestwerte zusammenbleiben. Ohne eine bleibt es ein freier Eintrag. */
 function runEntry(lib: Library): WorkoutEntry {
   const own = lib.exercises
-    .filter((x) => RUN_NAMES.includes(fold(x.name)) && !isArchived(lib, x.id) && entryType(lib, { exId: x.id, sets: [] }) === 'cardio')
+    .filter((x) => isRunExercise(lib, x) && !isArchived(lib, x.id))
     .sort((a, b) => RUN_NAMES.indexOf(fold(a.name)) - RUN_NAMES.indexOf(fold(b.name)))[0];
   return own
     ? { exId: own.id, exName: own.name, exType: 'cardio', sets: [] }
@@ -231,7 +231,7 @@ export function runWorkout(lib: Library, run: FinishedRun, name: string, now = D
   };
 }
 
-export const isRunEntry = (lib: Library, e: WorkoutEntry) => entryType(lib, e) === 'cardio' && RUN_NAMES.includes(fold(entryName(lib, e)));
+export const isRunEntry = (lib: Library, e: WorkoutEntry) => entryType(lib, e) === 'cardio' && isRunName(entryName(lib, e));
 
 /** Der nächste offene Abschnitt einer Laufübung, -1 = keiner */
 export const openRunSet = (e: WorkoutEntry) => e.sets.findIndex((s) => !s.done && !setHasData(s));
@@ -269,6 +269,19 @@ export interface HealthRun extends FinishedRun {
 }
 
 type Span = { startTime: number; endTime: number };
+/** Weicht um mehr als ein Viertel ab. Ohne Angabe lässt sich nichts vergleichen. */
+const differs = (a: number, b: number) => a > 0 && b > 0 && Math.abs(a - b) > Math.max(a, b) / 4;
+/**
+ * Ein von Hand eingetragener Lauf hat keine echte Uhrzeit. Passen weder Strecke noch Dauer, ist es ein anderer Lauf.
+ * Man erkennt ihn daran, dass zwischen Anfang und Ende auf die Millisekunde genau seine Dauer liegt.
+ * Aufgezeichnete Läufe haben echte Zeiten, dort zählt nur die Überschneidung.
+ */
+const otherRun = ({ startTime, endTime, set }: Span & { set: WorkoutSet | null }, run: HealthRun) => {
+  const seconds = parseDuration(runTimeText(String(set?.time ?? '')) ?? '') ?? 0;
+  if (!set || endTime - startTime !== seconds * 1000) return false;
+  return differs(seconds, run.seconds) && (!Number(set.km) || differs(Number(set.km), run.meters / 1000));
+};
+
 const sameTime = (a: Span, b: Span) => {
   const shared = Math.min(a.endTime, b.endTime) - Math.max(a.startTime, b.startTime);
   return shared > 0 && shared >= Math.min(a.endTime - a.startTime, b.endTime - b.startTime) / 2;
@@ -278,11 +291,11 @@ const sameTime = (a: Span, b: Span) => {
 export function newHealthRuns(lib: Library, runs: HealthRun[], current: Workout | null = null, now = Date.now()): HealthRun[] {
   const own = [...lib.workouts, ...(current ? [{ ...current, endTime: endTimeOf(current, now) }] : [])]
     .filter((w) => w.exercises.some((e) => entryType(lib, e) === 'cardio' && entryHasData(e)))
-    .map((w) => ({ startTime: w.startTime, endTime: w.endTime ?? w.startTime }));
+    .map((w) => ({ startTime: w.startTime, endTime: w.endTime ?? w.startTime, set: isRun(lib, w) ? w.exercises[0].sets[0] : null }));
   const found: HealthRun[] = [];
   // Die Uhr misst am genauesten, sie geht vor.
   for (const run of [...runs].sort((a, b) => Number(b.source === WATCH) - Number(a.source === WATCH))) {
-    if (![...own, ...found].some((x) => sameTime(x, run))) found.push(run);
+    if (!own.some((x) => sameTime(x, run) && !otherRun(x, run)) && !found.some((x) => sameTime(x, run))) found.push(run);
   }
   return found;
 }

@@ -50,6 +50,7 @@ export default function SettingsScreen() {
         />
         <Row icon="scalemass.fill" quiet title={t('unit')} right={value(unit)} onPress={() => updatePrefs({ unit: unit === 'kg' ? 'lbs' : 'kg' })} />
         <Row icon="leaf.fill" quiet title={t('modeFrame')} detail={t('modeFrameHint')} right={toggle(frame, t('modeFrame'), (modeFrame) => updatePrefs({ modeFrame }))} />
+        <Row icon="music.note" quiet title={t('music')} detail={t('musicHint')} onPress={() => router.push('/music')} />
         {!allowed && (
           <Row
             icon="bell.slash.fill"

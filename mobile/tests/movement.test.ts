@@ -515,3 +515,28 @@ describe('Lauf im laufenden Training', () => {
     expect(await record()).toBeNull();
   });
 });
+
+test('ein selbst eingetragener Lauf wird ein normales Training ohne Strecke', () => {
+  const { store, run, storage } = app();
+  const saved = run.logRun({ startTime: Date.now() - 1_800_000, endTime: Date.now(), seconds: 1800, meters: 5200 });
+  expect(store.getState().localWorkouts).toEqual([saved]);
+  expect(saved.exercises[0].sets).toEqual([{ km: 5.2, time: '30:00', pace: '5:46', done: true }]);
+  expect(storage.routes('guest')).toEqual([]);
+  // Nur die Zeit
+  expect(run.logRun({ startTime: 0, endTime: 60_000, seconds: 60, meters: 0 }).exercises[0].sets).toEqual([{ km: null, time: '1:00', pace: '', done: true }]);
+});
+
+test('der Link zur Musik gehört zum Konto und verschwindet mit ihm', () => {
+  const { store, storage } = app();
+  store.switchScope('konto-a');
+  storage.saveMusic('konto-a', 'https://open.spotify.com/playlist/a');
+  store.switchScope('konto-b');
+  expect(storage.music('konto-b')).toBe('');
+  store.switchScope('konto-a');
+  expect(storage.others('konto-a').music).toBe('https://open.spotify.com/playlist/a');
+  store.forgetScope('konto-a');
+  expect(storage.music('konto-a')).toBe('');
+  // Unlesbares stört nicht.
+  mockDisk.set('music:konto-a', '{"x":1}');
+  expect(storage.music('konto-a')).toBe('');
+});
