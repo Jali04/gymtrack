@@ -159,7 +159,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - „Zählt als“ legt fest, ob Einheiten wie ein Training zum Wochenziel zählen oder wie Mobility als Minuten.
 - Die Muskelfigur leuchtet durch Lab-Einheiten nicht. Welche Muskeln gearbeitet haben, wäre dort geraten. Wer Übungen mit Sätzen macht, trainiert dafür weiter unter „Gym“.
 - Eine Sportart mit Einheiten wird archiviert, nicht gelöscht. Alte Einheiten behalten Name und Angaben, auch wenn man die Sportart später ändert.
-- Claude soll Sportarten später nur vorschlagen können. Der Nutzer übernimmt oder verwirft den Vorschlag, fertige Einheiten trägt Claude nie ein.
+- Claude kann Sportarten nur **vorschlagen** (Lab → „Vorschlag von Claude“). Der Nutzer übernimmt, ändert oder verwirft den Vorschlag in der App. Höchstens fünf Vorschläge liegen gleichzeitig dort. Bestehende Sportarten ändert Claude nicht, fertige Einheiten trägt Claude nie ein.
 - **ChatGPT** kommt nicht dazu, solange sich eigene Verbindungen nicht mit einem kostenlosen Konto einrichten lassen wie bei Claude. Der Tab heißt weiter „Claude“.
 - **Strava** wird nicht angebunden.
 - Eine soziale Ansicht ist für später vorgesehen. Bis dahin zeigt die App keinen leeren Tab dafür.

@@ -5,7 +5,7 @@ to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
 
 - Read tools: `get_overview` (includes absences from the app calendar), `get_workouts`, `get_exercise_history`,
   `list_exercises` (with each exercise's muscles), `get_comeback_basis` (active program + recent workouts with last sets, the only exercises `set_comeback_plan` accepts), `list_muscles`, `get_templates_and_programs`, `get_body_measurements`,
-  `get_supplements`, `get_nutrition`.
+  `get_supplements`, `get_nutrition`, `list_sports` (own sports of the Lab and their fields).
 - Write tools (create and change, **never delete**): `create_exercise` (optionally with muscles),
   `set_exercise_muscles`,
   `create_template`, `update_template`, `create_program`, `update_program`,
@@ -24,6 +24,11 @@ to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
   Templates take a target per exercise (`sets`, `reps_min`, `reps_max`), stored in
   `templates.targets` as `{ <id>: { sets, repsMin, repsMax } }` with the limits of
   `mobile/src/core/targets.ts`. `update_template` keeps targets that are not mentioned.
+  `create_sport` only suggests: the row in `sports` always has `draft = true`, the user
+  accepts it in the app. Existing sports are never changed and no sessions are logged.
+  The field rules in `sports.ts` mirror `mobile/src/core/sports.ts`, checked by
+  `mobile/tests/sports-mcp.test.ts`. Values of a session (`x_…`, e.g. effort) are not returned:
+  that would need the consent page and the privacy policy to say so first.
   Unknown exercise names are only created when given as an object with a type, and
   duplicate names are refused.
 - Every request uses the user's own OAuth access token, so Row Level Security

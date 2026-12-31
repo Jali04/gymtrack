@@ -18,6 +18,10 @@ import {
 import {
   domainForNew, EX_TYPES, exDomain, exRegion, exType, isExType, legacyCategoryForType,
 } from './exerciseTypes.ts'
+import {
+  describeSportFields, foldName, MAX_DRAFTS, MAX_FIELD_NAME, MAX_FOCUS, MAX_SPORT_BLOCKS, MAX_SPORT_NAME, parseSportFields,
+  SPORT_BLOCKS, SPORT_ICONS, sportText,
+} from './sports.ts'
 
 const SUPABASE_URL = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '')
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') ?? ''
@@ -675,6 +679,24 @@ const readTools: Tool[] = [
         daily_totals: Object.values(totals),
         entries: args.include_entries === true ? logs.data : undefined,
         active_meal_plan: active ? { name: active.name, content: active.content } : null,
+      }
+    },
+  },
+  {
+    name: 'list_sports',
+    title: 'Eigene Sportarten',
+    description:
+      "The user's own sports from the Lab of the app (e.g. climbing, boxing) and which fields each one logs besides duration and effort. " +
+      'status draft = suggested by you, not accepted by the user yet. Logged sessions are ordinary workouts in get_workouts, with name and duration only.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(sb) {
+      const rows = await loadRows(sb, 'sports', 'id,name,icon,domain,fields,draft,archived')
+      return {
+        count: rows.length,
+        sports: rows.map((r) => ({
+          id: r.id, name: r.name, icon: r.icon, counts_as: r.domain === 'mobility' ? 'mobility' : 'training',
+          status: r.draft ? 'draft' : r.archived ? 'archived' : 'active', fields: describeSportFields(r.fields),
+        })),
       }
     },
   },
@@ -1511,6 +1533,65 @@ const writeTools: Tool[] = [
       return { updated: true, supplement: { id: sup.id, name: patch.name ?? sup.name }, changed: Object.keys(patch).filter((k) => k !== 'weekdays') }
     },
   },
+  {
+    name: 'create_sport',
+    title: 'Sportart vorschlagen',
+    description:
+      "Suggests a new sport for the user's Lab, for anything that is not gym training with sets and not running (e.g. climbing, boxing, swimming). " +
+      'It is saved as a draft: the user reviews it in the app under Training > Lab and accepts, changes or discards it. ' +
+      `Duration and effort (1-10) are always logged. Add up to ${MAX_SPORT_BLOCKS} fields, each kind once, only what the user will really write down after a session: ` +
+      'distance (km or m), rounds (a number), counter (a number with its own name, e.g. "Routen"), grade (short free text, e.g. "6b+"), focus (one choice from a list). ' +
+      'Names in the language of the user. Cannot log sessions and cannot change an existing sport; the user does that in the app.',
+    annotations: WRITE_CREATE,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', maxLength: MAX_SPORT_NAME },
+        icon: { type: 'string', enum: [...SPORT_ICONS], default: 'other' },
+        counts_as: { type: 'string', enum: ['training', 'mobility'], default: 'training', description: 'training counts towards the weekly goal, mobility (e.g. yoga, stretching) as a mobility session' },
+        fields: {
+          type: 'array',
+          maxItems: MAX_SPORT_BLOCKS,
+          items: {
+            type: 'object',
+            properties: {
+              kind: { type: 'string', enum: [...SPORT_BLOCKS] },
+              name: { type: 'string', maxLength: MAX_FIELD_NAME, description: 'Only for counter, required there' },
+              unit: { type: 'string', enum: ['km', 'm'], description: 'Only for distance' },
+              options: { type: 'array', maxItems: MAX_FOCUS, items: { type: 'string', maxLength: MAX_FIELD_NAME }, description: 'Only for focus, required there' },
+            },
+            required: ['kind'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    async run(sb, args, ctx) {
+      const name = sportText(args.name, 'name', MAX_SPORT_NAME)
+      const icon = args.icon ?? 'other'
+      if (!SPORT_ICONS.includes(icon)) throw new Error(`icon must be one of ${SPORT_ICONS.join(', ')}`)
+      const countsAs = args.counts_as ?? 'training'
+      if (countsAs !== 'training' && countsAs !== 'mobility') throw new Error('counts_as must be training or mobility')
+      const fields = parseSportFields(args.fields)
+      const existing = await loadRows(sb, 'sports', 'id,name,draft,archived')
+      const twin = existing.find((s) => foldName(String(s.name)) === foldName(name))
+      if (twin) {
+        throw new Error(`The sport "${twin.name}" already exists${twin.draft ? ' as a draft' : twin.archived ? ' in the archive' : ''}. The user can ${twin.draft ? 'review' : 'change'} it in the app under Training > Lab.`)
+      }
+      if (existing.filter((s) => s.draft).length >= MAX_DRAFTS) {
+        throw new Error(`There are already ${MAX_DRAFTS} drafts. Ask the user to accept or discard some in the app first.`)
+      }
+      // Always a draft: only the user turns it into a sport.
+      const row = { id: newId('sport_'), name, icon, domain: countsAs === 'mobility' ? 'mobility' : 'gym', fields, draft: true, archived: false, updated_at: Date.now() }
+      await insertRow(sb, 'sports', row, ctx)
+      return {
+        created: true, sport: { id: row.id, name, status: 'draft', fields: describeSportFields(fields) },
+        next_step: 'Tell the user to open Training > Lab in the app and accept the draft there.',
+      }
+    },
+  },
 ]
 
 export const tools: Tool[] = [...readTools, ...writeTools]
@@ -1527,6 +1608,7 @@ const INSTRUCTIONS =
   'lighter sessions; set_comeback_plan saves a temporary warm-up (one unit or a short plan) into the app. ' +
   'You can also create and change exercises, workout templates, training programs and supplements, ' +
   'and set which muscles an exercise trains (list_muscles, set_exercise_muscles). ' +
+  'For other sports, create_sport suggests a sport for the Lab of the app as a draft the user accepts there (list_sports first). ' +
   'Nothing can be deleted. Before writing, tell the user exactly what you will create or change and ' +
   'get their OK. Reuse existing exercises and templates by name instead of creating duplicates. ' +
   'Changes appear in the app after its next sync (reopen the app or pull to refresh).'
