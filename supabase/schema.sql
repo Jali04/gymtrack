@@ -257,6 +257,34 @@ create policy "Users can manage their own meal plans" on public.meal_plans
   with check ((select auth.uid()) = user_id);
 
 
+-- 13. SPORTS Table
+-- Eigene Sportarten (Lab): Name und was man dazu einträgt. Die Einheiten sind normale workouts.
+create table if not exists public.sports (
+  id text not null,
+  user_id uuid references auth.users on delete cascade not null,
+  name text not null check (char_length(name) between 1 and 40),
+  icon text not null default 'other' check (char_length(icon) <= 40),
+  domain text not null default 'gym' check (domain in ('gym', 'mobility')),
+  fields jsonb not null default '[]'::jsonb check (jsonb_typeof(fields) = 'array' and octet_length(fields::text) <= 8000),
+  draft boolean not null default false,
+  archived boolean not null default false,
+  updated_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
+  primary key (id, user_id)
+);
+
+alter table public.sports enable row level security;
+
+create policy "Users can manage their own sports" on public.sports
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+revoke all on public.sports from anon, authenticated;
+grant select, insert, update, delete on public.sports to authenticated;
+grant all on public.sports to service_role;
+
+
+
 -- =============================================
 -- INDEXES — Abfragen filtern fast immer nach Abteilung
 -- =============================================
@@ -271,6 +299,7 @@ create index if not exists measurements_user_id_idx on public.measurements (user
 create index if not exists meal_plans_user_id_idx on public.meal_plans (user_id);
 create index if not exists programs_user_id_idx on public.programs (user_id);
 create index if not exists progress_pics_user_id_idx on public.progress_pics (user_id);
+create index if not exists sports_user_id_idx on public.sports (user_id);
 create index if not exists supplement_log_user_id_idx on public.supplement_log (user_id);
 create index if not exists supplements_user_id_idx on public.supplements (user_id);
 
@@ -475,7 +504,7 @@ declare
 begin
   foreach t in array array[
     'exercises', 'workouts', 'templates', 'programs', 'measurements', 'supplements', 'supplement_log',
-    'achievements', 'ai_chats', 'nutrition_logs', 'food_library', 'meal_plans'
+    'achievements', 'ai_chats', 'nutrition_logs', 'food_library', 'meal_plans', 'sports'
   ] loop
     execute format('drop trigger if exists remember_deleted on public.%I', t);
     execute format('create trigger remember_deleted after delete on public.%I

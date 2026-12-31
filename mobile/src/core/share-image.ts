@@ -1,4 +1,4 @@
-// Was auf dem Bild zum Teilen steht. Gewichte und Strecke nur, wenn die Person sie dazunimmt.
+// Was auf dem Bild zum Teilen steht. Gewichte, Strecke und Anstrengung nur, wenn die Person sie dazunimmt.
 import { currentBreak, inDeload, started } from './ease';
 import { bestMoment, type Moment } from './glow';
 import type { Library, Workout } from './types';
@@ -7,8 +7,9 @@ import { easeInHint } from './workout';
 export interface ShareOptions {
   weights: boolean;
   route: boolean;
+  effort: boolean;
 }
-export const NOTHING_EXTRA: ShareOptions = { weights: false, route: false };
+export const NOTHING_EXTRA: ShareOptions = { weights: false, route: false, effort: false };
 
 /** Wie auf den Karten nach dem Training: nichts zu feiern, wenn jemand krank war oder bewusst leichter trainiert hat. */
 export function shareMoment(lib: Library, workout: Workout): Moment | null {

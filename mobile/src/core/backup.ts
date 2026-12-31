@@ -8,6 +8,7 @@ import { EX_TYPES, type ExerciseFlags, type Library, type Workout } from './type
 import { emptyLibrary, entryName, entryType, nameIn, START_EXERCISES } from './exercises';
 import type { Lang, Unit } from './format';
 import { hasPlanText } from './nutrition';
+import { fieldsOf, isSportEntry, MAX_NAME, unitTexts } from './sports';
 import { MAX_STOCK } from './supplements';
 import { GOALS_ID, toProfile, type Row } from './rows';
 
@@ -18,7 +19,7 @@ export interface Backup {
 }
 
 const APP = 'DSCPLN';
-const LISTS = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library', 'meal_plans'] as const;
+const LISTS = ['exercises', 'templates', 'programs', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_logs', 'nutrition_goals', 'food_library', 'meal_plans', 'sports'] as const;
 type List = (typeof LISTS)[number];
 
 /** `account`: was nur im Konto liegt, `device`: was sonst noch auf dem Gerät liegt. Eingelesen wird beides nicht. */
@@ -36,7 +37,7 @@ const upTo = (max: number, ...values: unknown[]) => values.every((n) => typeof n
 
 const isPlain = (v: unknown) => v === null || (typeof v === 'number' ? Number.isFinite(v) : typeof v !== 'object');
 /** Damit rechnet die App als Text, eine Zahl an dieser Stelle wäre auch ein Absturz. */
-const TEXT = ['name', 'category', 'note', 'notes', 'templateName', 'customName', 'customCategory', 'exName', 'supersetGroup', 'time', 'pace'];
+const TEXT = ['name', 'category', 'note', 'notes', 'templateName', 'customName', 'customCategory', 'exName', 'supersetGroup', 'time', 'pace', 'sportId', 'sportIcon', 'sportFields'];
 const asText = (k: string, v: unknown) => (v != null && TEXT.includes(k) ? String(v) : v);
 const simple = (o: Row): Row => Object.fromEntries(Object.entries(o).filter(([, v]) => isPlain(v)).map(([k, v]) => [k, asText(k, v)]));
 /** Alles, was in der App Text oder Zahl ist. Ein Objekt an dieser Stelle ließe die Seite abstürzen. */
@@ -64,6 +65,8 @@ const CLEAN: { [K in List]?: (x: EditableTypes[K]) => EditableTypes[K] } = {
   workouts: cleanWorkout,
   measurements: (x) => flat(x),
   supplements: (x) => ({ ...x, plan: { ...x.plan, days: x.plan.days && x.plan.days.filter((d) => upTo(6, d)) }, state: { ...x.state, pauses: maps(x.state.pauses).map(simple) as typeof x.state.pauses } }),
+  // Eingelesen wird nur, was die App kennt.
+  sports: (x) => ({ ...x, fields: fieldsOf(x.fields) }),
 };
 
 function cleanFlags(all: Record<string, ExerciseFlags>): Record<string, ExerciseFlags> {
@@ -87,6 +90,7 @@ const VALID: { [K in List]: (x: EditableTypes[K]) => boolean } = {
   nutrition_goals: (x) => x.goals.calories > 0 && upTo(1e5, ...Object.values(x.goals)),
   food_library: (x) => !!x.name.trim() && upTo(1e5, ...Object.values(x.per)),
   meal_plans: (x) => hasPlanText(x) && Number.isInteger(x.order) && upTo(1e6, x.order),
+  sports: (x) => !!x.name.trim() && Array.from(x.name).length <= MAX_NAME && x.icon.length <= 40,
 };
 
 function read<K extends List>(table: K, raw: unknown, toRow: (x: Row) => Row): EditableTypes[K][] {
@@ -176,7 +180,7 @@ export function readBackup(raw: unknown, now = Date.now()): Backup | null {
       exercises: list('exercises'), templates: list('templates'), programs: list('programs'), workouts: list('workouts'), profile,
       measurements: list('measurements'), supplements: list('supplements'), supplement_log: list('supplement_log'),
       nutrition_logs: list('nutrition_logs'), nutrition_goals: goals, food_library: list('food_library'),
-      meal_plans: list('meal_plans', oldPlan),
+      meal_plans: list('meal_plans', oldPlan), sports: own ? list('sports') : [],
     }, own ? ms(raw.exportedAt) : 0, now),
     body: bodyOf(own ? raw.body : source.nutritionGoals),
     unit: [raw.unit, settings?.unit].find((x) => x === 'kg' || x === 'lbs'),
@@ -197,8 +201,8 @@ export const sizeOf = (library: Library) => LISTS.reduce((n, table) => n + ((tab
 /* ---- Trainings als Tabelle ---- */
 
 const HEAD = {
-  de: ['Datum', 'Uhrzeit', 'Training', 'Übung', 'Typ', 'Satz', 'Satzart', 'kg', 'Wdh', 'RPE', 'km', 'Zeit', 'Minuten', 'Sekunden'],
-  en: ['Date', 'Time', 'Workout', 'Exercise', 'Type', 'Set', 'Set type', 'kg', 'Reps', 'RPE', 'km', 'Duration', 'Minutes', 'Seconds'],
+  de: ['Datum', 'Uhrzeit', 'Training', 'Übung', 'Typ', 'Satz', 'Satzart', 'kg', 'Wdh', 'RPE', 'km', 'Zeit', 'Minuten', 'Sekunden', 'Weitere Werte'],
+  en: ['Date', 'Time', 'Workout', 'Exercise', 'Type', 'Set', 'Set type', 'kg', 'Reps', 'RPE', 'km', 'Duration', 'Minutes', 'Seconds', 'More values'],
 };
 
 /** Eine Zeile je Satz, älteste zuerst. Trennzeichen und BOM so, dass Excel in der jeweiligen Sprache die Datei gleich richtig öffnet. */
@@ -216,7 +220,7 @@ export function toCsv(library: Library, lang: Lang): string {
     const day = lang === 'de' ? `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}` : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
     return w.exercises.flatMap((e) => e.sets.map((s, i) => [
       day, `${two(d.getHours())}:${two(d.getMinutes())}`, w.templateName, nameIn(entryName(library, e), lang), entryType(library, e), i + 1, s.type ?? 'N',
-      s.weight, s.reps, s.rpe, s.km, s.time || null, s.minutes, s.secs,
+      s.weight, s.reps, s.rpe, s.km, s.time || null, s.minutes, s.secs, isSportEntry(e) ? unitTexts(e, lang).join(' · ') : null,
     ]));
   });
   return `\uFEFF${[HEAD[lang], ...rows].map((r) => r.map(cell).join(lang === 'de' ? ';' : ',')).join('\r\n')}`;

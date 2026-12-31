@@ -13,6 +13,7 @@ import { Calendar, type Shown } from '../../features/Calendar';
 import { dayText, minutesOf, mobilityText, monthText } from '../../features/history';
 import { workoutIcon } from '../../features/icons';
 import { healthId, healthRows, runDetails, runPart } from '../../features/run';
+import { unitDetails } from '../../features/sports';
 import { PastUndo } from '../../features/PastUndo';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
@@ -129,7 +130,8 @@ function Item({ library, workout, asRun, pending }: {
   const minutes = minutesOf(workout);
   const lang = useApp(langOf);
   const health = healthId(workout);
-  const details = asRun || isRun(library, workout) ? [dayText(workout), ...runDetails(runPart(library, workout), lang)] : [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(mobilityOf(library, [workout]))];
+  const unit = unitDetails(workout, lang);
+  const details = asRun || isRun(library, workout) ? [dayText(workout), ...runDetails(runPart(library, workout), lang)] : unit ? [dayText(workout), ...unit] : [dayText(workout), minutes && `${minutes} ${t('minutesShort')}`, sets && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(mobilityOf(library, [workout]))];
   return (
     <Tap
       onPress={() => router.push(health ? { pathname: '/run/[id]', params: { id: health } } : { pathname: '/history/[id]', params: { id: workout.id } })}

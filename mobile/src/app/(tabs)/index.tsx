@@ -9,12 +9,14 @@ import { dueMuscles, weekGlow } from '../../core/glow';
 import { weeklyGoal } from '../../core/progress';
 import { todaysPlan } from '../../core/program';
 import { isRun } from '../../core/run';
+import { isUnit } from '../../core/sports';
 import type { Absence, AbsenceMode, Library, Program, Template, Workout } from '../../core/types';
 import { isForgotten, newWorkout, openItems, repeatWorkout, thisWeek, workoutFromTemplate, workoutFromUnit } from '../../core/workout';
 import { ABSENCE_COLOR, ABSENCE_ICON, ABSENCE_NAME, dateText, rangeText } from '../../features/absence';
 import { askDiscard, finishWorkout } from '../../features/finish';
 import { glowNames, GlowFigure } from '../../features/GlowFigure';
 import { mobilityText } from '../../features/history';
+import { LabView, UnitCard } from '../../features/LabView';
 import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
 import { RunCard, StartRunRow } from '../../features/Movement';
@@ -55,15 +57,17 @@ export default function TrainingScreen() {
   }, []);
 
   const date = useToday();
+  const sick = absenceOn(library, dayKey(date.getTime()))?.mode === 'sick';
   return (
     <Screen title={t('tabTraining')} right={<SettingsButton />}>
-      <Segments options={[['gym', t('viewGym')], ['run', t('run')]]} value={view} onChange={(trainingView) => updatePrefs({ trainingView })} label={t('viewSwitch')} hint={t('viewSwitch')} />
-      {view === 'run' ? (
+      <Segments options={[['gym', t('viewGym')], ['run', t('run')], ['lab', t('viewLab')]]} value={view} onChange={(trainingView) => updatePrefs({ trainingView })} label={t('viewSwitch')} hint={t('viewSwitch')} />
+      {view !== 'gym' ? (
         <>
           {ready && <SyncProblem />}
           <RunCard />
+          <UnitCard library={library} />
           {current ? <RunningCard workout={current} /> : !ready && <LoadingCard />}
-          {ready && <RunView library={library} now={date.getTime()} quiet={absenceOn(library, dayKey(date.getTime()))?.mode === 'sick'} />}
+          {ready && (view === 'run' ? <RunView library={library} now={date.getTime()} quiet={sick} /> : <LabView library={library} quiet={sick} />)}
         </>
       ) : <GymView library={library} current={current} ready={ready} date={date} />}
     </Screen>
@@ -80,14 +84,15 @@ function GymView({ library, current, ready, date }: { library: Library; current:
   // Die Figur steht nur einmal auf der Seite: in der Karte von heute, sonst bei der Woche.
   const showsFigure = today.kind === 'template';
   const active = library.programs.find((x) => x.id === library.profile.activeProgramId);
-  // Einen Lauf wiederholt man mit „Laufen“, nicht mit leeren Sätzen.
-  const last = library.workouts.find((w) => !isRun(library, w));
+  // Einen Lauf wiederholt man mit „Laufen“, eine eigene Sportart im „Lab“, nicht mit leeren Sätzen.
+  const last = library.workouts.find((w) => !isRun(library, w) && !isUnit(w));
 
   return (
     <>
       {ready && (showsFigure || current || sick ? <WeekLine library={library} today={date} /> : <WeekGlow library={library} now={date.getTime()} />)}
       {ready && <SyncProblem />}
       <RunCard />
+      <UnitCard library={library} />
       {current ? <RunningCard workout={current} /> : !ready ? <LoadingCard /> : (
         <>
           {absence && <AbsenceCard absence={absence} />}

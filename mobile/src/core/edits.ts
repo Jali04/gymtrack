@@ -7,12 +7,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  foodColumns, foodLogColumns, fromExercise, fromFood, fromFoodLog, fromMealPlan, fromMeasurement, fromNutritionGoals, fromProfileFields, fromProgram, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, nutritionGoalsColumns, profileColumns, supplementColumns, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfileFields, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout,
+  foodColumns, foodLogColumns, fromExercise, fromFood, fromFoodLog, fromMealPlan, fromMeasurement, fromNutritionGoals, fromProfileFields, fromProgram, fromSport, fromSupplement, fromSupplementLog, fromTemplate, fromWorkoutFields, PROFILE_ID, nutritionGoalsColumns, profileColumns, supplementColumns, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfileFields, toProgram, toSport, toSupplement, toSupplementLog, toTemplate, toWorkout,
   type ProfileFields, type Row,
 } from './rows';
 import { isStartGoals } from './start-foods';
 import { SignedOut } from './sync';
-import type { Exercise, Food, FoodLog, GoalValues, Library, MealPlan, Measurement, NutritionGoals, Program, Supplement, SupplementLog, Template, Workout } from './types';
+import type { Exercise, Food, FoodLog, GoalValues, Library, MealPlan, Measurement, NutritionGoals, Program, Sport, Supplement, SupplementLog, Template, Workout } from './types';
 
 export interface EditableTypes {
   templates: Template;
@@ -26,6 +26,7 @@ export interface EditableTypes {
   nutrition_goals: NutritionGoals;
   food_library: Food;
   meal_plans: MealPlan;
+  sports: Sport;
   /** Nur die Felder, die diese App ändern darf. Der Rest des Profils bleibt unberührt. */
   profiles: ProfileFields;
 }
@@ -67,6 +68,7 @@ const MAPPING: Record<EditTable, Mapping> = {
   nutrition_goals: { from: fromNutritionGoals as (item: Item) => Row, to: toNutritionGoals as (r: Row) => Item, columns: nutritionGoalsColumns },
   food_library: { from: fromFood as (item: Item) => Row, to: toFood as (r: Row) => Item, columns: foodColumns },
   meal_plans: { from: fromMealPlan as (item: Item) => Row, to: toMealPlan as (r: Row) => Item },
+  sports: { from: fromSport as (item: Item) => Row, to: toSport as (r: Row) => Item },
   profiles: { from: fromProfileFields as (item: Item) => Row, to: toProfileFields as (r: Row) => Item, columns: profileColumns },
 };
 

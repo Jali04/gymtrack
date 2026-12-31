@@ -62,6 +62,10 @@ export interface WorkoutEntry {
   /** Nur im laufenden Training: die leichteren Sätze für heute */
   goal?: WorkoutSet[];
   hiitSets?: IntervalSet[];
+  /** Einheit einer eigenen Sportart. `sportFields`: ihre Bausteine von damals als JSON-Text. Gelesen wird mit unitOf. */
+  sportId?: string;
+  sportIcon?: string;
+  sportFields?: string;
   /** Wie bei WorkoutSet: nur im laufenden Training. */
   key?: string;
   [key: string]: unknown;
@@ -116,6 +120,34 @@ export interface Program {
   schedule: Record<string, string>;
   /** Der Reihe nach statt an festen Wochentagen */
   inOrder?: boolean;
+  updated_at?: number;
+}
+
+/** Ein Baustein einer eigenen Sportart. Gelesen wird mit fieldsOf. */
+export interface SportField {
+  id: string;
+  kind: string;
+  /** Nur beim Zähler, z. B. „Routen“ */
+  name?: string;
+  /** Nur bei der Strecke */
+  unit?: 'km' | 'm';
+  /** Nur beim Schwerpunkt */
+  options?: string[];
+  [key: string]: unknown;
+}
+
+/** Eigene Sportart aus dem Lab. Ihre Einheiten sind normale Trainings. */
+export interface Sport {
+  id: string;
+  name: string;
+  /** Schlüssel aus SPORT_ICONS */
+  icon: string;
+  /** „mobility“ zählt nicht fürs Wochenziel */
+  domain: 'gym' | 'mobility';
+  fields: SportField[];
+  /** Vorschlag einer verbundenen KI, noch nicht übernommen */
+  draft: boolean;
+  archived: boolean;
   updated_at?: number;
 }
 
@@ -288,4 +320,6 @@ export interface Library {
   nutrition_goals?: NutritionGoals[];
   food_library?: Food[];
   meal_plans?: MealPlan[];
+  /** Fehlt auch, wenn das Konto die Tabelle noch nicht kennt */
+  sports?: Sport[];
 }

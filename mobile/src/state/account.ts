@@ -6,7 +6,7 @@ import { authProblem } from '../core/auth-problem';
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
 import { editFor, isFresh, sendEdit, sendFresh, type Edit, type EditTable } from '../core/edits';
-import { ConsentMissing, downloadLibrary, downloadRest, newestDeletedWorkout, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
+import { ConsentMissing, downloadLibrary, downloadRest, newestDeletedWorkout, ensureStartExercises, ensureStartFoods, isMissingTable, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { mailTarget, supabase } from '../lib/supabase';
 import { editSaved, editSending, editsSaved, forgetScope, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
@@ -49,7 +49,7 @@ export function syncSoon() {
  * Verbindung abhanden, hielte die Web-App sie so lange für eine Kraftübung.
  * Gelöscht wird zuletzt und andersherum: eine Übung erst, wenn kein Training und keine Vorlage mehr darauf zeigt.
  */
-const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_goals', 'food_library', 'nutrition_logs', 'meal_plans'];
+const ORDER: EditTable[] = ['programs', 'profiles', 'exercises', 'templates', 'sports', 'workouts', 'measurements', 'supplements', 'supplement_log', 'nutrition_goals', 'food_library', 'nutrition_logs', 'meal_plans'];
 /** Muss vor der ersten eigenen Zeile im Konto stehen. */
 const START = { exercises: ensureStartExercises, food_library: ensureStartFoods } as Partial<Record<EditTable, typeof ensureStartExercises>>;
 const rank = ({ table, item }: Edit) => (item ? ORDER.indexOf(table) : 2 * ORDER.length - ORDER.indexOf(table));
@@ -129,9 +129,9 @@ async function runSync() {
         if (!started.has(edit.table)) await START[edit.table]?.(supabase, scope);
         if (!stillHere()) return;
         started.add(edit.table);
-        if (edit.table === 'exercises' && !edit.item && await trainedInAccount(supabase, scope, edit.id)) {
+        if (!edit.item && (edit.table === 'exercises' || edit.table === 'sports') && await trainedInAccount(supabase, scope, edit.table === 'sports' ? 'sportId' : 'exId', edit.id)) {
           if (!stillHere()) return;
-          keepTrained(edit.id);
+          keepTrained(edit.table, edit.id);
           again = true;
           continue;
         }
@@ -143,6 +143,8 @@ async function runSync() {
       } catch (error) {
         if (!stillHere()) return;
         if (!isRejected(error)) throw error;
+        // Fehlt nur die Tabelle, wartet die Sportart hier, bis es sie gibt. Alles andere ist abgeglichen.
+        if (edit.table === 'sports' && isMissingTable(error)) continue;
         rejected = true;
         if (edit.table === 'programs' && edit.item) missing.add(edit.id);
       }
@@ -170,9 +172,12 @@ const failure = (error: unknown) => ({ ok: false as const, message: authProblem(
 /** Auch der sichere Speicher des Geräts kann scheitern. Dann soll keine Seite hängen bleiben. */
 const guarded = <A extends unknown[], R>(job: (...args: A) => Promise<R>) => (...args: A): Promise<R | ReturnType<typeof failure>> => job(...args).catch(failure);
 
+/** Läuft in diesem Bereich noch etwas? Beim Wechsel des Kontos bliebe es dort liegen. */
+export const isBusy = (scope: string) => getState().scope === scope && !!(getState().current || getState().unit || storage.run(scope));
+
 export const signIn = guarded(async (email: string, password: string): Promise<SignInResult> => {
   if (!supabase) return { ok: false, message: 'devLocal' };
-  if (getState().scope === GUEST && (getState().current || storage.run(GUEST))) return { ok: false, message: 'finishFirst' };
+  if (isBusy(GUEST)) return { ok: false, message: 'finishFirst' };
 
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
   return error ? failure(error) : enter(data.user);
@@ -181,7 +186,7 @@ export const signIn = guarded(async (email: string, password: string): Promise<S
 /** `mail`: Das Konto gilt erst nach dem Link in der E-Mail. */
 export const register = guarded(async (email: string, password: string): Promise<(SignInResult & { mail?: false }) | { ok: true; mail: true }> => {
   if (!supabase) return { ok: false, message: 'devLocal' };
-  if (getState().scope === GUEST && (getState().current || storage.run(GUEST))) return { ok: false, message: 'finishFirst' };
+  if (isBusy(GUEST)) return { ok: false, message: 'finishFirst' };
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(), password, options: { data: healthConsentMetadata(), emailRedirectTo: mailTarget },
   });

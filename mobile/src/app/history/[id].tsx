@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { entryDomain, entryName, findExercise } from '../../core/exercises';
+import { isSportEntry, isUnit } from '../../core/sports';
 import type { Library, Workout, WorkoutEntry, WorkoutSet } from '../../core/types';
 import { isRun } from '../../core/run';
 import { isWork } from '../../core/progress';
 import { dayText, intervalText, minutesOf, setText, timeText } from '../../features/history';
 import { PastUndo } from '../../features/PastUndo';
 import { RouteCards } from '../../features/RouteCard';
+import { UnitLines } from '../../features/UnitLines';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t } from '../../lib/i18n';
 import { syncNow } from '../../state/account';
@@ -49,6 +51,8 @@ export default function WorkoutDetail() {
   };
 
   const edit = () => {
+    // Eine Einheit aus dem Lab hat ihr eigenes Formular mit allen Werten.
+    if (isUnit(workout)) return router.push({ pathname: '/sport/unit', params: { workout: id } });
     pastActions.open(id);
     router.push('/history/edit');
   };
@@ -71,7 +75,7 @@ export default function WorkoutDetail() {
         <View style={{ gap: space.xs }}>
           <Text variant="hero" accessibilityRole="header">{workout.templateName ?? t('freeWorkout')}</Text>
           <Text color="muted">
-            {[dayText(workout), isRun(library, workout) ? timeText(workout.startTime) : minutes && `${minutes} ${t('minutesShort')}`].filter(Boolean).join(' · ')}
+            {[dayText(workout), isRun(library, workout) || isUnit(workout) ? timeText(workout.startTime) : minutes && `${minutes} ${t('minutesShort')}`].filter(Boolean).join(' · ')}
           </Text>
           {!!workout.notes && <Text>{workout.notes}</Text>}
         </View>
@@ -87,7 +91,7 @@ export default function WorkoutDetail() {
               </Tap>
             ) : <Text variant="headline">{exerciseName(entryName(library, e))}</Text>}
             {!!e.note && <Text variant="small" color="muted">{e.note}</Text>}
-            {e.sets.map((s, k) => (
+            {isSportEntry(e) ? <UnitLines entry={e} /> : e.sets.map((s, k) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
                 <Text color={s.type === 'W' || s.type === 'D' ? 'warn' : 'muted'} style={{ width: TOUCH / 2 }}>
                   {s.type === 'W' ? t('warmupShort') : s.type === 'D' ? t('dropShort') : workNumber(e.sets, k)}

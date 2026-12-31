@@ -181,3 +181,46 @@ name: Lauf aufzeichnen und Schritte verbinden
     visible: 'Quelle: Apple Health'
     timeout: 20000
 - takeScreenshot: 27-schritte-verbunden
+# Lab: eine eigene Sportart anlegen, starten und beenden.
+- tapOn:
+    id: 'BackButton'
+- scrollUntilVisible:
+    element: 'Gym'
+    direction: UP
+    timeout: 60000
+- tapOn: 'Lab'
+- extendedWaitUntil:
+    visible: 'Neue Sportart'
+    timeout: 10000
+- takeScreenshot: 28-lab-leer
+- tapOn: 'Boxen'
+- extendedWaitUntil:
+    visible: 'Was trägst du ein.'
+    timeout: 10000
+- takeScreenshot: 29-sportart-anlegen
+- tapOn: 'Speichern'
+- extendedWaitUntil:
+    visible: 'Boxen starten'
+    timeout: 10000
+- tapOn: 'Boxen starten'
+- extendedWaitUntil:
+    visible: 'Einheit läuft'
+    timeout: 10000
+- tapOn: 'Sparring'
+- tapOn: 'Runden, Anzahl'
+- inputText: '8'
+- takeScreenshot: 30-einheit-laeuft
+- tapOn: 'Beenden'
+# Unter einer Minute fragt die App nach.
+- tapOn:
+    text: 'Beenden und speichern'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Geschafft'
+    timeout: 15000
+- takeScreenshot: 31-einheit-gespeichert
+- tapOn: 'Schließen'
+- extendedWaitUntil:
+    visible: 'Boxen starten'
+    timeout: 10000
+- takeScreenshot: 32-lab

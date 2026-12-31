@@ -1,6 +1,8 @@
 import { entryType, exerciseDomain, exerciseType, templateDomain, templateExercises, workoutDomain } from '../core/exercises';
+import { isUnit } from '../core/sports';
 import type { Domain, Exercise, ExType, Library, Template, Workout } from '../core/types';
 import type { IconName } from '../ui/kit';
+import { sportIcon } from './sports';
 
 export const TYPE_ICON: Record<ExType, IconName> = {
   strength: 'dumbbell.fill',
@@ -23,4 +25,4 @@ export const templateIcon = (lib: Library, template: Template) =>
   icon(templateExercises(lib, template).map((ex) => exerciseType(lib, ex)), templateDomain(lib, template));
 
 export const workoutIcon = (lib: Library, workout: Workout) =>
-  icon(workout.exercises.map((e) => entryType(lib, e)), workoutDomain(lib, workout));
+  isUnit(workout) ? sportIcon(workout.exercises[0].sportIcon) : icon(workout.exercises.map((e) => entryType(lib, e)), workoutDomain(lib, workout));

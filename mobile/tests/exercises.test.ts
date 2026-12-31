@@ -690,3 +690,31 @@ describe('Einseitig und Art der Maschine', () => {
     expect(readShared(raw)!.exercises[0]).toMatchObject({ unilateral: false, machine: null });
   });
 });
+
+describe('Sportarten aus dem Lab im Abgleich', () => {
+  const sport = { id: 's', name: 'Boxen', icon: 'boxing', domain: 'gym' as const, fields: [], draft: false, archived: false };
+
+  it('gelöscht, aber anderswo benutzt: Sie kommt ins Archiv', async () => {
+    mockDb.tables.sports = [{ ...sport, user_id: 'anna', updated_at: 1 }, { ...sport, id: 'frei', name: 'Yoga', user_id: 'anna', updated_at: 1 }];
+    const app = await signedIn();
+    mockDb.tables.workouts = [{ id: 'w', user_id: 'anna', start_time: 1, date: 1, exercises: [{ isCustom: true, sportId: 's', sets: [{ secs: 60 }] }] }];
+    app.deleteItem('sports', 's');
+    app.deleteItem('sports', 'frei');
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ sync: 'idle', edits: [] });
+    expect(mockDb.tables.sports).toMatchObject([{ id: 's', archived: true }]);
+  });
+
+  it('Tabelle fehlt noch: Die Sportart wartet, der Abgleich gilt trotzdem als gelungen', async () => {
+    const app = await signedIn();
+    app.saveItem('sports', sport);
+    mockDb.hooks.before = (_op, table) => { mockDb.hooks.reject = table === 'sports' ? { code: 'PGRST205' } : undefined; };
+    await app.syncNow();
+    expect(app.getState()).toMatchObject({ sync: 'idle', edits: [{ id: 's' }] });
+    mockDb.hooks.before = undefined;
+    mockDb.hooks.reject = undefined;
+    await app.syncNow();
+    expect(app.getState().edits).toEqual([]);
+    expect(mockDb.tables.sports).toMatchObject([{ id: 's' }]);
+  });
+});

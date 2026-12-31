@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { hasHealthConsent } from './consent';
 import { START_EXERCISES } from './exercises';
-import { foodColumns, fromExercise, fromFood, fromWorkout, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfile, toProgram, toSupplement, toSupplementLog, toTemplate, toWorkout } from './rows';
+import { foodColumns, fromExercise, fromFood, fromWorkout, toExercise, toFood, toFoodLog, toMealPlan, toMeasurement, toNutritionGoals, toProfile, toProgram, toSport, toSupplement, toSupplementLog, toTemplate, toWorkout } from './rows';
 import { START_FOODS } from './start-foods';
 import type { Library, Workout } from './types';
 
@@ -70,17 +70,17 @@ async function ensureStart(client: SupabaseClient, userId: string, table: string
   if (added.error) throw added.error;
 }
 
-/** Trainiert ist eine Übung auch dann, wenn dieses Gerät das Training noch nicht kennt. */
-export async function trainedInAccount(client: SupabaseClient, userId: string, exId: string): Promise<boolean> {
+/** Trainiert ist eine Übung oder Sportart auch dann, wenn dieses Gerät das Training noch nicht kennt. */
+export async function trainedInAccount(client: SupabaseClient, userId: string, key: 'exId' | 'sportId', id: string): Promise<boolean> {
   const [workouts, profile] = await Promise.all([
-    client.from('workouts').select('id').eq('user_id', userId).contains('exercises', JSON.stringify([{ exId }])).range(0, 0),
+    client.from('workouts').select('id').eq('user_id', userId).contains('exercises', JSON.stringify([{ [key]: id }])).range(0, 0),
     client.from('profiles').select('current_workout').eq('id', userId).maybeSingle(),
   ]);
   if (workouts.error) throw workouts.error;
   if (profile.error) throw profile.error;
   if (!profile.data) throw new SignedOut();
   const running = profile.data.current_workout?.exercises;
-  return workouts.data.length > 0 || (Array.isArray(running) && running.some((e) => e?.exId === exId));
+  return workouts.data.length > 0 || (Array.isArray(running) && running.some((e) => e?.[key] === id));
 }
 
 async function readAll(client: SupabaseClient, table: string, userId: string, order = 'id'): Promise<Record<string, any>[]> {
@@ -120,8 +120,18 @@ export async function downloadRest(client: SupabaseClient, userId: string) {
 // Supplements noch einmal roh: Darin steht manches, was nur die Web-App kennt.
 const REST = ['progress_pics', 'achievements', 'ai_chats', 'supplements', 'deleted_records'];
 
+/** Die Migration dazu ist in diesem Projekt noch nicht gelaufen. */
+export const isMissingTable = (error: unknown) => ['PGRST205', '42P01'].includes((error as { code?: string } | null)?.code ?? '');
+
+/** Kennt das Konto die Tabelle noch nicht, fehlen nur die Sportarten. Der übrige Abgleich geht weiter. */
+const readSports = (client: SupabaseClient, userId: string) =>
+  readAll(client, 'sports', userId).catch((error) => {
+    if (isMissingTable(error)) return null;
+    throw error;
+  });
+
 export async function downloadLibrary(client: SupabaseClient, userId: string): Promise<Library> {
-  const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, foodLogs, goals, foods, mealPlans, profile] = await Promise.all([
+  const [exercises, templates, programs, workouts, measurements, supplements, supplementLog, foodLogs, goals, foods, mealPlans, sports, profile] = await Promise.all([
     readAll(client, 'exercises', userId),
     readAll(client, 'templates', userId),
     readAll(client, 'programs', userId),
@@ -134,6 +144,7 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     readAll(client, 'nutrition_goals', userId, 'user_id'),
     readAll(client, 'food_library', userId),
     readAll(client, 'meal_plans', userId),
+    readSports(client, userId),
     client
       .from('profiles')
       .select('active_program_id, exercise_flags, custom_categories, week_status, settings, updated_at')
@@ -159,5 +170,6 @@ export async function downloadLibrary(client: SupabaseClient, userId: string): P
     nutrition_goals: goals.map(toNutritionGoals),
     food_library: foods.length ? foods.map(toFood) : START_FOODS,
     meal_plans: mealPlans.map(toMealPlan),
+    ...(sports && { sports: sports.map(toSport) }),
   };
 }

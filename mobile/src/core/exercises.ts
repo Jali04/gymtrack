@@ -47,6 +47,7 @@ export function emptyLibrary(): Library {
     nutrition_goals: [],
     food_library: START_FOODS,
     meal_plans: [],
+    sports: [],
   };
 }
 

@@ -6,6 +6,7 @@ import { t } from '../lib/i18n';
 import type { RunTarget } from '../core/run';
 import type { LocationAnswer } from '../lib/movement';
 import { runActions } from '../state/run';
+import { getState } from '../state/store';
 import { confirm, notice } from '../ui/dialogs';
 
 /** Sagt, was fehlt. true = es geht los */
@@ -19,10 +20,18 @@ export function explain(answer: LocationAnswer | 'failed'): boolean {
   return answer === 'granted';
 }
 
+/** Es zählt immer nur eine Uhr. true = eine Einheit aus dem Lab läuft noch */
+export function unitFirst(): boolean {
+  if (!getState().unit) return false;
+  haptic.warning();
+  confirm(t('unitFirst'), t('unitFirstBody'), t('unitOpen'), () => router.navigate('/sport/unit'));
+  return true;
+}
+
 let starting = false;
 
 export async function startRun(into?: RunTarget) {
-  if (starting) return;
+  if (starting || unitFirst()) return;
   starting = true;
   try {
     if (explain(await runActions.start(into))) {

@@ -25,6 +25,7 @@ import {
   markUndone, nextInSuperset, prepareEntry, previousBest, recordIn, heldSec, setHasData, stopHold, uid, isOld, weightOpen, withoutEffort,
   type PersonalRecord,
 } from '../core/workout';
+import { adoptSports, withSportIds, type LiveUnit } from '../core/sports';
 import { equipment, warmupSets } from '../core/loading';
 import { deviceLang, setLang, t } from '../lib/i18n';
 import { syncRestActivity } from '../lib/rest-activity';
@@ -58,6 +59,8 @@ export interface AppState {
   /** Gerade angelegte Übung, auf die die Auswahl wartet */
   created: string | null;
   current: Workout | null;
+  /** Laufende Einheit einer eigenen Sportart */
+  unit: LiveUnit | null;
   rest: RestTimer | null;
   /** Ausgeblendete Hinweise und bis wann */
   hints: Record<string, number>;
@@ -93,14 +96,16 @@ function load(scope: string) {
   const localWorkouts = storage.localWorkouts(scope);
   const current = storage.current(scope);
   // Endete die App genau beim Beenden, liegt dasselbe Training fertig und laufend vor. Das fertige zählt.
-  const finished = [...localWorkouts, ...(library?.workouts ?? [])].some((w) => w.id === current?.id);
+  const unit = storage.unit(scope);
+  const isSaved = (id: string | undefined) => [...localWorkouts, ...(library?.workouts ?? [])].some((w) => w.id === id);
   return {
     scope,
     library: library ?? emptyLibrary(),
     localWorkouts,
     edits: storage.edits(scope),
     hints: storage.hints(scope),
-    current: finished ? null : current,
+    current: isSaved(current?.id) ? null : current,
+    unit: isSaved(unit?.id) ? null : unit,
     // Ohne Kontokopie gilt das Konto als noch nicht geladen, sonst passen die Übungen nicht.
     lastSync: library ? storage.lastSync(scope) : null,
     guestWaiting: scope === GUEST ? 0 : storage.localWorkouts(GUEST).length + guestItems(storage.edits(GUEST)),
@@ -232,7 +237,7 @@ export type DoneResult =
 export const workoutActions = {
   /** Startet nur, wenn keins läuft: ein laufendes Training wird nie ersetzt. */
   start(workout: Workout): boolean {
-    if (state.current || !isReady(state)) return false;
+    if (state.current || state.unit || !isReady(state)) return false;
     const library = fullLibrary(state);
     setCurrent({ ...workout, exercises: workout.exercises.map((e) => keyed(prepareEntry(library, workout, e, unitOf(state)))) });
     return true;
@@ -569,6 +574,14 @@ function withoutItem(edits: Edit[], table: Exclude<EditTable, 'profiles' | 'work
   return inAccount ? addEdit(edits, state.library, table, id, null) : edits.filter((e) => e.table !== table || e.id !== id);
 }
 
+/* ---- Eigene Sportarten ---- */
+
+export const sportsReady = (s: AppState) => isReady(s) && !!s.library.sports;
+export function setUnit(unit: LiveUnit | null) {
+  storage.saveUnit(state.scope, unit);
+  set({ unit });
+}
+
 /* ---- Gespeicherte Trainings ---- */
 
 /** null = löschen */
@@ -580,6 +593,8 @@ function writeWorkout(id: string, item: Workout | null) {
   // Auch wenn es noch nicht hochgeladen ist: Vielleicht ist es gerade unterwegs.
   else if (isReady(state)) setEdits(addEdit(state.edits, withLocal(state), 'workouts', id, null));
 }
+
+export const updateWorkout = (workout: Workout) => writeWorkout(workout.id, workout);
 
 const workoutById = (id: string) => fullLibrary(state).workouts.find((w) => w.id === id);
 
@@ -721,10 +736,13 @@ export const exerciseActions = {
   },
 };
 
-/** Beim Abgleich stellt sich heraus, dass eine gelöschte Übung anderswo trainiert wurde: Dann kommt sie ins Archiv. */
-export function keepTrained(id: string) {
-  setEdits(state.edits.filter((e) => e.table !== 'exercises' || e.id !== id || e.item));
-  exerciseActions.setArchived(id, true);
+/** Beim Abgleich stellt sich heraus, dass eine gelöschte Übung oder Sportart anderswo trainiert wurde: Dann kommt sie ins Archiv. */
+export function keepTrained(table: 'exercises' | 'sports', id: string) {
+  setEdits(state.edits.filter((e) => e.table !== table || e.id !== id || e.item));
+  if (table === 'sports') {
+    const sport = fullLibrary(state).sports?.find((x) => x.id === id);
+    if (sport) saveItem('sports', { ...sport, archived: true });
+  } else exerciseActions.setArchived(id, true);
 }
 
 /* ---- Krank, Urlaub, Deload ---- */
@@ -1152,6 +1170,9 @@ function adoptLibrary(guest: Library, workouts: Workout[], used: Set<string>, go
   ]);
   if (!account.profile.activeProgramId) saveItems(activate(fullLibrary(state), guest.profile.activeProgramId));
   saveItems((guest.measurements ?? []).map((m): Change => ['measurements', m]));
+  // Vor den Trainings: Deren Einheiten zeigen auf die Sportart.
+  const sports = adoptSports(guest.sports ?? [], account.sports ?? []);
+  saveItems(sports.added.map((x): Change => ['sports', x]));
   adoptSupplements(guest, account);
   adoptNutrition(guest, account, goals);
   adoptPlans(guest, account);
@@ -1159,7 +1180,7 @@ function adoptLibrary(guest: Library, workouts: Workout[], used: Set<string>, go
   if (goal && !account.profile.settings.weeklyGoal) saveWeeklyGoal(goal);
   saveWeekStatus((ws) => adoptAbsences(ws, absencesOf(guest), uid));
   const known = new Set(account.workouts.map((w) => w.id));
-  setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => adoptWorkout(w, guest, ids))]);
+  setLocalWorkouts([...state.localWorkouts, ...workouts.filter((w) => !known.has(w.id)).map((w) => withSportIds(adoptWorkout(w, guest, ids), sports.ids))]);
 }
 
 /** Was diese App zu einer Sicherung beiträgt */
