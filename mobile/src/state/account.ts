@@ -6,7 +6,7 @@ import { authProblem } from '../core/auth-problem';
 import { hasHealthConsent, healthConsentMetadata } from '../core/consent';
 import type { ProfileFields } from '../core/rows';
 import { editFor, isFresh, sendEdit, sendFresh, type Edit, type EditTable } from '../core/edits';
-import { ConsentMissing, downloadLibrary, downloadRest, newestDeletedWorkout, ensureStartExercises, ensureStartFoods, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
+import { ConsentMissing, downloadLibrary, downloadRest, newestDeletedWorkout, ensureStartExercises, ensureStartFoods, isMissingTable, requireConsent, SignedOut, trainedInAccount, uploadWorkouts } from '../core/sync';
 import type { TextKey } from '../lib/i18n';
 import { mailTarget, supabase } from '../lib/supabase';
 import { editSaved, editSending, editsSaved, forgetScope, getState, keepTrained, markUploaded, saveLibrary, setAccount, switchScope } from './store';
@@ -143,6 +143,8 @@ async function runSync() {
       } catch (error) {
         if (!stillHere()) return;
         if (!isRejected(error)) throw error;
+        // Fehlt nur die Tabelle, wartet die Sportart hier, bis es sie gibt. Alles andere ist abgeglichen.
+        if (edit.table === 'sports' && isMissingTable(error)) continue;
         rejected = true;
         if (edit.table === 'programs' && edit.item) missing.add(edit.id);
       }

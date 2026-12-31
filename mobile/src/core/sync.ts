@@ -120,10 +120,13 @@ export async function downloadRest(client: SupabaseClient, userId: string) {
 // Supplements noch einmal roh: Darin steht manches, was nur die Web-App kennt.
 const REST = ['progress_pics', 'achievements', 'ai_chats', 'supplements', 'deleted_records'];
 
+/** Die Migration dazu ist in diesem Projekt noch nicht gelaufen. */
+export const isMissingTable = (error: unknown) => ['PGRST205', '42P01'].includes((error as { code?: string } | null)?.code ?? '');
+
 /** Kennt das Konto die Tabelle noch nicht, fehlen nur die Sportarten. Der übrige Abgleich geht weiter. */
 const readSports = (client: SupabaseClient, userId: string) =>
   readAll(client, 'sports', userId).catch((error) => {
-    if (['PGRST205', '42P01'].includes(error?.code)) return null;
+    if (isMissingTable(error)) return null;
     throw error;
   });
 

@@ -24,7 +24,7 @@ export function explain(answer: LocationAnswer | 'failed'): boolean {
 export function unitFirst(): boolean {
   if (!getState().unit) return false;
   haptic.warning();
-  confirm(t('unitFirst'), t('unitFirstBody'), t('unitOpen'), () => router.push('/sport/unit'));
+  confirm(t('unitFirst'), t('unitFirstBody'), t('unitOpen'), () => router.navigate('/sport/unit'));
   return true;
 }
 

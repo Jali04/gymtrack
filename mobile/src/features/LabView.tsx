@@ -21,9 +21,10 @@ import { fieldLong, SAMPLES, SPORT_ICON_NAME, SPORT_ICONS, sportIcon, unitDetail
 
 export function startUnit(sport: Sport) {
   haptic.press();
-  unitActions.start(sport);
-  router.push('/sport/unit');
+  if (unitActions.start(sport)) openUnit();
 }
+/** Nie zweimal übereinander, auch nicht nach einem Doppeltipp */
+export const openUnit = () => router.navigate('/sport/unit');
 
 /** Laufende Einheit, auf jeder Seite des Tabs „Training“ */
 export function UnitCard({ library }: { library: Library }) {
@@ -39,7 +40,7 @@ export function UnitCard({ library }: { library: Library }) {
         <Text color="muted">{(sportOf(library, unit.sportId) ?? unit.sport)?.name ?? t('session')}</Text>
         {long && <Text>{t('unitLong')}</Text>}
       </View>
-      <Button label={t('unitOpen')} icon="play.fill" onPress={() => router.push('/sport/unit')} />
+      <Button label={t('unitOpen')} icon="play.fill" onPress={openUnit} />
     </Card>
   );
 }

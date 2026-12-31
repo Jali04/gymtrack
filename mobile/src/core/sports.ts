@@ -154,6 +154,12 @@ export function unitWorkout(sport: Sport, data: UnitData, { id, startTime, endTi
   };
 }
 
+/** Zeitraum mit dieser Dauer. Das Ende liegt nie in der Zukunft, dann rückt der Anfang nach vorn. */
+export function spanFrom(start: number, secs: number, now: number): { startTime: number; endTime: number } {
+  const startTime = Math.min(start, Math.max(start, now) - secs * 1000);
+  return { startTime, endTime: startTime + secs * 1000 };
+}
+
 /** Korrigierte Werte. Was diese App nicht kennt oder seit dem Öffnen (`opened`) niemand hier geändert hat, bleibt stehen. */
 export function withUnit(workout: Workout, edited: UnitData, opened?: UnitData, at = Date.now()): Workout {
   const [entry] = workout.exercises;
@@ -170,11 +176,8 @@ export function withUnit(workout: Workout, edited: UnitData, opened?: UnitData, 
   const kept = Object.fromEntries(Object.entries(entry.sets[0]).filter(([k]) => !cleared.has(k)));
   const next = setFrom(data);
   // Die Dauer bestimmt auch das Ende, sonst zeigte der Verlauf eine andere Zeit als die Einheit.
-  // In der Zukunft liegt es nie, dann rückt der Anfang nach vorn.
-  const ms = next.secs! * 1000;
-  const startTime = Math.min(workout.startTime, Math.max(workout.startTime, at) - ms);
-  const span = next.secs === entry.sets[0].secs ? {} : startTime < workout.startTime ? { date: startTime, startTime, endTime: startTime + ms } : { endTime: workout.startTime + ms };
-  return { ...workout, ...span, exercises: [{ ...entry, sets: [{ ...kept, ...next }] }] };
+  const span = next.secs === entry.sets[0].secs ? { startTime: workout.startTime, endTime: workout.endTime } : spanFrom(workout.startTime, next.secs!, at);
+  return { ...workout, ...span, date: span.startTime === workout.startTime ? workout.date : span.startTime, exercises: [{ ...entry, sets: [{ ...kept, ...next }] }] };
 }
 
 /* ---- Laufende Einheit ---- */

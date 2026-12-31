@@ -6,7 +6,7 @@ import { absenceOn, dayKey } from '../../core/ease';
 import { clock } from '../../core/format';
 import { sportOf, unitOf, unitsOf } from '../../core/sports';
 import { dayText } from '../../features/history';
-import { startUnit } from '../../features/LabView';
+import { openUnit, startUnit } from '../../features/LabView';
 import { sportIcon, unitDetails } from '../../features/sports';
 import { haptic } from '../../lib/haptics';
 import { t } from '../../lib/i18n';
@@ -67,7 +67,7 @@ export default function SportPage() {
                 <Text variant="small" style={{ flex: 1 }}>{t('easeInSick')}</Text>
               </Card>
             )}
-            {unit ? <Button label={t('unitOpen')} icon="play.fill" onPress={() => router.push('/sport/unit')} />
+            {unit ? <Button label={t('unitOpen')} icon="play.fill" onPress={openUnit} />
               : busy || run ? <Text color="muted">{t('unitBusy')}</Text>
               : <Button label={t('start')} accessibilityLabel={t('startNamed', { name: sport.name })} icon="play.fill" kind={sick ? 'secondary' : 'primary'} style={{ minHeight: 64 }} onPress={() => startUnit(sport)} />}
             <Button label={t('unitLog')} icon="pencil" kind="secondary" onPress={() => router.push({ pathname: '/sport/unit', params: { id: sport.id } })} />

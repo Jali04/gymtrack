@@ -1,5 +1,5 @@
 // Laufende Einheit einer eigenen Sportart. Die Zeit ergibt sich aus Anfang und Pausen, es läuft also nichts im Hintergrund.
-import { newUnit, pauseUnit, resumeUnit, sportOf, unitWorkout, withUnit, type LiveUnit, type UnitData } from '../core/sports';
+import { newUnit, pauseUnit, resumeUnit, spanFrom, sportOf, unitWorkout, withUnit, type LiveUnit, type UnitData } from '../core/sports';
 import { mergeItem } from '../core/edits';
 import type { Sport, Workout } from '../core/types';
 import { uid } from '../core/workout';
@@ -12,8 +12,10 @@ const change = (edit: (unit: LiveUnit) => LiveUnit) => {
 
 export const unitActions = {
   /** Startet nur, wenn nicht schon etwas läuft. */
-  start(sport: Sport) {
-    if (isReady(getState()) && !getState().unit && !getState().current) setUnit(newUnit(uid(), sport, Date.now()));
+  start(sport: Sport): boolean {
+    if (!isReady(getState()) || getState().unit || getState().current) return false;
+    setUnit(newUnit(uid(), sport, Date.now()));
+    return true;
   },
   pause: () => change((u) => pauseUnit(u, Date.now())),
   resume: () => change((u) => resumeUnit(u, Date.now())),
@@ -23,8 +25,9 @@ export const unitActions = {
   finish(sport: Sport, data: UnitData, corrected: boolean): Workout | null {
     const { unit } = getState();
     if (!unit || !isReady(getState())) return null;
-    const end = corrected ? unit.startedAt + data.secs * 1000 : Math.max(unit.pausedAt ?? Date.now(), unit.startedAt + data.secs * 1000);
-    const workout = unitWorkout(sport, data, { id: unit.id, startTime: unit.startedAt, endTime: end });
+    const now = Date.now();
+    const span = corrected ? spanFrom(unit.startedAt, data.secs, now) : { startTime: unit.startedAt, endTime: Math.max(unit.pausedAt ?? now, unit.startedAt + data.secs * 1000) };
+    const workout = unitWorkout(sport, data, { id: unit.id, ...span });
     addWorkout(workout);
     setUnit(null);
     return workout;
