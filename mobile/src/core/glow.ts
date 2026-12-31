@@ -5,7 +5,7 @@ import { entryDomain, entryName, entryType, exerciseDomain, isAssisted, isBodywe
 import { MUSCLE_GROUPS } from './muscle-data';
 import { isWork, levelOf, muscleSets, sharesOf, weekStart } from './progress';
 import type { Library, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
-import { bestOf, fullEntries, isCalm, isSameDay, pastEntries, previousBest, recordIn, wasEased, type PersonalRecord } from './workout';
+import { bestOf, fullEntries, isEntryCalm, isSameDay, pastEntries, previousBest, recordIn, wasEased, type PersonalRecord } from './workout';
 
 export type Glow = 'low' | 'solid' | 'high';
 export type Glows = Record<string, Glow>;
@@ -47,7 +47,7 @@ export function dueMuscles(lib: Library, template: Template): string[] {
  * Dieser Satz bleibt golden: abgehakt, als Rekord vermerkt und wirklich gehoben, nicht nur geschätzt.
  * Wer krank ist oder bewusst leichter trainiert, wird nicht angefeuert.
  */
-export function goldenSets(lib: Library, current: Workout, entry: WorkoutEntry, calm = isCalm(lib, current)): boolean[] {
+export function goldenSets(lib: Library, current: Workout, entry: WorkoutEntry, calm = isEntryCalm(lib, current, entry)): boolean[] {
   if (!entry.sets.some((s) => s.done && s.pr) || calm || sidesChanged(lib, current, entry)) return entry.sets.map(() => false);
   const before = previousBest(lib, current, entry);
   return entry.sets.map((s) => {
