@@ -31,6 +31,10 @@ to their DSCPLN data. It replaces the old Gemini `ai-proxy` function.
   that would need the consent page and the privacy policy to say so first.
   Unknown exercise names are only created when given as an object with a type, and
   duplicate names are refused.
+- The database itself limits tokens of connected apps (claim `client_id`) to what these
+  tools need: `20261231120000_connected_apps.sql`. A new write tool on a listed table needs a
+  matching change there, otherwise it fails with `42501` or changes no row. A new table is only
+  limited once it is listed (`tools/check-rls.mjs`).
 - Every request uses the user's own OAuth access token, so Row Level Security
   limits all queries to that user's rows. No service role key is used.
 - Claude's usage runs on the user's own Claude plan. There are no AI costs on

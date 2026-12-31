@@ -26,6 +26,8 @@ jobs:
         run: node tools/check-sync.mjs
       - name: Abgleich mit mehreren Geräten (nachgebaute Cloud)
         run: node tools/test-sync.mjs
+      - name: Jede Tabelle mit RLS und Regeln für verbundene Apps
+        run: node tools/check-rls.mjs
 
   edge-functions:
     name: Edge Functions (deno check + lint)

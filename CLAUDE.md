@@ -51,12 +51,13 @@ Reine Doku-/SQL-/Function-PRs und PRs, die nur `mobile/`, `tools/` oder `.github
 - Änderungen **additiv**: neue Felder optional, alte bleiben lesbar. Alte App-Versionen laufen weiter und syncen gegen dieselbe DB: die Web-App tagelang (Service Worker), native Versionen monatelang.
 - Jede Schemaänderung als Migration in `supabase/migrations/` (Zeitstempel-Name, idempotent mit `if not exists`), `supabase/schema.sql` angleichen.
 - **Neue Tabelle = `enable row level security` + Policies (`using` und `with check` auf `auth.uid()`) in derselben Migration.**
+- **Verbundene Apps (OAuth, Claim `client_id`) dürfen in der Datenbank nur, was der Connector braucht.** Jede neue Tabelle in derselben Migration in diese Regeln aufnehmen (Vorbild: `20261231120000_connected_apps.sql`); `node tools/check-rls.mjs` prüft das. Bekommt der Connector ein neues Schreib-Tool, die Regeln dafür mit erweitern.
 - `security definer`-Funktionen immer mit `set search_path = ''` und voll qualifizierten Namen.
 - `profiles.subscription_tier` ist per Trigger geschützt; nur Service Role darf es ändern.
 - Zusatzfelder in `weekStatus` (`absences`, `comeback`, `lastPause` …) müssen `setWeekMode` und den Wochenwechsel überleben. Supplement-Extras kommen in den `weekdays`-jsonb-Blob.
 
 ### Testen vor dem PR
-- **Web:** `node --check` für jede Datei in `js/`, dazu `node tools/check-version.mjs`, `node tools/check-sync.mjs` und `node tools/test-sync.mjs` (Abgleich mit mehreren Geräten).
+- **Web:** `node --check` für jede Datei in `js/`, dazu `node tools/check-version.mjs`, `node tools/check-sync.mjs` und `node tools/test-sync.mjs` (Abgleich mit mehreren Geräten). Bei Schemaänderungen auch `node tools/check-rls.mjs`.
 - **Native App:** siehe [Native App](#native-app-mobile).
 - **Web-UI** mit Playwright bei **390×844** (Handy) prüfen; `file:///…/index.html` funktioniert. Keine Konsolenfehler, Kernfluss: Workout starten → Satz eintragen → beenden → Historie.
 - Bei Escaping-/Sicherheitsänderungen einen Test mit bösartigen Namen (`<img src=x onerror=…>`, Kategorie mit `'`) laufen lassen.
