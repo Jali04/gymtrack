@@ -19,6 +19,7 @@ const QUESTIONS: [IconName, TextKey, TextKey][] = [
   ['chart.line.uptrend.xyaxis', 'askProgress', 'askProgressText'],
   ['list.bullet', 'askPlan', 'askPlanText'],
   ['dumbbell.fill', 'askMuscles', 'askMusclesText'],
+  ['figure.mixed.cardio', 'askSport', 'askSportText'],
   ['leaf.fill', 'askComeback', 'askComebackText'],
   ['pills.fill', 'askSupplements', 'askSupplementsText'],
   ['fork.knife', 'askNutrition', 'askNutritionText'],

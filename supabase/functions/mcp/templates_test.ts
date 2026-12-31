@@ -11,6 +11,7 @@ function fakeDb(templates: Row[] = []) {
     templates,
     programs: [],
     exercises: [{ id: 'plank', name: 'Plank', category: 'Core', domain: 'gym', updated_at: 1 }],
+    sports: [],
     profiles: [{ id: 'u1', updated_at: 1, exercise_flags: { plank: { type: 'isometric' } }, settings: {}, custom_categories: {} }],
   }
   const from = (table: string) => {

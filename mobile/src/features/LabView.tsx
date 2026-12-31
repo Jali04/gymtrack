@@ -80,6 +80,7 @@ export function LabView({ library, quiet }: { library: Library; quiet: boolean }
         </Card>
       )}
       <Button label={t('newSport')} icon="plus" kind={own.length ? 'secondary' : 'primary'} onPress={() => router.push('/sport/edit')} />
+      <Button label={t('sportByClaude')} kind="plain" onPress={() => router.navigate('/claude')} />
       {archived.length > 0 && (
         <Group>
           <Row
