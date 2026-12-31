@@ -182,6 +182,8 @@ name: Lauf aufzeichnen und Schritte verbinden
     timeout: 20000
 - takeScreenshot: 27-schritte-verbunden
 # Lab: eine eigene Sportart anlegen, starten und beenden.
+- tapOn:
+    id: 'BackButton'
 - scrollUntilVisible:
     element: 'Gym'
     direction: UP
