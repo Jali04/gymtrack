@@ -89,7 +89,7 @@ export function valueFrom(field: Field, input: string): number | string | null |
   const most = mostOf(field);
   if (most == null) return field.kind === 'grade' ? text(raw, MAX_GRADE) : raw;
   const n = parseNum(raw);
-  if (n == null || n < 0 || n > most || (field.kind !== 'distance' && !Number.isInteger(n))) return undefined;
+  if (n == null || n < 0 || n > most || (field.kind === 'distance' ? n > 0 && n < 0.01 : !Number.isInteger(n))) return undefined;
   return n || null;
 }
 
@@ -155,7 +155,7 @@ export function unitWorkout(sport: Sport, data: UnitData, { id, startTime, endTi
 }
 
 /** Korrigierte Werte. Was diese App nicht kennt oder seit dem Öffnen (`opened`) niemand hier geändert hat, bleibt stehen. */
-export function withUnit(workout: Workout, edited: UnitData, opened?: UnitData): Workout {
+export function withUnit(workout: Workout, edited: UnitData, opened?: UnitData, at = Date.now()): Workout {
   const [entry] = workout.exercises;
   const now = unitOf(entry);
   const pick = <T>(mine: T, before: T, latest: T) => (opened && mine === before ? latest : mine);
@@ -170,8 +170,11 @@ export function withUnit(workout: Workout, edited: UnitData, opened?: UnitData):
   const kept = Object.fromEntries(Object.entries(entry.sets[0]).filter(([k]) => !cleared.has(k)));
   const next = setFrom(data);
   // Die Dauer bestimmt auch das Ende, sonst zeigte der Verlauf eine andere Zeit als die Einheit.
-  const endTime = next.secs === entry.sets[0].secs ? workout.endTime : workout.startTime + next.secs! * 1000;
-  return { ...workout, endTime, exercises: [{ ...entry, sets: [{ ...kept, ...next }] }] };
+  // In der Zukunft liegt es nie, dann rückt der Anfang nach vorn.
+  const ms = next.secs! * 1000;
+  const startTime = Math.min(workout.startTime, Math.max(workout.startTime, at) - ms);
+  const span = next.secs === entry.sets[0].secs ? {} : startTime < workout.startTime ? { date: startTime, startTime, endTime: startTime + ms } : { endTime: workout.startTime + ms };
+  return { ...workout, ...span, exercises: [{ ...entry, sets: [{ ...kept, ...next }] }] };
 }
 
 /* ---- Laufende Einheit ---- */

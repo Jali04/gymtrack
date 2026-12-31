@@ -237,7 +237,7 @@ export type DoneResult =
 export const workoutActions = {
   /** Startet nur, wenn keins läuft: ein laufendes Training wird nie ersetzt. */
   start(workout: Workout): boolean {
-    if (state.current || !isReady(state)) return false;
+    if (state.current || state.unit || !isReady(state)) return false;
     const library = fullLibrary(state);
     setCurrent({ ...workout, exercises: workout.exercises.map((e) => keyed(prepareEntry(library, workout, e, unitOf(state)))) });
     return true;

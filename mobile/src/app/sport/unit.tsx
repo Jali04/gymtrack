@@ -33,7 +33,8 @@ export default function UnitPage() {
   // Bis das Blatt nach dem Speichern zu ist, bleibt stehen, was da war.
   const [live] = useState(unit);
   const [saved] = useState(() => library.workouts.find((w) => w.id === workoutId));
-  const [sport] = useState(() => sportOf(library, id ?? live?.sportId) ?? (id ? undefined : live?.sport));
+  // Eine laufende Einheit behält ihre Angaben vom Start, sonst würden aus 5 km plötzlich 5 m.
+  const [sport] = useState(() => (id ? undefined : live?.sport) ?? sportOf(library, id ?? live?.sportId));
   if (saved) return <Form workout={saved} />;
   if (sport) return <Form sport={sport} live={id ? undefined : live ?? undefined} />;
   // Die Sportart gibt es nicht mehr. Die Zeit lässt sich trotzdem sichern.

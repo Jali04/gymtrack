@@ -193,7 +193,7 @@ name: Lauf aufzeichnen und Schritte verbinden
 - takeScreenshot: 28-lab-leer
 - tapOn: 'Boxen'
 - extendedWaitUntil:
-    visible: 'Was trägst du ein?'
+    visible: 'Was trägst du ein.'
     timeout: 10000
 - takeScreenshot: 29-sportart-anlegen
 - tapOn: 'Speichern'
@@ -210,7 +210,9 @@ name: Lauf aufzeichnen und Schritte verbinden
 - takeScreenshot: 30-einheit-laeuft
 - tapOn: 'Beenden'
 # Unter einer Minute fragt die App nach.
-- tapOn: 'Beenden und speichern'
+- tapOn:
+    text: 'Beenden und speichern'
+    optional: true
 - extendedWaitUntil:
     visible: 'Geschafft'
     timeout: 15000

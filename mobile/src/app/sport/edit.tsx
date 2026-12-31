@@ -48,6 +48,7 @@ export default function EditSport() {
   const [old] = useState(() => sportOf(library, id));
   const [before] = useState(() => startOf(old, SAMPLES.find((x) => x === sample)));
   const [form, setForm] = useState(before);
+  const live = useApp((s) => !!old && s.unit?.sportId === old.id);
   const [tried, setTried] = useState(false);
   const left = useRef(false);
   const edit = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }));
@@ -138,7 +139,7 @@ export default function EditSport() {
             </View>
           ))}
         </Card>
-        {old && !old.draft && (unitsOf(library, old.id).length ? (
+        {old && !old.draft && (unitsOf(library, old.id).length || live ? (
           !old.archived && <Button label={t('archive')} icon="archivebox.fill" kind="secondary" onPress={() => confirm(t('archiveSportTitle', { name: old.name }), t('archiveSportBody'), t('archive'), () => leave(() => patchSport(old.id, { archived: true })))} />
         ) : (
           <Button label={t('deleteSport')} kind="danger" onPress={() => confirm(t('deleteSportTitle', { name: old.name }), '', t('deleteSport'), () => {

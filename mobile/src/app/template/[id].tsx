@@ -9,6 +9,7 @@ import { lastTime, workoutFromTemplate } from '../../core/workout';
 import { setText, targetText } from '../../features/history';
 import { exerciseIcon } from '../../features/icons';
 import { templateMenu } from '../../features/template-menu';
+import { unitFirst } from '../../features/start-run';
 import { haptic } from '../../lib/haptics';
 import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, langOf, unitOf, useApp, workoutActions } from '../../state/store';
@@ -45,7 +46,7 @@ export default function TemplatePreview() {
     return [target && `${t('target')}: ${targetText(target)}`, last(exId)].filter(Boolean).join('\n');
   };
   const start = () => {
-    if (!workoutActions.start(workoutFromTemplate(library, template))) return;
+    if (unitFirst() || !workoutActions.start(workoutFromTemplate(library, template))) return;
     haptic.press();
     setStarting(true);
     router.replace('/workout');

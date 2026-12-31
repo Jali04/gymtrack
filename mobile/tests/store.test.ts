@@ -565,3 +565,13 @@ it('die Figur der Muskelkarte bleibt gewählt, Unbekanntes zeigt den Mann', () =
   store.forgetScope('anna');
   expect(store.getState().prefs.figure).toBeUndefined();
 });
+
+test('Läuft eine Einheit aus dem Lab, startet kein Training. Ist sie gespeichert, läuft sie nach einem Neustart nicht weiter', () => {
+  const app = boot();
+  const unit = { id: 'u', sportId: 's', startedAt: 1, pausedAt: null, pausedMs: 0, inputs: {}, effort: null };
+  app.setUnit(unit);
+  expect(app.workoutActions.start({ id: 'x', date: 1, startTime: 1, exercises: [] })).toBe(false);
+  expect(boot().getState().unit).toEqual(unit);
+  app.addWorkout({ id: 'u', date: 1, startTime: 1, endTime: 2, exercises: [] });
+  expect(boot().getState().unit).toBeNull();
+});

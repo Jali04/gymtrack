@@ -61,6 +61,12 @@ describe('Einheit', () => {
     expect(unitOf(next.exercises[0]).values).not.toHaveProperty('focus');
   });
 
+  test('Längere Dauer endet nie in der Zukunft', () => {
+    const long = { ...data, secs: 7200 };
+    expect(withUnit(unit(), long, data, at + 3_600_000)).toMatchObject({ startTime: at - 3_600_000, date: at - 3_600_000, endTime: at + 3_600_000 });
+    expect(withUnit(unit(), long, data, at + 9_000_000)).toMatchObject({ startTime: at, endTime: at + 7_200_000 });
+  });
+
   test('Anstrengung steht nur auf Wunsch auf dem geteilten Bild', () => {
     expect(unitTexts(unit().exercises[0], 'de', false)).not.toContain('Anstrengung 7/10');
   });
@@ -96,7 +102,7 @@ describe('Bausteine', () => {
     const [rounds] = fieldsOf(boxing.fields);
     const km = { id: 'distance', kind: 'distance' as const, unit: 'km' as const };
     expect([valueFrom(rounds, ' 8 '), valueFrom(rounds, '8,5'), valueFrom(rounds, ''), valueFrom(rounds, '1000'), valueFrom(rounds, '0')]).toEqual([8, undefined, null, undefined, null]);
-    expect([valueFrom(km, '1,5'), valueFrom(km, 'abc'), valueFrom({ id: 'grade', kind: 'grade' }, ' 6a+ ')]).toEqual([1.5, undefined, '6a+']);
+    expect([valueFrom(km, '1,5'), valueFrom(km, '0,004'), valueFrom({ id: 'grade', kind: 'grade' }, ' 6a+ ')]).toEqual([1.5, undefined, '6a+']);
   });
 });
 
