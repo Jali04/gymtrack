@@ -686,7 +686,7 @@ const readTools: Tool[] = [
     name: 'list_sports',
     title: 'Eigene Sportarten',
     description:
-      "The user's own sports from the Lab of the app (e.g. climbing, boxing) and which fields each one logs besides duration and effort. " +
+      "The user's own sports from the Lab of the DSCPLN iPhone app (e.g. climbing, boxing) and which fields each one logs besides duration and effort. " +
       'status draft = suggested by you, not accepted by the user yet. Logged sessions are ordinary workouts in get_workouts, with name and duration only.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     async run(sb) {
@@ -1538,7 +1538,8 @@ const writeTools: Tool[] = [
     title: 'Sportart vorschlagen',
     description:
       "Suggests a new sport for the user's Lab, for anything that is not gym training with sets and not running (e.g. climbing, boxing, swimming). " +
-      'It is saved as a draft: the user reviews it in the app under Training > Lab and accepts, changes or discards it. ' +
+      'The Lab is only in the DSCPLN iPhone app, not in the web app: ask first whether the user has it, otherwise do not call this. ' +
+      'It is saved as a draft: the user reviews it in the iPhone app under Training > Lab and accepts, changes or discards it. ' +
       `Duration and effort (1-10) are always logged. Add up to ${MAX_SPORT_BLOCKS} fields, each kind once, only what the user will really write down after a session: ` +
       'distance (km or m), rounds (a number), counter (a number with its own name, e.g. "Routen"), grade (short free text, e.g. "6b+"), focus (one choice from a list). ' +
       'Names in the language of the user. Cannot log sessions and cannot change an existing sport; the user does that in the app.',
@@ -1578,17 +1579,17 @@ const writeTools: Tool[] = [
       const existing = await loadRows(sb, 'sports', 'id,name,draft,archived')
       const twin = existing.find((s) => foldName(String(s.name)) === foldName(name))
       if (twin) {
-        throw new Error(`The sport "${twin.name}" already exists${twin.draft ? ' as a draft' : twin.archived ? ' in the archive' : ''}. The user can ${twin.draft ? 'review' : 'change'} it in the app under Training > Lab.`)
+        throw new Error(`The sport "${twin.name}" already exists${twin.draft ? ' as a draft' : twin.archived ? ' in the archive' : ''}. The user can ${twin.draft ? 'review' : 'change'} it in the iPhone app under Training > Lab.`)
       }
       if (existing.filter((s) => s.draft).length >= MAX_DRAFTS) {
-        throw new Error(`There are already ${MAX_DRAFTS} drafts. Ask the user to accept or discard some in the app first.`)
+        throw new Error(`There are already ${MAX_DRAFTS} drafts. Ask the user to accept or discard some in the iPhone app first.`)
       }
       // Always a draft: only the user turns it into a sport.
       const row = { id: newId('sport_'), name, icon, domain: countsAs === 'mobility' ? 'mobility' : 'gym', fields, draft: true, archived: false, updated_at: Date.now() }
       await insertRow(sb, 'sports', row, ctx)
       return {
         created: true, sport: { id: row.id, name, status: 'draft', fields: describeSportFields(fields) },
-        next_step: 'Tell the user to open Training > Lab in the app and accept the draft there.',
+        next_step: 'Tell the user to open Training > Lab in the DSCPLN iPhone app (the web app does not show it) and accept the draft there.',
       }
     },
   },
@@ -1608,7 +1609,7 @@ const INSTRUCTIONS =
   'lighter sessions; set_comeback_plan saves a temporary warm-up (one unit or a short plan) into the app. ' +
   'You can also create and change exercises, workout templates, training programs and supplements, ' +
   'and set which muscles an exercise trains (list_muscles, set_exercise_muscles). ' +
-  'For other sports, create_sport suggests a sport for the Lab of the app as a draft the user accepts there (list_sports first). ' +
+  'For other sports, create_sport suggests a sport for the Lab of the iPhone app (not in the web app) as a draft the user accepts there (list_sports first). ' +
   'Nothing can be deleted. Before writing, tell the user exactly what you will create or change and ' +
   'get their OK. Reuse existing exercises and templates by name instead of creating duplicates. ' +
   'Changes appear in the app after its next sync (reopen the app or pull to refresh).'
