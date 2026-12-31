@@ -425,6 +425,10 @@ export function valuesAreOld(lib: Library, current: Workout, date: number): bool
 export const isOld = (lib: Library, current: Workout, entry: WorkoutEntry, last: LastTime | null): boolean =>
   !!last && !entry.goal && (started(current) - last.date >= FORGOTTEN_LOAD_MS || (!current.normal && valuesAreOld(lib, current, last.seen)));
 
+/** Laufen und Ähnliches zum ersten Mal seit der Pause: Dafür gibt es keine leichteren Werte. */
+const isFirstSince = (lib: Library, current: Workout, e: WorkoutEntry, back: number): boolean =>
+  !canEase(lib, e, current) && entryDomain(lib, e, current) !== 'mobility' && (lastTime(lib, current, e)?.seen ?? Infinity) < back;
+
 /** Hinweis über dem Training: krank gemeldet, Wiedereinstieg mit Claude, nach einer Pause oder im Deload. */
 export function easeInHint(lib: Library, current: Workout): 'sick' | 'claude' | 'break' | 'deload' | null {
   const now = started(current);
@@ -435,8 +439,7 @@ export function easeInHint(lib: Library, current: Workout): 'sick' | 'claude' | 
   if (why.includes('break')) return 'break';
   // Auch für Laufen und Ähnliches gilt nach einer Pause: langsam anfangen.
   const back = currentBreak(lib, current)?.back;
-  const isNew = (e: WorkoutEntry) => !canEase(lib, e, current) && entryDomain(lib, e, current) !== 'mobility' && (lastTime(lib, current, e)?.seen ?? Infinity) < back!;
-  return back && current.exercises.some(isNew) ? 'break' : why.length ? 'deload' : null;
+  return back && current.exercises.some((e) => isFirstSince(lib, current, e, back)) ? 'break' : why.length ? 'deload' : null;
 }
 
 /* ---- Rekorde ---- */
@@ -451,9 +454,16 @@ export interface PersonalRecord {
 export const isCalm = (lib: Library, current: Workout, hint = easeInHint(lib, current)): boolean =>
   !!hint || (!current.normal && inDeload(lib, started(current)));
 
+/** Dasselbe für eine Übung: Nach einer Pause bleibt nur ruhig, was heute noch leichter startet. Alles andere läuft schon wieder normal. */
+export function isEntryCalm(lib: Library, current: Workout, entry: WorkoutEntry, hint = easeInHint(lib, current)): boolean {
+  if (hint !== 'break' || inDeload(lib, started(current))) return isCalm(lib, current, hint);
+  const back = currentBreak(lib, current)?.back;
+  return !!entry.eased || (!!back && isFirstSince(lib, current, entry, back));
+}
+
 /** Gefeiert wird nur echt Gehobenes, nichts Geschätztes. */
-export const celebrates = (lib: Library, current: Workout, record: PersonalRecord): boolean =>
-  record.kind !== 'e1rm' && !isCalm(lib, current);
+export const celebrates = (lib: Library, current: Workout, entry: WorkoutEntry, record: PersonalRecord): boolean =>
+  record.kind !== 'e1rm' && !isEntryCalm(lib, current, entry);
 
 export interface Best {
   weight: number;

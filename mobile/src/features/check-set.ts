@@ -22,7 +22,8 @@ export function checkSet(entry: number, index: number, show: ShowMessage) {
   haptic.success();
   if (result.record) {
     const { current } = getState();
-    show(`${t('newRecord')}: ${exerciseName(result.record.name)}`, undefined, !!current && celebrates(fullLibrary(getState()), current, result.record));
+    const done = current?.exercises[entry];
+    show(`${t('newRecord')}: ${exerciseName(result.record.name)}`, undefined, !!done && celebrates(fullLibrary(getState()), current, done, result.record));
   }
   else if (result.next) show(`${t('nextUp')} ${exerciseName(result.next)}`);
 }

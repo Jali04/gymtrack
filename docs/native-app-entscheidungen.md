@@ -85,7 +85,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Farbiger Rand auf den Tabs: Krank rot, Urlaub blau und lila mit ruhiger Bewegung, Deload türkis. Nicht im laufenden Training, abschaltbar, still bei „Bewegung reduzieren“. Welcher Modus gilt, steht immer auch als Text da.
 - Seitlich wischen wechselt den Tab, zusätzlich zur Leiste. Beide Seiten folgen dem Finger, die Leiste bleibt stehen und ihre Markierung wandert mit. Dafür ist die Leiste eigener Code, ab iOS 26 mit dem Glas von iOS. An den Enden bleibt die Seite stehen. Kurven zum Entlangfahren behalten den Finger, im Kalender wechselt Wischen den Monat.
 - Bewegung nur als Antwort auf etwas Geschafftes: Satz, ganze Übung, Rekord, Training. Kein Konfetti, nichts Endloses im Training, nichts, was den nächsten Tipp aufhält.
-- Rekorde sind golden. Geschätzte Rekorde bleiben ruhig. Bei Krank, Deload und Wiedereinstieg wird nicht gefeiert.
+- Rekorde sind golden. Geschätzte Rekorde bleiben ruhig. Bei Krank, im Deload und mit einem Plan von Claude wird nicht gefeiert. Nach einer Pause gilt das je Übung: Was heute noch leichter startet, bleibt ruhig, was wieder normal läuft, kann golden werden. Die Seite nach dem Training bleibt solange die ruhige.
 - Die Muskelkarte zeigt eine anatomische Figur in Grau, trainierte Muskeln sind rot: je kräftiger, desto mehr Sätze. Mann oder Frau ist wählbar und bleibt auf dem Gerät.
 - Keine Übungsvideos: weder gekauft noch selbst in 3D animiert.
 

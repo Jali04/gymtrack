@@ -8,7 +8,7 @@ import { isRunEntry } from '../core/run';
 import { firstNewExercise } from '../core/effort';
 import { clock } from '../core/format';
 import type { Workout } from '../core/types';
-import { easeInHint, isCalm } from '../core/workout';
+import { easeInHint, isEntryCalm } from '../core/workout';
 import { ExerciseCard } from '../features/ExerciseCard';
 import { askDiscard, finishWorkout } from '../features/finish';
 import { inputRegistry } from '../features/input-registry';
@@ -55,7 +55,6 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
     workoutActions.swapSeen();
   }, [swapped, show]);
   const easeIn = easeInHint(library, workout);
-  const calm = isCalm(library, workout, easeIn);
   const newExercise = firstNewExercise(library, workout);
 
   // Wurde die Laufübung gelöscht oder getauscht, führt nur noch diese Karte zum Lauf.
@@ -80,7 +79,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
               workout={workout}
               index={i}
               isNew={i === newExercise}
-              calm={calm}
+              calm={isEntryCalm(library, workout, e, easeIn)}
               settings={settings}
               onMessage={show}
             />

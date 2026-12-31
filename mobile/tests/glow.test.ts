@@ -57,6 +57,15 @@ describe('Goldene Sätze', () => {
     deload.profile = { ...deload.profile, weekStatus: { absences: [{ id: 'a', mode: 'deload', from: '2026-12-21', to: '2026-12-27' }] } } as never;
     expect(goldenSets(deload, workout({ exercises: [done] }), done)).toEqual([false]);
   });
+
+  it('im Wiedereinstieg golden, sobald diese Übung wieder normal läuft', () => {
+    const l = lib({ workouts: [bench(25, times(1)), bench(9, times(1, 60)), bench(5, times(1, 70))] });
+    const record = entryOf([pr(85, 5, 1)]);
+    const other = { exId: id('Kniebeugen'), sets: [strength(60, 8)], eased: { why: 'break' as const, weight: 0.75, sets: 0.6 } };
+    expect(goldenSets(l, workout({ exercises: [record, other] }), record)).toEqual([true]);
+    const eased = { ...record, eased: other.eased };
+    expect(goldenSets(l, workout({ exercises: [eased, other] }), eased)).toEqual([false]);
+  });
 });
 
 describe('Bester Moment', () => {

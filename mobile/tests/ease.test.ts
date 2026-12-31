@@ -180,18 +180,31 @@ describe('Befunde aus der Prüfung', () => {
     expect(easeInHint(lib([run(3, 5)]), { ...today, exercises: [entry] })).toBeNull();
   });
   it('Rekorde werden nur gefeiert, wenn heute normal trainiert wird', () => {
-    const record = (kind: 'weight' | 'e1rm') => ({ name: 'Bankdrücken', kind, value: 100 });
+    const celebrated = (l: typeof usual, now: Workout, kind: 'weight' | 'e1rm') => celebrates(l, now, now.exercises[0], { name: 'Bankdrücken', kind, value: 100 });
     const usual = lib([done(3)]);
     const training = (l: typeof usual, more = {}) => ({ ...today, exercises: [prepared(l)], ...more });
-    expect(celebrates(usual, training(usual), record('weight'))).toBe(true);
-    expect(celebrates(usual, training(usual), record('e1rm'))).toBe(false);
+    expect(celebrated(usual, training(usual), 'weight')).toBe(true);
+    expect(celebrated(usual, training(usual), 'e1rm')).toBe(false);
     for (const l of [lib([done(3)], [away('sick', 1, null)]), lib([done(3)], deload), lib([done(25)])]) {
-      expect(celebrates(l, training(l), record('weight'))).toBe(false);
+      expect(celebrated(l, training(l), 'weight')).toBe(false);
     }
     // Deload erst während des Trainings eingetragen, oder bewusst normal trainiert
     const late = lib([done(3)], deload);
-    expect(celebrates(late, training(usual), record('weight'))).toBe(false);
-    expect(celebrates(late, training(usual, { normal: true }), record('weight'))).toBe(true);
+    expect(celebrated(late, training(usual), 'weight')).toBe(false);
+    expect(celebrated(late, training(usual, { normal: true }), 'weight')).toBe(true);
+  });
+  it('nach einer Pause wird je Übung gefeiert: nur, was wieder normal läuft', () => {
+    const record = { name: 'Rudern', kind: 'weight' as const, value: 100 };
+    // 16 Tage Pause sind zwei Schritte: e1 hat beide hinter sich, e2 noch keinen.
+    const past = [done(25), done(25, undefined, 'e2'), done(9), done(5)];
+    const training = (l: ReturnType<typeof lib>, more = {}): Workout => ({ ...today, exercises: ['e1', 'e2'].map((exId) => prepareEntry(l, today, { exId, sets: [] })), ...more });
+    const celebrated = (l: ReturnType<typeof lib>) => training(l).exercises.map((e) => celebrates(l, training(l), e, record));
+    const l = lib(past);
+    expect(easeInHint(l, training(l))).toBe('break');
+    expect(celebrated(l)).toEqual([true, false]);
+    // Krank oder im Deload bleibt weiter das ganze Training ruhig.
+    expect(celebrated(lib(past, [away('sick', 0, null)]))).toEqual([false, false]);
+    expect(celebrated(lib(past, [away('deload', 0, null)]))).toEqual([false, false]);
   });
   it('nie leichter als die leere Stange, dafür weniger Wiederholungen', () => {
     const l = { ...lib([done(25, [strength(25, 10)])]), exercises: [{ id: 'e1', name: 'Bankdrücken', category: 'Brust' }] };
