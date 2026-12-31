@@ -15,16 +15,6 @@ const oldestFirst = (lib: Library) => [...lib.workouts].sort((a, b) => started(a
 
 /* ---- Wochen ---- */
 
-export interface Week {
-  /** Montag, 0 Uhr */
-  start: number;
-  workouts: number;
-  sets: number;
-  mobility: Mobility;
-  /** Krank an einem Tag oder Urlaub und Deload an mindestens drei */
-  paused: boolean;
-}
-
 const AWAY_DAYS = 3;
 
 /** Montag der Woche, `back` Wochen davor */
@@ -42,21 +32,6 @@ export function awayIn(lib: Library, monday: number): AbsenceMode | null {
   if (modes.includes('sick')) return 'sick';
   return modes.length >= AWAY_DAYS ? modes[0] : null;
 }
-
-/** Die letzten Wochen, die laufende steht am Ende. */
-export const recentWeeks = (lib: Library, now: number, count = 8): Week[] =>
-  Array.from({ length: count }, (_, i) => {
-    const back = count - 1 - i;
-    const start = weekStart(now, back);
-    const week = within(lib, start, weekStart(now, back - 1));
-    return {
-      start,
-      workouts: week.filter((w) => isGym(lib, w)).length,
-      sets: week.reduce((sum, w) => sum + workSets(lib, w), 0),
-      mobility: mobilityOf(lib, week),
-      paused: awayIn(lib, start) !== null,
-    };
-  });
 
 /** Wie in der Web-App: 1 bis 14, ohne Einstellung 3. */
 export function weeklyGoal(lib: Library): number {

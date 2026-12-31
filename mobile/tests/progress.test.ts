@@ -1,9 +1,9 @@
 import { isAssisted } from '../src/core/exercises';
 import {
-  change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, weekStart, weightCurve,
+  awayIn, change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recordEvents, stuckExercises, weeklyGoal, weekStart, weightCurve,
 } from '../src/core/progress';
 import type { Absence, Library, Workout, WorkoutSet } from '../src/core/types';
-import { summarize } from '../src/core/workout';
+import { summarize, thisWeek } from '../src/core/workout';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
 // NOW ist Dienstag, der 22.12.2026.
@@ -27,9 +27,7 @@ const curve = (l: Library, id: string) => curves(l).find((c) => c.exId === id);
 describe('Wochen', () => {
   it('zählt Trainings, Sätze und Mobility je Kalenderwoche', () => {
     const l = lib([log(0, 'e1', [strength(40, 8, { type: 'W' }), strength(80, 8)]), log(1, 'e1', [strength(80, 8)]), log(2, 'e2', [strength(100, 5)])]);
-    const weeks = recentWeeks(l, NOW, 3);
-    expect(weeks.map((w) => [w.workouts, w.sets])).toEqual([[0, 0], [1, 1], [2, 2]]);
-    expect(weeks[2].start).toBe(weekStart(NOW));
+    expect([0, 1, 2].map((back) => thisWeek(l, new Date(weekStart(NOW, back)))).map((w) => [w.workouts, w.sets])).toEqual([[2, 2], [1, 1], [0, 0]]);
   });
 
   it('Ziel: Einstellung der Web-App, sonst 3', () => {
@@ -40,7 +38,7 @@ describe('Wochen', () => {
   });
 
   it('Pause: Urlaub ab drei Tagen, krank ab dem ersten', () => {
-    const paused = (mode: Absence['mode'], to: string) => recentWeeks(lib([], [away(mode, '2026-12-14', to)]), NOW, 2)[0].paused;
+    const paused = (mode: Absence['mode'], to: string) => awayIn(lib([], [away(mode, '2026-12-14', to)]), weekStart(NOW, 1)) !== null;
     expect(paused('vacation', '2026-12-15')).toBe(false);
     expect(paused('vacation', '2026-12-16')).toBe(true);
     expect(paused('sick', '2026-12-14')).toBe(true);

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import type { Lang } from '../../core/format';
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { findExercise } from '../../core/exercises';
-import { curves, musclesPerWeek, needsDeload, neglectedMuscle, recentWeeks, recordEvents, stuckExercises, weeklyGoal, type Neglected, type Stuck } from '../../core/progress';
+import { curves, musclesPerWeek, needsDeload, neglectedMuscle, recordEvents, stuckExercises, type Neglected, type Stuck } from '../../core/progress';
 import type { Library } from '../../core/types';
 import { filmWeeks } from '../../core/weeks';
 import { BodyMap } from '../../features/BodyMap';
@@ -13,16 +13,15 @@ import { BodyWeight } from '../../features/BodyWeight';
 import { ExerciseLine } from '../../features/ExerciseLine';
 import { LoadingCard } from '../../features/LoadingCard';
 import { RecordRow } from '../../features/RecordRow';
-import { mobilityText } from '../../features/history';
 import { muscleName } from '../../features/exercise-text';
-import { setsText, shortDate } from '../../features/progress';
+import { setsText } from '../../features/progress';
 import { weeksText } from '../../features/WeekFilm';
+import { WeekGlow } from '../../features/WeekGlow';
 import { exerciseName, t } from '../../lib/i18n';
 import { fullLibrary, hideHint, isReady, langOf, useApp } from '../../state/store';
 import { Button, Card, Empty, Group, Icon, Row, Tap, Text } from '../../ui/kit';
-import { Column } from '../../ui/motion';
 import { Screen } from '../../ui/Screen';
-import { radius, space, TOUCH, useColors } from '../../ui/theme';
+import { space, TOUCH } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
 
 const SHOWN = 4;
@@ -139,49 +138,11 @@ function Hint({ title, body, onHide, children }: { title: string; body: string; 
   );
 }
 
-const BAR_AREA = 64;
-/** Platz für die Zahl über dem höchsten Balken */
-const LABEL = 22;
-
+/** Diese Woche mit der Figur, darunter der Weg zu den letzten Wochen und zum Ziel */
 function WeekCard({ library, now }: { library: Library; now: number }) {
-  const c = useColors();
-  const weeks = recentWeeks(library, now);
-  const goal = weeklyGoal(library);
   const trained = useMemo(() => weeksText(filmWeeks(library, now)), [library, now]);
-  const week = weeks[weeks.length - 1];
-  const highest = Math.max(goal, ...weeks.map((w) => w.workouts));
-  const details = [week.sets && `${week.sets} ${t(week.sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(week.mobility)].filter(Boolean);
-  const spoken = weeks.map((w) => `${t('weekOf', { date: shortDate(w.start) })}: ${w.workouts}${w.paused ? `, ${t('weekPaused')}` : ''}`).join('. ');
   return (
-    <Card style={{ gap: space.l }}>
-      <View style={{ gap: space.xs }}>
-        <Text variant="label" color="accentText">{t('thisWeek')}</Text>
-        <View style={styles.line}>
-          <Text variant="title" style={{ flexShrink: 1 }}>{t('goalOf', { n: week.workouts, goal })}</Text>
-          {week.workouts >= goal && <View accessible accessibilityLabel={t('goalReached')}><Icon name="checkmark" size={18} color="accentText" /></View>}
-        </View>
-        {details.length > 0 && <Text color="muted">{details.join(' · ')}</Text>}
-      </View>
-      <View accessible accessibilityLabel={`${t('weeksShown')}, ${t('goalLine', { goal })}. ${spoken}`} style={{ gap: space.xs }}>
-        <View style={{ height: BAR_AREA + LABEL, flexDirection: 'row', alignItems: 'flex-end', gap: space.s }}>
-          <View style={[styles.goal, { bottom: (goal / highest) * BAR_AREA, borderColor: c.muted }]} />
-          {weeks.map((w) => (
-            <View key={w.start} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
-              {w.workouts > 0 ? (
-                <>
-                  <Text variant="label" maxFontSizeMultiplier={1.2} style={{ backgroundColor: c.card, paddingHorizontal: 4 }}>{w.workouts}</Text>
-                  <Column height={(w.workouts / highest) * BAR_AREA} style={[styles.bar, { backgroundColor: w.workouts >= goal ? c.accent : c.line }]} />
-                </>
-              ) : w.paused ? <Icon name="leaf.fill" size={14} color="muted" /> : <View style={[styles.none, { backgroundColor: c.line }]} />}
-            </View>
-          ))}
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space.s }}>
-          <Text variant="small" color="muted" style={{ flexShrink: 1 }}>{shortDate(weeks[0].start)}</Text>
-          <Text variant="small" color="muted" style={{ flexShrink: 1 }}>{t('goalLine', { goal })}</Text>
-          <Text variant="small" color="muted" style={{ flexShrink: 1 }}>{t('thisWeek')}</Text>
-        </View>
-      </View>
+    <WeekGlow library={library} now={now}>
       <Tap onPress={() => router.push('/progress/weeks')} style={[styles.line, { minHeight: TOUCH }]}>
         <Icon name="flame.fill" size={18} color="glowHigh" />
         <Text style={{ flex: 1 }}>{trained ?? t('yourWeeks')}</Text>
@@ -191,14 +152,11 @@ function WeekCard({ library, now }: { library: Library; now: number }) {
         <Text variant="label" color="accentText">{t('changeGoal')}</Text>
         <Icon name="chevron.right" size={12} color="accentText" />
       </Tap>
-    </Card>
+    </WeekGlow>
   );
 }
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   change: { alignSelf: 'flex-start', minHeight: TOUCH, marginVertical: -space.s },
-  goal: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1, borderStyle: 'dashed' },
-  bar: { alignSelf: 'stretch', borderRadius: radius.field / 2, borderCurve: 'continuous' },
-  none: { alignSelf: 'stretch', height: 3, borderRadius: 2 },
 });

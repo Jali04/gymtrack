@@ -37,10 +37,10 @@ describe('Einheit', () => {
 
   test('zählt fürs Wochenziel, als Mobility nicht', () => {
     const now = new Date(at + 7_200_000);
-    expect(thisWeek(lib({ workouts: [unit()] }), now)).toEqual({ workouts: 1, mobility: { minutes: 0, sets: 0 } });
+    expect(thisWeek(lib({ workouts: [unit()] }), now)).toEqual({ workouts: 1, sets: 1, mobility: { minutes: 0, sets: 0 } });
     const yoga = unitWorkout({ ...boxing, domain: 'mobility' }, data, span);
     expect(workoutDomain(lib(), yoga)).toBe('mobility');
-    expect(thisWeek(lib({ workouts: [yoga] }), now)).toEqual({ workouts: 0, mobility: { minutes: 60, sets: 0 } });
+    expect(thisWeek(lib({ workouts: [yoga] }), now)).toEqual({ workouts: 0, sets: 0, mobility: { minutes: 60, sets: 0 } });
     expect(summarize(lib(), unit())).toMatchObject({ minutes: 60, volumeKg: null, records: [] });
   });
 

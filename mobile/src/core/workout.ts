@@ -637,11 +637,12 @@ function setSeconds(s: WorkoutSet): number {
 }
 
 /** Diese Woche ab Montag. Reine Mobility zählt nicht als Training. */
-export function thisWeek(lib: Library, now = new Date()): { workouts: number; mobility: Mobility } {
+export function thisWeek(lib: Library, now = new Date()): { workouts: number; sets: number; mobility: Mobility } {
   const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) + offset).getTime();
   const week = lib.workouts.filter((w) => started(w) >= day(0) && started(w) < day(7));
   return {
     workouts: week.filter((w) => isGym(lib, w)).length,
+    sets: week.reduce((sum, w) => sum + workSets(lib, w), 0),
     mobility: mobilityOf(lib, week),
   };
 }
