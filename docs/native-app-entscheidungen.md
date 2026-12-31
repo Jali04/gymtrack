@@ -41,7 +41,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 
 ## Fortschritt (2026-12-23)
 - Eigener Tab mit einer Übersicht statt vier Unterseiten. Der Kalender steht im Verlauf.
-- Eine Wochenkarte: Trainings zum Wochenziel, Sätze, Mobility. Die Wochenserie pausiert bei Krank und Urlaub.
+- Eine Wochenkarte: „x von y Trainings“ mit der Muskelfigur, Sätze, Mobility, „Deine Wochen“ und „Ziel ändern“. Die Balken der letzten acht Wochen sind weg, das zeigt schon „Deine Wochen“ (Jali, 2026-12-31). Die Wochenserie pausiert bei Krank und Urlaub.
 - Eine Seite je Übung mit Kurve und Bestwerten.
 - Muskeln: Sätze pro Woche statt drei verschiedener Ansichten.
 - Rekordliste statt Rängen, Trophäen und Abzeichen. Tagesserie, Tonnen-Volumen und Monatsrückblick entfallen.
@@ -120,7 +120,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - GPS läuft nur während eines Laufs, nicht in der Pause. Nach 20 Minuten ohne messbare Bewegung pausiert die App von selbst. Zeit zieht sie dabei nur ab, wenn man nach dem Laufen wirklich stand.
 - Der genaue Weg bleibt auf dem Handy, ohne Karte im Hintergrund. Einzige Ausnahme: Man nimmt seine Form selbst in das Bild zum Teilen auf. In die Cloud gehen höchstens Kilometer, Zeit und Tempo.
 - Steht „Laufen“ im Training (aus einer Vorlage oder später hinzugefügt), kann man den Lauf dort „Mit GPS aufzeichnen“ oder wie bisher selbst eintragen (Jali, 2026-12-29). Beides landet in diesem einen Training: ein Lauf ist ein Satz, Eingetragenes wird nie überschrieben. Die Vorlage selbst bleibt unverändert.
-- „Lauf starten“ bleibt zusätzlich auf der Trainingsseite, für einen Lauf ohne Training (Jali, 2026-12-30). Läuft ein Training, ist die Zeile ausgeblendet.
+- Einen Lauf ohne Training startet man nur auf der Seite „Laufen“ (Jali, 2026-12-31). Die Zeile auf der Seite „Gym“ war doppelt und ist weg.
 - Während einer Aufnahme startet keine Satzpause. Nach dem Lauf kommt sie nur, wenn noch ein Laufabschnitt offen ist.
 - Ein Lauf steht im Verlauf neben den anderen Trainings und zählt wie jedes Cardio-Training zum Wochenziel.
 - Läufe aus Apple Health (zum Beispiel von der Uhr) zeigt der Verlauf nur an. Gespeichert und mitgezählt werden sie erst mit „Ins Training übernehmen“. Einen Lauf, den Handy und Uhr gleichzeitig aufgezeichnet haben, zeigt die App nur einmal.
@@ -140,14 +140,14 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Auf der Trainingsseite steht die Muskelfigur in der Karte von heute: rot ist diese Woche trainiert, der grüne Rand ist heute dran. Ohne Programm steht sie bei der Woche. Über 20 Sätzen leuchtet ein Muskel nicht stärker.
 - Ein Satz mit echtem Rekord schimmert einmal und bleibt im Training golden, mit Pokal. Geschätzte Rekorde bleiben ruhig.
 - Nicht gewünscht: Feed (für später überholt, siehe unten), Ranglisten, tägliche Serien, Konfetti, Stufen, eine wachsende Figur und Werbung.
-- „Deine Wochen“ zeigt die letzten zwölf Wochen als Muskelfiguren. Krank, Urlaub und Deload sind eine Farbe statt einer Lücke. Zu finden auf der Trainingsseite und unter Fortschritt.
+- „Deine Wochen“ zeigt die letzten zwölf Wochen als Muskelfiguren. Krank, Urlaub und Deload sind eine Farbe statt einer Lücke. Zu finden nur unter Fortschritt (Jali, 2026-12-31).
 - „In 9 von 10 möglichen Wochen trainiert“ ersetzt die Wochenserie. Möglich heißt ohne Wochen mit Pause (krank ab einem Tag, Urlaub und Deload ab drei), trainiert heißt mindestens ein Training, reine Mobility zählt wie beim Wochenziel nicht. Die laufende Woche zählt erst, wenn schon trainiert ist.
 - Nach mindestens zwei Wochen Pause steht beim ersten Training ein ruhiger Satz. Er nennt keine verpassten Tage.
 - Ein Training lässt sich als Bild teilen. Es entsteht auf dem Gerät, wird vorher gezeigt und enthält keinen Link. Gewichte, Strecke und Anstrengung sind aus, bis man sie dazunimmt. Die App lädt nichts hoch.
 
 ## Laufen, Lab und Verbindungen (Jali, 2026-12-30)
 - Es bleibt bei fünf Tabs. Im Tab „Training“ steht oben ein Umschalter: **Gym · Laufen · Lab**. Man tippt ihn an, denn Wischen wechselt die Tabs. Die App merkt sich, wo man zuletzt war.
-- **Gym** bleibt fast wie bisher, auch die Zeile „Lauf starten“. Die Schritte stehen jetzt unter „Laufen“.
+- **Gym** bleibt fast wie bisher, ohne die Zeile „Lauf starten“. Die Schritte stehen jetzt unter „Laufen“.
 - **Laufen** zeigt von oben nach unten: Lauf starten, selbst eintragen (Laufband), Kilometer dieser und der letzten acht Wochen, letzte Läufe, Bestwerte und Schritte. Wer krank ist, bekommt den Startknopf nur in Grau und dazu den Hinweis, sich auszuruhen.
 - Bestzeiten über 1, 5 und 10 km kommen nur aus vollen Kilometern, die das Handy gemessen hat. Pausen sind abgezogen, hochgerechnet wird nichts. Nicht vorgesehen sind VO2max, Verletzungsrisiko in Prozent, Vorhersagen, Herzfrequenzzonen und Serien.
 - War der letzte Lauf mehr als 10 % und mindestens 500 m länger als alle in den 30 Tagen davor, steht dort ein ruhiger Hinweis.

@@ -19,7 +19,7 @@ import { mobilityText } from '../../features/history';
 import { LabView, UnitCard } from '../../features/LabView';
 import { launch } from '../../features/launch';
 import { LoadingCard } from '../../features/LoadingCard';
-import { RunCard, StartRunRow } from '../../features/Movement';
+import { RunCard } from '../../features/Movement';
 import { RunView } from '../../features/RunView';
 import { StarterTemplates } from '../../features/StarterTemplates';
 import { begin, exerciseCount, previewTemplate } from '../../features/TemplateRow';
@@ -128,13 +128,11 @@ function GymView({ library, current, ready, date }: { library: Library; current:
       )}
       {!current && ready && (
         <View style={{ gap: space.m }}>
-          <StartRunRow />
           {!library.templates.length && !sick && library.workouts.length < STARTER_WORKOUTS && <StarterTemplates />}
           <Group>
             <Row first icon="tablecells" title={t('templates')} detail={t('templatesHint')} onPress={() => router.push('/template/list')} />
             <Row icon="calendar" title={t('programs')} detail={active ? t('activeNamed', { name: active.name }) : t('programsHint')} onPress={() => router.push('/program/list')} />
             <Row icon="list.bullet" title={t('exercises')} detail={t('exercisesHint')} onPress={() => router.push('/exercise/list')} />
-            {library.workouts.length > 0 && <Row icon="flame.fill" tint="glowHigh" title={t('yourWeeks')} detail={t('yourWeeksHint')} onPress={() => router.push('/progress/weeks')} />}
             <Row icon="leaf.fill" title={t('absences')} detail={t('absencesHint')} onPress={() => router.push('/absence/list')} />
           </Group>
         </View>

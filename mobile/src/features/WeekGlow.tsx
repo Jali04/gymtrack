@@ -27,33 +27,41 @@ export function GoalBar({ done, goal, small }: { done: number; goal: number; sma
 /** Mehr Namen würden die Karte überladen, die Figur zeigt alle. */
 const SHOWN = 4;
 
-/** Die Woche mit der glühenden Figur. null, solange nichts trainiert ist. */
-export function WeekGlow({ library, now, height = 130 }: { library: Library; now: number; height?: number }) {
-  const { workouts, mobility } = thisWeek(library, new Date(now));
+/**
+ * Die Woche mit der glühenden Figur. null, solange nichts trainiert ist.
+ * Mit `children` (Fortschritt) steht sie immer da, zählt auch die Sätze und zeigt die Zeilen darunter.
+ */
+export function WeekGlow({ library, now, height = 130, children }: { library: Library; now: number; height?: number; children?: React.ReactNode }) {
+  const { workouts, sets, mobility } = thisWeek(library, new Date(now));
   const levels = weekGlow(library, now);
   const ids = Object.keys(levels);
   const bigText = useWindowDimensions().fontScale > 1.2;
-  if (!workouts && !mobilityText(mobility)) return null;
+  const full = !!children;
+  const details = [full && sets > 0 && `${sets} ${t(sets === 1 ? 'setsOne' : 'sets')}`, mobilityText(mobility)].filter(Boolean).join(' · ');
+  if (!full && !workouts && !details) return null;
   const goal = weeklyGoal(library);
   const names = glowNames(ids);
   return (
-    <Card style={bigText ? { gap: space.l } : { flexDirection: 'row', alignItems: 'center', gap: space.l }}>
-      <View style={{ gap: space.s, ...(!bigText && { flex: 1 }) }}>
-        <Text variant="label" color="muted">{t('thisWeek')}</Text>
-        {workouts > 0 && (
-          <>
-            <Text variant="title">{workouts > goal ? t('workoutsCount', { n: workouts }) : t('goalOf', { n: workouts, goal })}</Text>
-            <GoalBar done={workouts} goal={goal} />
-          </>
-        )}
-        {!!mobilityText(mobility) && <Text variant="small" color="muted">{mobilityText(mobility)}</Text>}
-        {names.length > 0 && (
-          <Text variant="small" color="muted" accessibilityLabel={t('trainedThisWeek', { names: names.join(', ') })}>
-            {names.length > SHOWN ? t('andMore', { names: names.slice(0, SHOWN).join(', '), n: names.length - SHOWN }) : names.join(', ')}
-          </Text>
-        )}
+    <Card style={{ gap: space.l }}>
+      <View style={bigText ? { gap: space.l } : { flexDirection: 'row', alignItems: 'center', gap: space.l }}>
+        <View style={{ gap: space.s, ...(!bigText && { flex: 1 }) }}>
+          <Text variant="label" color="muted">{t('thisWeek')}</Text>
+          {(full || workouts > 0) && (
+            <>
+              <Text variant="title">{full || workouts <= goal ? t('goalOf', { n: workouts, goal }) : t('workoutsCount', { n: workouts })}</Text>
+              <GoalBar done={workouts} goal={goal} />
+            </>
+          )}
+          {!!details && <Text variant="small" color="muted">{details}</Text>}
+          {names.length > 0 && (
+            <Text variant="small" color="muted" accessibilityLabel={t('trainedThisWeek', { names: names.join(', ') })}>
+              {names.length > SHOWN ? t('andMore', { names: names.slice(0, SHOWN).join(', '), n: names.length - SHOWN }) : names.join(', ')}
+            </Text>
+          )}
+        </View>
+        {(full || ids.length > 0) && <GlowFigure levels={levels} height={height} />}
       </View>
-      {ids.length > 0 && <GlowFigure levels={levels} height={height} />}
+      {children}
     </Card>
   );
 }

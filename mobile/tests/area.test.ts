@@ -73,7 +73,7 @@ describe('Dehnen', () => {
       workout({ daysAgo: 1, exercises: [stretch] }),
       workout({ daysAgo: 2, exercises: [bench, stretch] }),
     ] });
-    expect(thisWeek(week, new Date(NOW))).toEqual({ workouts: 1, mobility: { minutes: 5, sets: 0 } });
-    expect(thisWeek(lib, new Date(NOW))).toEqual({ workouts: 0, mobility: { minutes: 0, sets: 0 } });
+    expect(thisWeek(week, new Date(NOW))).toEqual({ workouts: 1, sets: 1, mobility: { minutes: 5, sets: 0 } });
+    expect(thisWeek(lib, new Date(NOW))).toEqual({ workouts: 0, sets: 0, mobility: { minutes: 0, sets: 0 } });
   });
 });

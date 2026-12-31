@@ -9,12 +9,12 @@ name: Lauf aufzeichnen und Schritte verbinden
 - launchApp:
     stopApp: true
 - assertVisible: 'Freies Training'
-- scrollUntilVisible:
-    element: 'Lauf starten.*'
-    centerElement: true
-    timeout: 60000
 - takeScreenshot: 20-startseite
-- tapOn: 'Lauf starten.*'
+- tapOn: 'Laufen'
+- extendedWaitUntil:
+    visible: 'Lauf starten'
+    timeout: 10000
+- tapOn: 'Lauf starten'
 - tapOn:
     text: 'Beim Verwenden der App erlauben|Allow While Using App'
     optional: true
@@ -79,6 +79,11 @@ name: Lauf aufzeichnen und Schritte verbinden
     point: '8%,9%'
 - tapOn: 'Training'
 # Derselbe Lauf mitten im Training: Er landet im Satz statt in einem zweiten Training.
+- scrollUntilVisible:
+    element: 'Gym'
+    direction: UP
+    timeout: 60000
+- tapOn: 'Gym'
 - scrollUntilVisible:
     element: 'Freies Training'
     direction: UP
