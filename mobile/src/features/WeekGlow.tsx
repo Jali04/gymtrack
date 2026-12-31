@@ -48,7 +48,7 @@ export function WeekGlow({ library, now, height = 130, children }: { library: Li
           <Text variant="label" color="muted">{t('thisWeek')}</Text>
           {(full || workouts > 0) && (
             <>
-              <Text variant="title">{full || workouts <= goal ? t('goalOf', { n: workouts, goal }) : t('workoutsCount', { n: workouts })}</Text>
+              <Text variant="title">{t('goalOf', { n: workouts, goal })}</Text>
               <GoalBar done={workouts} goal={goal} />
             </>
           )}

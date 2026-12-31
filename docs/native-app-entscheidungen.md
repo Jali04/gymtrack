@@ -41,6 +41,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 
 ## Fortschritt (2026-12-23)
 - Eigener Tab mit einer Übersicht statt vier Unterseiten. Der Kalender steht im Verlauf.
+- Trainings der Woche stehen überall mit dem Ziel: „3 von 6 Trainings“, auch über dem Ziel und in der kleinen Zeile auf der Trainingsseite (Jali, 2026-12-31).
 - Eine Wochenkarte: „x von y Trainings“ mit der Muskelfigur, Sätze, Mobility, „Deine Wochen“ und „Ziel ändern“. Die Balken der letzten acht Wochen sind weg, das zeigt schon „Deine Wochen“ (Jali, 2026-12-31). Die Wochenserie pausiert bei Krank und Urlaub.
 - Eine Seite je Übung mit Kurve und Bestwerten.
 - Muskeln: Sätze pro Woche statt drei verschiedener Ansichten.
