@@ -10,7 +10,7 @@ import { notificationsAllowed } from '../lib/rest-notification';
 import { syncNow } from '../state/account';
 import { GUEST } from '../state/storage';
 import {
-  adoptGuest, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
+  adoptGuest, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, showsProteinWeek, unitOf, updatePrefs, useApp,
 } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Group, Row, Text } from '../ui/kit';
@@ -27,6 +27,7 @@ export default function SettingsScreen() {
   const sound = useApp(restSoundOf);
   const effort = useApp(showsEffort);
   const frame = useApp(showsModeFrame);
+  const protein = useApp(showsProteinWeek);
   const [allowed, setAllowed] = useState(true);
   useFocusEffect(useCallback(() => void notificationsAllowed().then(setAllowed), []));
 
@@ -61,6 +62,9 @@ export default function SettingsScreen() {
             right={<Text variant="headline" color="accentText">{t('openSettings')}</Text>}
           />
         )}
+      </Group>
+      <Group title={t('tabNutrition')}>
+        <Row first icon="fork.knife" quiet title={t('proteinWeek')} detail={t('proteinWeekHint')} right={toggle(protein, t('proteinWeek'), (on) => updatePrefs({ proteinWeek: on }))} />
       </Group>
       <Group title={t('about')}>
         <Row
