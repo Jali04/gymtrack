@@ -128,6 +128,7 @@ const de = {
   adopt: '{n} Einträge ins Konto übernehmen', adoptOne: '1 Eintrag ins Konto übernehmen',
   adoptBody: 'Alles, was du ohne Konto eingetragen hast, kommt in dein Konto: Trainings, Vorlagen, Programme, Übungen, Messungen, Supplements, Mahlzeiten, Lebensmittel, Richtwerte, Ernährungsplan, Wochenziel sowie Krank- und Urlaubszeiten. Was es im Konto unter demselben Namen schon gibt, wird nicht doppelt angelegt.', adoptConfirm: 'Übernehmen',
   // Einstellungen
+  display: 'Darstellung', design: 'Design', designAuto: 'Automatisch', designLight: 'Hell', designDark: 'Dunkel', designHint: 'Automatisch richtet sich nach deinem Handy.',
   language: 'Sprache', unit: 'Einheit', restSound: 'Ton am Ende der Pause', about: 'Über DSCPLN', version: 'Version',
   notificationsOff: 'Mitteilungen sind aus', notificationsOffBody: 'Ohne sie melden sich Pause und Intervalle bei gesperrtem Handy nicht.',
   foodData: 'Lebensmitteldaten', openSettings: 'Öffnen', disclaimer: 'DSCPLN ist kein Medizinprodukt und ersetzt keinen ärztlichen Rat.',
@@ -398,6 +399,7 @@ const en: Record<TextKey, string> = {
   pendingUploads: '{n} not uploaded yet',
   adopt: 'Move {n} items to your account', adoptOne: 'Move 1 item to your account',
   adoptBody: 'Everything you entered without an account moves to your account: workouts, templates, programs, exercises, measurements, supplements, meals, foods, daily targets, meal plan, weekly goal and times you were sick or on vacation. Anything your account already has under the same name is not added twice.', adoptConfirm: 'Move',
+  display: 'Display', design: 'Appearance', designAuto: 'Automatic', designLight: 'Light', designDark: 'Dark', designHint: 'Automatic follows your phone.',
   language: 'Language', unit: 'Unit', restSound: 'Sound when rest ends', about: 'About DSCPLN', version: 'Version',
   notificationsOff: 'Notifications are off', notificationsOffBody: 'Without them you get no alert when the phone is locked.',
   foodData: 'Food data', openSettings: 'Open', disclaimer: 'DSCPLN is not a medical device and does not replace medical advice.',

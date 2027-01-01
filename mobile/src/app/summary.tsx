@@ -26,7 +26,7 @@ import { GUEST, storage } from '../state/storage';
 import { draftActions, fullLibrary, langOf, unitOf, useApp, type SyncStatus } from '../state/store';
 import { Button, Card, Icon, Text } from '../ui/kit';
 import { Pop } from '../ui/motion';
-import { RECORD, space, Stage, useColors } from '../ui/theme';
+import { RECORD, space, Stage, useColors, useIsLight } from '../ui/theme';
 
 /** Dann lädt nichts von selbst hoch, die Person muss etwas tun. */
 const WAITING: Partial<Record<SyncStatus, TextKey>> = { expired: 'savedExpired', consent: 'savedConsent' };
@@ -89,6 +89,7 @@ function introOf(library: Library, workout: Workout, routes: Route[]): Intro[] {
 /** Fortschritt oben, Knöpfe unten: auf jeder Karte an derselben Stelle. */
 function Frame({ at, count, look, onNext, onSkip, children }: PropsWithChildren<{ at: number; count: number; look: Look; onNext: () => void; onSkip?: () => void }>) {
   const c = useColors();
+  const light = useIsLight();
   const insets = useSafeAreaInsets();
   const gold = look === 'gold';
   const ink = gold ? c.onAccent : c.text;
@@ -101,8 +102,8 @@ function Frame({ at, count, look, onNext, onSkip, children }: PropsWithChildren<
   }, [at]);
   return (
     <View style={{ flex: 1, backgroundColor: gold ? RECORD : c.bg, paddingHorizontal: space.l, paddingBottom: insets.bottom + space.s, paddingTop: insets.top + space.m }}>
-      {/* Im Vollbild fragt iOS die Seite selbst, <StatusBar> wirkt hier nicht. */}
-      <Stack.Screen options={{ statusBarStyle: look === 'plain' ? 'auto' : gold ? 'dark' : 'light' }} />
+      {/* Im Vollbild fragt iOS die Seite selbst, <StatusBar> wirkt hier nicht. „auto“ ginge nach dem Handy statt nach der Wahl in der App. */}
+      <Stack.Screen options={{ statusBarStyle: gold || (look === 'plain' && light) ? 'dark' : 'light' }} />
       {look === 'glow' && <Ember color={c.glowSolid} />}
       {count > 1 && (
         <View ref={top} accessible accessibilityLabel={t('cardOf', { i: at + 1, n: count })} style={{ flexDirection: 'row', gap: space.xs }}>

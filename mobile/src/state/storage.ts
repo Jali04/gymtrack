@@ -27,6 +27,8 @@ const splits = new Map<string, Pick<Route, 'splits' | 'doneAt'>>();
 
 export interface Prefs {
   lang?: Lang;
+  /** Hell oder dunkel, sonst wie das Handy */
+  appearance?: 'light' | 'dark';
   unit?: Unit;
   /** Eigene Pause für alle Übungen; null = passend zur Übung */
   restSec?: number | null;

@@ -229,3 +229,58 @@ name: Lauf aufzeichnen und Schritte verbinden
     visible: 'Boxen starten'
     timeout: 10000
 - takeScreenshot: 32-lab
+# Design: Der Simulator steht auf Dunkel. Die App wird hell, bleibt es nach einem Neustart und folgt danach wieder dem Handy.
+- swipe:
+    start: '50%,40%'
+    end: '50%,75%'
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: 'Einstellungen'
+- scrollUntilVisible:
+    element: 'Design.*'
+    timeout: 60000
+- tapOn: 'Design.*'
+- extendedWaitUntil:
+    visible: 'Hell'
+    timeout: 10000
+- takeScreenshot: 33-design-auswahl
+- tapOn: 'Hell'
+- extendedWaitUntil:
+    visible: 'Design.*Hell.*'
+    timeout: 10000
+- takeScreenshot: 34-design-hell
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: 'Boxen starten'
+    timeout: 30000
+- takeScreenshot: 35-design-hell-nach-neustart
+# Im Vollbild nach dem Training muss auch die Statusleiste zur Wahl passen.
+- tapOn: 'Boxen starten'
+- extendedWaitUntil:
+    visible: 'Einheit läuft'
+    timeout: 10000
+- takeScreenshot: 35b-einheit-hell
+- tapOn: 'Beenden'
+- tapOn:
+    text: 'Beenden und speichern'
+    optional: true
+- extendedWaitUntil:
+    visible: 'Geschafft'
+    timeout: 15000
+- takeScreenshot: 35c-geschafft-hell
+- tapOn: 'Schließen'
+- extendedWaitUntil:
+    visible: 'Boxen starten'
+    timeout: 10000
+- tapOn: 'Einstellungen'
+- scrollUntilVisible:
+    element: 'Design.*'
+    timeout: 60000
+- tapOn: 'Design.*'
+- tapOn: 'Automatisch'
+- extendedWaitUntil:
+    visible: 'Design.*Automatisch.*'
+    timeout: 10000
+- takeScreenshot: 36-design-automatisch

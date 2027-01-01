@@ -38,6 +38,7 @@ const MATERIAL = {
   calendar: 'calendar_month',
   'chart.line.uptrend.xyaxis': 'trending_up',
   checkmark: 'check',
+  'circle.lefthalf.filled': 'contrast',
   'chevron.down': 'expand_more',
   'chevron.left': 'chevron_left',
   'chevron.right': 'chevron_right',

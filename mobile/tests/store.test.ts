@@ -549,6 +549,20 @@ it('Sperrbildschirm folgt der Pause, auch nach Neustart, Beenden, Verwerfen und 
   expect(shown()).toHaveBeenLastCalledWith(rest);
 });
 
+it('Hell oder Dunkel bleibt nach einem Neustart gewählt, sonst gilt das Design des Handys', () => {
+  let store = boot();
+  expect(store.appearanceOf(store.getState())).toBe('auto');
+  store.updatePrefs({ appearance: 'light' });
+  store = boot();
+  expect(store.appearanceOf(store.getState())).toBe('light');
+  store.updatePrefs({ appearance: undefined });
+  store = boot();
+  expect(store.appearanceOf(store.getState())).toBe('auto');
+  mockDisk.set('prefs', JSON.stringify({ appearance: 'x' }));
+  store = boot();
+  expect(store.appearanceOf(store.getState())).toBe('auto');
+});
+
 it('die Figur der Muskelkarte bleibt gewählt, Unbekanntes zeigt den Mann', () => {
   let store = boot();
   expect(store.figureOf(store.getState())).toBe('male');

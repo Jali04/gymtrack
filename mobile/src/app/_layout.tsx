@@ -6,21 +6,25 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { applyAppearance } from '../lib/appearance';
 import { t } from '../lib/i18n';
 import { clearIntervals } from '../lib/interval-notifications';
 import { clearExports } from '../lib/files';
 import { startAccount } from '../state/account';
 import { tidyPhotos } from '../state/photos';
 import { startRuns } from '../state/run';
-import { langOf, useApp } from '../state/store';
+import { appearanceOf, getState, langOf, useApp } from '../state/store';
 import { CancelButton, CloseButton } from '../ui/CancelButton';
 import { useColors } from '../ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
+// Vor dem ersten Bild, sonst blitzt kurz das Design des Handys auf.
+applyAppearance(appearanceOf(getState()));
 
 export default function RootLayout() {
   const c = useColors();
   const lang = useApp(langOf);
+  const appearance = useApp(appearanceOf);
   const base = useColorScheme() === 'light' ? DefaultTheme : DarkTheme;
   const theme = {
     ...base,
@@ -36,6 +40,8 @@ export default function RootLayout() {
     void clearIntervals();
     void SplashScreen.hideAsync();
   }, []);
+  // Auch beim Einhängen: Legt iOS ein neues Fenster an, kennt es die Wahl noch nicht.
+  useEffect(() => applyAppearance(appearance), [appearance]);
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(c.bg);
   }, [c.bg]);

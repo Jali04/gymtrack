@@ -10,17 +10,19 @@ import { notificationsAllowed } from '../lib/rest-notification';
 import { syncNow } from '../state/account';
 import { GUEST } from '../state/storage';
 import {
-  adoptGuest, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
+  adoptGuest, appearanceOf, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
 } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Group, Row, Text } from '../ui/kit';
 import { space, useColors } from '../ui/theme';
 
+const DESIGN = { auto: 'designAuto', light: 'designLight', dark: 'designDark' } as const;
 const build = Constants.expoConfig?.ios?.buildNumber;
 
 export default function SettingsScreen() {
   const c = useColors();
   const lang = useApp(langOf);
+  const design = useApp(appearanceOf);
   const unit = useApp(unitOf);
   const rest = useApp(ownRestSecOf);
   const timer = useApp(restEnabledOf);
@@ -62,9 +64,21 @@ export default function SettingsScreen() {
           />
         )}
       </Group>
-      <Group title={t('about')}>
+      <Group title={t('display')}>
         <Row
           first
+          icon="circle.lefthalf.filled"
+          quiet
+          title={t('design')}
+          detail={t('designHint')}
+          right={value(t(DESIGN[design]))}
+          onPress={() => menu(t('design'), [
+            { label: t('designAuto'), onPress: () => updatePrefs({ appearance: undefined }) },
+            { label: t('designLight'), onPress: () => updatePrefs({ appearance: 'light' }) },
+            { label: t('designDark'), onPress: () => updatePrefs({ appearance: 'dark' }) },
+          ])}
+        />
+        <Row
           icon="globe"
           quiet
           title={t('language')}
@@ -74,7 +88,9 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
-        <Row icon="questionmark.circle.fill" quiet title={t('help')} onPress={() => router.push('/help')} />
+      </Group>
+      <Group title={t('about')}>
+        <Row first icon="questionmark.circle.fill" quiet title={t('help')} onPress={() => router.push('/help')} />
         <Row icon="hand.raised.fill" quiet title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
         <Row icon="doc.text.fill" quiet title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
         <Row icon="fork.knife" quiet title={t('foodData')} detail="Open Food Facts, ODbL 1.0" onPress={() => void Linking.openURL('https://opendatacommons.org/licenses/odbl/1-0/')} />

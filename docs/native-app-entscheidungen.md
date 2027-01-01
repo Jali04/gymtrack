@@ -99,7 +99,7 @@ Nachgeholt wird, was beim Vergleich gefehlt hat und im Alltag nützt:
 - Heute noch offene Supplements stehen als Zahl am Tab „Ernährung“. Ist nichts mehr offen, aber eins davon wird knapp, steht dort ein Punkt.
 - Ein Wiedereinstieg von Claude lässt sich vorzeitig beenden, mit Rückfrage. Er gilt dann auch im Konto als beendet, der Plan bleibt gespeichert.
 
-Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- und Seilspring-Timer, Rechner für das Maximum, Vorschläge für die nächste Übung, Eiweiß-Hinweis nach dem Training, Pause im Vollbild, Verlauf als Text, weitere Kurven, Löffelgröße bei Supplements, Krank und Urlaub über den Kalendertag, eigener Kalorien-Abstand.
+Bewusst nicht nachgebaut: Schalter für Bildschirm an, AMRAP- und Seilspring-Timer, Rechner für das Maximum, Vorschläge für die nächste Übung, Eiweiß-Hinweis nach dem Training, Pause im Vollbild, Verlauf als Text, weitere Kurven, Löffelgröße bei Supplements, Krank und Urlaub über den Kalendertag, eigener Kalorien-Abstand.
 
 ## Claude als eigener Tab (2026-12-27)
 - Claude steht als letzter Tab in der Leiste. Die Einstellungen öffnen sich über ein Zahnrad oben rechts, nur im Tab „Training“.
@@ -164,3 +164,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - **ChatGPT** kommt nicht dazu, solange sich eigene Verbindungen nicht mit einem kostenlosen Konto einrichten lassen wie bei Claude. Der Tab heißt weiter „Claude“.
 - **Strava** wird nicht angebunden.
 - Eine soziale Ansicht ist für später vorgesehen. Bis dahin zeigt die App keinen leeren Tab dafür.
+
+## Hell und Dunkel (Jali, 2027-01-01)
+- In den Einstellungen gibt es unter „Darstellung“ die Wahl „Automatisch, Hell, Dunkel“. Ohne eigene Wahl richtet sich die App nach dem Handy. Die Wahl bleibt auf dem Gerät.
+- Die Karten nach dem Training bleiben auch im hellen Design dunkel, damit die Muskeln glühen.
