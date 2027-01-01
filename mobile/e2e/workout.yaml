@@ -476,6 +476,7 @@ name: Training von Anfang bis Ende
     element: 'Alle Muskeln'
     centerElement: true
     timeout: 60000
+- takeScreenshot: 09h3-muskelkarte
 - tapOn: 'Alle Muskeln'
 - assertVisible: 'Brust.*'
 - takeScreenshot: 09i-muskeln

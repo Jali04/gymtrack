@@ -3,12 +3,12 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { MUSCLE_GROUPS } from '../../core/muscle-data';
 import { HELPERS, musclesPerWeek } from '../../core/progress';
-import { BodyMap } from '../../features/BodyMap';
+import { BodyMap, periodName } from '../../features/BodyMap';
 import { muscleName } from '../../features/exercise-text';
 import { LEVEL_NAME, setsText } from '../../features/progress';
 import { t } from '../../lib/i18n';
 import { figureOf, fullLibrary, langOf, updatePrefs, useApp } from '../../state/store';
-import { Card, Group, Text } from '../../ui/kit';
+import { Group, Text } from '../../ui/kit';
 import { Segments } from '../../ui/Segments';
 import { space, useColors } from '../../ui/theme';
 import { useToday } from '../../ui/useToday';
@@ -22,16 +22,18 @@ export default function Muscles() {
   const lang = useApp(langOf);
   const figure = useApp(figureOf);
   const now = useToday().getTime();
-  const { groups, weeks } = useMemo(() => musclesPerWeek(library, now), [library, now]);
+  const muscles = useMemo(() => musclesPerWeek(library, now), [library, now]);
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.l, gap: space.l }}>
-      <Card>
-        <BodyMap height={320} levels={Object.fromEntries(groups.map((g) => [g.id, g.level]))} />
-        <Segments label={t('figure')} hint={t('figure')} value={figure} onChange={(next) => updatePrefs({ figure: next })}
-          options={[['male', t('figureMale')], ['female', t('figureFemale')]]} style={{ alignSelf: 'center', width: 200 }} />
-      </Card>
-      <Group title={weeks ? t('musclesAverage', { n: weeks }) : t('musclesThisWeek')}>
-        {groups.map((g, i) => {
+      <Group title={periodName(muscles)}>
+        <View style={{ padding: space.l, gap: space.l }}>
+          <BodyMap height={320} muscles={muscles} />
+          <Segments label={t('figure')} hint={t('figure')} value={figure} onChange={(next) => updatePrefs({ figure: next })}
+            options={[['male', t('figureMale')], ['female', t('figureFemale')]]} style={{ alignSelf: 'center', width: 200 }} />
+        </View>
+      </Group>
+      <Group title={t('musclesWeek')}>
+        {muscles.groups.map((g, i) => {
           const group = MUSCLE_GROUPS.find((x) => x.id === g.id)!;
           // „Wenig“ wäre hier irreführend: Diese Muskeln arbeiten bei vielem mit.
           const helper = HELPERS.includes(g.id) && (g.level === 'none' || g.level === 'low');

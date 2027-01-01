@@ -1,3 +1,4 @@
+import { dayKey } from '../src/core/ease';
 import { isAssisted } from '../src/core/exercises';
 import {
   awayIn, change, curves, exerciseProgress, levelOf, muscleSets, musclesPerWeek, needsDeload, neglectedMuscle, recordEvents, stuckExercises, weeklyGoal, weekStart, weightCurve,
@@ -169,6 +170,11 @@ describe('Muskeln', () => {
       return [weeks, groups.find((g) => g.id === 'chest')!.sets];
     };
     expect(chest(lib(l))).toEqual([3, 6]);
+    // NOW ist Dienstag, der 22.12.: von Montag der ältesten bis Sonntag der letzten gezählten Woche.
+    const days = (x: Library) => { const s = musclesPerWeek(x, NOW).span; return s && [dayKey(s.from), dayKey(s.to)]; };
+    expect(days(lib(l))).toEqual(['2026-11-30', '2026-12-20']);
+    expect(days(lib(l, [away('deload', '2026-12-14', '2026-12-20')]))).toEqual(['2026-11-30', '2026-12-13']);
+    expect(days(lib(l.slice(0, 2)))).toBeNull();
     expect(chest(lib(l, [away('deload', '2026-12-07', '2026-12-13')]))).toEqual([2, 8]);
     // Zu wenig Verlauf: Dann gilt die laufende Woche.
     expect(chest(lib(l.slice(0, 2)))).toEqual([0, 1]);

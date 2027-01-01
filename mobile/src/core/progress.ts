@@ -305,6 +305,8 @@ export interface MuscleWeek {
   groups: { id: string; sets: number; level: Level }[];
   /** So viele abgeschlossene Wochen stecken im Schnitt. 0 = nur die laufende Woche. */
   weeks: number;
+  /** Erster und letzter Tag des Schnitts. Dazwischen können Wochen fehlen, die nicht zählen. */
+  span: { from: number; to: number } | null;
 }
 
 /**
@@ -318,16 +320,18 @@ export function musclesPerWeek(lib: Library, now: number): MuscleWeek {
   const normal = Array.from({ length: LOOK_BACK_WEEKS }, (_, i) => i + 1)
     .filter((back) => weekStart(now, back) >= begin)
     .filter((back) => !awayIn(lib, weekStart(now, back)))
-    .map((back) => within(lib, weekStart(now, back), weekStart(now, back - 1)))
-    .filter((week) => week.some((w) => isGym(lib, w)) && !week.some((workout) => workout.exercises.some((entry) => wasEased(lib, { workout, entry }))))
+    .map((back) => ({ from: weekStart(now, back), to: weekStart(now, back - 1) - 1, week: within(lib, weekStart(now, back), weekStart(now, back - 1)) }))
+    .filter(({ week }) => week.some((w) => isGym(lib, w)) && !week.some((workout) => workout.exercises.some((entry) => wasEased(lib, { workout, entry }))))
     .slice(0, NORMAL_WEEKS);
   const weeks = normal.length < 2 ? 0 : normal.length;
-  const sums = muscleSets(lib, weeks ? normal.flat() : within(lib, weekStart(now), weekStart(now, -1)));
+  const sums = muscleSets(lib, weeks ? normal.flatMap((x) => x.week) : within(lib, weekStart(now), weekStart(now, -1)));
   const groups = MUSCLE_GROUPS.map(({ id }) => {
     const sets = Math.round(((sums[id] ?? 0) / Math.max(1, weeks)) * 2) / 2;
     return { id, sets, level: levelOf(sets) };
   });
-  return { weeks, groups: groups.sort((a, b) => b.sets - a.sets) };
+  // Die neueste Woche steht vorn.
+  const span = weeks ? { from: normal[weeks - 1].from, to: normal[0].to } : null;
+  return { weeks, span, groups: groups.sort((a, b) => b.sets - a.sets) };
 }
 
 /* ---- Hinweise ---- */

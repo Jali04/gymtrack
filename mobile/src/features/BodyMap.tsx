@@ -1,33 +1,38 @@
-import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import type { Level } from '../core/progress';
+import { averageGlow } from '../core/glow';
+import type { MuscleWeek } from '../core/progress';
 import { t } from '../lib/i18n';
 import { figureOf, useApp } from '../state/store';
-import { FIGURES, type Figure } from '../ui/body-figures';
+import { FIGURES } from '../ui/body-figures';
 import { Text } from '../ui/kit';
-import { muscleRamp, space, useColors } from '../ui/theme';
-import { LEVEL_NAME } from './progress';
+import { space, useColors } from '../ui/theme';
+import { GLOW_COLOR, GlowFigure } from './GlowFigure';
+import { LEVEL_NAME, recentDate } from './progress';
 
-const LEVELS: Level[] = ['none', 'low', 'solid', 'high', 'veryHigh'];
+const KEYS = [['none', 'rested'], ['low', GLOW_COLOR.low], ['solid', GLOW_COLOR.solid], ['high', GLOW_COLOR.high]] as const;
 
-/** Vorder- und Rückseite mit Legende. Die Karte schmückt nur, die Zahlen stehen in der Liste. */
-export function BodyMap({ levels, height = 280 }: { levels: Record<string, Level>; height?: number }) {
+/** Überschrift zur Figur. Ohne zwei normale Wochen gibt es noch keinen Schnitt. */
+export const periodName = ({ span }: MuscleWeek) => t(span ? 'yourAverage' : 'thisWeek');
+
+/** Zeitraum, große Figur und Legende. Die Karte schmückt nur, die Zahlen stehen in der Liste. */
+export function BodyMap({ muscles, height = 280 }: { muscles: MuscleWeek; height?: number }) {
   const c = useColors();
   const { front, back } = FIGURES[useApp(figureOf)];
   // Auf schmalen Geräten kleiner, damit beide Seiten in die Karte passen.
-  const room = useWindowDimensions().width - 4 * space.l - space.xl;
+  const room = useWindowDimensions().width - 5 * space.l;
   const h = Math.min(height, room / (front.width / front.height + back.width / back.height));
+  const { span, weeks } = muscles;
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ gap: space.m }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.xl }}>
-        <Side figure={front} levels={levels} height={h} />
-        <Side figure={back} levels={levels} height={h} />
-      </View>
-      <View style={styles.legend}>
-        {LEVELS.map((level) => (
+    <View style={{ gap: space.m }}>
+      <Text variant="small" color="muted">
+        {span ? t('musclesAverage', { n: weeks, from: recentDate(span.from), to: recentDate(span.to) }) : t('musclesThisWeek')}
+      </Text>
+      <View style={{ alignItems: 'center' }}><GlowFigure levels={averageGlow(muscles)} height={h} /></View>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.legend}>
+        {KEYS.map(([level, color]) => (
           <View key={level} style={styles.key}>
-            <View style={[styles.dot, { backgroundColor: muscleRamp[level], borderColor: c.muted }]} />
+            <View style={[styles.dot, { backgroundColor: c[color] }]} />
             <Text variant="small" color="muted">{t(LEVEL_NAME[level])}</Text>
           </View>
         ))}
@@ -36,25 +41,8 @@ export function BodyMap({ levels, height = 280 }: { levels: Record<string, Level
   );
 }
 
-/** Unten die Farbflächen, darüber die Schatten der Figur. */
-function Side({ figure, levels, height }: { figure: Figure; levels: Record<string, Level>; height: number }) {
-  const size = { height, width: (height * figure.width) / figure.height };
-  return (
-    <View style={size} accessibilityIgnoresInvertColors>
-      <Svg viewBox={`0 0 ${figure.width} ${figure.height}`} {...size}>
-        <Path d={figure.outline} fill={muscleRamp.none} />
-        {figure.muscles.map(({ muscle, d }, i) => {
-          const level = levels[muscle] ?? 'none';
-          return level === 'none' ? null : <Path key={i} d={d} fill={muscleRamp[level]} />;
-        })}
-      </Svg>
-      <Image key={figure.height} source={figure.shading} style={[StyleSheet.absoluteFill, size]} resizeMode="stretch" fadeDuration={0} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space.m, rowGap: space.xs },
   key: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  dot: { width: 12, height: 12, borderRadius: 3, borderWidth: StyleSheet.hairlineWidth },
+  dot: { width: 12, height: 12, borderRadius: 3 },
 });
