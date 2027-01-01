@@ -1,6 +1,6 @@
 // Ernährung: Mahlzeiten eines Tages, Summen, Lebensmittel und Richtwerte.
 // Gespeichert wird wie in js/nutrition.js, siehe tests/nutrition.test.ts.
-import { shiftDay } from './ease';
+import { DAY_MS, dayTime, shiftDay } from './ease';
 import { fold } from './exercises';
 import type { Lang } from './format';
 import { isStartGoals } from './start-foods';
@@ -43,6 +43,51 @@ export const MACROS = ['protein', 'carbs', 'fat'] as const;
 
 /** Nur Kalorien eingetragen: Gewicht, Kohlenhydrate und Fett sind unbekannt. */
 export const isQuick = (e: FoodEntry) => !(e.grams > 0);
+
+/* ---- Eiweißwoche ---- */
+
+/** Ein Schnelleintrag ohne Eiweiß: Ob es 0 g waren oder nur nichts eingetragen wurde, weiß die App nicht. */
+const lacksProtein = (e: FoodEntry) => isQuick(e) && !(e.protein > 0);
+
+export interface ProteinDay {
+  day: string;
+  grams: number;
+  /** Etwas eingetragen */
+  logged: boolean;
+  /** Mindestens ein Eintrag ohne Angabe: Es waren `grams` oder mehr. */
+  atLeast: boolean;
+}
+export interface ProteinWeek {
+  days: ProteinDay[];
+  /** Aus `counted` Tagen. null, solange es zu wenige sind. */
+  average: { grams: number; counted: number } | null;
+}
+
+/** Ab so vielen Tagen sagt ein Durchschnitt etwas aus. */
+export const MIN_AVERAGE_DAYS = 4;
+
+/** Taugt für den Durchschnitt: mindestens zwei Mahlzeiten und 1000 kcal, davon höchstens ein Zehntel ohne Angabe zum Eiweiß. */
+function isTelling(logs: FoodLog[]): boolean {
+  const { calories } = sumOf(logs);
+  const unknown = sumOf(logs.filter((x) => lacksProtein(x.entry))).calories;
+  return calories >= 1000 && new Set(logs.map(mealOf)).size >= 2 && unknown <= 0.1 * calories;
+}
+
+/** Die sieben Tage mit `day`, von heute an in festen Siebenern zurück: So bleibt die Woche stehen, wenn man darin einen Tag wählt. Der heutige Tag läuft noch und zählt nicht zum Durchschnitt. */
+export function proteinWeek(lib: Library, day: string, today: string): ProteinWeek {
+  const ago = Math.round((dayTime(today) - dayTime(day)) / DAY_MS);
+  const last = shiftDay(today, -7 * Math.floor(ago / 7));
+  const keys = [-6, -5, -4, -3, -2, -1, 0].map((n) => shiftDay(last, n));
+  const telling = keys.filter((key) => key < today).map((key) => logsOn(lib, key)).filter(isTelling);
+  return {
+    days: keys.map((key) => {
+      const logs = logsOn(lib, key);
+      return { day: key, grams: sumOf(logs).protein, logged: logs.length > 0, atLeast: logs.some((x) => lacksProtein(x.entry)) };
+    }),
+    average: telling.length < MIN_AVERAGE_DAYS ? null
+      : { grams: telling.reduce((sum, logs) => sum + sumOf(logs).protein, 0) / telling.length, counted: telling.length },
+  };
+}
 
 /** Was sich in eine leere Mahlzeit übernehmen lässt */
 export const dayBefore = (lib: Library, day: string, meal: Meal): FoodLog[] => logsOn(lib, shiftDay(day, -1)).filter((x) => mealOf(x) === meal);

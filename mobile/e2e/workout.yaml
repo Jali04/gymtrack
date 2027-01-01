@@ -611,7 +611,26 @@ name: Training von Anfang bis Ende
 - takeScreenshot: 09t-scannen
 - tapOn: 'Abbrechen'
 - tapOn: 'Fertig'
-- assertVisible: 'Haferflocken, 60 g, 222 kcal'
+# Ohne Richtwerte nur die Summe, danach der Bogen. Der Schnelleintrag hat kein Eiweiß: „mindestens“.
+- assertVisible: 'Deine Eiweißwoche'
+- assertVisible: 'Heute: mindestens 8 g'
+- takeScreenshot: 09r2-ohne-richtwerte
+- tapOn: 'Richtwerte festlegen'
+- tapOn: 'Kalorien, kcal'
+- inputText: '2600'
+- tapOn: 'Eiweiß, g'
+- inputText: '160'
+- tapOn: 'Kohlenhydrate, g'
+- inputText: '300'
+- tapOn: 'Fett, g'
+- inputText: '85'
+- tapOn: 'Speichern'
+- assertVisible: '672 kcal, von 2.600 kcal, 8 g von 160 g Eiweiß.*'
+- takeScreenshot: 09r3-bogen
+- scrollUntilVisible:
+    element: 'Haferflocken, 60 g, 222 kcal'
+    centerElement: true
+    timeout: 60000
 - takeScreenshot: 09s-mahlzeiten
 - scrollUntilVisible:
     element: 'Supplement hinzufügen.*'

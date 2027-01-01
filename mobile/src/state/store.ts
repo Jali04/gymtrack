@@ -192,6 +192,7 @@ export const barOf = (s: AppState, entry: WorkoutEntry): number =>
   s.prefs.bars?.[barKey(s, entry)] ?? (machineOf(fullLibrary(s), entry.exId) ? 0 : equipment(s.library.profile.settings, unitOf(s)).bar);
 export const showsEffort = (s: AppState) => s.prefs.effort ?? true;
 export const showsModeFrame = (s: AppState) => s.prefs.modeFrame ?? true;
+export const showsProteinWeek = (s: AppState) => s.prefs.proteinWeek ?? true;
 export const restEnabledOf = (s: AppState) =>
   s.prefs.restTimer ?? s.library.profile.settings.restTimer?.enabled !== false;
 /** Im Konto erst loslegen, wenn dessen Übungen geladen sind; sonst passen die IDs nicht. */

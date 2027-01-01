@@ -9,7 +9,7 @@ import { dayKey, shiftDay } from '../src/core/ease';
 import { mergeItem } from '../src/core/edits';
 import { emptyLibrary } from '../src/core/exercises';
 import {
-  againEntry, dayBefore, foodProblem, foodsOf, goalsOf, isUnclear, logsOn, macroKcal, mealAt, mealOf, mealPlanOf, mealPlansOf, planToEdit, parseValue, per100, pieceWeight, portion, quickEntry, recentOf, sumOf,
+  againEntry, dayBefore, foodProblem, foodsOf, goalsOf, isUnclear, logsOn, macroKcal, mealAt, mealOf, mealPlanOf, mealPlansOf, planToEdit, parseValue, per100, pieceWeight, portion, proteinWeek, quickEntry, recentOf, sumOf,
 } from '../src/core/nutrition';
 import { foodColumns, foodLogColumns, fromFood, fromFoodLog, toFood, toFoodLog } from '../src/core/rows';
 import { START_FOODS } from '../src/core/start-foods';
@@ -80,6 +80,45 @@ describe('Tag', () => {
     expect(recentOf(lib).map((x) => x.id)).toEqual(['b', 'c']);
     expect(recentOf(lib, 'qua').map((x) => x.id)).toEqual(['c']);
     expect(recentOf(lib, '', 1)).toHaveLength(1);
+  });
+});
+
+describe('Eiweißwoche', () => {
+  const ago = (n: number) => shiftDay(today, -n);
+  /** Ein gut gefüllter Tag: zwei Mahlzeiten, 1600 kcal */
+  const full = (date: string, protein: number): FoodLog[] => [
+    log(`${date}a`, { date }, { calories: 800, protein: protein / 2 }),
+    log(`${date}b`, { date, meal: 'dinner' }, { calories: 800, protein: protein / 2 }),
+  ];
+  const week = (logs: FoodLog[], day = today) => proteinWeek(library({ nutrition_logs: logs }), day, today);
+
+  it('mittelt erst ab vier Tagen und lässt heute und leere Tage weg', () => {
+    const three = [...full(ago(1), 100), ...full(ago(2), 120), ...full(ago(4), 140)];
+    expect(week([...three, ...full(today, 10)]).average).toBeNull();
+    const { days, average } = week([...three, ...full(ago(6), 160), ...full(today, 10)]);
+    expect(average).toEqual({ grams: 130, counted: 4 });
+    expect(days.map((x) => [x.grams, x.logged])).toEqual([[160, true], [0, false], [140, true], [0, false], [120, true], [100, true], [10, true]]);
+  });
+  it('zählt Tage mit nur einer Mahlzeit, wenig Kalorien oder viel Unbekanntem nicht mit', () => {
+    const base = [1, 2, 3].flatMap((n) => full(ago(n), 100));
+    const quick = (calories: number, protein = 0) => ({ ...log('q', { date: ago(4), meal: 'lunch' }), entry: quickEntry('Pizza', calories, protein) });
+    const counted = (logs: FoodLog[]) => week([...base, ...logs]).average?.counted ?? null;
+    expect(counted([log('x', { date: ago(4) }, { calories: 1600 })])).toBeNull();
+    expect(counted(full(ago(4), 100).map((x) => ({ ...x, entry: { ...x.entry, calories: 400 } })))).toBeNull();
+    expect(counted([...full(ago(4), 100), quick(900)])).toBeNull();
+    expect(counted([...full(ago(4), 100), quick(100)])).toBe(4);
+    expect(counted([...full(ago(4), 100), quick(900, 40)])).toBe(4);
+  });
+  it('sagt „mindestens“, wenn bei einem Schnelleintrag das Eiweiß fehlt', () => {
+    const day = (entry: FoodEntry) => week([log('a'), { ...log('b'), entry }]).days[6].atLeast;
+    expect([day(quickEntry('Pizza', 900, 0)), day(quickEntry('Pizza', 900, 30)), day({ ...oats, protein: 0 })]).toEqual([true, false, false]);
+  });
+  it('bleibt stehen, welchen Tag man darin auch wählt', () => {
+    const ends = (day: string) => week([], day).days[6].day;
+    expect([0, 6, 7, 10, 13, 14, 300].map((n) => ends(ago(n)))).toEqual([0, 0, 7, 7, 7, 14, 294].map(ago));
+  });
+  it('mittelt eine ältere Woche aus allen sieben Tagen', () => {
+    expect(week([10, 11, 12, 13].flatMap((n) => full(ago(n), 90)), ago(10)).average).toEqual({ grams: 90, counted: 4 });
   });
 });
 

@@ -2,8 +2,8 @@
 import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { radius, RECORD, useColors } from './theme';
 import { useStill } from './useStill';
@@ -67,6 +67,21 @@ export function Column({ height, style }: { height: number; style?: StyleProp<Vi
   }, [height, shown, focused]);
   const animated = useAnimatedStyle(() => ({ height: shown.value }));
   return <Animated.View style={[style, animated]} />;
+}
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+/** Bogen auf einem Weg der Länge `length`. Er wächst beim ersten Zeigen und mit jeder Änderung von `part` (0 bis 1). */
+export function Sweep({ d, length, part, color, width }: { d: string; length: number; part: number; color: string; width: number }) {
+  const filled = Math.min(1, Math.max(0, part));
+  const shown = useSharedValue(0);
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (focused) shown.value = withTiming(filled, { duration: 600, easing: Easing.out(Easing.cubic) });
+  }, [filled, shown, focused]);
+  // Ein runder Strich ohne Länge bliebe sonst als Punkt stehen.
+  const animated = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - shown.value), strokeOpacity: shown.value > 0.002 ? 1 : 0 }));
+  return <AnimatedPath d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeDasharray={[length, length]} animatedProps={animated} />;
 }
 
 const SHINE = 140;
