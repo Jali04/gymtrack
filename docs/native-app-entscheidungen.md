@@ -40,7 +40,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Krankheit, Urlaub und Deload an einer Stelle eintragen. Nach langer Pause „Leichter starten“ anbieten, auch ohne Claude.
 
 ## Fortschritt (2026-12-23)
-- Eigener Tab mit einer Übersicht statt vier Unterseiten. Der Kalender steht im Verlauf.
+- Eigener Tab mit einer Übersicht statt vier Unterseiten. Der Kalender steht im Verlauf, und zwar immer: darunter die Trainings des Monats oder des gewählten Tags. Eine Liste ohne Kalender gibt es seit 2027-01-01 nicht mehr.
 - Trainings der Woche stehen überall mit dem Ziel: „3 von 6 Trainings“, auch über dem Ziel und in der kleinen Zeile auf der Trainingsseite (Jali, 2026-12-31).
 - Eine Wochenkarte: „x von y Trainings“ mit der Muskelfigur, Sätze, Mobility, „Deine Wochen“ und „Ziel ändern“. Die Balken der letzten acht Wochen sind weg, das zeigt schon „Deine Wochen“ (Jali, 2026-12-31). Die Wochenserie pausiert bei Krank und Urlaub.
 - Eine Seite je Übung mit Kurve und Bestwerten.

@@ -1,5 +1,6 @@
 // Gespeicherte Trainings ändern, löschen und zurückholen.
 import { HEALTH_CONSENT_VERSION } from '../src/core/consent';
+import { addedWorkout } from '../src/core/past';
 import { fromWorkout } from '../src/core/rows';
 import type { Workout } from '../src/core/types';
 import { fakeDb } from './fake-db';
@@ -417,4 +418,12 @@ it('Rückgängig nach verlorener Antwort nimmt auch den angekommenen Satz zurüc
   app.pastActions.undo();
   await app.syncNow();
   expect(row('w')!.exercises).toMatchObject([{ sets: [{ weight: 80 }] }, { sets: [{ reps: 6 }] }]);
+});
+
+it('erkennt das eine eben eingetragene Training, aber nichts Hochgeladenes und keine ganze Übernahme', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id, startTime: 1, exercises: [] }) as unknown as Workout);
+  expect(addedWorkout([a], [a, b])).toBe(b);
+  expect(addedWorkout([a, b], [a])).toBeNull();
+  expect(addedWorkout([a], [{ ...a }])).toBeNull();
+  expect(addedWorkout([], [a, b, c])).toBeNull();
 });

@@ -15,9 +15,6 @@ const weekday = (day: number, style: 'short' | 'long') => new Date(2024, 0, 1 + 
 export const shortDay = (day: number) => weekday(day, 'short');
 export const longDay = (day: number) => weekday(day, 'long');
 
-export const monthText = (w: Workout) =>
-  new Date(w.startTime).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
-
 export { minutesOf } from '../core/past';
 
 /** „3 × 8–12“ */
