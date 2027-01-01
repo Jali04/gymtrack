@@ -1,6 +1,6 @@
 // Ernährung: Mahlzeiten eines Tages, Summen, Lebensmittel und Richtwerte.
 // Gespeichert wird wie in js/nutrition.js, siehe tests/nutrition.test.ts.
-import { shiftDay } from './ease';
+import { DAY_MS, dayTime, shiftDay } from './ease';
 import { fold } from './exercises';
 import type { Lang } from './format';
 import { isStartGoals } from './start-foods';
@@ -73,9 +73,10 @@ function isTelling(logs: FoodLog[]): boolean {
   return calories >= 1000 && new Set(logs.map(mealOf)).size >= 2 && unknown <= 0.1 * calories;
 }
 
-/** Die letzten sieben Tage, oder die sieben bis `day`, wenn er weiter zurückliegt. Der heutige Tag läuft noch und zählt nicht zum Durchschnitt. */
+/** Die sieben Tage mit `day`, von heute an in festen Siebenern zurück: So bleibt die Woche stehen, wenn man darin einen Tag wählt. Der heutige Tag läuft noch und zählt nicht zum Durchschnitt. */
 export function proteinWeek(lib: Library, day: string, today: string): ProteinWeek {
-  const last = day < shiftDay(today, -6) ? day : today;
+  const ago = Math.round((dayTime(today) - dayTime(day)) / DAY_MS);
+  const last = shiftDay(today, -7 * Math.floor(ago / 7));
   const keys = [-6, -5, -4, -3, -2, -1, 0].map((n) => shiftDay(last, n));
   const telling = keys.filter((key) => key < today).map((key) => logsOn(lib, key)).filter(isTelling);
   return {

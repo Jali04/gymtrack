@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { dayTime } from '../core/ease';
+import { dayTime, shiftDay } from '../core/ease';
 import { proteinWeek, type ProteinDay } from '../core/nutrition';
 import { haptic } from '../lib/haptics';
 import { locale, t } from '../lib/i18n';
@@ -14,7 +14,7 @@ import type { ShowMessage } from './Toast';
 
 const BAR_AREA = 60;
 
-const weekday = (day: string, style: 'short' | 'long') => new Date(dayTime(day)).toLocaleDateString(locale(), { weekday: style });
+const dateText = (day: string, format: Intl.DateTimeFormatOptions) => new Date(dayTime(day)).toLocaleDateString(locale(), format);
 
 /** Sieben Tage Eiweiß. Ein Tag ohne Eintrag bleibt einfach leer, und ein Tipp öffnet den Tag. */
 export function ProteinWeekCard({ day, today, onPick, show }: { day: string; today: string; onPick: (day: string) => void; show: ShowMessage }) {
@@ -30,8 +30,10 @@ export function ProteinWeekCard({ day, today, onPick, show }: { day: string; tod
     updatePrefs({ proteinWeek: false });
     show(t('proteinWeekHidden'), { label: t('undo'), onPress: () => updatePrefs({ proteinWeek: true }) });
   };
+  // Weiter zurück sagt der Wochentag allein nicht, welcher Tag es ist.
+  const name = (key: string) => (key === today ? t('today') : dateText(key, key > shiftDay(today, -7) ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'long' }));
   const spoken = (x: ProteinDay) =>
-    `${x.day === today ? t('today') : weekday(x.day, 'long')}: ${!x.logged ? t('noFoodLogged') : x.atLeast ? t('atLeastGrams', { n: whole(x.grams) }) : `${whole(x.grams)} g`}`;
+    `${name(x.day)}: ${!x.logged ? t('noFoodLogged') : x.atLeast ? t('atLeastGrams', { n: whole(x.grams) }) : `${whole(x.grams)} g`}`;
 
   return (
     <Card>
@@ -62,11 +64,11 @@ export function ProteinWeekCard({ day, today, onPick, show }: { day: string; tod
                   {x.logged && (
                     <Column
                       height={Math.max(3, height(x.grams))}
-                      style={[styles.bar, { opacity: on ? 1 : 0.5 }, x.atLeast ? { borderWidth: 1.5, borderColor: c.blue } : { backgroundColor: c.blue }]}
+                      style={[styles.bar, x.atLeast ? { borderWidth: on ? 2.5 : 1.5, borderColor: c.blue } : { backgroundColor: c.blue, opacity: on ? 1 : 0.65 }]}
                     />
                   )}
                 </View>
-                <Text variant="label" color={on ? 'text' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={1.2}>{weekday(x.day, 'short')}</Text>
+                <Text variant="label" color={on ? 'text' : 'muted'} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}>{dateText(x.day, { weekday: 'short' })}</Text>
                 <Text variant="label" color={on ? 'text' : 'muted'} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ fontVariant: ['tabular-nums'] }}>
                   {x.logged ? `${whole(x.grams)}${x.atLeast ? '+' : ''}` : ' '}
                 </Text>

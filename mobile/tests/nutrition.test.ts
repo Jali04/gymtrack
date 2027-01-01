@@ -113,9 +113,9 @@ describe('Eiweißwoche', () => {
     const day = (entry: FoodEntry) => week([log('a'), { ...log('b'), entry }]).days[6].atLeast;
     expect([day(quickEntry('Pizza', 900, 0)), day(quickEntry('Pizza', 900, 30)), day({ ...oats, protein: 0 })]).toEqual([true, false, false]);
   });
-  it('bleibt stehen, solange der Tag darin liegt, und rückt sonst mit', () => {
+  it('bleibt stehen, welchen Tag man darin auch wählt', () => {
     const ends = (day: string) => week([], day).days[6].day;
-    expect([today, ago(6), ago(7)].map(ends)).toEqual([today, today, ago(7)]);
+    expect([0, 6, 7, 10, 13, 14, 300].map((n) => ends(ago(n)))).toEqual([0, 0, 7, 7, 7, 14, 294].map(ago));
   });
   it('mittelt eine ältere Woche aus allen sieben Tagen', () => {
     expect(week([10, 11, 12, 13].flatMap((n) => full(ago(n), 90)), ago(10)).average).toEqual({ grams: 90, counted: 4 });

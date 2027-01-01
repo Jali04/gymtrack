@@ -169,7 +169,7 @@ Bewusst nicht nachgebaut: Schalter für Hell/Dunkel und Bildschirm an, AMRAP- un
 - Kalorien und Eiweiß stehen gleich groß in einem Bogen, der beim Eintragen wächst. Kohlenhydrate und Fett stehen klein darunter. Ohne eigenes Ziel zeigt die App weiterhin nur die Summe.
 - Voll ist voll: Über dem Richtwert ändert sich nur die Zahl, ohne Farbwechsel, Lob oder Warnung. „Noch x kcal“ entfällt, weil es den Blick auf Restkalorien lenkt.
 - Darunter steht „Deine Eiweißwoche“: sieben Säulen mit dem Richtwert als Linie, ein Tipp öffnet den Tag. Kalorien bekommen keine Säulen, das lädt zum Aufrechnen ein.
-- Tage ohne Eintrag bleiben einfach leer. Den Schnitt gibt es ab vier Tagen mit mindestens zwei Mahlzeiten und 1000 kcal, immer mit der Zahl der Tage und ohne den heutigen. Fehlt bei einem Schnelleintrag das Eiweiß, gilt es als unbekannt („mindestens“).
+- Tage ohne Eintrag bleiben einfach leer. Den Schnitt gibt es ab vier Tagen mit mindestens zwei Mahlzeiten und 1000 kcal, immer mit der Zahl der Tage und ohne den heutigen. Ein Tag zählt nur, wenn höchstens ein Zehntel seiner Kalorien ohne Angabe zum Eiweiß ist. Fehlt bei einem Schnelleintrag das Eiweiß, gilt es als unbekannt („mindestens“).
 - Die Eiweißwoche lässt sich ausblenden.
 - Gold bleibt Rekorden vorbehalten und steht nicht mehr für Kohlenhydrate.
 - Nicht vorgesehen: Gewicht neben Kalorien, Mitteilungen über Essen, Training gegen Essen aufrechnen, Essensfotos.

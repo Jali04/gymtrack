@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { isQuick, logsOn, sumOf } from '../core/nutrition';
+import { logsOn, sumOf } from '../core/nutrition';
 import type { GoalValues, Nutrients } from '../core/types';
 import { t } from '../lib/i18n';
 import { chosenGoals, fullLibrary, useApp } from '../state/store';
@@ -17,7 +17,7 @@ const STROKE = 13;
 /** Vom Anfang unten links über oben nach unten rechts */
 const SPAN = (240 * Math.PI) / 180;
 
-/** Im Bogen ist der Platz fest. Größere Schrift gibt es darunter und in der Vorlesehilfe. */
+/** Im Bogen ist der Platz fest. Bei größerer Schrift stehen die Richtwerte deshalb darunter. */
 const FIXED = 1.15;
 
 function arc(r: number) {
@@ -31,31 +31,34 @@ const PROTEIN_ARC = arc(98);
 /** Was an diesem Tag gegessen wurde und wie es zum Richtwert steht. Ohne Ampel: Ein Tag darüber ist kein Fehler. */
 export function GoalCard({ day }: { day: string }) {
   const library = useApp(fullLibrary);
-  const logs = logsOn(library, day);
-  const sum = sumOf(logs);
+  const sum = sumOf(logsOn(library, day));
   const goals = useApp(chosenGoals);
   const open = () => router.push('/nutrition/goals');
-  const quick = logs.filter((x) => isQuick(x.entry));
+  const large = useWindowDimensions().fontScale > FIXED;
   const others = (['carbs', 'fat'] as const).map((key) => ({
     key, name: t(NUTRIENT_NAME[key]), text: goals ? t('gramsOf', { n: whole(sum[key]), of: whole(goals[key]) }) : `${whole(sum[key])} g`,
   }));
   const proteinOf = goals?.protein ? t('ofProtein', { n: whole(goals.protein) }) : t('protein');
   const kcalOf = goals ? t('ofKcal', { n: whole(goals.calories) }) : t('kcalEaten');
+  const below = goals && large ? [
+    { key: 'calories', name: t('calories'), text: `${whole(sum.calories)} / ${kcalText(goals.calories)}` },
+    ...(goals.protein > 0 ? [{ key: 'protein', name: t('protein'), text: t('gramsOf', { n: whole(sum.protein), of: whole(goals.protein) }) }] : []),
+    ...others,
+  ] : others;
   const content = (
     <Card>
       {goals && <View style={styles.chevron}><Icon name="chevron.right" size={14} color="muted" /></View>}
-      {goals ? <Arcs sum={sum} goals={goals} kcalOf={kcalOf} proteinOf={proteinOf} /> : (
+      {goals ? <Arcs sum={sum} goals={goals} kcalOf={large ? 'kcal' : kcalOf} proteinOf={large ? t('protein') : proteinOf} /> : (
         <View style={{ flexDirection: 'row', gap: space.l }}>
           <Value value={whole(sum.calories)} of={kcalOf} color="accentText" style={{ flex: 1 }} />
           <Value value={`${whole(sum.protein)} g`} of={proteinOf} color="blue" style={{ flex: 1 }} />
         </View>
       )}
       <View style={styles.others}>
-        {others.map(({ key, name, text }) => (
+        {below.map(({ key, name, text }) => (
           <Text key={key} variant="small" color="muted">{name} <Text variant="small" style={styles.number}>{text}</Text></Text>
         ))}
       </View>
-      {quick.length > 0 && <Text variant="small" color="muted">{t(quick.some((x) => !x.entry.protein) ? 'quickMissingAll' : 'quickMissing')}</Text>}
       {!goals && <Button label={t('setGoals')} kind="secondary" onPress={open} />}
     </Card>
   );
@@ -86,11 +89,11 @@ function Arcs({ sum, goals, kcalOf, proteinOf }: { sum: Nutrients; goals: GoalVa
 }
 
 function Value({ value, of, color, fixed, style }: { value: string; of: string; color: 'accentText' | 'blue'; fixed?: boolean; style?: object }) {
-  const scale = fixed ? { maxFontSizeMultiplier: FIXED, numberOfLines: 1, adjustsFontSizeToFit: true } : {};
+  const oneLine = { numberOfLines: 1, adjustsFontSizeToFit: true, ...(fixed && { maxFontSizeMultiplier: FIXED }) };
   return (
-    <View style={[{ alignItems: 'center' }, style]}>
-      <Text variant="hero" color={color} {...scale} style={styles.number}>{value}</Text>
-      <Text variant="small" color="muted" {...scale} style={{ textAlign: 'center' }}>{of}</Text>
+    <View accessible={!fixed} style={[{ alignItems: 'center' }, style]}>
+      <Text variant="hero" color={color} {...oneLine} style={styles.number}>{value}</Text>
+      <Text variant="small" color="muted" {...(fixed && oneLine)} style={{ textAlign: 'center' }}>{of}</Text>
     </View>
   );
 }
