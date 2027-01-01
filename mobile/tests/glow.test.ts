@@ -1,6 +1,7 @@
 // Muskelfigur, goldene Sätze und der beste Moment nach dem Training
 import { START_EXERCISES } from '../src/core/exercises';
-import { bestMoment, dueMuscles, goldenSets, weekGlow, workoutGlow } from '../src/core/glow';
+import { averageGlow, bestMoment, dueMuscles, goldenSets, weekGlow, workoutGlow } from '../src/core/glow';
+import { musclesPerWeek } from '../src/core/progress';
 import type { Library, Workout, WorkoutSet } from '../src/core/types';
 import { DAY, library, NOW, strength, workout } from './fixtures';
 
@@ -26,6 +27,14 @@ describe('Glut', () => {
     expect(weekGlow(lib({ workouts: [bench(0, times(25))] }), NOW).chest).toBe('high');
     expect(weekGlow(lib({ workouts: [bench(1, times(3))] }), NOW).chest).toBe('low');
     expect(weekGlow(lib({ workouts: [bench(3, times(10))] }), NOW)).toEqual({});
+  });
+
+  it('der Schnitt hat dieselben Stufen wie die Woche', () => {
+    const l = lib({ workouts: [bench(0, times(25))] });
+    const glow = averageGlow(musclesPerWeek(l, NOW));
+    expect(glow).toEqual(weekGlow(l, NOW));
+    expect(glow.chest).toBe('high');
+    expect(glow.calves).toBeUndefined();
   });
 
   it('heute dran sind nur Hauptmuskeln der Vorlage', () => {

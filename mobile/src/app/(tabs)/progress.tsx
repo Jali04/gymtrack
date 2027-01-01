@@ -8,7 +8,7 @@ import { findExercise } from '../../core/exercises';
 import { curves, musclesPerWeek, needsDeload, neglectedMuscle, recordEvents, stuckExercises, type Neglected, type Stuck } from '../../core/progress';
 import type { Library } from '../../core/types';
 import { filmWeeks } from '../../core/weeks';
-import { BodyMap } from '../../features/BodyMap';
+import { BodyMap, periodName } from '../../features/BodyMap';
 import { BodyWeight } from '../../features/BodyWeight';
 import { ExerciseLine } from '../../features/ExerciseLine';
 import { LoadingCard } from '../../features/LoadingCard';
@@ -59,7 +59,6 @@ export default function ProgressScreen() {
   }
   const { exercises, records, muscles } = data;
   const hint = quiet ? undefined : hintsFor(library, lang, data).find((x) => (hidden[x.key] ?? 0) <= now);
-  const levels = Object.fromEntries(muscles.groups.map((g) => [g.id, g.level]));
   return (
     <Screen title={t('tabProgress')}>
       <WeekCard library={library} now={now} />
@@ -79,11 +78,8 @@ export default function ProgressScreen() {
         </Group>
       )}
       {muscles.groups.some((g) => g.sets > 0) && (
-        <Group title={t('musclesWeek')}>
-          <View style={{ padding: space.l, gap: space.m }}>
-            <BodyMap levels={levels} />
-            <Text variant="small" color="muted">{muscles.weeks ? t('musclesAverage', { n: muscles.weeks }) : t('musclesThisWeek')}</Text>
-          </View>
+        <Group title={periodName(muscles)}>
+          <View style={{ padding: space.l }}><BodyMap muscles={muscles} /></View>
           <Row title={t('allMuscles')} onPress={() => router.push('/progress/muscles')} />
         </Group>
       )}

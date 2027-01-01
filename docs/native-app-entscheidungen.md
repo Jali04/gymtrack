@@ -86,7 +86,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Seitlich wischen wechselt den Tab, zusätzlich zur Leiste. Beide Seiten folgen dem Finger, die Leiste bleibt stehen und ihre Markierung wandert mit. Dafür ist die Leiste eigener Code, ab iOS 26 mit dem Glas von iOS. An den Enden bleibt die Seite stehen. Kurven zum Entlangfahren behalten den Finger, im Kalender wechselt Wischen den Monat.
 - Bewegung nur als Antwort auf etwas Geschafftes: Satz, ganze Übung, Rekord, Training. Kein Konfetti, nichts Endloses im Training, nichts, was den nächsten Tipp aufhält.
 - Rekorde sind golden. Geschätzte Rekorde bleiben ruhig. Bei Krank, im Deload und mit einem Plan von Claude wird nicht gefeiert. Nach einer Pause gilt das je Übung: Was heute noch leichter startet, bleibt ruhig, was wieder normal läuft, kann golden werden. Die Seite nach dem Training bleibt solange die ruhige.
-- Die Muskelkarte zeigt eine anatomische Figur in Grau, trainierte Muskeln sind rot: je kräftiger, desto mehr Sätze. Mann oder Frau ist wählbar und bleibt auf dem Gerät.
+- Die Muskelkarte zeigt eine anatomische Figur in Grau, trainierte Muskeln sind rot: je kräftiger, desto mehr Sätze. Im Fortschritt haben beide Figuren dieselben Farben (Jali, 2027-01-01): oben „Diese Woche“, darunter „Dein Schnitt“ mit dem Zeitraum. Mann oder Frau ist wählbar und bleibt auf dem Gerät.
 - Keine Übungsvideos: weder gekauft noch selbst in 3D animiert.
 
 ## Vergleich mit der Web-App (2026-12-25)

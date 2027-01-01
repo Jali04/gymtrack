@@ -48,7 +48,7 @@ function Side({ figure, levels, due, height, kindle }: { figure: Figure; levels:
         {!kindle && figure.muscles.map(({ muscle, d }, i) => levels[muscle] && <Path key={i} d={d} fill={c[GLOW_COLOR[levels[muscle]]]} />)}
       </Svg>
       {kindle && ids.map((id, i) => <Kindle key={id} figure={figure} muscle={id} color={c[GLOW_COLOR[levels[id]]]} size={size} delay={START_MS + i * step} />)}
-      <Image source={figure.shading} style={[StyleSheet.absoluteFill, size]} resizeMode="stretch" fadeDuration={0} />
+      <Image key={figure.height} source={figure.shading} style={[StyleSheet.absoluteFill, size]} resizeMode="stretch" fadeDuration={0} />
       {due.length > 0 && (
         <Svg viewBox={viewBox} {...size} style={StyleSheet.absoluteFill}>
           {figure.muscles.map(({ muscle, d }, i) => due.includes(muscle) && (

@@ -3,7 +3,7 @@
 import { absenceOn, dayKey, started } from './ease';
 import { entryDomain, entryName, entryType, exerciseDomain, isAssisted, isBodyweight, isUnilateral, templateExercises } from './exercises';
 import { MUSCLE_GROUPS } from './muscle-data';
-import { isWork, levelOf, muscleSets, sharesOf, weekStart } from './progress';
+import { isWork, levelOf, muscleSets, sharesOf, weekStart, type MuscleWeek } from './progress';
 import type { Library, Template, Workout, WorkoutEntry, WorkoutSet } from './types';
 import { bestOf, fullEntries, isEntryCalm, isSameDay, pastEntries, previousBest, recordIn, wasEased, type PersonalRecord } from './workout';
 
@@ -21,14 +21,21 @@ const glows = (sets: Record<string, number>, levelFor: (n: number) => Glow): Glo
 export const workoutGlow = (lib: Library, workout: Workout): Glows =>
   glows(muscleSets(lib, [workout]), (n) => (n < 3 ? 'low' : n < 6 ? 'solid' : 'high'));
 
-/** Seit Montag. Über 20 Sätze leuchtet nichts stärker: Mehr ist nicht immer besser. */
+/** Stufen für eine ganze Woche. Über 20 Sätze leuchtet nichts stärker: Mehr ist nicht immer besser. */
+const weekLevel = (n: number): Glow => {
+  const level = levelOf(n);
+  return level === 'low' || level === 'solid' ? level : 'high';
+};
+
+/** Seit Montag */
 export function weekGlow(lib: Library, now: number): Glows {
   const [from, to] = [weekStart(now), weekStart(now, -1)];
-  return glows(muscleSets(lib, lib.workouts.filter((w) => started(w) >= from && started(w) < to)), (n) => {
-    const level = levelOf(n);
-    return level === 'low' || level === 'solid' ? level : 'high';
-  });
+  return glows(muscleSets(lib, lib.workouts.filter((w) => started(w) >= from && started(w) < to)), weekLevel);
 }
+
+/** Dieselben Stufen für den Schnitt, damit beide Figuren im Fortschritt dasselbe Rot meinen. */
+export const averageGlow = ({ groups }: Pick<MuscleWeek, 'groups'>): Glows =>
+  glows(Object.fromEntries(groups.map((g) => [g.id, g.sets])), weekLevel);
 
 /** Hauptmuskeln einer Vorlage, die mit den meisten Übungen zuerst. */
 export function dueMuscles(lib: Library, template: Template): string[] {

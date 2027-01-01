@@ -48,6 +48,9 @@ export function shortDate(time: number): string {
   return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...year });
 }
 
+/** „22. Dez.“, für die letzten Wochen: Da ist das Jahr auch im Januar klar. */
+export const recentDate = (time: number) => new Date(time).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+
 /** Kurz genug für eine Zeile in der Liste */
 export const METRIC_SHORT: Record<Metric, TextKey> = { ...METRIC_NAME, e1rm: 'metricE1rmShort', load: 'metricLoadShort', reps: 'metricRepsShort' };
 
