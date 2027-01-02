@@ -253,17 +253,15 @@ name: Lauf aufzeichnen und Schritte verbinden
     timeout: 3000
 - tapOn: 'Einstellungen'
 - scrollUntilVisible:
-    element: 'Design.*'
+    element: 'Hell'
     centerElement: true
     timeout: 60000
-- tapOn: 'Design.*'
-- extendedWaitUntil:
-    visible: 'Hell'
-    timeout: 10000
 - takeScreenshot: 33-design-auswahl
 - tapOn: 'Hell'
 - extendedWaitUntil:
-    visible: 'Design.*Handy.*Hell'
+    visible:
+      text: 'Hell'
+      selected: true
     timeout: 10000
 - takeScreenshot: 34-design-hell
 - launchApp:
@@ -292,12 +290,13 @@ name: Lauf aufzeichnen und Schritte verbinden
     timeout: 10000
 - tapOn: 'Einstellungen'
 - scrollUntilVisible:
-    element: 'Design.*'
+    element: 'Automatisch'
     centerElement: true
     timeout: 60000
-- tapOn: 'Design.*'
 - tapOn: 'Automatisch'
 - extendedWaitUntil:
-    visible: 'Design.*Handy.*Automatisch'
+    visible:
+      text: 'Automatisch'
+      selected: true
     timeout: 10000
 - takeScreenshot: 36-design-automatisch

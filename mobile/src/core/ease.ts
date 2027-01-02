@@ -5,7 +5,7 @@
 import { findExercise, workoutDomain } from './exercises';
 import type { Absence, AbsenceMode, Library, WeekStatus, Workout } from './types';
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 export const started = (w: Workout) => w.startTime || w.date || 0;
 export const isGym = (lib: Library, w: Workout) => workoutDomain(lib, w) !== 'mobility';
 

@@ -40,7 +40,7 @@ Das Repo ist öffentlich: keine persönlichen Angaben, Zugangsdaten oder Geschä
 - Krankheit, Urlaub und Deload an einer Stelle eintragen. Nach langer Pause „Leichter starten“ anbieten, auch ohne Claude.
 
 ## Fortschritt (2026-12-23)
-- Eigener Tab mit einer Übersicht statt vier Unterseiten. Der Kalender steht im Verlauf.
+- Eigener Tab mit einer Übersicht statt vier Unterseiten. Der Kalender steht im Verlauf, und zwar immer: darunter die Trainings des Monats oder des gewählten Tags. Eine Liste ohne Kalender gibt es seit 2027-01-01 nicht mehr.
 - Trainings der Woche stehen überall mit dem Ziel: „3 von 6 Trainings“, auch über dem Ziel und in der kleinen Zeile auf der Trainingsseite (Jali, 2026-12-31).
 - Eine Wochenkarte: „x von y Trainings“ mit der Muskelfigur, Sätze, Mobility, „Deine Wochen“ und „Ziel ändern“. Die Balken der letzten acht Wochen sind weg, das zeigt schon „Deine Wochen“ (Jali, 2026-12-31). Die Wochenserie pausiert bei Krank und Urlaub.
 - Eine Seite je Übung mit Kurve und Bestwerten.
@@ -168,3 +168,12 @@ Bewusst nicht nachgebaut: Schalter für Bildschirm an, AMRAP- und Seilspring-Tim
 ## Hell und Dunkel (Jali, 2027-01-01)
 - In den Einstellungen gibt es unter „Darstellung“ die Wahl „Automatisch, Hell, Dunkel“. Ohne eigene Wahl richtet sich die App nach dem Handy. Die Wahl bleibt auf dem Gerät.
 - Die Karten nach dem Training bleiben auch im hellen Design dunkel, damit die Muskeln glühen.
+
+## Ernährung mit neuem Kopf (Jali, 2027-01-01)
+- Kalorien und Eiweiß stehen gleich groß in einem Bogen, der beim Eintragen wächst. Kohlenhydrate und Fett stehen klein darunter. Ohne eigenes Ziel zeigt die App weiterhin nur die Summe.
+- Voll ist voll: Über dem Richtwert ändert sich nur die Zahl, ohne Farbwechsel, Lob oder Warnung. „Noch x kcal“ entfällt, weil es den Blick auf Restkalorien lenkt.
+- Darunter steht „Deine Eiweißwoche“: sieben Säulen mit dem Richtwert als Linie, ein Tipp öffnet den Tag. Kalorien bekommen keine Säulen, das lädt zum Aufrechnen ein.
+- Tage ohne Eintrag bleiben einfach leer. Den Schnitt gibt es ab vier Tagen mit mindestens zwei Mahlzeiten und 1000 kcal, immer mit der Zahl der Tage und ohne den heutigen. Ein Tag zählt nur, wenn höchstens ein Zehntel seiner Kalorien ohne Angabe zum Eiweiß ist. Fehlt bei einem Schnelleintrag das Eiweiß, gilt es als unbekannt („mindestens“).
+- Die Eiweißwoche lässt sich ausblenden.
+- Gold bleibt Rekorden vorbehalten und steht nicht mehr für Kohlenhydrate.
+- Nicht vorgesehen: Gewicht neben Kalorien, Mitteilungen über Essen, Training gegen Essen aufrechnen, Essensfotos.

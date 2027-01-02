@@ -14,6 +14,13 @@ export const withKeys = (w: Workout): Workout => ({
 const withoutKeys = ({ key: _key, ...e }: WorkoutEntry): WorkoutEntry => ({ ...e, sets: e.sets.map(({ key: _setKey, ...s }) => s) });
 const isIn = <T>(list: T[], x: T) => list.some((y) => same(y, x));
 
+/** Das eine Training, das neu dazugekommen ist. Kommen mehrere auf einmal, hat sie niemand gerade eben eingetragen. */
+export function addedWorkout(before: Workout[], after: Workout[]): Workout | null {
+  const known = new Set(before.map((w) => w.id));
+  const added = after.filter((w) => !known.has(w.id));
+  return added.length === 1 ? added[0] : null;
+}
+
 export const minutesOf = (w: Workout) =>
   w.endTime ? Math.max(1, Math.round((w.endTime - w.startTime) / 60000)) : null;
 

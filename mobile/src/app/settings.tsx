@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, ScrollView, Switch } from 'react-native';
+import { Linking, ScrollView, Switch, View } from 'react-native';
 
 import { clock } from '../core/format';
 import { env, legalUrls } from '../lib/env';
@@ -10,13 +10,13 @@ import { notificationsAllowed } from '../lib/rest-notification';
 import { syncNow } from '../state/account';
 import { GUEST } from '../state/storage';
 import {
-  adoptGuest, appearanceOf, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, unitOf, updatePrefs, useApp,
+  adoptGuest, appearanceOf, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, showsProteinWeek, unitOf, updatePrefs, useApp,
 } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Group, Row, Text } from '../ui/kit';
+import { Segments } from '../ui/Segments';
 import { space, useColors } from '../ui/theme';
 
-const DESIGN = { auto: 'designAuto', light: 'designLight', dark: 'designDark' } as const;
 const build = Constants.expoConfig?.ios?.buildNumber;
 
 export default function SettingsScreen() {
@@ -29,6 +29,7 @@ export default function SettingsScreen() {
   const sound = useApp(restSoundOf);
   const effort = useApp(showsEffort);
   const frame = useApp(showsModeFrame);
+  const protein = useApp(showsProteinWeek);
   const [allowed, setAllowed] = useState(true);
   useFocusEffect(useCallback(() => void notificationsAllowed().then(setAllowed), []));
 
@@ -64,6 +65,9 @@ export default function SettingsScreen() {
           />
         )}
       </Group>
+      <Group title={t('tabNutrition')}>
+        <Row first icon="fork.knife" quiet title={t('proteinWeek')} detail={t('proteinWeekHint')} right={toggle(protein, t('proteinWeek'), (on) => updatePrefs({ proteinWeek: on }))} />
+      </Group>
       <Group title={t('display')}>
         <Row
           first
@@ -71,13 +75,17 @@ export default function SettingsScreen() {
           quiet
           title={t('design')}
           detail={t('designHint')}
-          right={value(t(DESIGN[design]))}
-          onPress={() => menu(t('design'), [
-            { label: t('designAuto'), onPress: () => updatePrefs({ appearance: undefined }) },
-            { label: t('designLight'), onPress: () => updatePrefs({ appearance: 'light' }) },
-            { label: t('designDark'), onPress: () => updatePrefs({ appearance: 'dark' }) },
-          ])}
         />
+        {/* Kein Menü von iOS: Solange es zugeht, übernimmt die Statusleiste die neue Farbe nicht. */}
+        <View style={{ paddingHorizontal: space.l, paddingBottom: space.m }}>
+          <Segments
+            options={[['auto', t('designAuto')], ['light', t('designLight')], ['dark', t('designDark')]]}
+            value={design}
+            onChange={(next) => updatePrefs({ appearance: next === 'auto' ? undefined : next })}
+            label={t('design')}
+            hint={t('design')}
+          />
+        </View>
         <Row
           icon="globe"
           quiet

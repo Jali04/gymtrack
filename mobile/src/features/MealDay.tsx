@@ -42,33 +42,38 @@ export function MealDay({ day, isToday, show }: { day: string; isToday: boolean;
     });
   };
 
+  const quick = logs.filter((x) => isQuick(x.entry));
+
   return (
-    <Group title={t('meals')}>
-      {MEALS.map((meal, i) => {
-        const list = logs.filter((x) => mealOf(x) === meal);
-        const before = list.length ? [] : dayBefore(library, day, meal);
-        const name = t(MEAL_NAME[meal]);
-        return (
-          <View key={meal}>
-            <GroupHeader first={i === 0} icon={MEAL_ICON[meal]} title={name}>
-              {list.length > 0 && <Text variant="label" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{kcalText(sumOf(list).calories)}</Text>}
-              <IconButton icon="plus" label={t('addTo', { meal: name })} color="accentText" onPress={() => openAdd({ day, meal })} />
-            </GroupHeader>
-            {list.map((x) => <LogRow key={x.id} log={x} slot={{ day, meal }} onRemove={() => remove(x)} />)}
-            {before.length > 0 && (
-              <Tap onPress={() => copy(meal, before)} style={styles.row} accessibilityLabel={`${t(isToday ? 'likeYesterday' : 'likeDayBefore')}, ${name}: ${before.map((x) => x.entry.name).join(', ')}, ${kcalText(sumOf(before).calories)}`}>
-                <Icon name="clock.arrow.circlepath" size={16} color="accentText" />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text color="accentText">{t(isToday ? 'likeYesterday' : 'likeDayBefore')}</Text>
-                  <Text variant="small" color="muted" numberOfLines={1}>{before.map((x) => x.entry.name).join(', ')}</Text>
-                </View>
-                <Text variant="small" color="muted">{kcalText(sumOf(before).calories)}</Text>
-              </Tap>
-            )}
-          </View>
-        );
-      })}
-    </Group>
+    <View style={{ gap: space.s }}>
+      <Group title={t('meals')}>
+        {MEALS.map((meal, i) => {
+          const list = logs.filter((x) => mealOf(x) === meal);
+          const before = list.length ? [] : dayBefore(library, day, meal);
+          const name = t(MEAL_NAME[meal]);
+          return (
+            <View key={meal}>
+              <GroupHeader first={i === 0} icon={MEAL_ICON[meal]} title={name}>
+                {list.length > 0 && <Text variant="label" color="muted" style={{ fontVariant: ['tabular-nums'] }}>{kcalText(sumOf(list).calories)}</Text>}
+                <IconButton icon="plus" label={t('addTo', { meal: name })} color="accentText" onPress={() => openAdd({ day, meal })} />
+              </GroupHeader>
+              {list.map((x) => <LogRow key={x.id} log={x} slot={{ day, meal }} onRemove={() => remove(x)} />)}
+              {before.length > 0 && (
+                <Tap onPress={() => copy(meal, before)} style={styles.row} accessibilityLabel={`${t(isToday ? 'likeYesterday' : 'likeDayBefore')}, ${name}: ${before.map((x) => x.entry.name).join(', ')}, ${kcalText(sumOf(before).calories)}`}>
+                  <Icon name="clock.arrow.circlepath" size={16} color="accentText" />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text color="accentText">{t(isToday ? 'likeYesterday' : 'likeDayBefore')}</Text>
+                    <Text variant="small" color="muted" numberOfLines={1}>{before.map((x) => x.entry.name).join(', ')}</Text>
+                  </View>
+                  <Text variant="small" color="muted">{kcalText(sumOf(before).calories)}</Text>
+                </Tap>
+              )}
+            </View>
+          );
+        })}
+      </Group>
+      {quick.length > 0 && <Text variant="small" color="muted" style={{ marginHorizontal: space.l }}>{t(quick.some((x) => !x.entry.protein) ? 'quickMissingAll' : 'quickMissing')}</Text>}
+    </View>
   );
 }
 

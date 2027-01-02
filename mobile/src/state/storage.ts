@@ -49,6 +49,8 @@ export interface Prefs {
   photoLock?: boolean;
   /** Farbiger Rand bei Krank, Urlaub und Deload, an, solange hier nichts steht */
   modeFrame?: boolean;
+  /** Eiweißwoche im Tab „Ernährung“, an, solange hier nichts steht */
+  proteinWeek?: boolean;
   /** Figur der Muskelkarte, sonst der Mann */
   figure?: 'male' | 'female';
   /** Zuletzt gewählte Seite im Tab „Training“, sonst „Gym“ */

@@ -6,7 +6,7 @@ import { stepTarget, targetOf } from '../src/core/targets';
 import type { Template } from '../src/core/types';
 import { prepareEntry, preparedSets, workoutFromTemplate } from '../src/core/workout';
 import { fakeDb } from './fake-db';
-import { library, strength, workout } from './fixtures';
+import { DAY, library, strength, workout } from './fixtures';
 
 const mockDisk = new Map<string, string>();
 let mockDb = fakeDb();
@@ -176,9 +176,11 @@ describe('Zielwerte', () => {
     expect(preparedSets(lib, workoutFromTemplate(lib, lib.templates[0]), { exId: 'e1', sets: [] })).toHaveLength(3);
   });
   it('füllen Sätze vor dem Dropsatz auf, der Deload richtet sich nach dem letzten Mal, ohne Dropsatz', () => {
+    // Ab der echten Uhrzeit, sonst wird aus den drei Tagen mit der Zeit eine lange Pause.
+    const recent = Date.now() - 3 * DAY;
     const lib = library({
       templates: [tmpl({ e1: { sets: 3 } })],
-      workouts: [workout({ daysAgo: 3, exercises: [{ exId: 'e1', sets: [strength(80, 8), { ...strength(60, 8), type: 'D' }] }] })],
+      workouts: [workout({ date: recent, startTime: recent, exercises: [{ exId: 'e1', sets: [strength(80, 8), { ...strength(60, 8), type: 'D' }] }] })],
     });
     const kinds = (l: typeof lib) => preparedSets(l, workoutFromTemplate(l, l.templates[0]), { exId: 'e1', sets: [] }).map((s) => s.type ?? 'N');
     expect(kinds(lib)).toEqual(['N', 'N', 'N', 'D']);
