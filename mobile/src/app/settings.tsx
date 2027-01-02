@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, ScrollView, Switch } from 'react-native';
+import { Linking, ScrollView, Switch, View } from 'react-native';
 
 import { clock } from '../core/format';
 import { env, legalUrls } from '../lib/env';
@@ -10,10 +10,11 @@ import { notificationsAllowed } from '../lib/rest-notification';
 import { syncNow } from '../state/account';
 import { GUEST } from '../state/storage';
 import {
-  adoptGuest, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, showsProteinWeek, unitOf, updatePrefs, useApp,
+  adoptGuest, appearanceOf, langOf, ownRestSecOf, pendingEdits, restEnabledOf, restSoundOf, showsEffort, showsModeFrame, showsProteinWeek, unitOf, updatePrefs, useApp,
 } from '../state/store';
 import { confirm, menu } from '../ui/dialogs';
 import { Group, Row, Text } from '../ui/kit';
+import { Segments } from '../ui/Segments';
 import { space, useColors } from '../ui/theme';
 
 const build = Constants.expoConfig?.ios?.buildNumber;
@@ -21,6 +22,7 @@ const build = Constants.expoConfig?.ios?.buildNumber;
 export default function SettingsScreen() {
   const c = useColors();
   const lang = useApp(langOf);
+  const design = useApp(appearanceOf);
   const unit = useApp(unitOf);
   const rest = useApp(ownRestSecOf);
   const timer = useApp(restEnabledOf);
@@ -66,9 +68,25 @@ export default function SettingsScreen() {
       <Group title={t('tabNutrition')}>
         <Row first icon="fork.knife" quiet title={t('proteinWeek')} detail={t('proteinWeekHint')} right={toggle(protein, t('proteinWeek'), (on) => updatePrefs({ proteinWeek: on }))} />
       </Group>
-      <Group title={t('about')}>
+      <Group title={t('display')}>
         <Row
           first
+          icon="circle.lefthalf.filled"
+          quiet
+          title={t('design')}
+          detail={t('designHint')}
+        />
+        {/* Kein Menü von iOS: Solange es zugeht, übernimmt die Statusleiste die neue Farbe nicht. */}
+        <View style={{ paddingHorizontal: space.l, paddingBottom: space.m }}>
+          <Segments
+            options={[['auto', t('designAuto')], ['light', t('designLight')], ['dark', t('designDark')]]}
+            value={design}
+            onChange={(next) => updatePrefs({ appearance: next === 'auto' ? undefined : next })}
+            label={t('design')}
+            hint={t('design')}
+          />
+        </View>
+        <Row
           icon="globe"
           quiet
           title={t('language')}
@@ -78,7 +96,9 @@ export default function SettingsScreen() {
             { label: 'English', onPress: () => updatePrefs({ lang: 'en' }) },
           ])}
         />
-        <Row icon="questionmark.circle.fill" quiet title={t('help')} onPress={() => router.push('/help')} />
+      </Group>
+      <Group title={t('about')}>
+        <Row first icon="questionmark.circle.fill" quiet title={t('help')} onPress={() => router.push('/help')} />
         <Row icon="hand.raised.fill" quiet title={t('privacy')} onPress={() => void Linking.openURL(legalUrls(lang).privacy)} />
         <Row icon="doc.text.fill" quiet title={t('imprint')} onPress={() => void Linking.openURL(legalUrls(lang).imprint)} />
         <Row icon="fork.knife" quiet title={t('foodData')} detail="Open Food Facts, ODbL 1.0" onPress={() => void Linking.openURL('https://opendatacommons.org/licenses/odbl/1-0/')} />

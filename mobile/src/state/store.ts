@@ -170,6 +170,8 @@ export function fullLibrary(s: AppState): Library {
 export const unitOf = (s: AppState): Unit => s.prefs.unit ?? (s.library.profile.settings.unit === 'lbs' ? 'lbs' : 'kg');
 /** Seite im Tab „Training“. Aus einer Sicherung oder späteren Fassung kann dort alles stehen. */
 export const trainingViewOf = (s: AppState) => TRAINING_VIEWS.find((view) => view === s.prefs.trainingView) ?? 'gym';
+/** Unbekanntes heißt: wie das Handy. */
+export const appearanceOf = ({ prefs: { appearance } }: AppState) => (appearance === 'light' || appearance === 'dark' ? appearance : 'auto');
 export const langOf = (s: AppState): Lang => s.prefs.lang ?? deviceLang();
 /** Selbst gewählte Pause für alle Übungen, sonst null: Dann richtet sie sich nach der Übung. */
 export function ownRestSecOf(s: AppState): number | null {
